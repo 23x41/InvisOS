@@ -11,7 +11,7 @@ Tick a box only when the work is finished and its test passes.
 - [x] Assembler: `.iasm` to `.invis`
 - [x] Reference VM: load, decode, execute, halt; illegal-opcode and divide-by-zero traps
 - [x] Minimal linker
-- [ ] Debugger with reveal mode
+- [x] Debugger with reveal mode
 - [x] Golden-file test harness and `make test`
 - [ ] Pre-commit hook that verifies each `.iasm` still produces its committed `.invis`
 

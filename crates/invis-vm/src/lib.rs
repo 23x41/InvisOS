@@ -7,6 +7,9 @@
 use core::fmt;
 use invis_isa::{DecodeError, decode, op};
 
+/// Bytes of memory the host tools give a program.
+pub const MEMORY_SIZE: usize = 16 * 1024 * 1024;
+
 pub const ZERO: u64 = 1;
 pub const CARRY: u64 = 2;
 pub const SIGN: u64 = 4;
@@ -22,6 +25,8 @@ pub trait Devices {
 pub enum Trap {
     IllegalInstruction,
     DivideByZero,
+    /// The BREAK instruction.
+    Breakpoint,
     /// Access outside memory, at this address.
     MemoryFault(u64),
     DeviceFault(u64),
@@ -34,6 +39,7 @@ impl fmt::Display for Trap {
         match self {
             Trap::IllegalInstruction => write!(f, "illegal instruction"),
             Trap::DivideByZero => write!(f, "division by zero"),
+            Trap::Breakpoint => write!(f, "breakpoint"),
             Trap::MemoryFault(at) => write!(f, "memory fault at address {at:#x}"),
             Trap::DeviceFault(register) => write!(f, "no device register {register:#x}"),
             Trap::Unimplemented(name) => write!(f, "{name} is not implemented yet"),
@@ -53,6 +59,14 @@ impl<'m> Vm<'m> {
     /// Starts at address 0 with the stack at the top of memory.
     pub fn new(memory: &'m mut [u8]) -> Self {
         Vm { registers: [0; 32], sp: memory.len() as u64, pc: 0, flags: 0, memory }
+    }
+
+    /// Puts everything but memory back to its starting state.
+    pub fn reset(&mut self, entry: u64) {
+        self.registers = [0; 32];
+        self.sp = self.memory.len() as u64;
+        self.pc = entry;
+        self.flags = 0;
     }
 
     /// Runs until HALT and returns its status. On a trap, `pc` is the instruction
@@ -278,6 +292,7 @@ impl<'m> Vm<'m> {
 
             op::IN => r!(a) = devices.read(r!(b)).ok_or(Trap::DeviceFault(r!(b)))?,
             op::OUT => devices.write(r!(a), r!(b)).ok_or(Trap::DeviceFault(r!(a)))?,
+            op::BREAK => return Err(Trap::Breakpoint),
             op::HALT => return Ok(Some(r!(a))),
             _ => return Err(Trap::Unimplemented(ins.opcode.mnemonic)),
         }

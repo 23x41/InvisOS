@@ -1,10 +1,348 @@
-//! InvisOS debugger, with reveal mode (docs/PLAN.md, section 10).
-//!
-//! Stub only: nothing is implemented yet. See docs/ROADMAP.md.
+//! InvisOS debugger. `--reveal` shows the invisible characters of any file.
 
-use std::process::ExitCode;
+use invis_isa::{ALPHABET, GROUP_LENGTH, Instruction, LAST_GROUP, decode, load_program};
+use invis_vm::{Devices, MEMORY_SIZE, Trap, Vm};
+use std::collections::BTreeSet;
+use std::io::{self, BufRead, IsTerminal, Write};
+use std::{env, fs, process::ExitCode};
+
+const USAGE: &str = "usage: invis-dbg PROGRAM.invis [INPUT]    (INPUT is what the program reads)
+       invis-dbg --reveal FILE";
+
+const HELP: &str = "s [N]          step one instruction, or N
+c              continue to a breakpoint, BREAK, trap or the end
+b [ADDR]       set a breakpoint, or list them
+d ADDR         delete a breakpoint
+r              show registers and flags
+m ADDR [N]     show N bytes of memory (default 64)
+l [ADDR [N]]   list N instructions (default 10, from pc)
+restart        start the program again, keeping breakpoints
+q              quit
+Breakpoints only work at the start of an instruction, as shown by l.
+ADDR and N are decimal, 0x hex, pc, sp or a register such as r1.";
+
+/// The program's console. Its output goes between the debugger's own lines.
+struct Console<W> {
+    out: W,
+    input: Vec<u8>,
+    read: usize,
+    mid_line: bool,
+}
+
+impl<W: Write> Devices for Console<W> {
+    fn read(&mut self, register: u64) -> Option<u64> {
+        if register != 0 {
+            return None;
+        }
+        let byte = self.input.get(self.read);
+        self.read += 1;
+        Some(byte.map_or(u64::MAX, |&b| b.into()))
+    }
+
+    fn write(&mut self, register: u64, value: u64) -> Option<()> {
+        if register != 0 {
+            return None;
+        }
+        self.mid_line = value as u8 != b'\n';
+        self.out.write_all(&[value as u8]).ok()
+    }
+}
+
+impl<W: Write> Console<W> {
+    /// Prints a line from the debugger.
+    fn say(&mut self, text: &str) -> io::Result<()> {
+        if std::mem::take(&mut self.mid_line) {
+            writeln!(self.out)?;
+        }
+        writeln!(self.out, "{text}")
+    }
+}
+
+/// A group as letters, such as ABCA.
+fn letters(group: u8) -> String {
+    [27, 9, 3, 1].iter().map(|place| (b'A' + group / place % 3) as char).collect()
+}
+
+fn instruction_at(memory: &[u8], at: u64) -> Option<Instruction> {
+    decode(memory.get(usize::try_from(at).ok()?..)?).ok()
+}
+
+struct Debugger<'a, W> {
+    text: &'a str,
+    vm: Vm<'a>,
+    console: Console<W>,
+    breakpoints: BTreeSet<u64>,
+    /// Set when the program has halted.
+    finished: bool,
+}
+
+impl<W: Write> Debugger<'_, W> {
+    fn restart(&mut self) -> Result<(), String> {
+        self.vm.memory.fill(0);
+        let entry = load_program(self.text, self.vm.memory).map_err(|e| e.to_string())?;
+        self.vm.reset(entry);
+        self.console.read = 0;
+        self.finished = false;
+        Ok(())
+    }
+
+    /// One line of a listing, and the address after it.
+    fn describe(&self, at: u64) -> (String, u64) {
+        let marker = if at == self.vm.pc { "=>" } else { "  " };
+        let stop = if self.breakpoints.contains(&at) { '*' } else { ' ' };
+        let Some(&group) = usize::try_from(at).ok().and_then(|i| self.vm.memory.get(i)) else {
+            return (format!("{marker}{stop}{at:>6}  (outside memory)"), at);
+        };
+        let (text, len) = match instruction_at(self.vm.memory, at) {
+            Some(ins) => (ins.to_string(), ins.len),
+            None if group <= LAST_GROUP => (format!(".group {group}"), 1),
+            None => (format!("byte {group}"), 1),
+        };
+        let groups = &self.vm.memory[at as usize..at as usize + len];
+        let shown: Vec<String> =
+            groups.iter().filter(|&&g| g <= LAST_GROUP).map(|&g| letters(g)).collect();
+        let line = format!("{marker}{stop}{at:>6}  {text:<28}  {}", shown.join(" "));
+        (line.trim_end().to_string(), at + len as u64)
+    }
+
+    /// Runs up to `limit` instructions, then shows why it stopped and what is next.
+    fn run(&mut self, limit: u64) -> io::Result<()> {
+        if self.finished {
+            return self.console.say("the program has finished; use restart");
+        }
+        for _ in 0..limit {
+            match self.vm.step(&mut self.console) {
+                Ok(None) => {}
+                Ok(Some(status)) => {
+                    self.finished = true;
+                    return self.console.say(&format!("finished with status {status}"));
+                }
+                Err(Trap::Breakpoint) => {
+                    self.console.say(&format!("BREAK at {}", self.vm.pc))?;
+                    // Move past it, so that the program can go on.
+                    self.vm.pc = self.describe(self.vm.pc).1;
+                    break;
+                }
+                Err(trap) => {
+                    self.console.say(&format!("trap: {trap}"))?;
+                    break;
+                }
+            }
+            if self.breakpoints.contains(&self.vm.pc) {
+                self.console.say(&format!("breakpoint at {}", self.vm.pc))?;
+                break;
+            }
+        }
+        let next = self.describe(self.vm.pc).0;
+        self.console.say(&next)
+    }
+
+    fn registers(&mut self) -> io::Result<()> {
+        for row in 0..8 {
+            let cells = (0..4).map(|column| {
+                let n = row + column * 8;
+                format!("{:>3} {:016x}", format!("r{n}"), self.vm.registers[n])
+            });
+            let line = cells.collect::<Vec<_>>().join("  ");
+            self.console.say(&line)?;
+        }
+        let flags: Vec<&str> = ["zero", "carry", "sign", "overflow"]
+            .into_iter()
+            .enumerate()
+            .filter_map(|(bit, name)| (self.vm.flags >> bit & 1 == 1).then_some(name))
+            .collect();
+        let flags = if flags.is_empty() { "none".into() } else { flags.join(" ") };
+        self.console.say(&format!("pc {}  sp {}  flags {flags}", self.vm.pc, self.vm.sp))
+    }
+
+    fn memory(&mut self, at: u64, len: u64) -> io::Result<()> {
+        let size = self.vm.memory.len() as u64;
+        if at >= size {
+            return self.console.say("outside memory");
+        }
+        let end = at.saturating_add(len).min(size);
+        for start in (at..end).step_by(16) {
+            let row = &self.vm.memory[start as usize..(start + 16).min(end) as usize];
+            let bytes: Vec<String> = row.iter().map(|b| format!("{b:02x}")).collect();
+            self.console.say(&format!("{start:>8}  {}", bytes.join(" ")))?;
+        }
+        Ok(())
+    }
+
+    fn list(&mut self, mut at: u64, count: u64) -> io::Result<()> {
+        for _ in 0..count {
+            let (line, next) = self.describe(at);
+            self.console.say(&line)?;
+            if next == at {
+                break;
+            }
+            at = next;
+        }
+        Ok(())
+    }
+
+    fn value(&self, text: &str) -> Option<u64> {
+        match text {
+            "pc" => Some(self.vm.pc),
+            "sp" => Some(self.vm.sp),
+            _ => {
+                if let Some(n) = text.strip_prefix('r') {
+                    return self.vm.registers.get(n.parse::<usize>().ok()?).copied();
+                }
+                match text.strip_prefix("0x") {
+                    Some(hex) => u64::from_str_radix(hex, 16).ok(),
+                    None => text.parse().ok(),
+                }
+            }
+        }
+    }
+
+    /// Runs one command. Returns false to quit.
+    fn command(&mut self, line: &str) -> io::Result<bool> {
+        let mut words = line.split_whitespace();
+        let Some(name) = words.next() else {
+            return Ok(true);
+        };
+        let Some(args) = words.map(|w| self.value(w)).collect::<Option<Vec<u64>>>() else {
+            self.console.say("bad address or number; h for help")?;
+            return Ok(true);
+        };
+        match (name, args.as_slice()) {
+            ("s", []) => self.run(1)?,
+            ("s", &[count]) => self.run(count)?,
+            ("c", []) => self.run(u64::MAX)?,
+            ("b", &[at]) => {
+                self.breakpoints.insert(at);
+                let line = self.describe(at).0;
+                self.console.say(&line)?;
+                if instruction_at(self.vm.memory, at).is_none() {
+                    self.console.say("warning: no instruction there; use an address from l")?;
+                }
+            }
+            ("b", []) => {
+                for at in self.breakpoints.clone() {
+                    let line = self.describe(at).0;
+                    self.console.say(&line)?;
+                }
+            }
+            ("d", &[at]) => {
+                if !self.breakpoints.remove(&at) {
+                    self.console.say("no breakpoint there")?;
+                }
+            }
+            ("r", []) => self.registers()?,
+            ("m", &[at]) => self.memory(at, 64)?,
+            ("m", &[at, len]) => self.memory(at, len)?,
+            ("l", []) => self.list(self.vm.pc, 10)?,
+            ("l", &[at]) => self.list(at, 10)?,
+            ("l", &[at, count]) => self.list(at, count)?,
+            ("restart", []) => {
+                // The same text already loaded once.
+                self.restart().map_err(io::Error::other)?;
+                let next = self.describe(self.vm.pc).0;
+                self.console.say(&next)?;
+            }
+            ("q", []) => return Ok(false),
+            ("h", _) => self.console.say(HELP)?,
+            _ => self.console.say("unknown command; h for help")?,
+        }
+        Ok(true)
+    }
+}
+
+fn debug(path: &str, input: Vec<u8>) -> Result<(), String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut memory = vec![0; MEMORY_SIZE];
+    let console = Console { out: io::stdout().lock(), input, read: 0, mid_line: false };
+    let mut debugger = Debugger {
+        text: &text,
+        vm: Vm::new(&mut memory),
+        console,
+        breakpoints: BTreeSet::new(),
+        finished: false,
+    };
+    debugger.restart().map_err(|e| format!("{path}: {e}"))?;
+
+    let mut session = || -> io::Result<()> {
+        let interactive = io::stdin().is_terminal();
+        if interactive {
+            debugger.console.say("h for help, q to quit")?;
+        }
+        debugger.list(debugger.vm.pc, 1)?;
+        let mut commands = io::stdin().lock();
+        loop {
+            if interactive {
+                write!(debugger.console.out, "(dbg) ")?;
+            }
+            debugger.console.out.flush()?;
+            let mut line = String::new();
+            if commands.read_line(&mut line)? == 0 || !debugger.command(&line)? {
+                return debugger.console.out.flush();
+            }
+        }
+    };
+    session().map_err(|e| e.to_string())
+}
+
+/// One line per group: position, number, letters and escapes. Characters that are
+/// not part of the language get a line of their own.
+fn reveal(text: &str) -> String {
+    let (mut out, mut group, mut position) = (String::new(), Vec::new(), 0);
+    let escapes = |group: &[char]| -> String {
+        group.iter().map(|c| c.escape_unicode().to_string()).collect()
+    };
+    for (byte, c) in text.char_indices() {
+        let Some(digit) = ALPHABET.iter().position(|&a| a == c) else {
+            out += &format!("ignored: {} at byte {byte}\n", c.escape_unicode());
+            continue;
+        };
+        group.push((c, digit as u8));
+        if group.len() == GROUP_LENGTH {
+            let value = group.iter().fold(0, |value, (_, digit)| value * 3 + digit);
+            let chars: Vec<char> = group.drain(..).map(|(c, _)| c).collect();
+            out += &format!("{position:>6}  {value:>2}  {}  {}\n", letters(value), escapes(&chars));
+            position += 1;
+        }
+    }
+    if !group.is_empty() {
+        let chars: Vec<char> = group.iter().map(|&(c, _)| c).collect();
+        out += &format!("incomplete group: {}\n", escapes(&chars));
+    }
+    out
+}
 
 fn main() -> ExitCode {
-    eprintln!("invis-dbg: not implemented yet (see docs/ROADMAP.md)");
-    ExitCode::FAILURE
+    let args: Vec<String> = env::args().skip(1).collect();
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let result = match args.as_slice() {
+        ["--reveal", path] => fs::read_to_string(path)
+            .and_then(|text| io::stdout().write_all(reveal(&text).as_bytes()))
+            .map_err(|e| format!("{path}: {e}")),
+        [path] if !path.starts_with('-') => debug(path, Vec::new()),
+        [path, input] if !path.starts_with('-') => {
+            fs::read(input).map_err(|e| format!("{input}: {e}")).and_then(|i| debug(path, i))
+        }
+        _ => Err(USAGE.into()),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(message) => {
+            eprintln!("invis-dbg: {message}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reveal_shows_groups_and_strays() {
+        let text = format!("{0}{0}{1}\u{feff}{2}{1}", ALPHABET[0], ALPHABET[1], ALPHABET[2]);
+        let expected = "ignored: \\u{feff} at byte 9\n\
+            \x20    0   5  AABC  \\u{200b}\\u{200b}\\u{200c}\\u{200d}\n\
+            incomplete group: \\u{200c}\n";
+        assert_eq!(reveal(&text), expected);
+    }
 }

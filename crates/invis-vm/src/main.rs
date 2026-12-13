@@ -1,10 +1,9 @@
 //! Runs an .invis program or linked image on Linux, with the terminal as the console.
 
-use invis_vm::{Devices, Vm};
+use invis_vm::{Devices, MEMORY_SIZE, Vm};
 use std::io::{self, Read, Write};
 use std::{env, fs, process::ExitCode};
 
-const MEMORY: usize = 16 * 1024 * 1024;
 /// Exit status when the program traps.
 const TRAPPED: u8 = 70;
 
@@ -36,7 +35,7 @@ impl Devices for Host {
 
 fn run(path: &str) -> Result<u8, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-    let mut memory = vec![0; MEMORY];
+    let mut memory = vec![0; MEMORY_SIZE];
     let entry = invis_isa::load_program(&text, &mut memory).map_err(|e| format!("{path}: {e}"))?;
 
     let mut host = Host { input: io::stdin().lock(), output: io::stdout().lock() };

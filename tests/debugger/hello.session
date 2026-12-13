@@ -1,0 +1,44 @@
+=>      0  LEA r1, 144                   AABA AAAB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AABC ABAA CCCC
+=>      0  LEA r1, 144                   AABA AAAB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AABC ABAA CCCC
+       14  CALL 32                       CCBB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAB AABC CCCC
+       27  CLEAR r0                      ABBC AAAA
+       29  HALT r0                       CCCC BCBC AAAA
+       32  CLEAR r2                      ABBC AAAC
+       34  LIT r5, 27                    AAAC AABC AAAB AAAA CCCC
+       39  LOAD8 r3, r1, 0               AABB AABA AAAB CCCC
+       43  INC r1                        BBBC AAAB
+       45  CMPI r3, 80                   BCCC AABA AAAC ACCC CCCC
+       50  JZ 84                         CBAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AABA AABA CCCC
+=>     14  CALL 32                       CCBB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAB AABC CCCC
+=>     32  CLEAR r2                      ABBC AAAC
+  *   111  .group 3                      AABA
+warning: no instruction there; use an address from l
+no breakpoint there
+  *   119  OUT r4, r3                    CCCC BBAB AABB AABA
+  *   119  OUT r4, r3                    CCCC BBAB AABB AABA
+breakpoint at 119
+=>*   119  OUT r4, r3                    CCCC BBAB AABB AABA
+H
+=>    123  ADDI r1, r1, 2                BAAC AAAB AAAB AAAC CCCC
+     146  02 12 03 14
+breakpoint at 119
+=>*   119  OUT r4, r3                    CCCC BBAB AABB AABA
+ r0 0000000000000000   r8 0000000000000000  r16 0000000000000000  r24 0000000000000000
+ r1 0000000000000094   r9 0000000000000000  r17 0000000000000000  r25 0000000000000000
+ r2 000000000000000d  r10 0000000000000000  r18 0000000000000000  r26 0000000000000000
+ r3 0000000000000065  r11 0000000000000000  r19 0000000000000000  r27 0000000000000000
+ r4 0000000000000000  r12 0000000000000000  r20 0000000000000000  r28 0000000000000000
+ r5 000000000000001b  r13 0000000000000000  r21 0000000000000000  r29 0000000000000000
+ r6 0000000000000000  r14 0000000000000000  r22 0000000000000000  r30 0000000000000000
+ r7 0000000000000000  r15 0000000000000000  r23 0000000000000000  r31 0000000000000000
+pc 119  sp 16777208  flags none
+ello, World!
+finished with status 0
+the program has finished; use restart
+=>      0  LEA r1, 144                   AABA AAAB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AABC ABAA CCCC
+=>     32  CLEAR r2                      ABBC AAAC
+16777215  00
+outside memory
+   9999999999  (outside memory)
+bad address or number; h for help
+unknown command; h for help

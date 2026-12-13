@@ -144,6 +144,21 @@ pub struct Instruction {
     pub len: usize,
 }
 
+/// The instruction as assembly, with addresses as numbers.
+impl fmt::Display for Instruction {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self.opcode.mnemonic)?;
+        for (i, (kind, arg)) in self.opcode.operands.iter().zip(self.args).enumerate() {
+            f.write_str(if i == 0 { " " } else { ", " })?;
+            match kind {
+                Operand::Reg => write!(f, "r{arg}")?,
+                Operand::Num | Operand::Label => write!(f, "{arg}")?,
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Decodes the instruction at the start of `memory`.
 pub fn decode(memory: &[u8]) -> Result<Instruction, DecodeError> {
     let mut reader = Reader::new(memory);

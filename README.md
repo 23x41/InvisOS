@@ -5,8 +5,8 @@ see. Its source code uses only three zero-width Unicode characters, so every sou
 file looks empty.
 
 > **Status: early development.** The assembler, linker and VM can build and run small
-> invisible programs, such as Hello World. There is no operating system yet, and the
-> debugger is a stub that prints "not implemented".
+> invisible programs, such as Hello World. There is also a debugger.
+> There is no operating system yet.
 > This README describes the goal and says where things stand today.
 
 ## Contents
@@ -151,11 +151,12 @@ target/debug/invis-vm tests/acceptance/hello.invis
 | `crates/invis-vm` | Virtual machine |
 | `crates/invis-asm` | Assembler and disassembler |
 | `crates/invis-ld` | Linker |
-| `crates/invis-dbg` | Debugger (stub) |
+| `crates/invis-dbg` | Debugger |
 | `kernel/` | Kernel source (empty until Phase 1) |
 | `drivers/` | Device drivers (empty until Phase 2) |
 | `userspace/` | Init, shell and utilities (empty until Phase 2) |
 | `tests/golden/` | Assembler input with its exact expected output |
+| `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/acceptance/` | Test programs for each phase |
 | `images/` | Generated disk images, not stored in git |
 | `scripts/` | Scripts behind the `make` commands |
@@ -172,7 +173,7 @@ target/debug/invis-vm tests/acceptance/hello.invis
 | 4 | Networking, modules, users, compiler | Ongoing | Not started |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-Phase 0 still needs the debugger and a pre-commit hook.
+Phase 0 still needs a pre-commit hook and a final opcode table.
 
 ### Phase 5: removing Rust
 
@@ -200,9 +201,9 @@ Invisible files are easy to damage without noticing:
 - **Never put the raw characters in readable files.** Write the letters `A`–`C` or
   escapes such as `\u{200B}`, so that reviewers can see them.
 
-To see what is in an invisible file, look at its bytes with `xxd file.invis`. For
-example, opcode 50 (`BCBC`) is `e2 80 8c  e2 80 8d  e2 80 8c  e2 80 8d`. To see its
-instructions, use `invis-asm -d file.invis`. The debugger will later have a "reveal" mode.
+To see what is in an invisible file, use `invis-dbg --reveal file.invis`, which shows
+each group as a number, letters and escapes. To see its instructions, use
+`invis-asm -d file.invis`; to run it step by step, use `invis-dbg file.invis`.
 
 ## Running it in VirtualBox
 

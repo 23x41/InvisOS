@@ -25,7 +25,7 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 - Loads and stores are little-endian and need no alignment. In memory, program text is
   still groups, so read a string byte as `high * 27 + low`.
 - `HALT` ends the VM with the register's value as its exit status (255 if larger).
-- A trap stops the VM with a message and exit status 70. Trap handlers come in Phase 1.
+- A trap, including `BREAK`, stops the VM with a message and exit status 70. Trap handlers come in Phase 1.
 - Unassigned opcodes trap as illegal. Assigned ones the VM lacks so far trap as
   "not implemented yet": `SYSCALL`, floating point, and most privileged opcodes.
 
@@ -72,6 +72,28 @@ invis-asm program.iasm -o program.invis
 invis-asm -d program.invis      # disassemble; data may show up as instructions
 invis-vm program.invis
 ```
+
+## Debugging
+
+```sh
+invis-dbg program.invis [INPUT]    # INPUT is a file the program reads as its console
+invis-dbg --reveal file.invis      # every group as a number, letters and escapes
+```
+
+| Command | Action |
+| --- | --- |
+| `s [N]` | Step one instruction, or N |
+| `c` | Continue to a breakpoint, `BREAK`, trap or the end |
+| `b [ADDR]`, `d ADDR` | Set or list breakpoints, delete one |
+| `r` | Registers and flags |
+| `m ADDR [N]` | N bytes of memory |
+| `l [ADDR [N]]` | List N instructions, with their groups as letters |
+| `restart`, `h`, `q` | Start again, help, quit |
+
+ADDR can be a number, `pc`, `sp` or a register. Breakpoints are kept outside the
+program, so they never change its memory. Labels are not stored in `.invis` files, so
+the debugger shows addresses only. `--reveal` also works on damaged files and points
+out characters that do not belong.
 
 ## Modules and linking
 

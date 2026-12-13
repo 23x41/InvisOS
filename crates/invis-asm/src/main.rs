@@ -318,16 +318,10 @@ fn disassemble(groups: &[u8]) -> String {
         let mut len = 1;
         let mut text = format!(".group {}", groups[at]);
         if let Ok(ins) = decode(&groups[at..]) {
-            let args: Vec<String> = (ins.opcode.operands.iter().zip(ins.args))
-                .map(|(kind, arg)| match kind {
-                    Operand::Reg => format!("r{arg}"),
-                    _ => arg.to_string(),
-                })
-                .collect();
-            let line = format!("{} {}", ins.opcode.mnemonic, args.join(", "));
+            let line = ins.to_string();
             // Numbers with unusual padding would not survive the round trip.
             if assemble(&line).is_ok_and(|g| g == groups[at..at + ins.len]) {
-                (len, text) = (ins.len, line.trim_end().to_string());
+                (len, text) = (ins.len, line);
             }
         }
         out += &format!("    {text:<40}; {at}\n");

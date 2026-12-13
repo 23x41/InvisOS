@@ -4,9 +4,8 @@ An operating system written in a language whose source is only three zero-width
 Unicode characters, running on a custom VM. Four characters make
 one group: opcodes 0-79 take one group, 80-159 take `CCCC` and then a second group.
 
-**Status: Phase 0 in progress.** The assembler, linker and VM run invisible programs.
-`invis-dbg` is still a stub that prints "not implemented" and exits 1.
-Next: the debugger and the pre-commit hook.
+**Status: Phase 0 in progress.** The assembler, linker, VM and debugger work on
+invisible programs. Next: the pre-commit hook and finalizing the opcode table.
 
 ## Start here
 
@@ -36,7 +35,7 @@ Next: the debugger and the pre-commit hook.
   both derive from it; never copy the table by hand.
 - In visible files, write the three characters as letters `A`-`C` or as `\u{200B}`
   escapes, never as the raw characters. Nobody can see them in review.
-- Read invisible bytes with `xxd`, or the debugger's reveal mode once it exists.
+- Read invisible bytes with `invis-dbg --reveal FILE`, or `xxd`.
 
 ## Layout
 
@@ -49,6 +48,7 @@ Next: the debugger and the pre-commit hook.
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
 | `kernel/`, `drivers/`, `userspace/` | Invisible-language source |
+| `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
 | `images/` | Generated disk images (ignored by git) |
 | `scripts/` | Check, test and assemble scripts |

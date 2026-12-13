@@ -1,0 +1,5 @@
+=>      0  LIT r1, 7                     AAAC AAAB AACB CCCC
+BREAK at 4
+=>      6  INC r1                        BBBC AAAB
+=>      8  HALT r1                       CCCC BCBC AAAB
+finished with status 8

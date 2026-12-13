@@ -8,6 +8,7 @@ cargo build --quiet --workspace --locked --offline
 asm=target/debug/invis-asm
 ld=target/debug/invis-ld
 vm=target/debug/invis-vm
+dbg=target/debug/invis-dbg
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failed=0
@@ -74,6 +75,26 @@ for program in tests/acceptance/*.invis tests/acceptance/*/; do
         fi
     else
         fail "$program has no .expected or .trap file"
+    fi
+done
+
+# Debugger sessions: NAME.commands is typed while debugging tests/acceptance/NAME.invis,
+# and NAME.session is the exact result. NAME.reveal is the result of --reveal.
+for commands in tests/debugger/*.commands; do
+    name=$(basename "$commands" .commands)
+    if timeout 10 "$dbg" "tests/acceptance/$name.invis" <"$commands" >"$tmp/out" &&
+        diff "$tmp/out" "tests/debugger/$name.session"; then
+        ok "$commands"
+    else
+        fail "$commands"
+    fi
+done
+for expected in tests/debugger/*.reveal; do
+    name=$(basename "$expected" .reveal)
+    if "$dbg" --reveal "tests/acceptance/$name.invis" >"$tmp/out" && diff "$tmp/out" "$expected"; then
+        ok "$expected"
+    else
+        fail "$expected"
     fi
 done
 

@@ -12,6 +12,10 @@ dependencies = [
 [[package]]
 name = "invis-dbg"
 version = "0.0.0"
+dependencies = [
+ "invis-isa",
+ "invis-vm",
+]
 
 [[package]]
 name = "invis-isa"

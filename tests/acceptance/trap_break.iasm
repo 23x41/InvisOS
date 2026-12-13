@@ -1,0 +1,5 @@
+; BREAK stops the program for the debugger. Without a debugger it is a trap.
+    LIT r1, 7
+    BREAK
+    INC r1
+    HALT r1
