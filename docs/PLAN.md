@@ -107,19 +107,19 @@ A processor only runs its own machine code, so the translated VM is stored as a 
 Success: on a machine without Rust, InvisOS rebuilds its kernel, userspace, tools, translator and VM from invisible source, and a second rebuild using those results is byte-for-byte identical.
 
 16. Three-Character Alphabet, Four-Character Groups
-(Added 2026-12-13 at the owner's request, and revised the same day from five-character opcodes. Where it differs from sections 1-15, this section wins.)
+(Added 2026-12-13 at the owner's request, and revised the same day from five-character opcodes and from the letters `A`, `B` and `C` to the symbols `<`, `v` and `>`. Where it differs from sections 1-15, this section wins.)
 
 The language uses three invisible characters instead of six:
-- `A` = U+200B ZERO WIDTH SPACE, digit 0
-- `B` = U+200C ZERO WIDTH NON-JOINER, digit 1
-- `C` = U+200D ZERO WIDTH JOINER, digit 2
+- `<` = U+200B ZERO WIDTH SPACE, digit 0
+- `v` = U+200C ZERO WIDTH NON-JOINER, digit 1
+- `>` = U+200D ZERO WIDTH JOINER, digit 2
 
 U+2060, U+FEFF and U+180E are no longer part of the language and are ignored like any other code point.
 
-Code is read in groups of exactly four characters. A group is a base-3 integer with the first character most significant, 0-80 (`AAAA` to `CCCC`). Where an opcode is expected:
+Code is read in groups of exactly four characters. A group is a base-3 integer with the first character most significant, 0-80 (`<<<<` to `>>>>`). Where an opcode is expected:
 - Groups 0-79 are opcodes 0-79. These are the common instructions.
-- Group 80 (`CCCC`) means "look at the next group too". The next group, 0-79, selects opcodes 80-159.
-- `CCCC CCCC` is reserved. If 160 opcodes are ever too few, it will start a third page of 80 more, without changing existing programs.
+- Group 80 (`>>>>`) means "look at the next group too". The next group, 0-79, selects opcodes 80-159.
+- `>>>> >>>>` is reserved. If 160 opcodes are ever too few, it will start a third page of 80 more, without changing existing programs.
 
 This gives 160 opcodes. Opcode 0 is never assigned, so that running into empty memory traps. Wherever earlier sections say six characters, triplet, base-6 or 216 opcodes, read three characters, four-character group, base-3 and 160 opcodes.
 

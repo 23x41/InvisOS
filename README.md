@@ -39,26 +39,26 @@ debugger, compiler and the virtual machine itself. Rust is only used to get star
 
 There are three characters, each standing for a digit from 0 to 2:
 
-| Letter | Digit | Code point | Unicode name |
+| Symbol | Digit | Code point | Unicode name |
 | --- | --- | --- | --- |
-| `A` | 0 | U+200B | ZERO WIDTH SPACE |
-| `B` | 1 | U+200C | ZERO WIDTH NON-JOINER |
-| `C` | 2 | U+200D | ZERO WIDTH JOINER |
+| `<` | 0 | U+200B | ZERO WIDTH SPACE |
+| `v` | 1 | U+200C | ZERO WIDTH NON-JOINER |
+| `>` | 2 | U+200D | ZERO WIDTH JOINER |
 
-The letters are only a readable way to write them down. Code is read in groups of
-four characters. A group is a base-3 number from 0 (`AAAA`) to 80 (`CCCC`):
+The symbols are only a readable way to write them down. Code is read in groups of
+four characters. A group is a base-3 number from 0 (`<<<<`) to 80 (`>>>>`):
 
 - **Opcodes 0–79** take one group. These are the common instructions.
-- **Opcodes 80–159** take two: `CCCC`, which means "look at the next group too", and
+- **Opcodes 80–159** take two: `>>>>`, which means "look at the next group too", and
   then a group holding the opcode minus 80.
 
-That gives **160 opcodes**. `CCCC CCCC` is reserved, so 80 more can be added later.
+That gives **160 opcodes**. `>>>> >>>>` is reserved, so 80 more can be added later.
 
-For example, opcode 50 is `BCBC`, and opcode 100 is `CCCC ACAC`:
+For example, opcode 50 is `v>v>`, and opcode 100 is `>>>> <><>`:
 
 ```
-BCBC:       1 × 27 + 2 × 9 + 1 × 3 + 2 = 50
-CCCC ACAC:  80 + (0 × 27 + 2 × 9 + 0 × 3 + 2) = 100
+v>v>:       1 × 27 + 2 × 9 + 1 × 3 + 2 = 50
+>>>> <><>:  80 + (0 × 27 + 2 × 9 + 0 × 3 + 2) = 100
 ```
 
 Each character takes 3 bytes in UTF-8, so a group takes 12 bytes in a file.
@@ -102,7 +102,7 @@ console, network card, clock and screen.
 Nobody can type invisible code by hand, so development goes through readable assembly:
 
 ```
-  program.iasm  --assembler-->  program.invis  --linker-->  bootable image  -->  VM
+  program.iasm  --assembler-->  program.i  --linker-->  bootable image  -->  VM
    (readable)                    (invisible)
 ```
 
@@ -126,7 +126,7 @@ make check
 | --- | --- |
 | `make check` | Checks the tools, validates `opcodes.yaml` and checks that the crates compile |
 | `make test` | Runs the unit tests, golden-file tests and acceptance programs |
-| `make invis` | Regenerates every `.invis` file from its `.iasm` |
+| `make invis` | Regenerates every `.i` file from its `.iasm` |
 | `make hooks` | Turns on the pre-commit hook, once per clone |
 | `make build` | Builds the crates |
 | `make clean` | Removes build output |
@@ -135,7 +135,7 @@ To run the invisible Hello World:
 
 ```sh
 make build
-target/debug/invis-vm tests/acceptance/hello.invis
+target/debug/invis-vm tests/acceptance/hello.i
 ```
 
 ## Repository layout
@@ -195,16 +195,16 @@ can run. It is generated from invisible source, never written by hand.
 
 Invisible files are easy to damage without noticing:
 
-- **Don't edit `.invis` files by hand.** Change the `.iasm` file and assemble it again.
+- **Don't edit `.i` files by hand.** Change the `.iasm` file and assemble it again.
 - **Don't copy and paste invisible code.** Many apps remove or change these characters.
-- **Don't run formatters on `.invis` files.** The included `.editorconfig` and
+- **Don't run formatters on `.i` files.** The included `.editorconfig` and
   `.gitattributes` tell editors and git to leave them alone.
-- **Never put the raw characters in readable files.** Write the letters `A`–`C` or
+- **Never put the raw characters in readable files.** Write the symbols `<`, `v` and `>` or
   escapes such as `\u{200B}`, so that reviewers can see them.
 
-To see what is in an invisible file, use `invis-dbg --reveal file.invis`, which shows
-each group as a number, letters and escapes. To see its instructions, use
-`invis-asm -d file.invis`; to run it step by step, use `invis-dbg file.invis`.
+To see what is in an invisible file, use `invis-dbg --reveal file.i`, which shows
+each group as a number, symbols and escapes. To see its instructions, use
+`invis-asm -d file.i`; to run it step by step, use `invis-dbg file.i`.
 
 ## Running it in VirtualBox
 
@@ -222,7 +222,7 @@ Not possible yet, but planned in two steps:
 3. Define opcodes only in `opcodes.yaml`. The VM and assembler both derive from it.
 4. Keep the Rust code small and free of dependencies, because it will all be rewritten.
 5. Keep the VM's core separate from screen, keyboard, disk and clock code.
-6. Run `make hooks` once. The hook stops commits whose `.iasm` and `.invis` files don't match.
+6. Run `make hooks` once. The hook stops commits whose `.iasm` and `.i` files don't match.
 7. Run `make check` and `make test` before committing.
 
 AI agents should start with [`CLAUDE.md`](CLAUDE.md).

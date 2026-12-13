@@ -1,12 +1,12 @@
 //! InvisOS debugger. `--reveal` shows the invisible characters of any file.
 
-use invis_isa::{ALPHABET, GROUP_LENGTH, Instruction, LAST_GROUP, decode, load_program};
+use invis_isa::{ALPHABET, GROUP_LENGTH, Instruction, LAST_GROUP, SYMBOLS, decode, load_program};
 use invis_vm::{Devices, MEMORY_SIZE, Trap, Vm};
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::{env, fs, process::ExitCode};
 
-const USAGE: &str = "usage: invis-dbg PROGRAM.invis [INPUT]    (INPUT is what the program reads)
+const USAGE: &str = "usage: invis-dbg PROGRAM.i [INPUT]    (INPUT is what the program reads)
        invis-dbg --reveal FILE";
 
 const HELP: &str = "s [N]          step one instruction, or N
@@ -58,9 +58,9 @@ impl<W: Write> Console<W> {
     }
 }
 
-/// A group as letters, such as ABCA.
-fn letters(group: u8) -> String {
-    [27, 9, 3, 1].iter().map(|place| (b'A' + group / place % 3) as char).collect()
+/// A group as visible symbols, such as <v><.
+fn symbols(group: u8) -> String {
+    [27, 9, 3, 1].iter().map(|place| SYMBOLS[(group / place % 3) as usize]).collect()
 }
 
 fn instruction_at(memory: &[u8], at: u64) -> Option<Instruction> {
@@ -100,7 +100,7 @@ impl<W: Write> Debugger<'_, W> {
         };
         let groups = &self.vm.memory[at as usize..at as usize + len];
         let shown: Vec<String> =
-            groups.iter().filter(|&&g| g <= LAST_GROUP).map(|&g| letters(g)).collect();
+            groups.iter().filter(|&&g| g <= LAST_GROUP).map(|&g| symbols(g)).collect();
         let line = format!("{marker}{stop}{at:>6}  {text:<28}  {}", shown.join(" "));
         (line.trim_end().to_string(), at + len as u64)
     }
@@ -284,7 +284,7 @@ fn debug(path: &str, input: Vec<u8>) -> Result<(), String> {
     session().map_err(|e| e.to_string())
 }
 
-/// One line per group: position, number, letters and escapes. Characters that are
+/// One line per group: position, number, symbols and escapes. Characters that are
 /// not part of the language get a line of their own.
 fn reveal(text: &str) -> String {
     let (mut out, mut group, mut position) = (String::new(), Vec::new(), 0);
@@ -300,7 +300,7 @@ fn reveal(text: &str) -> String {
         if group.len() == GROUP_LENGTH {
             let value = group.iter().fold(0, |value, (_, digit)| value * 3 + digit);
             let chars: Vec<char> = group.drain(..).map(|(c, _)| c).collect();
-            out += &format!("{position:>6}  {value:>2}  {}  {}\n", letters(value), escapes(&chars));
+            out += &format!("{position:>6}  {value:>2}  {}  {}\n", symbols(value), escapes(&chars));
             position += 1;
         }
     }
@@ -341,7 +341,7 @@ mod tests {
     fn reveal_shows_groups_and_strays() {
         let text = format!("{0}{0}{1}\u{feff}{2}{1}", ALPHABET[0], ALPHABET[1], ALPHABET[2]);
         let expected = "ignored: \\u{feff} at byte 9\n\
-            \x20    0   5  AABC  \\u{200b}\\u{200b}\\u{200c}\\u{200d}\n\
+            \x20    0   5  <<v>  \\u{200b}\\u{200b}\\u{200c}\\u{200d}\n\
             incomplete group: \\u{200c}\n";
         assert_eq!(reveal(&text), expected);
     }

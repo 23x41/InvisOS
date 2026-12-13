@@ -8,14 +8,14 @@ Tick a box only when the work is finished and its test passes.
 
 - [x] Settle Q1-Q8 in `OPEN_QUESTIONS.md` with the owner and record the answers there
 - [x] Assign opcodes in `opcodes.yaml`
-- [x] Assembler: `.iasm` to `.invis`
+- [x] Assembler: `.iasm` to `.i`
 - [x] Reference VM: load, decode, execute, halt; illegal-opcode and divide-by-zero traps
 - [x] Minimal linker
 - [x] Debugger with reveal mode
 - [x] Golden-file test harness and `make test`
-- [x] Pre-commit hook that verifies each `.iasm` still produces its committed `.invis`
+- [x] Pre-commit hook that verifies each `.iasm` still produces its committed `.i`
 
-**Done when:** an invisible Hello World prints its text and exits 0; its `.invis`
+**Done when:** an invisible Hello World prints its text and exits 0; its `.i`
 contains only the three characters; and disassembling then reassembling it gives
 identical bytes.
 

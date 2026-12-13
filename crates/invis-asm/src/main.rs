@@ -1,4 +1,4 @@
-//! InvisOS assembler: .iasm to .invis, and back with -d. Syntax: docs/ISA.md.
+//! InvisOS assembler: .iasm to .i, and back with -d. Syntax: docs/ISA.md.
 
 use invis_isa::{ALPHABET, GROUP_LENGTH, Kind, LABEL_DIGITS, OPCODES, Opcode, Operand, Reader};
 use invis_isa::{decode, encode_container, encode_number, encode_opcode, encode_string};
@@ -6,8 +6,8 @@ use invis_isa::{group_chars, load, parse_container};
 use std::collections::{BTreeMap, HashMap};
 use std::{env, fs, process::ExitCode};
 
-const USAGE: &str = "usage: invis-asm PROGRAM.iasm -o PROGRAM.invis
-       invis-asm -d PROGRAM.invis    (disassemble to standard output)";
+const USAGE: &str = "usage: invis-asm PROGRAM.iasm -o PROGRAM.i
+       invis-asm -d PROGRAM.i    (disassemble to standard output)";
 
 /// Splits a line into comma-separated fields, dropping the comment. Quotes protect
 /// commas and semicolons.

@@ -10,7 +10,7 @@ of `PLAN.md` section 16. When one is settled, add a line: `**Decided (date):** .
 Section 2 ends a number with a terminator group. If digit groups can take all
 81 values, no value is left for the terminator.
 **Recommend:** a digit group holds three base-3 digits (values 0-26, first
-character `A`), and `CCCC` (80) is the terminator. A 64-bit number then takes up
+character `<`), and `>>>>` (80) is the terminator. A 64-bit number then takes up
 to 14 digit groups. A terminator with no digits means 0.
 
 **Decided (2026-12-13):** as recommended.
@@ -69,7 +69,7 @@ slots reserved so that they trap as illegal.
 Section 4 says only the VM may use visible source, but section 13 stores visible
 assembly in git, and the assembler, linker and debugger need a host language.
 **Recommend:** host tools are visible Rust, and `.iasm` is the development form of
-each `.invis` file. Everything that runs on the VM is loaded from `.invis`.
+each `.i` file. Everything that runs on the VM is loaded from `.i`.
 
 **Decided (2026-12-13):** in the end, no code is visible. Host tools and the VM start in
 Rust and are then rewritten in the invisible language (`PLAN.md` section 15). The role
@@ -116,9 +116,9 @@ then only for switches that the kernel starts itself.
 
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
-real source is still visible. Disassembling `.invis` alone loses label names and comments.
-**Recommend:** `.invis` becomes the only stored source, with names and comments encoded in
-it using the same three characters. The editor shows a readable view and saves only `.invis`.
+real source is still visible. Disassembling `.i` alone loses label names and comments.
+**Recommend:** `.i` becomes the only stored source, with names and comments encoded in
+it using the same three characters. The editor shows a readable view and saves only `.i`.
 
 ### Q15. How does the translated VM reach the screen, keyboard and disk? (Phase 5)
 Invisible programs can only use opcodes, but a VM running directly on a processor must

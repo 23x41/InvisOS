@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Check what is about to be committed, which may differ from the working files:
-# opcodes.yaml is valid, every .iasm produces its .invis and survives a round trip,
+# opcodes.yaml is valid, every .iasm produces its .i and survives a round trip,
 # and no readable file hides invisible characters.
 # Turn on with `make hooks`.
 set -euo pipefail

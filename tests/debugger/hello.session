@@ -1,28 +1,28 @@
-=>      0  LEA r1, 144                   AABA AAAB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AABC ABAA CCCC
-=>      0  LEA r1, 144                   AABA AAAB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AABC ABAA CCCC
-       14  CALL 32                       CCBB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAB AABC CCCC
-       27  CLEAR r0                      ABBC AAAA
-       29  HALT r0                       CCCC BCBC AAAA
-       32  CLEAR r2                      ABBC AAAC
-       34  LIT r5, 27                    AAAC AABC AAAB AAAA CCCC
-       39  LOAD8 r3, r1, 0               AABB AABA AAAB CCCC
-       43  INC r1                        BBBC AAAB
-       45  CMPI r3, 80                   BCCC AABA AAAC ACCC CCCC
-       50  JZ 84                         CBAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AABA AABA CCCC
-=>     14  CALL 32                       CCBB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAB AABC CCCC
-=>     32  CLEAR r2                      ABBC AAAC
-  *   111  .group 3                      AABA
+=>      0  LEA r1, 144                   <<v< <<<v <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<v> <v<< >>>>
+=>      0  LEA r1, 144                   <<v< <<<v <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<v> <v<< >>>>
+       14  CALL 32                       >>vv <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<v <<v> >>>>
+       27  CLEAR r0                      <vv> <<<<
+       29  HALT r0                       >>>> v>v> <<<<
+       32  CLEAR r2                      <vv> <<<>
+       34  LIT r5, 27                    <<<> <<v> <<<v <<<< >>>>
+       39  LOAD8 r3, r1, 0               <<vv <<v< <<<v >>>>
+       43  INC r1                        vvv> <<<v
+       45  CMPI r3, 80                   v>>> <<v< <<<> <>>> >>>>
+       50  JZ 84                         >v<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<v< <<v< >>>>
+=>     14  CALL 32                       >>vv <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<v <<v> >>>>
+=>     32  CLEAR r2                      <vv> <<<>
+  *   111  .group 3                      <<v<
 warning: no instruction there; use an address from l
 no breakpoint there
-  *   119  OUT r4, r3                    CCCC BBAB AABB AABA
-  *   119  OUT r4, r3                    CCCC BBAB AABB AABA
+  *   119  OUT r4, r3                    >>>> vv<v <<vv <<v<
+  *   119  OUT r4, r3                    >>>> vv<v <<vv <<v<
 breakpoint at 119
-=>*   119  OUT r4, r3                    CCCC BBAB AABB AABA
+=>*   119  OUT r4, r3                    >>>> vv<v <<vv <<v<
 H
-=>    123  ADDI r1, r1, 2                BAAC AAAB AAAB AAAC CCCC
+=>    123  ADDI r1, r1, 2                v<<> <<<v <<<v <<<> >>>>
      146  02 12 03 14
 breakpoint at 119
-=>*   119  OUT r4, r3                    CCCC BBAB AABB AABA
+=>*   119  OUT r4, r3                    >>>> vv<v <<vv <<v<
  r0 0000000000000000   r8 0000000000000000  r16 0000000000000000  r24 0000000000000000
  r1 0000000000000094   r9 0000000000000000  r17 0000000000000000  r25 0000000000000000
  r2 000000000000000d  r10 0000000000000000  r18 0000000000000000  r26 0000000000000000
@@ -35,8 +35,8 @@ pc 119  sp 16777208  flags none
 ello, World!
 finished with status 0
 the program has finished; use restart
-=>      0  LEA r1, 144                   AABA AAAB AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AAAA AABC ABAA CCCC
-=>     32  CLEAR r2                      ABBC AAAC
+=>      0  LEA r1, 144                   <<v< <<<v <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<v> <v<< >>>>
+=>     32  CLEAR r2                      <vv> <<<>
 16777215  00
 outside memory
    9999999999  (outside memory)

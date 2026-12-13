@@ -1,7 +1,7 @@
 # tests/acceptance
 
 Acceptance tests, written as invisible programs and run by `make test`. Each
-`NAME.iasm` has its `NAME.invis` and one of:
+`NAME.iasm` has its `NAME.i` and one of:
 
 - `NAME.expected`: the exact console output; the program must exit with status 0
 - `NAME.trap`: the trap message; the program must trap

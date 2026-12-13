@@ -122,10 +122,10 @@ fn link(objects: &[(String, Object)]) -> Result<Vec<u8>, String> {
 
 fn run(args: &[String]) -> Result<(), String> {
     let [inputs @ .., flag, output] = args else {
-        return Err("usage: invis-ld MODULE.invis... -o IMAGE.invis".into());
+        return Err("usage: invis-ld MODULE.i... -o IMAGE.i".into());
     };
     if flag != "-o" || inputs.is_empty() || inputs.contains(output) {
-        return Err("usage: invis-ld MODULE.invis... -o IMAGE.invis".into());
+        return Err("usage: invis-ld MODULE.i... -o IMAGE.i".into());
     }
     let mut objects = Vec::new();
     for path in inputs {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that .invis files hold only the three characters, and that every other
+"""Check that .i files hold only the three characters, and that every other
 text file holds no invisible characters at all."""
 import os
 import sys
@@ -13,7 +13,7 @@ HIDDEN = ALPHABET | set(map(chr, (0x2060, 0xFEFF, 0x180E)))
 
 def problems(path):
     data = path.read_bytes()
-    if path.suffix == ".invis":
+    if path.suffix == ".i":
         if not path.with_suffix(".iasm").exists():
             yield "has no .iasm beside it"
         try:

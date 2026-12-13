@@ -6,11 +6,11 @@
 # How instructions are encoded and behave is described in docs/ISA.md.
 #
 # A group is four characters read as a base-3 number, first character most
-# significant: value = 27*c1 + 9*c2 + 3*c3 + c4  (AAAA = 0, CCCC = 80).
+# significant: value = 27*c1 + 9*c2 + 3*c3 + c4  (<<<< = 0, >>>> = 80).
 #
 # Codes 0-79:   one group holding the code.
-# Codes 80-159: the extension group CCCC, then a group holding code - 80.
-# CCCC CCCC is reserved as the prefix of a third page (codes 160-239).
+# Codes 80-159: the extension group >>>>, then a group holding code - 80.
+# >>>> >>>> is reserved as the prefix of a third page (codes 160-239).
 # Code 0 is never assigned, so running into zeroed memory traps. Any other
 # unassigned code traps as illegal too.
 #
@@ -29,9 +29,9 @@
 version: 1
 
 alphabet:
-  - { letter: A, digit: 0, codepoint: 0x200B, name: ZERO WIDTH SPACE }
-  - { letter: B, digit: 1, codepoint: 0x200C, name: ZERO WIDTH NON-JOINER }
-  - { letter: C, digit: 2, codepoint: 0x200D, name: ZERO WIDTH JOINER }
+  - { symbol: "<", digit: 0, codepoint: 0x200B, name: ZERO WIDTH SPACE }
+  - { symbol: "v", digit: 1, codepoint: 0x200C, name: ZERO WIDTH NON-JOINER }
+  - { symbol: ">", digit: 2, codepoint: 0x200D, name: ZERO WIDTH JOINER }
 
 categories:
   - { id: data,    first: 0,   last: 27,  title: Data movement and stack }

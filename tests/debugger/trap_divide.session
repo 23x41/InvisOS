@@ -1,5 +1,5 @@
-=>      0  LIT r1, 1                     AAAC AAAB AAAB CCCC
+=>      0  LIT r1, 1                     <<<> <<<v <<<v >>>>
 trap: division by zero
-=>      4  DIVU r1, r1, r0               BBAA AAAB AAAB AAAA
+=>      4  DIVU r1, r1, r0               vv<< <<<v <<<v <<<<
 trap: division by zero
-=>      4  DIVU r1, r1, r0               BBAA AAAB AAAB AAAA
+=>      4  DIVU r1, r1, r0               vv<< <<<v <<<v <<<<

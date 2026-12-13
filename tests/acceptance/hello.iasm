@@ -12,7 +12,7 @@ print:
 length:
     LOAD8 r3, r1, 0
     INC r1
-    CMPI r3, 80         ; CCCC ends the number
+    CMPI r3, 80         ; >>>> ends the number
     JZ next
     MUL r2, r2, r5
     ADD r2, r2, r3

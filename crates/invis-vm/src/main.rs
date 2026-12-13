@@ -1,4 +1,4 @@
-//! Runs an .invis program or linked image on Linux, with the terminal as the console.
+//! Runs a .i program or linked image on Linux, with the terminal as the console.
 
 use invis_vm::{Devices, MEMORY_SIZE, Vm};
 use std::io::{self, Read, Write};
@@ -56,7 +56,7 @@ fn run(path: &str) -> Result<u8, String> {
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let [path] = args.as_slice() else {
-        eprintln!("usage: invis-vm PROGRAM.invis");
+        eprintln!("usage: invis-vm PROGRAM.i");
         return ExitCode::from(2);
     };
     match run(path) {

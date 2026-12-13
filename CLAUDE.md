@@ -2,7 +2,7 @@
 
 An operating system written in a language whose source is only three zero-width
 Unicode characters, running on a custom VM. Four characters make
-one group: opcodes 0-79 take one group, 80-159 take `CCCC` and then a second group.
+one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second group.
 
 **Status: Phase 0 is done.** The assembler, linker, VM and debugger work on
 invisible programs. Next: Phase 1, starting with Q13 and Q16.
@@ -26,14 +26,14 @@ invisible programs. Next: Phase 1, starting with Q13 and Q16.
   free of dependencies, because each one will be rewritten in the invisible language.
 - Kernel, drivers, userspace and acceptance tests are written in the invisible
   language. Development happens in visible `.iasm` assembly, which the assembler
-  turns into `.invis`. Commit both, side by side.
-- Never edit a `.invis` file by hand or open it in a formatter. Regenerate it.
+  turns into `.i`. Commit both, side by side.
+- Never edit a `.i` file by hand or open it in a formatter. Regenerate it.
 - Keep the VM's core (decode, execute, memory, traps) separate from the code that
   talks to the screen, keyboard, disk and clock. The core must not depend on a host
   operating system (`no_std`), so that InvisOS can later boot without Linux.
 - `opcodes.yaml` is the only place opcodes are defined. The assembler and VM must
   both derive from it; never copy the table by hand.
-- In visible files, write the three characters as letters `A`-`C` or as `\u{200B}`
+- In visible files, write the three characters as `<`, `v` and `>` or as `\u{200B}`
   escapes, never as the raw characters. Nobody can see them in review.
 - Read invisible bytes with `invis-dbg --reveal FILE`, or `xxd`.
 
@@ -53,14 +53,14 @@ invisible programs. Next: Phase 1, starting with Q13 and Q16.
 | `images/` | Generated disk images (ignored by git) |
 | `scripts/` | Check, test and assemble scripts |
 
-The `.iasm` and `.invis` extensions were chosen during setup; the plan names none.
+The `.iasm` and `.i` extensions were chosen during setup; the plan names none.
 If you change them, update `.gitattributes` and `.editorconfig` too.
 
 ## Commands
 
 - `make check`: tools present, `opcodes.yaml` valid, workspace compiles
 - `make test`: unit tests, golden files and acceptance programs
-- `make invis`: regenerate every `.invis` from its `.iasm`
+- `make invis`: regenerate every `.i` from its `.iasm`
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates
 - `make clean`: remove build output

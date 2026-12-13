@@ -20,8 +20,8 @@ fn main() {
     println!("cargo::rerun-if-changed={}", path.display());
     let yaml = fs::read_to_string(&path).expect("read opcodes.yaml");
 
-    let (mut section, mut alphabet, mut table, mut names) =
-        (String::new(), String::new(), String::new(), String::new());
+    let (mut section, mut alphabet, mut symbols, mut table, mut names) =
+        (String::new(), String::new(), String::new(), String::new(), String::new());
     for line in yaml.lines() {
         if line.trim().is_empty() || line.trim_start().starts_with('#') {
             continue;
@@ -35,6 +35,7 @@ fn main() {
             "alphabet" => {
                 let hex = field(line, "codepoint").trim_start_matches("0x");
                 write!(alphabet, "'\\u{{{hex}}}', ").unwrap();
+                write!(symbols, "'{}', ", field(line, "symbol")).unwrap();
             }
             "opcodes" => {
                 let (code, name) = (field(line, "code"), field(line, "mnemonic"));
@@ -62,6 +63,7 @@ fn main() {
     }
     let out = format!(
         "/// The three characters, in digit order.\npub const ALPHABET: [char; 3] = [{alphabet}];\n\
+         /// How each character is written in visible text, in digit order.\npub const SYMBOLS: [char; 3] = [{symbols}];\n\
          /// Every assigned opcode.\npub static OPCODES: &[Opcode] = &[\n{table}];\n\
          /// Opcode numbers by name.\npub mod op {{\n{names}}}\n"
     );

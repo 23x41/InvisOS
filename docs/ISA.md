@@ -6,11 +6,12 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 
 ## Encoding
 
-- **Group:** four characters, a base-3 number 0-80. A file holds whole groups. Other
-  characters are ignored.
-- **Opcode:** one group for 0-79, or `CCCC` and then the opcode minus 80.
+- **Group:** four characters, a base-3 number 0-80. The digits 0, 1 and 2 are written
+  `<`, `v` and `>` here and in the debugger. A file holds whole groups. Other characters
+  are ignored.
+- **Opcode:** one group for 0-79, or `>>>>` and then the opcode minus 80.
 - **Register:** one group, 0-31.
-- **Number:** base-27 digits, one group each (0-26), most significant first, then `CCCC`.
+- **Number:** base-27 digits, one group each (0-26), most significant first, then `>>>>`.
   At most 14 digits and 64 bits. No digits means 0. Negative numbers are stored as
   their 64-bit two's complement.
 - **Label:** a number padded to exactly 11 digits, at most 48 bits.
@@ -90,16 +91,16 @@ negative or contain `_`.
 | `.zero N` | N groups of 0 |
 
 ```sh
-invis-asm program.iasm -o program.invis
-invis-asm -d program.invis      # disassemble; data may show up as instructions
-invis-vm program.invis
+invis-asm program.iasm -o program.i
+invis-asm -d program.i          # disassemble; data may show up as instructions
+invis-vm program.i
 ```
 
 ## Debugging
 
 ```sh
-invis-dbg program.invis [INPUT]    # INPUT is a file the program reads as its console
-invis-dbg --reveal file.invis      # every group as a number, letters and escapes
+invis-dbg program.i [INPUT]        # INPUT is a file the program reads as its console
+invis-dbg --reveal file.i          # every group as a number, symbols and escapes
 ```
 
 | Command | Action |
@@ -109,11 +110,11 @@ invis-dbg --reveal file.invis      # every group as a number, letters and escape
 | `b [ADDR]`, `d ADDR` | Set or list breakpoints, delete one |
 | `r` | Registers and flags |
 | `m ADDR [N]` | N bytes of memory |
-| `l [ADDR [N]]` | List N instructions, with their groups as letters |
+| `l [ADDR [N]]` | List N instructions, with their groups as symbols |
 | `restart`, `h`, `q` | Start again, help, quit |
 
 ADDR can be a number, `pc`, `sp` or a register. Breakpoints are kept outside the
-program, so they never change its memory. Labels are not stored in `.invis` files, so
+program, so they never change its memory. Labels are not stored in `.i` files, so
 the debugger shows addresses only. `--reveal` also works on damaged files and points
 out characters that do not belong.
 
@@ -128,8 +129,8 @@ linked. A file with either one is a module, and assembles to an object file.
 | `.extern NAME, ...` | These labels are defined in another module |
 
 ```sh
-invis-ld main.invis console.invis -o program.invis
-invis-vm program.invis
+invis-ld main.i console.i -o program.i
+invis-vm program.i
 ```
 
 The linker places modules in the order given and writes one image. It starts at the
@@ -140,7 +141,7 @@ to their module. A label operand written as a number is never moved.
 
 These are invisible text too. Each starts with a header:
 
-1. group 0 (`AAAA`), which no working program starts with, since opcode 0 is unassigned
+1. group 0 (`<<<<`), which no working program starts with, since opcode 0 is unassigned
 2. group 1 for an image or 2 for an object
 3. number: groups in the body
 4. number: checksum, 64-bit FNV-1a over the kind group and then each body group

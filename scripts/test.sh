@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Unit tests, golden-file tests, acceptance programs and debugger sessions.
-# With --files, only check that the .iasm and .invis files are right.
+# With --files, only check that the .iasm and .i files are right.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ "${1-}" = --files ] || cargo test --quiet --workspace --locked --offline
@@ -18,17 +18,17 @@ passed=0
 ok() { passed=$((passed + 1)); echo "ok: $1"; }
 fail() { failed=$((failed + 1)); echo "FAILED: $1" >&2; }
 
-# Every .iasm must produce its committed .invis, and survive disassembly.
+# Every .iasm must produce its committed .i, and survive disassembly.
 while read -r source; do
-    invis=${source%.iasm}.invis
-    if "$asm" "$source" -o "$tmp/new.invis" && cmp "$tmp/new.invis" "$invis"; then
+    invis=${source%.iasm}.i
+    if "$asm" "$source" -o "$tmp/new.i" && cmp "$tmp/new.i" "$invis"; then
         ok "$source assembles to $invis"
     else
         fail "$source does not match $invis (run make invis if the change is intended)"
         continue
     fi
     if "$asm" -d "$invis" >"$tmp/again.iasm" &&
-        "$asm" "$tmp/again.iasm" -o "$tmp/again.invis" && cmp "$tmp/again.invis" "$invis"; then
+        "$asm" "$tmp/again.iasm" -o "$tmp/again.i" && cmp "$tmp/again.i" "$invis"; then
         ok "$invis survives disassembly"
     else
         fail "$invis changes when disassembled and reassembled"
@@ -36,7 +36,7 @@ while read -r source; do
 done < <(find kernel drivers userspace tests -name '*.iasm' | sort)
 
 if python3 scripts/check_invisible.py; then
-    ok "invisible characters are only in .invis files"
+    ok "invisible characters are only in .i files"
 else
     fail "invisible characters"
 fi
@@ -51,15 +51,15 @@ finish() {
 # NAME.expected holds the exact output of a program that must exit 0.
 # NAME.trap holds the message of a program that must trap (status 70).
 # A directory NAME/ holds modules that are linked into one program.
-for program in tests/acceptance/*.invis tests/acceptance/*/; do
-    name=${program%.invis}
+for program in tests/acceptance/*.i tests/acceptance/*/; do
+    name=${program%.i}
     name=${name%/}
     if [ -d "$program" ]; then
-        if ! "$ld" "$program"*.invis -o "$tmp/image.invis"; then
+        if ! "$ld" "$program"*.i -o "$tmp/image.i"; then
             fail "$program does not link"
             continue
         fi
-        run=$tmp/image.invis
+        run=$tmp/image.i
     else
         run=$program
     fi
@@ -82,11 +82,11 @@ for program in tests/acceptance/*.invis tests/acceptance/*/; do
     fi
 done
 
-# Debugger sessions: NAME.commands is typed while debugging tests/acceptance/NAME.invis,
+# Debugger sessions: NAME.commands is typed while debugging tests/acceptance/NAME.i,
 # and NAME.session is the exact result. NAME.reveal is the result of --reveal.
 for commands in tests/debugger/*.commands; do
     name=$(basename "$commands" .commands)
-    if timeout 10 "$dbg" "tests/acceptance/$name.invis" <"$commands" >"$tmp/out" &&
+    if timeout 10 "$dbg" "tests/acceptance/$name.i" <"$commands" >"$tmp/out" &&
         diff "$tmp/out" "tests/debugger/$name.session"; then
         ok "$commands"
     else
@@ -95,7 +95,7 @@ for commands in tests/debugger/*.commands; do
 done
 for expected in tests/debugger/*.reveal; do
     name=$(basename "$expected" .reveal)
-    if "$dbg" --reveal "tests/acceptance/$name.invis" >"$tmp/out" && diff "$tmp/out" "$expected"; then
+    if "$dbg" --reveal "tests/acceptance/$name.i" >"$tmp/out" && diff "$tmp/out" "$expected"; then
         ok "$expected"
     else
         fail "$expected"

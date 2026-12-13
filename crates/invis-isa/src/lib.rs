@@ -13,7 +13,7 @@ include!(concat!(env!("OUT_DIR"), "/opcodes.rs"));
 
 /// Characters in a group.
 pub const GROUP_LENGTH: usize = 4;
-/// The group `CCCC`: the extension prefix before an opcode, the end marker in a number.
+/// The group `>>>>`: the extension prefix before an opcode, the end marker in a number.
 pub const LAST_GROUP: u8 = 80;
 /// Digit groups count in base 27.
 pub const DIGIT_BASE: u64 = 27;
