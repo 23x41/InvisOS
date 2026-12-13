@@ -237,4 +237,4 @@ Documentation, repository settings and the opcode table will stay readable. The 
 code is temporary. What happens to `.iasm` files in the end is open question 14.
 
 **What license is it under?**
-None has been chosen yet.
+MIT. See [`LICENSE`](LICENSE).

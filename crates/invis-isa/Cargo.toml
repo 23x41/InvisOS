@@ -3,4 +3,5 @@ name = "invis-isa"
 description = "InvisOS instruction set: generated opcode table and encoding (docs/ISA.md)."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish.workspace = true
