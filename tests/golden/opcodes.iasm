@@ -1,0 +1,147 @@
+; Every opcode once, in order. This fixes the encoding of the whole table.
+
+    MOV r1, r2
+    LIT r1, 1000
+    LEA r1, 1000
+    LOAD8 r1, r2, 1000
+    LOAD16 r1, r2, 1000
+    LOAD32 r1, r2, 1000
+    LOAD64 r1, r2, 1000
+    STORE8 r1, 1000, r3
+    STORE16 r1, 1000, r3
+    STORE32 r1, 1000, r3
+    STORE64 r1, 1000, r3
+    PUSH r1
+    POP r1
+    CLEAR r1
+    XCHG r1, r2
+    SEXT8 r1, r2
+    SEXT16 r1, r2
+    SEXT32 r1, r2
+    ZEXT8 r1, r2
+    ZEXT16 r1, r2
+    ZEXT32 r1, r2
+    GETSP r1
+    SETSP r1
+    GETFLAGS r1
+    SETFLAGS r1
+    ADD r1, r2, r3
+    ADDI r1, r2, 1000
+    SUB r1, r2, r3
+    ADC r1, r2, r3
+    SBB r1, r2, r3
+    MUL r1, r2, r3
+    MULHU r1, r2, r3
+    MULHS r1, r2, r3
+    DIVU r1, r2, r3
+    DIVS r1, r2, r3
+    MODU r1, r2, r3
+    MODS r1, r2, r3
+    NEG r1, r2
+    INC r1
+    DEC r1
+    AND r1, r2, r3
+    OR r1, r2, r3
+    XOR r1, r2, r3
+    NOT r1, r2
+    SHL r1, r2, r3
+    SHR r1, r2, r3
+    SAR r1, r2, r3
+    ROL r1, r2, r3
+    ROR r1, r2, r3
+    CMP r1, r2
+    CMPI r1, 1000
+    TEST r1, r2
+    POPCNT r1, r2
+    CLZ r1, r2
+    CTZ r1, r2
+    BSWAP r1, r2
+    NOP
+    JMP 1000
+    JMPR r1
+    JZ 1000
+    JNZ 1000
+    JC 1000
+    JNC 1000
+    JA 1000
+    JBE 1000
+    JL 1000
+    JGE 1000
+    JG 1000
+    JLE 1000
+    JO 1000
+    JNO 1000
+    LOOP r1, 1000
+    CALL 1000
+    CALLR r1
+    RET
+    SYSCALL
+    CMOVZ r1, r2
+    CMOVNZ r1, r2
+    CMOVC r1, r2
+    CMOVNC r1, r2
+    CMOVL r1, r2
+    CMOVGE r1, r2
+    ATOMIC_XCHG r1, r2, r3
+    ATOMIC_CAS r1, r2, r3
+    ATOMIC_ADD r1, r2, r3
+    ATOMIC_AND r1, r2, r3
+    ATOMIC_OR r1, r2, r3
+    MAP_PAGE r1, r2, r3, r4
+    UNMAP_PAGE r1, r2
+    SET_PERMISSIONS r1, r2, r3
+    FLUSH_TLB r1
+    FLUSH_TLB_ALL
+    ALLOC_PHYS r1, r2, r3
+    FREE_PHYS r1, r2
+    COPY_PAGE r1, r2
+    ZERO_PAGE r1
+    FENCE
+    SPAWN r1, r2, r3, r4
+    EXIT r1, r2
+    YIELD
+    WAIT r1, r2
+    SIGNAL r1, r2
+    SET_PRIORITY r1, r2
+    GET_PID r1
+    CONTEXT_SAVE r1, 1000
+    CONTEXT_RESTORE r1
+    CREATE_THREAD r1, r2, r3
+    IN r1, r2
+    OUT r1, r2
+    READ_BLOCK r1, r2, r3
+    WRITE_BLOCK r1, r2, r3
+    DMA_SETUP r1, r2, r3
+    SET_IRQ_HANDLER r1, r2
+    INTERRUPT_ACK r1
+    IRQ_ENABLE
+    IRQ_DISABLE
+    WAIT_IRQ
+    CLOCK_READ r1
+    TIMER_SET r1
+    HALT r1
+    REBOOT
+    PANIC r1, r2
+    LOAD_MODULE r1, r2, r3, r4
+    SET_PAGE_TABLE r1
+    GET_CONTROL r1, 1000
+    SET_CONTROL 1000, r2
+    SET_TRAP_HANDLER r1, r2
+    SYSRET
+    JMP_RING r1, r2
+    CHECK_CAPABILITY r1, r2, r3
+    LOG r1, r2
+    BREAK
+    FADD r1, r2, r3
+    FSUB r1, r2, r3
+    FMUL r1, r2, r3
+    FDIV r1, r2, r3
+    FMA r1, r2, r3, r4
+    FSQRT r1, r2
+    FNEG r1, r2
+    FABS r1, r2
+    FCMP r1, r2
+    INT_TO_F r1, r2
+    F_TO_INT r1, r2
+    F32_TO_F r1, r2
+    F_TO_F32 r1, r2

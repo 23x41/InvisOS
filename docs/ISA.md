@@ -29,6 +29,26 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 - Unassigned opcodes trap as illegal. Assigned ones the VM lacks so far trap as
   "not implemented yet": `SYSCALL`, floating point, and most privileged opcodes.
 
+## Kernel opcodes
+
+The VM does not run these yet. Their numbers and operands are final; the block and
+table layouts are settled in Phase 1. Each does one small step on memory that the
+kernel owns, and the kernel makes every decision (Q7):
+
+- **Context block:** where a program's registers are kept while it is not running, with
+  its id, priority, pending signals and exit status. `SPAWN`, `EXIT`, `WAIT`, `SIGNAL`
+  and the others in their group only read or write a block. Choosing what runs next is
+  the kernel's job, ending in `CONTEXT_RESTORE`.
+- **Page table:** named by its address, so the kernel can change any program's memory,
+  not only the current one's. The kernel supplies missing table levels.
+- **Frame bitmap:** `ALLOC_PHYS` and `FREE_PHYS` work on the kernel's own bitmap, one bit
+  per frame. The VM keeps no list of its own.
+- **`LOAD_MODULE`:** only turns invisible text into groups, as the VM does at start. The
+  kernel checks the header and fills in addresses.
+
+Opcodes that can fail without trapping set the zero flag on success and clear it on
+failure.
+
 ## Flags
 
 Bits: zero 1, carry 2, sign 4, overflow 8. After a subtraction, carry means borrow.
@@ -38,6 +58,8 @@ Bits: zero 1, carry 2, sign 4, overflow 8. After a subtraction, carry means borr
 - `AND` `OR` `XOR` `TEST`: set zero and sign, clear carry and overflow.
 - `ATOMIC_CAS`: as `CMP` of the old value with the expected one, so zero means it
   swapped. The first register holds the expected value, then receives the old value.
+- Kernel opcodes whose summary mentions the zero flag: as described there.
+- `FCMP`: see `opcodes.yaml`.
 - `SETFLAGS`: sets all four from the register. Everything else leaves them alone.
 
 Shifts and rotates use the count modulo 64.

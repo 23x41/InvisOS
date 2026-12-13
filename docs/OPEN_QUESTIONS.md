@@ -107,6 +107,13 @@ what the upper 16 bits of a pointer must be.
 **Recommend:** they must be zero. User space is below `0x8000_0000_0000` and the
 kernel is at or above it.
 
+### Q16. How are a program's registers saved when a trap interrupts it? (Phase 1)
+`CONTEXT_SAVE` needs a register to hold the block's address, but at that moment every
+register still belongs to the interrupted program.
+**Recommend:** on a trap or interrupt the VM itself saves all registers to the context
+block named by a control register, then switches to the kernel stack. `CONTEXT_SAVE` is
+then only for switches that the kernel starts itself.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.invis` alone loses label names and comments.

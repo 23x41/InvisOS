@@ -4,8 +4,8 @@ An operating system written in a language whose source is only three zero-width
 Unicode characters, running on a custom VM. Four characters make
 one group: opcodes 0-79 take one group, 80-159 take `CCCC` and then a second group.
 
-**Status: Phase 0 in progress.** The assembler, linker, VM and debugger work on
-invisible programs. Next: finalizing the opcode table.
+**Status: Phase 0 is done.** The assembler, linker, VM and debugger work on
+invisible programs. Next: Phase 1, starting with Q13 and Q16.
 
 ## Start here
 
@@ -41,7 +41,7 @@ invisible programs. Next: finalizing the opcode table.
 
 | Path | Contents |
 | --- | --- |
-| `opcodes.yaml` | Alphabet, category ranges, draft opcode table |
+| `opcodes.yaml` | Alphabet, category ranges, opcode table (final; only add to it) |
 | `crates/invis-isa` | Opcode table generated from `opcodes.yaml`, encoding (`no_std`) |
 | `crates/invis-vm` | Virtual machine: `lib.rs` is the `no_std` core, `main.rs` the Linux host |
 | `crates/invis-asm` | Assembler |

@@ -1,7 +1,8 @@
 # InvisOS opcode table: the single source of truth for the assembler and VM.
 #
-# STATUS: DRAFT. Numbers and operands may still change until Phase 0 is finished.
-# After a change, run `make invis` to reassemble every program.
+# STATUS: FINAL since Phase 0. Existing numbers and operands stay as they are; new
+# instructions take unused codes. tests/golden/opcodes.iasm holds every one, so
+# `make test` fails if an existing encoding changes. Add new ones there too.
 # How instructions are encoded and behave is described in docs/ISA.md.
 #
 # A group is four characters read as a base-3 number, first character most
@@ -25,7 +26,7 @@
 # Keep each entry on one line: crates/invis-isa/build.rs turns this file into Rust.
 # `python3 scripts/check_opcodes.py` (part of `make check`) validates this file.
 
-version: 0
+version: 1
 
 alphabet:
   - { letter: A, digit: 0, codepoint: 0x200B, name: ZERO WIDTH SPACE }
@@ -136,53 +137,53 @@ opcodes:
   - { code: 89, mnemonic: ATOMIC_AND, category: atomic, operands: [reg, reg, reg], privileged: false, summary: "Atomically and into memory, returning the old value" }
   - { code: 90, mnemonic: ATOMIC_OR, category: atomic, operands: [reg, reg, reg], privileged: false, summary: "Atomically or into memory, returning the old value" }
   # Memory management and protection
-  - { code: 92, mnemonic: MAP_PAGE, category: memory, operands: [reg, reg, reg], privileged: true, summary: "Map a virtual page to a physical frame with permissions" }
-  - { code: 93, mnemonic: UNMAP_PAGE, category: memory, operands: [reg], privileged: true, summary: "Remove a page mapping" }
-  - { code: 94, mnemonic: SET_PERMISSIONS, category: memory, operands: [reg, reg], privileged: true, summary: "Change a page's permissions" }
+  - { code: 92, mnemonic: MAP_PAGE, category: memory, operands: [reg, reg, reg, reg], privileged: true, summary: "In a page table, map a virtual page to a frame with permissions; zero flag clear if a table level is missing" }
+  - { code: 93, mnemonic: UNMAP_PAGE, category: memory, operands: [reg, reg], privileged: true, summary: "In a page table, remove a virtual page" }
+  - { code: 94, mnemonic: SET_PERMISSIONS, category: memory, operands: [reg, reg, reg], privileged: true, summary: "In a page table, change a virtual page's permissions" }
   - { code: 95, mnemonic: FLUSH_TLB, category: memory, operands: [reg], privileged: true, summary: "Forget the cached translation of one page" }
   - { code: 96, mnemonic: FLUSH_TLB_ALL, category: memory, operands: [], privileged: true, summary: "Forget all cached translations" }
-  - { code: 97, mnemonic: ALLOC_PHYS, category: memory, operands: [reg], privileged: true, summary: "Take a physical frame" }
-  - { code: 98, mnemonic: FREE_PHYS, category: memory, operands: [reg], privileged: true, summary: "Return a physical frame" }
-  - { code: 99, mnemonic: COPY_PAGE, category: memory, operands: [reg, reg], privileged: true, summary: "Copy a 4 KiB page" }
+  - { code: 97, mnemonic: ALLOC_PHYS, category: memory, operands: [reg, reg, reg], privileged: true, summary: "Claim the first free frame in a bitmap of the given address and bit count; zero flag clear if none is free" }
+  - { code: 98, mnemonic: FREE_PHYS, category: memory, operands: [reg, reg], privileged: true, summary: "Mark a frame free in the bitmap at an address" }
+  - { code: 99, mnemonic: COPY_PAGE, category: memory, operands: [reg, reg], privileged: true, summary: "Copy a 4 KiB page to the first address from the second" }
   - { code: 100, mnemonic: ZERO_PAGE, category: memory, operands: [reg], privileged: true, summary: "Clear a 4 KiB page" }
   - { code: 101, mnemonic: FENCE, category: memory, operands: [], privileged: false, summary: "Order memory accesses" }
   # Process and scheduling
-  - { code: 104, mnemonic: SPAWN, category: process, operands: [reg, reg], privileged: true, summary: "Create a process context" }
-  - { code: 105, mnemonic: EXIT, category: process, operands: [reg], privileged: true, summary: "End the current context" }
-  - { code: 106, mnemonic: YIELD, category: process, operands: [], privileged: true, summary: "Give up the processor" }
-  - { code: 107, mnemonic: WAIT, category: process, operands: [reg, reg], privileged: true, summary: "Wait for a context to end" }
-  - { code: 108, mnemonic: SIGNAL, category: process, operands: [reg, reg], privileged: true, summary: "Mark a signal as pending for a context" }
-  - { code: 109, mnemonic: SET_PRIORITY, category: process, operands: [reg, reg], privileged: true, summary: "Set a context's priority" }
-  - { code: 110, mnemonic: GET_PID, category: process, operands: [reg], privileged: true, summary: "Read the current context's id" }
-  - { code: 111, mnemonic: CONTEXT_SAVE, category: process, operands: [reg], privileged: true, summary: "Save all registers to memory" }
-  - { code: 112, mnemonic: CONTEXT_RESTORE, category: process, operands: [reg], privileged: true, summary: "Load all registers from memory" }
-  - { code: 113, mnemonic: CREATE_THREAD, category: process, operands: [reg, reg, reg], privileged: true, summary: "Create a context that shares the address space" }
+  - { code: 104, mnemonic: SPAWN, category: process, operands: [reg, reg, reg, reg], privileged: true, summary: "Fill in a context block for a new user program: block, entry point, stack, page table" }
+  - { code: 105, mnemonic: EXIT, category: process, operands: [reg, reg], privileged: true, summary: "Mark a context block as ended, with an exit status" }
+  - { code: 106, mnemonic: YIELD, category: process, operands: [], privileged: false, summary: "Enter the kernel as if the timer had fired" }
+  - { code: 107, mnemonic: WAIT, category: process, operands: [reg, reg], privileged: true, summary: "Read the exit status in a context block; zero flag clear if it has not ended" }
+  - { code: 108, mnemonic: SIGNAL, category: process, operands: [reg, reg], privileged: true, summary: "Atomically mark a signal as pending in a context block" }
+  - { code: 109, mnemonic: SET_PRIORITY, category: process, operands: [reg, reg], privileged: true, summary: "Set the priority in a context block" }
+  - { code: 110, mnemonic: GET_PID, category: process, operands: [reg], privileged: true, summary: "Read the id in the current context block" }
+  - { code: 111, mnemonic: CONTEXT_SAVE, category: process, operands: [reg, label], privileged: true, summary: "Save the registers to a context block, to be resumed at the label" }
+  - { code: 112, mnemonic: CONTEXT_RESTORE, category: process, operands: [reg], privileged: true, summary: "Load the registers, page table and ring from a context block and continue there" }
+  - { code: 113, mnemonic: CREATE_THREAD, category: process, operands: [reg, reg, reg], privileged: true, summary: "Like SPAWN, with the current page table: block, entry point, stack" }
   # I/O and devices
   - { code: 116, mnemonic: IN, category: io, operands: [reg, reg], privileged: true, summary: "Read a device register" }
   - { code: 117, mnemonic: OUT, category: io, operands: [reg, reg], privileged: true, summary: "Write a device register" }
-  - { code: 118, mnemonic: READ_BLOCK, category: io, operands: [reg, reg, reg], privileged: true, summary: "Start reading a disk block" }
-  - { code: 119, mnemonic: WRITE_BLOCK, category: io, operands: [reg, reg, reg], privileged: true, summary: "Start writing a disk block" }
-  - { code: 120, mnemonic: DMA_SETUP, category: io, operands: [reg, reg, reg], privileged: true, summary: "Set up a transfer between a device and memory" }
+  - { code: 118, mnemonic: READ_BLOCK, category: io, operands: [reg, reg, reg], privileged: true, summary: "Start reading from a disk: disk, block number, memory address" }
+  - { code: 119, mnemonic: WRITE_BLOCK, category: io, operands: [reg, reg, reg], privileged: true, summary: "Start writing to a disk: disk, block number, memory address" }
+  - { code: 120, mnemonic: DMA_SETUP, category: io, operands: [reg, reg, reg], privileged: true, summary: "Give a device a memory area to use: device, address, length" }
   - { code: 121, mnemonic: SET_IRQ_HANDLER, category: io, operands: [reg, reg], privileged: true, summary: "Set the handler for an interrupt" }
   - { code: 122, mnemonic: INTERRUPT_ACK, category: io, operands: [reg], privileged: true, summary: "Acknowledge an interrupt" }
   - { code: 123, mnemonic: IRQ_ENABLE, category: io, operands: [], privileged: true, summary: "Allow interrupts" }
   - { code: 124, mnemonic: IRQ_DISABLE, category: io, operands: [], privileged: true, summary: "Block interrupts" }
   - { code: 125, mnemonic: WAIT_IRQ, category: io, operands: [], privileged: true, summary: "Sleep until an interrupt" }
-  - { code: 126, mnemonic: CLOCK_READ, category: io, operands: [reg], privileged: false, summary: "Read the clock" }
-  - { code: 127, mnemonic: TIMER_SET, category: io, operands: [reg], privileged: true, summary: "Set the timer" }
+  - { code: 126, mnemonic: CLOCK_READ, category: io, operands: [reg], privileged: false, summary: "Read the clock, in nanoseconds" }
+  - { code: 127, mnemonic: TIMER_SET, category: io, operands: [reg], privileged: true, summary: "Interrupt after this many nanoseconds; 0 turns the timer off" }
   # System and privileged
   - { code: 130, mnemonic: HALT, category: system, operands: [reg], privileged: true, summary: "Stop the machine with an exit status" }
   - { code: 131, mnemonic: REBOOT, category: system, operands: [], privileged: true, summary: "Restart the machine" }
-  - { code: 132, mnemonic: PANIC, category: system, operands: [reg], privileged: true, summary: "Stop after a fatal error" }
-  - { code: 133, mnemonic: LOAD_MODULE, category: system, operands: [reg, reg], privileged: true, summary: "Load a kernel module image" }
+  - { code: 132, mnemonic: PANIC, category: system, operands: [reg, reg], privileged: true, summary: "Stop after a fatal error, with a message: address, length in bytes" }
+  - { code: 133, mnemonic: LOAD_MODULE, category: system, operands: [reg, reg, reg, reg], privileged: true, summary: "Decode invisible text to groups: group count, where to, text address, text length; zero flag clear if damaged" }
   - { code: 134, mnemonic: SET_PAGE_TABLE, category: system, operands: [reg], privileged: true, summary: "Switch to another page table" }
   - { code: 135, mnemonic: GET_CONTROL, category: system, operands: [reg, num], privileged: true, summary: "Read a control register" }
   - { code: 136, mnemonic: SET_CONTROL, category: system, operands: [num, reg], privileged: true, summary: "Write a control register" }
   - { code: 137, mnemonic: SET_TRAP_HANDLER, category: system, operands: [reg, reg], privileged: true, summary: "Set the handler for a fault or SYSCALL" }
-  - { code: 138, mnemonic: SYSRET, category: system, operands: [], privileged: true, summary: "Return from SYSCALL to user mode" }
-  - { code: 139, mnemonic: JMP_RING, category: system, operands: [reg, reg], privileged: true, summary: "Jump to an address in another ring" }
-  - { code: 140, mnemonic: CHECK_CAPABILITY, category: system, operands: [reg, reg, reg], privileged: true, summary: "Test a capability" }
-  - { code: 141, mnemonic: LOG, category: system, operands: [reg, reg], privileged: true, summary: "Write a debug message to the host log" }
+  - { code: 138, mnemonic: SYSRET, category: system, operands: [], privileged: true, summary: "Return to user mode after SYSCALL, keeping the registers" }
+  - { code: 139, mnemonic: JMP_RING, category: system, operands: [reg, reg], privileged: true, summary: "Jump to an address in a ring" }
+  - { code: 140, mnemonic: CHECK_CAPABILITY, category: system, operands: [reg, reg, reg], privileged: true, summary: "Read whether a capability is in the set at an address: result, set, capability number" }
+  - { code: 141, mnemonic: LOG, category: system, operands: [reg, reg], privileged: true, summary: "Write a debug message to the host log: address, length in bytes" }
   - { code: 142, mnemonic: BREAK, category: system, operands: [], privileged: false, summary: "Trap to the debugger" }
   # Floating point
   - { code: 144, mnemonic: FADD, category: float, operands: [reg, reg, reg], privileged: false, summary: "Add" }
@@ -193,8 +194,8 @@ opcodes:
   - { code: 149, mnemonic: FSQRT, category: float, operands: [reg, reg], privileged: false, summary: "Square root" }
   - { code: 150, mnemonic: FNEG, category: float, operands: [reg, reg], privileged: false, summary: "Negate" }
   - { code: 151, mnemonic: FABS, category: float, operands: [reg, reg], privileged: false, summary: "Absolute value" }
-  - { code: 152, mnemonic: FCMP, category: float, operands: [reg, reg], privileged: false, summary: "Compare and set flags" }
+  - { code: 152, mnemonic: FCMP, category: float, operands: [reg, reg], privileged: false, summary: "Compare and set zero and carry like CMP of unsigned numbers; overflow if either is not a number" }
   - { code: 153, mnemonic: INT_TO_F, category: float, operands: [reg, reg], privileged: false, summary: "Signed integer to 64-bit float" }
-  - { code: 154, mnemonic: F_TO_INT, category: float, operands: [reg, reg], privileged: false, summary: "64-bit float to signed integer, dropping the fraction" }
+  - { code: 154, mnemonic: F_TO_INT, category: float, operands: [reg, reg], privileged: false, summary: "64-bit float to signed integer, dropping the fraction and limiting to the range" }
   - { code: 155, mnemonic: F32_TO_F, category: float, operands: [reg, reg], privileged: false, summary: "32-bit float to 64-bit float" }
   - { code: 156, mnemonic: F_TO_F32, category: float, operands: [reg, reg], privileged: false, summary: "64-bit float to 32-bit float" }

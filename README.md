@@ -77,8 +77,8 @@ The opcodes are grouped by purpose:
 | 130–143 | System and privileged |
 | 144–159 | Floating point |
 
-[`opcodes.yaml`](opcodes.yaml) has a draft of the full table, which is finalized in
-Phase 0. [`docs/ISA.md`](docs/ISA.md) covers numbers, strings, registers and the
+[`opcodes.yaml`](opcodes.yaml) has the full table: 145 opcodes are
+assigned and 15 are free. [`docs/ISA.md`](docs/ISA.md) covers numbers, strings, registers and the
 assembly language.
 
 ## How the system fits together
@@ -167,14 +167,14 @@ target/debug/invis-vm tests/acceptance/hello.invis
 | Phase | What gets built | Planned time | Status |
 | --- | --- | --- | --- |
 | Setup | Repository, documents and stubs | – | Done |
-| 0 | Opcode table, VM, assembler, Hello World | 2 weeks | In progress |
-| 1 | Virtual memory, processes, basic scheduler | 4 weeks | Not started |
+| 0 | Opcode table, VM, assembler, Hello World | 2 weeks | Done |
+| 1 | Virtual memory, processes, basic scheduler | 4 weeks | Next |
 | 2 | System calls, console, shell | 4 weeks | Not started |
 | 3 | File system, disk driver, utilities | 6 weeks | Not started |
 | 4 | Networking, modules, users, compiler | Ongoing | Not started |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-Phase 0 still needs a final opcode table.
+Before Phase 1 code is written, open questions 13 and 16 need answers.
 
 ### Phase 5: removing Rust
 

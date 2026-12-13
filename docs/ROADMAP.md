@@ -7,7 +7,7 @@ Tick a box only when the work is finished and its test passes.
 ## Phase 0: language and VM core (2 weeks)
 
 - [x] Settle Q1-Q8 in `OPEN_QUESTIONS.md` with the owner and record the answers there
-- [ ] Assign opcodes in `opcodes.yaml`
+- [x] Assign opcodes in `opcodes.yaml`
 - [x] Assembler: `.iasm` to `.invis`
 - [x] Reference VM: load, decode, execute, halt; illegal-opcode and divide-by-zero traps
 - [x] Minimal linker
@@ -22,6 +22,7 @@ identical bytes.
 ## Phase 1: memory and processes (4 weeks)
 
 - [ ] VM: page tables, page faults, kernel/user rings, timer interrupt, deterministic mode
+- [ ] Settle Q13 and Q16 in `OPEN_QUESTIONS.md` with the owner
 - [ ] Boot loader and kernel entry point
 - [ ] Physical frame allocator (bitmap and buddy), slab allocator
 - [ ] Process creation, context switch, minimal scheduler
@@ -63,6 +64,7 @@ a full disk returns `ENOSPC`, and a consistency check of the image finds no erro
 - [ ] Assembler that runs inside InvisOS (Q11)
 - [ ] VirtualBox, option 1: an image where a minimal Linux starts the VM full screen.
       Possible any time after Phase 2. Test: it boots to the InvisOS shell unattended
+- [ ] Floating-point opcodes in the VM
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.
