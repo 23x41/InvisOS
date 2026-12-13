@@ -58,4 +58,4 @@ Checked 2026-12-13: Rust/Cargo 1.95.0 (Debian packages, no rustup), Python 3.14.
 with PyYAML 6.0.3, git 2.53.0, GNU Make 4.4.1. `cargo fmt` and `cargo clippy` are
 not installed; ask the owner before installing system packages.
 The crates have no dependencies, and `make check` runs offline.
-The git repository is local only, with no remote.
+The git remote is `origin`, the private GitHub repo `23x41/InvisOS`, branch `main`.
