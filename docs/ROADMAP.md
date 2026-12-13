@@ -6,12 +6,12 @@ Tick a box only when the work is finished and its test passes.
 
 ## Phase 0: language and VM core (2 weeks)
 
-- [ ] Settle Q1-Q8 in `OPEN_QUESTIONS.md` with the owner and record the answers there
+- [x] Settle Q1-Q8 in `OPEN_QUESTIONS.md` with the owner and record the answers there
 - [ ] Assign opcodes in `opcodes.yaml`
-- [ ] Assembler: `.iasm` to `.invis`
-- [ ] Reference VM: load, decode, execute, halt; illegal-opcode and divide-by-zero traps
+- [x] Assembler: `.iasm` to `.invis`
+- [x] Reference VM: load, decode, execute, halt; illegal-opcode and divide-by-zero traps
 - [ ] Minimal linker and debugger with reveal mode
-- [ ] Golden-file test harness and `make test`
+- [x] Golden-file test harness and `make test`
 - [ ] Pre-commit hook that verifies each `.iasm` still produces its committed `.invis`
 
 **Done when:** an invisible Hello World prints its text and exits 0; its `.invis`

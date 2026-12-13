@@ -1,0 +1,77 @@
+# Instruction set and assembly
+
+How invisible programs are encoded and run today. Opcode numbers and operands are in
+`opcodes.yaml`; the decisions behind this are in `PLAN.md` section 16 and
+`OPEN_QUESTIONS.md` Q1-Q7.
+
+## Encoding
+
+- **Group:** four characters, a base-3 number 0-80. A file holds whole groups. Other
+  characters are ignored.
+- **Opcode:** one group for 0-79, or `CCCC` and then the opcode minus 80.
+- **Register:** one group, 0-31.
+- **Number:** base-27 digits, one group each (0-26), most significant first, then `CCCC`.
+  At most 14 digits and 64 bits. No digits means 0. Negative numbers are stored as
+  their 64-bit two's complement.
+- **Label:** a number padded to exactly 11 digits, at most 48 bits.
+- **String:** its length in bytes as a number, then two groups per byte:
+  high × 27 + low.
+
+## Running
+
+- The VM loads each group into one byte of memory, from address 0, and starts there in
+  kernel mode. Addresses count bytes, so a label is a group's position in the program.
+- Memory is 16 MiB. The stack starts at the top and grows down, 8 bytes per push.
+- Loads and stores are little-endian and need no alignment. In memory, program text is
+  still groups, so read a string byte as `high * 27 + low`.
+- `HALT` ends the VM with the register's value as its exit status (255 if larger).
+- A trap stops the VM with a message and exit status 70. Trap handlers come in Phase 1.
+- Unassigned opcodes trap as illegal. Assigned ones the VM lacks so far trap as
+  "not implemented yet": `SYSCALL`, floating point, and most privileged opcodes.
+
+## Flags
+
+Bits: zero 1, carry 2, sign 4, overflow 8. After a subtraction, carry means borrow.
+
+- `ADD` `ADDI` `SUB` `ADC` `SBB` `NEG` `CMP` `CMPI`: set all four.
+- `INC` `DEC`: set all but carry.
+- `AND` `OR` `XOR` `TEST`: set zero and sign, clear carry and overflow.
+- `ATOMIC_CAS`: as `CMP` of the old value with the expected one, so zero means it
+  swapped. The first register holds the expected value, then receives the old value.
+- `SETFLAGS`: sets all four from the register. Everything else leaves them alone.
+
+Shifts and rotates use the count modulo 64.
+
+## Device registers
+
+For `IN` and `OUT`. Any other register traps.
+
+| Register | Read | Write |
+| --- | --- | --- |
+| 0 | Next console byte, or all ones at the end of input | Write the low byte to the console |
+
+## Assembly (`.iasm`)
+
+```
+label:  LOAD8 r1, r2, 0     ; comment
+```
+
+Instructions are not case-sensitive; labels are. Operands follow the order in
+`opcodes.yaml`. Numbers are decimal, `0x` hex or a character such as `'A'`, and may be
+negative or contain `_`.
+
+| Directive | Output |
+| --- | --- |
+| `.string "text"` | A string. Escapes: `\n \t \r \0 \\ \" \' \xNN \u{NNNN}` |
+| `.num N` | A number |
+| `.group N, ...` | Raw groups, 0-80 |
+| `.zero N` | N groups of 0 |
+
+```sh
+invis-asm program.iasm -o program.invis
+invis-asm -d program.invis      # disassemble; data may show up as instructions
+invis-vm program.invis
+```
+
+The VM runs a single `.invis` file directly for now. The header with a length and
+checksum (Q5) belongs to linked images, so it arrives with the linker.

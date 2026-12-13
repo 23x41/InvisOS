@@ -1,0 +1,3 @@
+; Loading from outside memory must trap.
+    LIT r1, -8
+    LOAD64 r2, r1, 0

@@ -1,0 +1,2 @@
+; Running into empty memory must trap, because opcode 0 is never assigned.
+    NOP

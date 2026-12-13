@@ -1,0 +1,3 @@
+; Dividing by zero must trap.
+    LIT r1, 1
+    DIVU r1, r1, r0

@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Unit tests, then golden-file tests, then the acceptance programs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cargo test --quiet --workspace --locked --offline
+cargo build --quiet --workspace --locked --offline
+
+asm=target/debug/invis-asm
+vm=target/debug/invis-vm
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+failed=0
+passed=0
+
+ok() { passed=$((passed + 1)); echo "ok: $1"; }
+fail() { failed=$((failed + 1)); echo "FAILED: $1" >&2; }
+
+# Every .iasm must produce its committed .invis, and survive disassembly.
+while read -r source; do
+    invis=${source%.iasm}.invis
+    if "$asm" "$source" -o "$tmp/new.invis" && cmp "$tmp/new.invis" "$invis"; then
+        ok "$source assembles to $invis"
+    else
+        fail "$source does not match $invis (run make invis if the change is intended)"
+        continue
+    fi
+    if "$asm" -d "$invis" >"$tmp/again.iasm" &&
+        "$asm" "$tmp/again.iasm" -o "$tmp/again.invis" && cmp "$tmp/again.invis" "$invis"; then
+        ok "$invis survives disassembly"
+    else
+        fail "$invis changes when disassembled and reassembled"
+    fi
+done < <(find kernel drivers userspace tests -name '*.iasm' | sort)
+
+# An .invis file holds nothing but the three characters.
+while read -r invis; do
+    if python3 -c 'import sys; sys.exit(bool(set(open(sys.argv[1], encoding="utf-8", newline="").read()) - set(map(chr, (0x200B, 0x200C, 0x200D)))))' "$invis"; then
+        ok "$invis is fully invisible"
+    else
+        fail "$invis contains other characters"
+    fi
+    [ -f "${invis%.invis}.iasm" ] || fail "$invis has no .iasm"
+done < <(find kernel drivers userspace tests -name '*.invis' | sort)
+
+# NAME.expected holds the exact output of a program that must exit 0.
+# NAME.trap holds the message of a program that must trap (status 70).
+for program in tests/acceptance/*.invis; do
+    name=${program%.invis}
+    status=0
+    timeout 10 "$vm" "$program" >"$tmp/out" 2>"$tmp/err" </dev/null || status=$?
+    if [ -f "$name.expected" ]; then
+        if [ "$status" -eq 0 ] && cmp "$tmp/out" "$name.expected"; then
+            ok "$program runs"
+        else
+            fail "$program: status $status $(cat "$tmp/err")"
+        fi
+    elif [ -f "$name.trap" ]; then
+        if [ "$status" -eq 70 ] && [ "$(cat "$tmp/err")" = "invis-vm: $(cat "$name.trap")" ]; then
+            ok "$program traps"
+        else
+            fail "$program: status $status $(cat "$tmp/err")"
+        fi
+    else
+        fail "$program has no .expected or .trap file"
+    fi
+done
+
+echo "test: $passed passed, $failed failed"
+[ "$failed" -eq 0 ]

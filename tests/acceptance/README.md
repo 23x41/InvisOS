@@ -1,3 +1,9 @@
 # tests/acceptance
 
-Acceptance tests for each phase, written as invisible programs. Empty until Phase 0.
+Acceptance tests, written as invisible programs and run by `make test`. Each
+`NAME.iasm` has its `NAME.invis` and one of:
+
+- `NAME.expected`: the exact console output; the program must exit with status 0
+- `NAME.trap`: the trap message; the program must trap
+
+`cpu` checks instructions one by one and exits with the number of the first failure.

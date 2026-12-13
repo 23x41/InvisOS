@@ -1,0 +1,23 @@
+; Every directive, operand kind and escape, with numbers at their limits.
+
+start:
+    NOP
+    MOV r0, r31
+    LIT r1, 0
+    LIT r2, 26
+    LIT r3, 27
+    LIT r4, -1
+    LIT r5, 0xffff_ffff
+    LIT r6, ';'             ; a quoted semicolon is not a comment
+    STORE8 r7, 1, r8
+    JMP start
+    JMP end
+    JMP 0xffffffffffff
+    FMA r1, r2, r3, r4      ; the extended page
+    HALT r0
+text: .string "a, b; \"c\"\n\t\\\x00\xff\u{e9}"
+    .string ""
+    .num 1000
+    .group 0, 40, 80
+    .zero 3
+end:

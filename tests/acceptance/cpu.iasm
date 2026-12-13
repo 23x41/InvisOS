@@ -1,0 +1,1522 @@
+; Checks every instruction the Phase 0 VM supports, except IN. Exits with status 0,
+; or with the number of the first check that fails.
+
+    LIT r10, 1
+
+; 1
+    LIT r31, 1
+    LIT r1, 40
+    LIT r2, 2
+    ADD r3, r1, r2
+    LIT r30, 42
+    CMP r3, r30
+    JNZ fail
+
+; 2
+    LIT r31, 2
+    LIT r1, 2
+    LIT r2, 3
+    SUB r3, r1, r2
+    LIT r30, 0xffffffffffffffff
+    CMP r3, r30
+    JNZ fail
+
+; 3
+    LIT r31, 3
+    LIT r1, -3
+    LIT r2, 5
+    MUL r3, r1, r2
+    LIT r30, 0xfffffffffffffff1
+    CMP r3, r30
+    JNZ fail
+
+; 4
+    LIT r31, 4
+    LIT r1, -1
+    LIT r2, -1
+    MULHU r3, r1, r2
+    LIT r30, 0xfffffffffffffffe
+    CMP r3, r30
+    JNZ fail
+
+; 5
+    LIT r31, 5
+    LIT r1, -1
+    LIT r2, -1
+    MULHS r3, r1, r2
+    LIT r30, 0
+    CMP r3, r30
+    JNZ fail
+
+; 6
+    LIT r31, 6
+    LIT r1, -1
+    LIT r2, 1
+    MULHS r3, r1, r2
+    LIT r30, 0xffffffffffffffff
+    CMP r3, r30
+    JNZ fail
+
+; 7
+    LIT r31, 7
+    LIT r1, -1
+    LIT r2, 2
+    DIVU r3, r1, r2
+    LIT r30, 0x7fffffffffffffff
+    CMP r3, r30
+    JNZ fail
+
+; 8
+    LIT r31, 8
+    LIT r1, -7
+    LIT r2, 2
+    DIVS r3, r1, r2
+    LIT r30, 0xfffffffffffffffd
+    CMP r3, r30
+    JNZ fail
+
+; 9
+    LIT r31, 9
+    LIT r1, 17
+    LIT r2, 5
+    MODU r3, r1, r2
+    LIT r30, 2
+    CMP r3, r30
+    JNZ fail
+
+; 10
+    LIT r31, 10
+    LIT r1, -7
+    LIT r2, 2
+    MODS r3, r1, r2
+    LIT r30, 0xffffffffffffffff
+    CMP r3, r30
+    JNZ fail
+
+; 11
+    LIT r31, 11
+    LIT r1, -0x8000000000000000
+    LIT r2, -1
+    DIVS r3, r1, r2
+    LIT r30, 0x8000000000000000
+    CMP r3, r30
+    JNZ fail
+
+; 12
+    LIT r31, 12
+    LIT r1, 12
+    LIT r2, 10
+    AND r3, r1, r2
+    LIT r30, 8
+    CMP r3, r30
+    JNZ fail
+
+; 13
+    LIT r31, 13
+    LIT r1, 12
+    LIT r2, 10
+    OR r3, r1, r2
+    LIT r30, 14
+    CMP r3, r30
+    JNZ fail
+
+; 14
+    LIT r31, 14
+    LIT r1, 12
+    LIT r2, 10
+    XOR r3, r1, r2
+    LIT r30, 6
+    CMP r3, r30
+    JNZ fail
+
+; 15
+    LIT r31, 15
+    LIT r1, 1
+    LIT r2, 63
+    SHL r3, r1, r2
+    LIT r30, 0x8000000000000000
+    CMP r3, r30
+    JNZ fail
+
+; 16
+    LIT r31, 16
+    LIT r1, -1
+    LIT r2, 60
+    SHR r3, r1, r2
+    LIT r30, 15
+    CMP r3, r30
+    JNZ fail
+
+; 17
+    LIT r31, 17
+    LIT r1, -16
+    LIT r2, 2
+    SAR r3, r1, r2
+    LIT r30, 0xfffffffffffffffc
+    CMP r3, r30
+    JNZ fail
+
+; 18
+    LIT r31, 18
+    LIT r1, 0x8000000000000001
+    LIT r2, 1
+    ROL r3, r1, r2
+    LIT r30, 3
+    CMP r3, r30
+    JNZ fail
+
+; 19
+    LIT r31, 19
+    LIT r1, 3
+    LIT r2, 1
+    ROR r3, r1, r2
+    LIT r30, 0x8000000000000001
+    CMP r3, r30
+    JNZ fail
+
+; 20
+    LIT r31, 20
+    LIT r1, 0
+    NOT r3, r1
+    LIT r30, 0xffffffffffffffff
+    CMP r3, r30
+    JNZ fail
+
+; 21
+    LIT r31, 21
+    LIT r1, 5
+    NEG r3, r1
+    LIT r30, 0xfffffffffffffffb
+    CMP r3, r30
+    JNZ fail
+
+; 22
+    LIT r31, 22
+    LIT r1, 255
+    POPCNT r3, r1
+    LIT r30, 8
+    CMP r3, r30
+    JNZ fail
+
+; 23
+    LIT r31, 23
+    LIT r1, 1
+    CLZ r3, r1
+    LIT r30, 63
+    CMP r3, r30
+    JNZ fail
+
+; 24
+    LIT r31, 24
+    LIT r1, 8
+    CTZ r3, r1
+    LIT r30, 3
+    CMP r3, r30
+    JNZ fail
+
+; 25
+    LIT r31, 25
+    LIT r1, 1
+    BSWAP r3, r1
+    LIT r30, 0x100000000000000
+    CMP r3, r30
+    JNZ fail
+
+; 26
+    LIT r31, 26
+    LIT r1, 0x80
+    SEXT8 r3, r1
+    LIT r30, 0xffffffffffffff80
+    CMP r3, r30
+    JNZ fail
+
+; 27
+    LIT r31, 27
+    LIT r1, 0x8000
+    SEXT16 r3, r1
+    LIT r30, 0xffffffffffff8000
+    CMP r3, r30
+    JNZ fail
+
+; 28
+    LIT r31, 28
+    LIT r1, 0x80000000
+    SEXT32 r3, r1
+    LIT r30, 0xffffffff80000000
+    CMP r3, r30
+    JNZ fail
+
+; 29
+    LIT r31, 29
+    LIT r1, -1
+    ZEXT8 r3, r1
+    LIT r30, 255
+    CMP r3, r30
+    JNZ fail
+
+; 30
+    LIT r31, 30
+    LIT r1, -1
+    ZEXT16 r3, r1
+    LIT r30, 0xffff
+    CMP r3, r30
+    JNZ fail
+
+; 31
+    LIT r31, 31
+    LIT r1, -1
+    ZEXT32 r3, r1
+    LIT r30, 0xffffffff
+    CMP r3, r30
+    JNZ fail
+
+; 32
+    LIT r31, 32
+    LIT r1, 9
+    MOV r3, r1
+    LIT r30, 9
+    CMP r3, r30
+    JNZ fail
+
+; 33
+    LIT r31, 33
+    LIT r3, 5
+    INC r3
+    INC r3
+    DEC r3
+    LIT r30, 6
+    CMP r3, r30
+    JNZ fail
+
+; 34
+    LIT r31, 34
+    LIT r3, 5
+    ADDI r3, r3, -6
+    LIT r30, 0xffffffffffffffff
+    CMP r3, r30
+    JNZ fail
+
+; 35
+    LIT r31, 35
+    LIT r3, 5
+    CLEAR r3
+    LIT r30, 0
+    CMP r3, r30
+    JNZ fail
+
+; 36
+    LIT r31, 36
+    LIT r3, 1
+    LIT r4, 2
+    XCHG r3, r4
+    LIT r30, 2
+    CMP r3, r30
+    JNZ fail
+
+; 37
+    LIT r31, 37
+    LIT r1, -1
+    LIT r2, 1
+    ADD r3, r1, r2
+    CLEAR r1
+    ADC r3, r1, r1
+    LIT r30, 1
+    CMP r3, r30
+    JNZ fail
+
+; 38
+    LIT r31, 38
+    CLEAR r1
+    LIT r2, 1
+    SUB r3, r1, r2
+    SBB r3, r1, r1
+    LIT r30, 0xffffffffffffffff
+    CMP r3, r30
+    JNZ fail
+
+; 39
+    LIT r31, 39
+    LIT r1, -1
+    LIT r2, 1
+    ADD r3, r1, r2
+    GETFLAGS r3
+    LIT r30, 3
+    CMP r3, r30
+    JNZ fail
+
+; 40
+    LIT r31, 40
+    LIT r1, 0x7fffffffffffffff
+    INC r1
+    GETFLAGS r3
+    LIT r30, 12
+    CMP r3, r30
+    JNZ fail
+
+; 41
+    LIT r31, 41
+    LIT r1, 2
+    SETFLAGS r1
+    CLEAR r1
+    INC r1
+    GETFLAGS r3
+    LIT r30, 2
+    CMP r3, r30
+    JNZ fail
+
+; 42
+    LIT r31, 42
+    LIT r1, 0x100000
+    LIT r2, 0x1122334455667788
+    STORE64 r1, 8, r2
+    LOAD8 r3, r1, 8
+    LIT r30, 136
+    CMP r3, r30
+    JNZ fail
+
+; 43
+    LIT r31, 43
+    LOAD16 r3, r1, 8
+    LIT r30, 0x7788
+    CMP r3, r30
+    JNZ fail
+
+; 44
+    LIT r31, 44
+    LOAD32 r3, r1, 8
+    LIT r30, 0x55667788
+    CMP r3, r30
+    JNZ fail
+
+; 45
+    LIT r31, 45
+    LOAD64 r3, r1, 8
+    LIT r30, 0x1122334455667788
+    CMP r3, r30
+    JNZ fail
+
+; 46
+    LIT r31, 46
+    ADDI r4, r1, 16
+    LOAD64 r3, r4, -8
+    LIT r30, 0x1122334455667788
+    CMP r3, r30
+    JNZ fail
+
+; 47
+    LIT r31, 47
+    CLEAR r2
+    STORE8 r1, 8, r2
+    LOAD64 r3, r1, 8
+    LIT r30, 0x1122334455667700
+    CMP r3, r30
+    JNZ fail
+
+; 48
+    LIT r31, 48
+    STORE16 r1, 8, r2
+    LOAD64 r3, r1, 8
+    LIT r30, 0x1122334455660000
+    CMP r3, r30
+    JNZ fail
+
+; 49
+    LIT r31, 49
+    STORE32 r1, 8, r2
+    LOAD64 r3, r1, 8
+    LIT r30, 0x1122334400000000
+    CMP r3, r30
+    JNZ fail
+
+; 50
+    LIT r31, 50
+    GETSP r4
+    LIT r2, 7
+    PUSH r2
+    LIT r2, 8
+    PUSH r2
+    POP r2
+    POP r3
+    LIT r30, 7
+    CMP r3, r30
+    JNZ fail
+
+; 51
+    LIT r31, 51
+    GETSP r5
+    SUB r3, r4, r5
+    LIT r30, 0
+    CMP r3, r30
+    JNZ fail
+
+; 52
+    LIT r31, 52
+    LIT r2, 0x200000
+    SETSP r2
+    GETSP r3
+    SETSP r4
+    LIT r30, 0x200000
+    CMP r3, r30
+    JNZ fail
+
+; 53
+    LIT r31, 53
+    LIT r1, 0x100000
+    LIT r2, 10
+    STORE64 r1, 0, r2
+    LIT r2, 5
+    ATOMIC_ADD r3, r1, r2
+    LIT r30, 10
+    CMP r3, r30
+    JNZ fail
+
+; 54
+    LIT r31, 54
+    LIT r2, 6
+    ATOMIC_AND r3, r1, r2
+    LIT r30, 15
+    CMP r3, r30
+    JNZ fail
+
+; 55
+    LIT r31, 55
+    LIT r2, 1
+    ATOMIC_OR r3, r1, r2
+    LIT r30, 6
+    CMP r3, r30
+    JNZ fail
+
+; 56
+    LIT r31, 56
+    LIT r2, 9
+    ATOMIC_XCHG r3, r1, r2
+    LIT r30, 7
+    CMP r3, r30
+    JNZ fail
+
+; 57
+    LIT r31, 57
+    LIT r3, 9
+    LIT r2, 4
+    ATOMIC_CAS r3, r1, r2
+    GETFLAGS r3
+    LIT r30, 1
+    CMP r3, r30
+    JNZ fail
+
+; 58
+    LIT r31, 58
+    LIT r3, 9
+    LIT r2, 3
+    ATOMIC_CAS r3, r1, r2
+    LIT r30, 4
+    CMP r3, r30
+    JNZ fail
+
+; 59
+    LIT r31, 59
+    LOAD64 r3, r1, 0
+    LIT r30, 4
+    CMP r3, r30
+    JNZ fail
+
+; 60
+    LIT r31, 60
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JZ yes1
+    JMP no1
+yes1:
+    INC r3
+no1:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JZ yes2
+    JMP no2
+yes2:
+    INC r3
+no2:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JZ yes3
+    JMP no3
+yes3:
+    INC r3
+no3:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JZ yes4
+    JMP no4
+yes4:
+    INC r3
+no4:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JZ yes5
+    JMP no5
+yes5:
+    INC r3
+no5:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JZ yes6
+    JMP no6
+yes6:
+    INC r3
+no6:
+    LIT r30, 32
+    CMP r3, r30
+    JNZ fail
+
+; 61
+    LIT r31, 61
+    CLEAR r3
+    LIT r5, 1
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    CMOVZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    CMOVZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    CMOVZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    CMOVZ r4, r5
+    ADD r3, r3, r4
+    LIT r30, 32
+    CMP r3, r30
+    JNZ fail
+
+; 62
+    LIT r31, 62
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JNZ yes7
+    JMP no7
+yes7:
+    INC r3
+no7:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JNZ yes8
+    JMP no8
+yes8:
+    INC r3
+no8:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JNZ yes9
+    JMP no9
+yes9:
+    INC r3
+no9:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JNZ yes10
+    JMP no10
+yes10:
+    INC r3
+no10:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JNZ yes11
+    JMP no11
+yes11:
+    INC r3
+no11:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JNZ yes12
+    JMP no12
+yes12:
+    INC r3
+no12:
+    LIT r30, 31
+    CMP r3, r30
+    JNZ fail
+
+; 63
+    LIT r31, 63
+    CLEAR r3
+    LIT r5, 1
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVNZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    CMOVNZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    CMOVNZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVNZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    CMOVNZ r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    CMOVNZ r4, r5
+    ADD r3, r3, r4
+    LIT r30, 31
+    CMP r3, r30
+    JNZ fail
+
+; 64
+    LIT r31, 64
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JC yes13
+    JMP no13
+yes13:
+    INC r3
+no13:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JC yes14
+    JMP no14
+yes14:
+    INC r3
+no14:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JC yes15
+    JMP no15
+yes15:
+    INC r3
+no15:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JC yes16
+    JMP no16
+yes16:
+    INC r3
+no16:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JC yes17
+    JMP no17
+yes17:
+    INC r3
+no17:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JC yes18
+    JMP no18
+yes18:
+    INC r3
+no18:
+    LIT r30, 17
+    CMP r3, r30
+    JNZ fail
+
+; 65
+    LIT r31, 65
+    CLEAR r3
+    LIT r5, 1
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    CMOVC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    CMOVC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    CMOVC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    CMOVC r4, r5
+    ADD r3, r3, r4
+    LIT r30, 17
+    CMP r3, r30
+    JNZ fail
+
+; 66
+    LIT r31, 66
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JNC yes19
+    JMP no19
+yes19:
+    INC r3
+no19:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JNC yes20
+    JMP no20
+yes20:
+    INC r3
+no20:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JNC yes21
+    JMP no21
+yes21:
+    INC r3
+no21:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JNC yes22
+    JMP no22
+yes22:
+    INC r3
+no22:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JNC yes23
+    JMP no23
+yes23:
+    INC r3
+no23:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JNC yes24
+    JMP no24
+yes24:
+    INC r3
+no24:
+    LIT r30, 46
+    CMP r3, r30
+    JNZ fail
+
+; 67
+    LIT r31, 67
+    CLEAR r3
+    LIT r5, 1
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVNC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    CMOVNC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    CMOVNC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVNC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    CMOVNC r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    CMOVNC r4, r5
+    ADD r3, r3, r4
+    LIT r30, 46
+    CMP r3, r30
+    JNZ fail
+
+; 68
+    LIT r31, 68
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JA yes25
+    JMP no25
+yes25:
+    INC r3
+no25:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JA yes26
+    JMP no26
+yes26:
+    INC r3
+no26:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JA yes27
+    JMP no27
+yes27:
+    INC r3
+no27:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JA yes28
+    JMP no28
+yes28:
+    INC r3
+no28:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JA yes29
+    JMP no29
+yes29:
+    INC r3
+no29:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JA yes30
+    JMP no30
+yes30:
+    INC r3
+no30:
+    LIT r30, 14
+    CMP r3, r30
+    JNZ fail
+
+; 69
+    LIT r31, 69
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JBE yes31
+    JMP no31
+yes31:
+    INC r3
+no31:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JBE yes32
+    JMP no32
+yes32:
+    INC r3
+no32:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JBE yes33
+    JMP no33
+yes33:
+    INC r3
+no33:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JBE yes34
+    JMP no34
+yes34:
+    INC r3
+no34:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JBE yes35
+    JMP no35
+yes35:
+    INC r3
+no35:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JBE yes36
+    JMP no36
+yes36:
+    INC r3
+no36:
+    LIT r30, 49
+    CMP r3, r30
+    JNZ fail
+
+; 70
+    LIT r31, 70
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JL yes37
+    JMP no37
+yes37:
+    INC r3
+no37:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JL yes38
+    JMP no38
+yes38:
+    INC r3
+no38:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JL yes39
+    JMP no39
+yes39:
+    INC r3
+no39:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JL yes40
+    JMP no40
+yes40:
+    INC r3
+no40:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JL yes41
+    JMP no41
+yes41:
+    INC r3
+no41:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JL yes42
+    JMP no42
+yes42:
+    INC r3
+no42:
+    LIT r30, 22
+    CMP r3, r30
+    JNZ fail
+
+; 71
+    LIT r31, 71
+    CLEAR r3
+    LIT r5, 1
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVL r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    CMOVL r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    CMOVL r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVL r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    CMOVL r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    CMOVL r4, r5
+    ADD r3, r3, r4
+    LIT r30, 22
+    CMP r3, r30
+    JNZ fail
+
+; 72
+    LIT r31, 72
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JGE yes43
+    JMP no43
+yes43:
+    INC r3
+no43:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JGE yes44
+    JMP no44
+yes44:
+    INC r3
+no44:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JGE yes45
+    JMP no45
+yes45:
+    INC r3
+no45:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JGE yes46
+    JMP no46
+yes46:
+    INC r3
+no46:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JGE yes47
+    JMP no47
+yes47:
+    INC r3
+no47:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JGE yes48
+    JMP no48
+yes48:
+    INC r3
+no48:
+    LIT r30, 41
+    CMP r3, r30
+    JNZ fail
+
+; 73
+    LIT r31, 73
+    CLEAR r3
+    LIT r5, 1
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVGE r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    CMOVGE r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    CMOVGE r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    CMOVGE r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    CMOVGE r4, r5
+    ADD r3, r3, r4
+    SHL r3, r3, r10
+    CLEAR r4
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    CMOVGE r4, r5
+    ADD r3, r3, r4
+    LIT r30, 41
+    CMP r3, r30
+    JNZ fail
+
+; 74
+    LIT r31, 74
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JG yes49
+    JMP no49
+yes49:
+    INC r3
+no49:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JG yes50
+    JMP no50
+yes50:
+    INC r3
+no50:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JG yes51
+    JMP no51
+yes51:
+    INC r3
+no51:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JG yes52
+    JMP no52
+yes52:
+    INC r3
+no52:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JG yes53
+    JMP no53
+yes53:
+    INC r3
+no53:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JG yes54
+    JMP no54
+yes54:
+    INC r3
+no54:
+    LIT r30, 9
+    CMP r3, r30
+    JNZ fail
+
+; 75
+    LIT r31, 75
+    CLEAR r3
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 1
+    CMP r1, r2
+    JLE yes55
+    JMP no55
+yes55:
+    INC r3
+no55:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, 2
+    CMP r1, r2
+    JLE yes56
+    JMP no56
+yes56:
+    INC r3
+no56:
+    SHL r3, r3, r10
+    LIT r1, 2
+    LIT r2, 1
+    CMP r1, r2
+    JLE yes57
+    JMP no57
+yes57:
+    INC r3
+no57:
+    SHL r3, r3, r10
+    LIT r1, -1
+    LIT r2, 1
+    CMP r1, r2
+    JLE yes58
+    JMP no58
+yes58:
+    INC r3
+no58:
+    SHL r3, r3, r10
+    LIT r1, -9223372036854775808
+    LIT r2, 1
+    CMP r1, r2
+    JLE yes59
+    JMP no59
+yes59:
+    INC r3
+no59:
+    SHL r3, r3, r10
+    LIT r1, 1
+    LIT r2, -9223372036854775808
+    CMP r1, r2
+    JLE yes60
+    JMP no60
+yes60:
+    INC r3
+no60:
+    LIT r30, 54
+    CMP r3, r30
+    JNZ fail
+
+; 76
+    LIT r31, 76
+    LIT r1, 0x7fffffffffffffff
+    CLEAR r3
+    INC r1
+    JNO noover
+    INC r3
+noover:
+    CMPI r1, 0
+    JO over
+    INC r3
+over:
+    LIT r30, 2
+    CMP r3, r30
+    JNZ fail
+
+; 77
+    LIT r31, 77
+    LIT r1, 5
+    CLEAR r3
+again:
+    INC r3
+    LOOP r1, again
+    LIT r30, 5
+    CMP r3, r30
+    JNZ fail
+
+; 78
+    LIT r31, 78
+    LIT r3, 1
+    LEA r1, double
+    CALL double
+    CALLR r1
+    LIT r30, 4
+    CMP r3, r30
+    JNZ fail
+
+; 79
+    LIT r31, 79
+    CLEAR r3
+    LEA r1, skip
+    JMPR r1
+    INC r3
+skip:
+    NOP
+    FENCE
+    LIT r30, 0
+    CMP r3, r30
+    JNZ fail
+
+; 80
+    LIT r31, 80
+    CLEAR r1
+    LIT r2, 2
+    SETFLAGS r2
+    SBB r3, r1, r1
+    GETFLAGS r3
+    LIT r30, 6
+    CMP r3, r30
+    JNZ fail
+
+; 81
+    LIT r31, 81
+    LIT r1, -1
+    CLEAR r4
+    LIT r2, 2
+    SETFLAGS r2
+    ADC r3, r1, r4
+    GETFLAGS r3
+    LIT r30, 3
+    CMP r3, r30
+    JNZ fail
+
+; 82
+    LIT r31, 82
+    LIT r1, 12
+    LIT r2, 3
+    TEST r1, r2
+    GETFLAGS r3
+    LIT r30, 1
+    CMP r3, r30
+    JNZ fail
+
+    CLEAR r31
+fail:
+    HALT r31
+
+double:
+    ADD r3, r3, r3
+    RET

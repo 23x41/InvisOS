@@ -1,8 +1,8 @@
 # InvisOS opcode table: the single source of truth for the assembler and VM.
 #
-# STATUS: DRAFT. Every opcode has a proposed number, to show that the whole system
-# fits. It assumes the recommendations for Q1, Q2, Q6 and Q7 in
-# docs/OPEN_QUESTIONS.md, which the owner has not approved yet.
+# STATUS: DRAFT. Numbers and operands may still change until Phase 0 is finished.
+# After a change, run `make invis` to reassemble every program.
+# How instructions are encoded and behave is described in docs/ISA.md.
 #
 # A group is four characters read as a base-3 number, first character most
 # significant: value = 27*c1 + 9*c2 + 3*c3 + c4  (AAAA = 0, CCCC = 80).
@@ -22,6 +22,7 @@
 #   privileged  true = traps outside kernel mode
 #   summary     one line on what it does
 # Floating point uses the general registers, so it needs no loads or stores.
+# Keep each entry on one line: crates/invis-isa/build.rs turns this file into Rust.
 # `python3 scripts/check_opcodes.py` (part of `make check`) validates this file.
 
 version: 0

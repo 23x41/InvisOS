@@ -5,9 +5,16 @@ version = 4
 [[package]]
 name = "invis-asm"
 version = "0.0.0"
+dependencies = [
+ "invis-isa",
+]
 
 [[package]]
 name = "invis-dbg"
+version = "0.0.0"
+
+[[package]]
+name = "invis-isa"
 version = "0.0.0"
 
 [[package]]
@@ -17,3 +24,6 @@ version = "0.0.0"
 [[package]]
 name = "invis-vm"
 version = "0.0.0"
+dependencies = [
+ "invis-isa",
+]

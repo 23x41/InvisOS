@@ -4,3 +4,6 @@ description = "InvisOS virtual machine (docs/PLAN.md, section 4)."
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dependencies]
+invis-isa = { path = "../invis-isa" }

@@ -1,7 +1,7 @@
 # Open questions
 
-Gaps or conflicts in `PLAN.md`. **The recommendations are proposals; the owner has
-not approved them.** They assume the three-character alphabet and four-character groups
+Gaps or conflicts in `PLAN.md`. **A recommendation is only a proposal until
+a "Decided" line follows it.** They assume the three-character alphabet and four-character groups
 of `PLAN.md` section 16. When one is settled, add a line: `**Decided (date):** ...`.
 
 ## Settle before Phase 0 code
@@ -13,6 +13,8 @@ Section 2 ends a number with a terminator group. If digit groups can take all
 character `A`), and `CCCC` (80) is the terminator. A 64-bit number then takes up
 to 14 digit groups. A terminator with no digits means 0.
 
+**Decided (2026-12-13):** as recommended.
+
 ### Q2. How are operands encoded?
 The plan fixes opcodes at one or two groups but does not say how an instruction
 names its registers.
@@ -20,17 +22,23 @@ names its registers.
 else is an illegal instruction. Immediates use the literal prefix opcode, which
 also needs a slot in the table.
 
+**Decided (2026-12-13):** as recommended.
+
 ### Q3. What does the VM execute from memory?
 Each character is 3 bytes in UTF-8, so a group takes 12 bytes. The plan does not
 say whether the program counter walks UTF-8 text or a decoded form.
 **Recommend:** the loader decodes each group to one byte (0-80) and the PC
 counts those bytes. Files stay invisible; memory stays compact and addressable.
 
+**Decided (2026-12-13):** as recommended.
+
 ### Q4. How are labels and strings encoded?
 Variable-length labels change size as the linker fills them in. Strings hold 8-bit
 values, but one group has only 81 values.
 **Recommend:** pad every label to a fixed 11 digit groups, enough for a 48-bit
 address. Store each string byte as two Q1 digit groups, after a length.
+
+**Decided (2026-12-13):** as recommended.
 
 ### Q5. What happens to stray characters?
 Section 2 ignores any other code point. But losing one invisible character shifts
@@ -39,10 +47,14 @@ every later group.
 whose count of the three is not a multiple of four. Give images a header with a
 length and checksum.
 
+**Decided (2026-12-13):** as recommended.
+
 ### Q6. Is SYSCALL privileged?
 Section 7 calls it a privileged opcode, and section 3 says those trap outside
 kernel mode. User programs must be able to run it.
 **Recommend:** SYSCALL is unprivileged and enters the kernel; SYSRET is privileged.
+
+**Decided (2026-12-13):** as recommended.
 
 ### Q7. Who does the work: opcodes or the kernel?
 SPAWN, ALLOCATE_PHYS, READ_BLOCK and others are opcodes, yet sections 5-9 give
@@ -50,6 +62,8 @@ those jobs to the kernel and drivers. Doing both leaves two owners of the state.
 **Recommend:** these opcodes are small hardware primitives and all policy lives in
 the kernel. Decide each one while filling in `opcodes.yaml`, and mark unused
 slots reserved so that they trap as illegal.
+
+**Decided (2026-12-13):** as recommended.
 
 ### Q8. Which files may be visible? (Phase 0)
 Section 4 says only the VM may use visible source, but section 13 stores visible

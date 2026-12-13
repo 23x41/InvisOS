@@ -4,8 +4,9 @@ InvisOS is a planned operating system written in a programming language you can'
 see. Its source code uses only three zero-width Unicode characters, so every source
 file looks empty.
 
-> **Status: design and setup only.** There is no working VM, assembler or operating
-> system yet. The four programs in `crates/` are stubs that print "not implemented".
+> **Status: early development.** The assembler and VM can run a small invisible
+> program, such as Hello World. There is no operating system yet, and the linker and
+> debugger are stubs that print "not implemented".
 > This README describes the goal and says where things stand today.
 
 ## Contents
@@ -77,8 +78,8 @@ The opcodes are grouped by purpose:
 | 144–159 | Floating point |
 
 [`opcodes.yaml`](opcodes.yaml) has a draft of the full table, which is finalized in
-Phase 0. How numbers, strings and registers are encoded is also still to be decided;
-see [open questions](docs/OPEN_QUESTIONS.md) 1–5.
+Phase 0. [`docs/ISA.md`](docs/ISA.md) covers numbers, strings, registers and the
+assembly language.
 
 ## How the system fits together
 
@@ -124,10 +125,17 @@ make check
 | Command | What it does |
 | --- | --- |
 | `make check` | Checks the tools, validates `opcodes.yaml` and checks that the crates compile |
-| `make build` | Builds the crates (only stubs for now) |
+| `make test` | Runs the unit tests, golden-file tests and acceptance programs |
+| `make invis` | Regenerates every `.invis` file from its `.iasm` |
+| `make build` | Builds the crates |
 | `make clean` | Removes build output |
 
-There is no `make test` yet because there is nothing to test. It arrives in Phase 0.
+To run the invisible Hello World:
+
+```sh
+make build
+target/debug/invis-vm tests/acceptance/hello.invis
+```
 
 ## Repository layout
 
@@ -138,31 +146,33 @@ There is no `make test` yet because there is nothing to test. It arrives in Phas
 | [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) | Undecided design points, with recommendations |
 | [`CLAUDE.md`](CLAUDE.md) | Instructions and rules for AI coding agents |
 | [`opcodes.yaml`](opcodes.yaml) | The alphabet, opcode categories and opcode table |
-| `crates/invis-vm` | Virtual machine (stub) |
-| `crates/invis-asm` | Assembler (stub) |
+| [`docs/ISA.md`](docs/ISA.md) | Encoding, flags, devices and assembly syntax |
+| `crates/invis-isa` | Instruction set shared by the VM and assembler |
+| `crates/invis-vm` | Virtual machine |
+| `crates/invis-asm` | Assembler and disassembler |
 | `crates/invis-ld` | Linker (stub) |
 | `crates/invis-dbg` | Debugger (stub) |
 | `kernel/` | Kernel source (empty until Phase 1) |
 | `drivers/` | Device drivers (empty until Phase 2) |
 | `userspace/` | Init, shell and utilities (empty until Phase 2) |
-| `tests/golden/` | Assembler input with its exact expected output (empty until Phase 0) |
-| `tests/acceptance/` | Test programs for each phase (empty until Phase 0) |
+| `tests/golden/` | Assembler input with its exact expected output |
+| `tests/acceptance/` | Test programs for each phase |
 | `images/` | Generated disk images, not stored in git |
-| `scripts/` | Scripts behind `make check` |
+| `scripts/` | Scripts behind the `make` commands |
 
 ## Roadmap
 
 | Phase | What gets built | Planned time | Status |
 | --- | --- | --- | --- |
 | Setup | Repository, documents and stubs | – | Done |
-| 0 | Opcode table, VM, assembler, Hello World | 2 weeks | Next |
+| 0 | Opcode table, VM, assembler, Hello World | 2 weeks | In progress |
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Not started |
 | 2 | System calls, console, shell | 4 weeks | Not started |
 | 3 | File system, disk driver, utilities | 6 weeks | Not started |
 | 4 | Networking, modules, users, compiler | Ongoing | Not started |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-Open questions 1–8 need answers before Phase 0 code is written.
+Phase 0 still needs the linker, the debugger and a pre-commit hook.
 
 ### Phase 5: removing Rust
 
@@ -191,8 +201,8 @@ Invisible files are easy to damage without noticing:
   escapes such as `\u{200B}`, so that reviewers can see them.
 
 To see what is in an invisible file, look at its bytes with `xxd file.invis`. For
-example, opcode 50 (`BCBC`) is `e2 80 8c  e2 80 8d  e2 80 8c  e2 80 8d`. The debugger will
-later have a "reveal" mode for this.
+example, opcode 50 (`BCBC`) is `e2 80 8c  e2 80 8d  e2 80 8c  e2 80 8d`. To see its
+instructions, use `invis-asm -d file.invis`. The debugger will later have a "reveal" mode.
 
 ## Running it in VirtualBox
 
@@ -210,7 +220,7 @@ Not possible yet, but planned in two steps:
 3. Define opcodes only in `opcodes.yaml`. The VM and assembler both derive from it.
 4. Keep the Rust code small and free of dependencies, because it will all be rewritten.
 5. Keep the VM's core separate from screen, keyboard, disk and clock code.
-6. Run `make check` before committing.
+6. Run `make check` and `make test` before committing.
 
 AI agents should start with [`CLAUDE.md`](CLAUDE.md).
 
