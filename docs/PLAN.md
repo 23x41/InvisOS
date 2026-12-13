@@ -89,3 +89,19 @@ Invisible source is hostile to editors and version control. Mitigations: assembl
 
 14. Success Criteria  
 The finished system boots to a multi-user shell, runs concurrent processes, reads/writes files, and can recompile its own userspace utilities;  all while every line of kernel and application source is composed exclusively of the six invisible characters. The plan is complete, self-contained, and ready for an agent to begin implementation immediately.
+
+15. Full Self-Hosting: Everything Invisible
+(Added 2026-12-13 at the owner's request. Sections 1-14 are the original plan, unchanged. Where they differ, this section wins.)
+
+The end goal is that all InvisOS code is written in the invisible language: the kernel, drivers, userspace and applications, and also the assembler, linker, debugger, compiler, test runner and the VM itself. This makes the optional rewrite in section 10 a requirement and ends the exception for the VM in section 4.
+
+The first versions of the tools and VM are written in Rust, because nothing can run invisible code until they exist. They are a temporary seed, replaced in this order:
+- Stage 1, seed: the Rust VM and tools bring up InvisOS (Phases 0-4).
+- Stage 2, tools: the assembler, linker, debugger, compiler and test runner are rewritten in the invisible language and run inside InvisOS.
+- Stage 3, VM: the VM is rewritten in the invisible language. At this point it runs on top of the Rust VM.
+- Stage 4, native translator: a translator written in the invisible language turns invisible programs into x86-64 machine code. Applied to the invisible VM, it produces a VM that a real processor runs directly.
+- Stage 5, Rust retired: InvisOS rebuilds all of itself, including its VM and translator, without Rust.
+
+A processor only runs its own machine code, so the translated VM is stored as a binary. That binary is generated from invisible source and never written by hand. Documentation, repository settings and the opcode table are not code and stay readable.
+
+Success: on a machine without Rust, InvisOS rebuilds its kernel, userspace, tools, translator and VM from invisible source, and a second rebuild using those results is byte-for-byte identical.

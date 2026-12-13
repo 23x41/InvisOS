@@ -57,6 +57,10 @@ assembly in git, and the assembler, linker and debugger need a host language.
 **Recommend:** host tools are visible Rust, and `.iasm` is the development form of
 each `.invis` file. Everything that runs on the VM is loaded from `.invis`.
 
+**Decided (2026-12-13):** in the end, no code is visible. Host tools and the VM start in
+Rust and are then rewritten in the invisible language (`PLAN.md` section 15). The role
+of `.iasm` after that is Q14.
+
 ## Settle before the phase that needs them
 
 ### Q9. How does the disk driver load? (Phase 3)
@@ -75,6 +79,9 @@ add login in Phase 4.
 Section 14 requires it, but the assembler is a host program.
 **Recommend:** a small assembler in the invisible language as a Phase 4 item.
 
+**Decided (2026-12-13):** required. All tools are rewritten in the invisible language
+(`PLAN.md` section 15, Phase 5).
+
 ### Q12. What are the ~80 system calls? (Phase 2)
 Section 7 names about 20.
 **Recommend:** put numbers, arguments and errors in a `syscalls.yaml`, handled the
@@ -85,3 +92,15 @@ The plan gives a 48-bit space with the kernel in the top half, but does not say
 what the upper 16 bits of a pointer must be.
 **Recommend:** they must be zero. User space is below `0x8000_0000_0000` and the
 kernel is at or above it.
+
+### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
+People need some readable view to edit, but if `.iasm` stays the form they write, the
+real source is still visible. Disassembling `.invis` alone loses label names and comments.
+**Recommend:** `.invis` becomes the only stored source, with names and comments encoded in
+it using the same six characters. The editor shows a readable view and saves only `.invis`.
+
+### Q15. How does the translated VM reach the screen, keyboard and disk? (Phase 5)
+Invisible programs can only use opcodes, but a VM running directly on a processor must
+call Linux or drive real hardware.
+**Recommend:** the translator maps the I/O opcodes to a small fixed set of native
+routines that it generates itself, so no handwritten machine code is needed.

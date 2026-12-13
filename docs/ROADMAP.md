@@ -1,6 +1,6 @@
 # Roadmap
 
-Phases come from `PLAN.md` section 12. The acceptance tests (**Done when**) were
+Phases 0-4 come from `PLAN.md` section 12 and Phase 5 from section 15. The acceptance tests (**Done when**) were
 drafted during setup, because the plan requires tests but does not define them.
 Tick a box only when the work is finished and its test passes.
 
@@ -60,6 +60,28 @@ a full disk returns `ENOSPC`, and a consistency check of the image finds no erro
 - [ ] Users and login (Q10)
 - [ ] Compiler for a C subset or custom language
 - [ ] Assembler that runs inside InvisOS (Q11)
+- [ ] VirtualBox, option 1: an image where a minimal Linux starts the VM full screen.
+      Possible any time after Phase 2. Test: it boots to the InvisOS shell unattended
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.
+
+## Phase 5: everything invisible (required)
+
+Stages are defined in `PLAN.md` section 15. Stage 1 is Phases 0-4.
+
+- [ ] Stage 2: assembler, finishing the one started in Phase 4
+- [ ] Stage 2: linker, debugger, compiler and test runner
+- [ ] Stage 3: VM in the invisible language, running on the Rust VM
+- [ ] Stage 4: translator from invisible programs to x86-64 machine code
+- [ ] Stage 4: translated VM boots InvisOS without the Rust VM
+- [ ] VirtualBox, option 2: boot the translated VM directly, with no Linux. Needs boot
+      code and screen, keyboard, disk and timer support (Q15). Test: it boots to the
+      InvisOS shell in VirtualBox. Could be done sooner with the Rust VM (after
+      Phase 3), but that work would be replaced here
+- [ ] Stage 5: full rebuild without Rust, then remove the Rust crates
+
+**Done when:** each rewritten tool gives the same output as its Rust version on every
+golden-file test; the invisible VM passes the same acceptance tests as the Rust VM;
+and, on a machine without Rust, InvisOS rebuilds all of itself twice with
+byte-for-byte identical results.

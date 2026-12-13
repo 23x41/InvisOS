@@ -8,7 +8,9 @@ stubs that print "not implemented" and exit 1. Next step: Phase 0.
 
 ## Start here
 
-1. `docs/PLAN.md`: the owner's plan, word for word. It is the source of truth; do not edit it.
+1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
+   original, word for word; section 15 was added at the owner's request. Do not edit it
+   unless the owner asks.
 2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Settle Q1-Q8 with the owner before
    writing the assembler or VM. The recommendations there are not yet approved.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
@@ -17,10 +19,16 @@ stubs that print "not implemented" and exit 1. Next step: Phase 0.
 
 ## Rules
 
+- **End goal: all code is invisible, including the tools and the VM** (`docs/PLAN.md`
+  section 15). The Rust crates are a temporary seed. Keep them small, simple and
+  free of dependencies, because each one will be rewritten in the invisible language.
 - Kernel, drivers, userspace and acceptance tests are written in the invisible
   language. Development happens in visible `.iasm` assembly, which the assembler
   turns into `.invis`. Commit both, side by side.
 - Never edit a `.invis` file by hand or open it in a formatter. Regenerate it.
+- Keep the VM's core (decode, execute, memory, traps) separate from the code that
+  talks to the screen, keyboard, disk and clock. The core must not depend on a host
+  operating system (`no_std`), so that InvisOS can later boot without Linux.
 - `opcodes.yaml` is the only place opcodes are defined. The assembler and VM must
   both derive from it; never copy the table by hand.
 - In visible files, write the six characters as letters `A`-`F` or as `\u{200B}`
