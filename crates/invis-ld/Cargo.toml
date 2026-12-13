@@ -1,0 +1,6 @@
+[package]
+name = "invis-ld"
+description = "InvisOS linker: object files to a bootable image (docs/PLAN.md, section 10)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true

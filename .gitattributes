@@ -1,0 +1,7 @@
+* text=auto eol=lf
+
+# Invisible source: never normalise, diff or merge it as text.
+*.invis -text -diff -merge
+
+# The plan is kept exactly as written, trailing spaces included.
+docs/PLAN.md whitespace=-trailing-space

@@ -1,0 +1,6 @@
+[package]
+name = "invis-dbg"
+description = "InvisOS debugger, with reveal mode (docs/PLAN.md, section 10)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true

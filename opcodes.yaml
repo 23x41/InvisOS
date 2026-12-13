@@ -1,0 +1,37 @@
+# InvisOS opcode table: the single source of truth for the assembler and VM.
+#
+# STATUS: format and category ranges only. Assigning opcodes is Phase 0 work.
+#
+# An opcode is three characters read as a base-6 number, first character most
+# significant: value = 36*first + 6*second + third  (so AAA = 0, FFF = 215).
+#
+# Format of an entry in `opcodes` (proposed; operand kinds depend on
+# docs/OPEN_QUESTIONS.md Q2):
+#   - code: 0              # 0-215, unique, inside its category's range
+#     mnemonic: NAME       # unique, upper case
+#     category: data       # an id from `categories`
+#     operands: []         # operand kinds, in order
+#     privileged: false    # true = traps outside kernel mode
+#     summary: One line on what it does.
+# `python3 scripts/check_opcodes.py` (part of `make check`) validates this file.
+
+version: 0
+
+alphabet:
+  - { letter: A, digit: 0, codepoint: 0x200B, name: ZERO WIDTH SPACE }
+  - { letter: B, digit: 1, codepoint: 0x200C, name: ZERO WIDTH NON-JOINER }
+  - { letter: C, digit: 2, codepoint: 0x200D, name: ZERO WIDTH JOINER }
+  - { letter: D, digit: 3, codepoint: 0x2060, name: WORD JOINER }
+  - { letter: E, digit: 4, codepoint: 0xFEFF, name: ZERO WIDTH NO-BREAK SPACE }
+  - { letter: F, digit: 5, codepoint: 0x180E, name: MONGOLIAN VOWEL SEPARATOR }
+
+categories:
+  - { id: data,    first: 0,   last: 31,  title: Data movement and stack }
+  - { id: alu,     first: 32,  last: 63,  title: Arithmetic and logic }
+  - { id: control, first: 64,  last: 95,  title: Control flow }
+  - { id: memory,  first: 96,  last: 127, title: Memory management and protection }
+  - { id: process, first: 128, last: 159, title: Process and scheduling }
+  - { id: io,      first: 160, last: 191, title: I/O and devices }
+  - { id: system,  first: 192, last: 215, title: System and privileged }
+
+opcodes: []

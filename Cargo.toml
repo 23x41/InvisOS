@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/invis-vm",
+    "crates/invis-asm",
+    "crates/invis-ld",
+    "crates/invis-dbg",
+]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+publish = false

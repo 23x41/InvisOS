@@ -1,0 +1,6 @@
+/target/
+/build/
+/images/*
+!/images/README.md
+__pycache__/
+*.swp

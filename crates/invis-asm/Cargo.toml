@@ -1,0 +1,6 @@
+[package]
+name = "invis-asm"
+description = "InvisOS assembler: .iasm to .invis (docs/PLAN.md, section 10)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true

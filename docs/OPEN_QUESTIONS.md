@@ -1,0 +1,87 @@
+# Open questions
+
+Gaps or conflicts in `PLAN.md`. **The recommendations are proposals; the owner has
+not approved them.** When one is settled, add a line: `**Decided (date):** ...`.
+
+## Settle before Phase 0 code
+
+### Q1. How does a number end?
+Section 2 ends a number with a terminator triplet. If digit triplets can take all
+216 values, no value is left for the terminator.
+**Recommend:** a digit triplet holds two base-6 digits (values 0-35, first
+character `A`), and `FFF` (215) is the terminator. A 64-bit number then takes up
+to 13 digit triplets.
+
+### Q2. How are operands encoded?
+The plan fixes opcodes at three characters but does not say how an instruction
+names its registers.
+**Recommend:** one triplet per register operand, values 0-31 for R0-R31; anything
+else is an illegal instruction. Immediates use the literal prefix opcode, which
+also needs a slot in the table.
+
+### Q3. What does the VM execute from memory?
+Each character is 3 bytes in UTF-8, so a triplet takes 9 bytes. The plan does not
+say whether the program counter walks UTF-8 text or a decoded form.
+**Recommend:** the loader decodes each triplet to one byte (0-215) and the PC
+counts those bytes. Files stay invisible; memory stays compact and addressable.
+
+### Q4. How are labels and strings encoded?
+Variable-length labels change size as the linker fills them in. Strings hold 8-bit
+values, but one triplet has only 216 values.
+**Recommend:** pad every label to a fixed 10 digit triplets, enough for a 48-bit
+address. Store each string byte as two Q1 digit triplets, after a length.
+
+### Q5. What happens to stray characters?
+Section 2 ignores any other code point. But losing one invisible character shifts
+every later triplet, and U+FEFF at the start of a file is often stripped as a
+byte-order mark.
+**Recommend:** ignore other code points in source, as planned, but reject any file
+whose count of the six is not a multiple of three. Give images a header with a
+length and checksum, starting with `A` so the first character is never U+FEFF.
+
+### Q6. Is SYSCALL privileged?
+Section 7 calls it a privileged opcode, and section 3 says those trap outside
+kernel mode. User programs must be able to run it.
+**Recommend:** SYSCALL is unprivileged and enters the kernel; SYSRET is privileged.
+
+### Q7. Who does the work: opcodes or the kernel?
+SPAWN, ALLOCATE_PHYS, READ_BLOCK and others are opcodes, yet sections 5-9 give
+those jobs to the kernel and drivers. Doing both leaves two owners of the state.
+**Recommend:** these opcodes are small hardware primitives and all policy lives in
+the kernel. Decide each one while filling in `opcodes.yaml`, and mark unused
+slots reserved so that they trap as illegal.
+
+### Q8. Which files may be visible? (Phase 0)
+Section 4 says only the VM may use visible source, but section 13 stores visible
+assembly in git, and the assembler, linker and debugger need a host language.
+**Recommend:** host tools are visible Rust, and `.iasm` is the development form of
+each `.invis` file. Everything that runs on the VM is loaded from `.invis`.
+
+## Settle before the phase that needs them
+
+### Q9. How does the disk driver load? (Phase 3)
+Section 9 makes every driver a loadable module, but the disk driver is needed to
+read modules from disk.
+**Recommend:** link the disk, console and timer drivers into the kernel image, and
+load later drivers as modules.
+
+### Q10. What does "multi-user" include? (Phase 4)
+Section 14 requires a multi-user shell, but the plan has no users, passwords, file
+ownership or permissions.
+**Recommend:** reserve uid, gid and mode fields in the inode format in Phase 3, then
+add login in Phase 4.
+
+### Q11. How does the system recompile its own utilities? (Phase 4)
+Section 14 requires it, but the assembler is a host program.
+**Recommend:** a small assembler in the invisible language as a Phase 4 item.
+
+### Q12. What are the ~80 system calls? (Phase 2)
+Section 7 names about 20.
+**Recommend:** put numbers, arguments and errors in a `syscalls.yaml`, handled the
+same way as `opcodes.yaml`, starting with the named calls.
+
+### Q13. Where exactly does the kernel half start? (Phase 1)
+The plan gives a 48-bit space with the kernel in the top half, but does not say
+what the upper 16 bits of a pointer must be.
+**Recommend:** they must be zero. User space is below `0x8000_0000_0000` and the
+kernel is at or above it.
