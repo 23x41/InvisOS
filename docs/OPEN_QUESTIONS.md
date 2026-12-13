@@ -1,43 +1,43 @@
 # Open questions
 
 Gaps or conflicts in `PLAN.md`. **The recommendations are proposals; the owner has
-not approved them.** When one is settled, add a line: `**Decided (date):** ...`.
+not approved them.** They assume the three-character alphabet and five-character groups
+of `PLAN.md` section 16. When one is settled, add a line: `**Decided (date):** ...`.
 
 ## Settle before Phase 0 code
 
 ### Q1. How does a number end?
-Section 2 ends a number with a terminator triplet. If digit triplets can take all
-216 values, no value is left for the terminator.
-**Recommend:** a digit triplet holds two base-6 digits (values 0-35, first
-character `A`), and `FFF` (215) is the terminator. A 64-bit number then takes up
-to 13 digit triplets.
+Section 2 ends a number with a terminator group. If digit groups can take all
+243 values, no value is left for the terminator.
+**Recommend:** a digit group holds four base-3 digits (values 0-80, first
+character `A`), and `CCCCC` (242) is the terminator. A 64-bit number then takes up
+to 11 digit groups.
 
 ### Q2. How are operands encoded?
-The plan fixes opcodes at three characters but does not say how an instruction
+The plan fixes opcodes at five characters but does not say how an instruction
 names its registers.
-**Recommend:** one triplet per register operand, values 0-31 for R0-R31; anything
+**Recommend:** one group per register operand, values 0-31 for R0-R31; anything
 else is an illegal instruction. Immediates use the literal prefix opcode, which
 also needs a slot in the table.
 
 ### Q3. What does the VM execute from memory?
-Each character is 3 bytes in UTF-8, so a triplet takes 9 bytes. The plan does not
+Each character is 3 bytes in UTF-8, so a group takes 15 bytes. The plan does not
 say whether the program counter walks UTF-8 text or a decoded form.
-**Recommend:** the loader decodes each triplet to one byte (0-215) and the PC
+**Recommend:** the loader decodes each group to one byte (0-242) and the PC
 counts those bytes. Files stay invisible; memory stays compact and addressable.
 
 ### Q4. How are labels and strings encoded?
 Variable-length labels change size as the linker fills them in. Strings hold 8-bit
-values, but one triplet has only 216 values.
-**Recommend:** pad every label to a fixed 10 digit triplets, enough for a 48-bit
-address. Store each string byte as two Q1 digit triplets, after a length.
+values, but one group has only 243 values.
+**Recommend:** pad every label to a fixed 8 digit groups, enough for a 48-bit
+address. Store each string byte as two Q1 digit groups, after a length.
 
 ### Q5. What happens to stray characters?
 Section 2 ignores any other code point. But losing one invisible character shifts
-every later triplet, and U+FEFF at the start of a file is often stripped as a
-byte-order mark.
+every later group.
 **Recommend:** ignore other code points in source, as planned, but reject any file
-whose count of the six is not a multiple of three. Give images a header with a
-length and checksum, starting with `A` so the first character is never U+FEFF.
+whose count of the three is not a multiple of five. Give images a header with a
+length and checksum.
 
 ### Q6. Is SYSCALL privileged?
 Section 7 calls it a privileged opcode, and section 3 says those trap outside
@@ -97,7 +97,7 @@ kernel is at or above it.
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.invis` alone loses label names and comments.
 **Recommend:** `.invis` becomes the only stored source, with names and comments encoded in
-it using the same six characters. The editor shows a readable view and saves only `.invis`.
+it using the same three characters. The editor shows a readable view and saves only `.invis`.
 
 ### Q15. How does the translated VM reach the screen, keyboard and disk? (Phase 5)
 Invisible programs can only use opcodes, but a VM running directly on a processor must

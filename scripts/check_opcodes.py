@@ -6,22 +6,24 @@ from pathlib import Path
 import yaml
 
 FIELDS = {"code", "mnemonic", "category", "operands", "privileged", "summary"}
-CODEPOINTS = [0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x180E]
+CODEPOINTS = [0x200B, 0x200C, 0x200D]
+OPCODE_LENGTH = 5
+OPCODE_COUNT = len(CODEPOINTS) ** OPCODE_LENGTH  # 243
 
 
 def problems(table):
     if [c["codepoint"] for c in table["alphabet"]] != CODEPOINTS:
-        yield "alphabet does not match docs/PLAN.md section 2"
-    if [c["digit"] for c in table["alphabet"]] != list(range(6)):
-        yield "alphabet digits must be 0-5 in order"
+        yield "alphabet does not match docs/PLAN.md section 16"
+    if [c["digit"] for c in table["alphabet"]] != list(range(len(CODEPOINTS))):
+        yield "alphabet digits must be 0-2 in order"
 
     expected = 0
     for cat in table["categories"]:
         if cat["first"] != expected or cat["last"] < cat["first"]:
             yield f"category {cat['id']}: gap, overlap or reversed range"
         expected = cat["last"] + 1
-    if expected != 216:
-        yield f"categories cover 0-{expected - 1}, expected 0-215"
+    if expected != OPCODE_COUNT:
+        yield f"categories cover 0-{expected - 1}, expected 0-{OPCODE_COUNT - 1}"
 
     categories = {c["id"]: c for c in table["categories"]}
     codes, names = set(), set()
@@ -50,7 +52,7 @@ def main():
     for problem in found:
         print(f"opcodes.yaml: {problem}", file=sys.stderr)
     if not found:
-        print(f"opcodes.yaml: ok ({len(table['opcodes'])} of 216 opcodes assigned)")
+        print(f"opcodes.yaml: ok ({len(table['opcodes'])} of {OPCODE_COUNT} opcodes assigned)")
     return bool(found)
 
 

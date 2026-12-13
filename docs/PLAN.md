@@ -105,3 +105,17 @@ The first versions of the tools and VM are written in Rust, because nothing can 
 A processor only runs its own machine code, so the translated VM is stored as a binary. That binary is generated from invisible source and never written by hand. Documentation, repository settings and the opcode table are not code and stay readable.
 
 Success: on a machine without Rust, InvisOS rebuilds its kernel, userspace, tools, translator and VM from invisible source, and a second rebuild using those results is byte-for-byte identical.
+
+16. Three-Character Alphabet, Five-Character Opcodes
+(Added 2026-12-13 at the owner's request. Where it differs from sections 1-15, this section wins.)
+
+The language uses three invisible characters instead of six:
+- `A` = U+200B ZERO WIDTH SPACE, digit 0
+- `B` = U+200C ZERO WIDTH NON-JOINER, digit 1
+- `C` = U+200D ZERO WIDTH JOINER, digit 2
+
+U+2060, U+FEFF and U+180E are no longer part of the language and are ignored like any other code point.
+
+Every opcode is a fixed group of exactly five characters, read as a base-3 integer with the first character most significant. This yields 243 opcodes, 0-242 (`AAAAA` to `CCCCC`). Wherever earlier sections say six characters, triplet, base-6 or 216 opcodes, read three characters, five-character group, base-3 and 243 opcodes.
+
+The category ranges in section 3 are unchanged, except that System & privileged grows from 192-215 to 192-242 to take in the 27 new opcodes.

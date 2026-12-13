@@ -1,7 +1,7 @@
 # InvisOS
 
 InvisOS is a planned operating system written in a programming language you can't
-see. Its source code uses only six zero-width Unicode characters, so every source
+see. Its source code uses only three zero-width Unicode characters, so every source
 file looks empty.
 
 > **Status: design and setup only.** There is no working VM, assembler or operating
@@ -36,28 +36,25 @@ debugger, compiler and the virtual machine itself. Rust is only used to get star
 
 ## How the language works
 
-There are six characters, each standing for a digit from 0 to 5:
+There are three characters, each standing for a digit from 0 to 2:
 
 | Letter | Digit | Code point | Unicode name |
 | --- | --- | --- | --- |
 | `A` | 0 | U+200B | ZERO WIDTH SPACE |
 | `B` | 1 | U+200C | ZERO WIDTH NON-JOINER |
 | `C` | 2 | U+200D | ZERO WIDTH JOINER |
-| `D` | 3 | U+2060 | WORD JOINER |
-| `E` | 4 | U+FEFF | ZERO WIDTH NO-BREAK SPACE |
-| `F` | 5 | U+180E | MONGOLIAN VOWEL SEPARATOR |
 
-The letters are only a readable way to write them down. Three characters in a row
-make one opcode, read as a base-6 number, which gives 6 × 6 × 6 = **216 opcodes**.
+The letters are only a readable way to write them down. Five characters in a row
+make one opcode, read as a base-3 number, which gives 3 × 3 × 3 × 3 × 3 = **243 opcodes**.
 
-For example, opcode 100 is `CEE`:
+For example, opcode 100 is `BACAB`:
 
 ```
-C = 2, E = 4, E = 4
-2 × 36 + 4 × 6 + 4 = 100
+B = 1, A = 0, C = 2, A = 0, B = 1
+1 × 81 + 0 × 27 + 2 × 9 + 0 × 3 + 1 = 100
 ```
 
-Each character takes 3 bytes in UTF-8, so an opcode takes 9 bytes in a file.
+Each character takes 3 bytes in UTF-8, so an opcode takes 15 bytes in a file.
 
 The opcodes are grouped by purpose:
 
@@ -69,7 +66,7 @@ The opcodes are grouped by purpose:
 | 96–127 | Memory management and protection |
 | 128–159 | Process and scheduling |
 | 160–191 | I/O and devices |
-| 192–215 | System and privileged |
+| 192–242 | System and privileged |
 
 Individual opcodes haven't been assigned yet. That happens in Phase 0, in
 [`opcodes.yaml`](opcodes.yaml). How numbers, strings and registers are encoded is
@@ -182,11 +179,11 @@ Invisible files are easy to damage without noticing:
 - **Don't copy and paste invisible code.** Many apps remove or change these characters.
 - **Don't run formatters on `.invis` files.** The included `.editorconfig` and
   `.gitattributes` tell editors and git to leave them alone.
-- **Never put the raw characters in readable files.** Write the letters `A`–`F` or
+- **Never put the raw characters in readable files.** Write the letters `A`–`C` or
   escapes such as `\u{200B}`, so that reviewers can see them.
 
 To see what is in an invisible file, look at its bytes with `xxd file.invis`. For
-example, opcode 100 (`CEE`) is `e2 80 8d  ef bb bf  ef bb bf`. The debugger will
+example, opcode 100 (`BACAB`) is `e2 80 8c  e2 80 8b  e2 80 8d  e2 80 8b  e2 80 8c`. The debugger will
 later have a "reveal" mode for this.
 
 ## Running it in VirtualBox

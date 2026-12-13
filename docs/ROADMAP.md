@@ -15,7 +15,7 @@ Tick a box only when the work is finished and its test passes.
 - [ ] Pre-commit hook that verifies each `.iasm` still produces its committed `.invis`
 
 **Done when:** an invisible Hello World prints its text and exits 0; its `.invis`
-contains only the six characters; and disassembling then reassembling it gives
+contains only the three characters; and disassembling then reassembling it gives
 identical bytes.
 
 ## Phase 1: memory and processes (4 weeks)
