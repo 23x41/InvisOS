@@ -1,7 +1,8 @@
 # InvisOS
 
 An operating system written in a language whose source is only three zero-width
-Unicode characters, running on a custom VM. Five characters make one opcode.
+Unicode characters, running on a custom VM. Four characters make
+one group: opcodes 0-79 take one group, 80-159 take `CCCC` and then a second group.
 
 **Status: environment set up, nothing implemented.** The four Rust crates are
 stubs that print "not implemented" and exit 1. Next step: Phase 0.
@@ -39,7 +40,7 @@ stubs that print "not implemented" and exit 1. Next step: Phase 0.
 
 | Path | Contents |
 | --- | --- |
-| `opcodes.yaml` | Alphabet, category ranges, opcode table (no opcodes assigned yet) |
+| `opcodes.yaml` | Alphabet, category ranges, draft opcode table (not yet approved) |
 | `crates/invis-vm` | Virtual machine |
 | `crates/invis-asm` | Assembler |
 | `crates/invis-ld` | Linker |

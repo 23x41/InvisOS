@@ -44,33 +44,41 @@ There are three characters, each standing for a digit from 0 to 2:
 | `B` | 1 | U+200C | ZERO WIDTH NON-JOINER |
 | `C` | 2 | U+200D | ZERO WIDTH JOINER |
 
-The letters are only a readable way to write them down. Five characters in a row
-make one opcode, read as a base-3 number, which gives 3 × 3 × 3 × 3 × 3 = **243 opcodes**.
+The letters are only a readable way to write them down. Code is read in groups of
+four characters. A group is a base-3 number from 0 (`AAAA`) to 80 (`CCCC`):
 
-For example, opcode 100 is `BACAB`:
+- **Opcodes 0–79** take one group. These are the common instructions.
+- **Opcodes 80–159** take two: `CCCC`, which means "look at the next group too", and
+  then a group holding the opcode minus 80.
+
+That gives **160 opcodes**. `CCCC CCCC` is reserved, so 80 more can be added later.
+
+For example, opcode 50 is `BCBC`, and opcode 100 is `CCCC ACAC`:
 
 ```
-B = 1, A = 0, C = 2, A = 0, B = 1
-1 × 81 + 0 × 27 + 2 × 9 + 0 × 3 + 1 = 100
+BCBC:       1 × 27 + 2 × 9 + 1 × 3 + 2 = 50
+CCCC ACAC:  80 + (0 × 27 + 2 × 9 + 0 × 3 + 2) = 100
 ```
 
-Each character takes 3 bytes in UTF-8, so an opcode takes 15 bytes in a file.
+Each character takes 3 bytes in UTF-8, so a group takes 12 bytes in a file.
 
 The opcodes are grouped by purpose:
 
 | Opcodes | Category |
 | --- | --- |
-| 0–31 | Data movement and stack |
-| 32–63 | Arithmetic and logic |
-| 64–95 | Control flow |
-| 96–127 | Memory management and protection |
-| 128–159 | Process and scheduling |
-| 160–191 | I/O and devices |
-| 192–242 | System and privileged |
+| 0–27 | Data movement and stack |
+| 28–59 | Arithmetic and logic |
+| 60–79 | Control flow |
+| 80–91 | Conditional moves and atomics |
+| 92–103 | Memory management and protection |
+| 104–115 | Process and scheduling |
+| 116–129 | I/O and devices |
+| 130–143 | System and privileged |
+| 144–159 | Floating point |
 
-Individual opcodes haven't been assigned yet. That happens in Phase 0, in
-[`opcodes.yaml`](opcodes.yaml). How numbers, strings and registers are encoded is
-also still to be decided; see [open questions](docs/OPEN_QUESTIONS.md) 1–5.
+[`opcodes.yaml`](opcodes.yaml) has a draft of the full table, which is finalized in
+Phase 0. How numbers, strings and registers are encoded is also still to be decided;
+see [open questions](docs/OPEN_QUESTIONS.md) 1–5.
 
 ## How the system fits together
 
@@ -183,7 +191,7 @@ Invisible files are easy to damage without noticing:
   escapes such as `\u{200B}`, so that reviewers can see them.
 
 To see what is in an invisible file, look at its bytes with `xxd file.invis`. For
-example, opcode 100 (`BACAB`) is `e2 80 8c  e2 80 8b  e2 80 8d  e2 80 8b  e2 80 8c`. The debugger will
+example, opcode 50 (`BCBC`) is `e2 80 8c  e2 80 8d  e2 80 8c  e2 80 8d`. The debugger will
 later have a "reveal" mode for this.
 
 ## Running it in VirtualBox

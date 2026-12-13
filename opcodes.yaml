@@ -1,18 +1,27 @@
 # InvisOS opcode table: the single source of truth for the assembler and VM.
 #
-# STATUS: format and category ranges only. Assigning opcodes is Phase 0 work.
+# STATUS: DRAFT. Every opcode has a proposed number, to show that the whole system
+# fits. It assumes the recommendations for Q1, Q2, Q6 and Q7 in
+# docs/OPEN_QUESTIONS.md, which the owner has not approved yet.
 #
-# An opcode is five characters read as a base-3 number, first character most
-# significant: value = 81*c1 + 27*c2 + 9*c3 + 3*c4 + c5  (AAAAA = 0, CCCCC = 242).
+# A group is four characters read as a base-3 number, first character most
+# significant: value = 27*c1 + 9*c2 + 3*c3 + c4  (AAAA = 0, CCCC = 80).
 #
-# Format of an entry in `opcodes` (proposed; operand kinds depend on
-# docs/OPEN_QUESTIONS.md Q2):
-#   - code: 0              # 0-242, unique, inside its category's range
-#     mnemonic: NAME       # unique, upper case
-#     category: data       # an id from `categories`
-#     operands: []         # operand kinds, in order
-#     privileged: false    # true = traps outside kernel mode
-#     summary: One line on what it does.
+# Codes 0-79:   one group holding the code.
+# Codes 80-159: the extension group CCCC, then a group holding code - 80.
+# CCCC CCCC is reserved as the prefix of a third page (codes 160-239).
+# Code 0 is never assigned, so running into zeroed memory traps. Any other
+# unassigned code traps as illegal too.
+#
+# Format of an entry in `opcodes`:
+#   code        0-159, unique, inside its category's range
+#   mnemonic    unique, upper case
+#   category    an id from `categories`
+#   operands    operand kinds, in order; the destination comes first:
+#                 reg = one group (0-31), num = a number, label = an address
+#   privileged  true = traps outside kernel mode
+#   summary     one line on what it does
+# Floating point uses the general registers, so it needs no loads or stores.
 # `python3 scripts/check_opcodes.py` (part of `make check`) validates this file.
 
 version: 0
@@ -23,12 +32,168 @@ alphabet:
   - { letter: C, digit: 2, codepoint: 0x200D, name: ZERO WIDTH JOINER }
 
 categories:
-  - { id: data,    first: 0,   last: 31,  title: Data movement and stack }
-  - { id: alu,     first: 32,  last: 63,  title: Arithmetic and logic }
-  - { id: control, first: 64,  last: 95,  title: Control flow }
-  - { id: memory,  first: 96,  last: 127, title: Memory management and protection }
-  - { id: process, first: 128, last: 159, title: Process and scheduling }
-  - { id: io,      first: 160, last: 191, title: I/O and devices }
-  - { id: system,  first: 192, last: 242, title: System and privileged }
+  - { id: data,    first: 0,   last: 27,  title: Data movement and stack }
+  - { id: alu,     first: 28,  last: 59,  title: Arithmetic and logic }
+  - { id: control, first: 60,  last: 79,  title: Control flow }
+  - { id: atomic,  first: 80,  last: 91,  title: Conditional moves and atomics }
+  - { id: memory,  first: 92,  last: 103, title: Memory management and protection }
+  - { id: process, first: 104, last: 115, title: Process and scheduling }
+  - { id: io,      first: 116, last: 129, title: I/O and devices }
+  - { id: system,  first: 130, last: 143, title: System and privileged }
+  - { id: float,   first: 144, last: 159, title: Floating point }
 
-opcodes: []
+opcodes:
+  # Data movement and stack
+  - { code: 1, mnemonic: MOV, category: data, operands: [reg, reg], privileged: false, summary: "Copy a register" }
+  - { code: 2, mnemonic: LIT, category: data, operands: [reg, num], privileged: false, summary: "Load a number; this is the plan's literal prefix" }
+  - { code: 3, mnemonic: LEA, category: data, operands: [reg, label], privileged: false, summary: "Load the address of a label" }
+  - { code: 4, mnemonic: LOAD8, category: data, operands: [reg, reg, num], privileged: false, summary: "Load 8 bits from base + offset, zero-extended" }
+  - { code: 5, mnemonic: LOAD16, category: data, operands: [reg, reg, num], privileged: false, summary: "Load 16 bits from base + offset, zero-extended" }
+  - { code: 6, mnemonic: LOAD32, category: data, operands: [reg, reg, num], privileged: false, summary: "Load 32 bits from base + offset, zero-extended" }
+  - { code: 7, mnemonic: LOAD64, category: data, operands: [reg, reg, num], privileged: false, summary: "Load 64 bits from base + offset, zero-extended" }
+  - { code: 8, mnemonic: STORE8, category: data, operands: [reg, num, reg], privileged: false, summary: "Store the low 8 bits of a register at base + offset" }
+  - { code: 9, mnemonic: STORE16, category: data, operands: [reg, num, reg], privileged: false, summary: "Store the low 16 bits of a register at base + offset" }
+  - { code: 10, mnemonic: STORE32, category: data, operands: [reg, num, reg], privileged: false, summary: "Store the low 32 bits of a register at base + offset" }
+  - { code: 11, mnemonic: STORE64, category: data, operands: [reg, num, reg], privileged: false, summary: "Store the low 64 bits of a register at base + offset" }
+  - { code: 12, mnemonic: PUSH, category: data, operands: [reg], privileged: false, summary: "Push a register" }
+  - { code: 13, mnemonic: POP, category: data, operands: [reg], privileged: false, summary: "Pop into a register" }
+  - { code: 14, mnemonic: CLEAR, category: data, operands: [reg], privileged: false, summary: "Set a register to zero" }
+  - { code: 15, mnemonic: XCHG, category: data, operands: [reg, reg], privileged: false, summary: "Swap two registers" }
+  - { code: 16, mnemonic: SEXT8, category: data, operands: [reg, reg], privileged: false, summary: "Sign-extend the low 8 bits" }
+  - { code: 17, mnemonic: SEXT16, category: data, operands: [reg, reg], privileged: false, summary: "Sign-extend the low 16 bits" }
+  - { code: 18, mnemonic: SEXT32, category: data, operands: [reg, reg], privileged: false, summary: "Sign-extend the low 32 bits" }
+  - { code: 19, mnemonic: ZEXT8, category: data, operands: [reg, reg], privileged: false, summary: "Zero-extend the low 8 bits" }
+  - { code: 20, mnemonic: ZEXT16, category: data, operands: [reg, reg], privileged: false, summary: "Zero-extend the low 16 bits" }
+  - { code: 21, mnemonic: ZEXT32, category: data, operands: [reg, reg], privileged: false, summary: "Zero-extend the low 32 bits" }
+  - { code: 22, mnemonic: GETSP, category: data, operands: [reg], privileged: false, summary: "Read the stack pointer" }
+  - { code: 23, mnemonic: SETSP, category: data, operands: [reg], privileged: false, summary: "Write the stack pointer" }
+  - { code: 24, mnemonic: GETFLAGS, category: data, operands: [reg], privileged: false, summary: "Read the arithmetic flags" }
+  - { code: 25, mnemonic: SETFLAGS, category: data, operands: [reg], privileged: false, summary: "Write the arithmetic flags" }
+  # Arithmetic and logic
+  - { code: 28, mnemonic: ADD, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Add" }
+  - { code: 29, mnemonic: ADDI, category: alu, operands: [reg, reg, num], privileged: false, summary: "Add a number" }
+  - { code: 30, mnemonic: SUB, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Subtract" }
+  - { code: 31, mnemonic: ADC, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Add with carry" }
+  - { code: 32, mnemonic: SBB, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Subtract with borrow" }
+  - { code: 33, mnemonic: MUL, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Multiply, low 64 bits" }
+  - { code: 34, mnemonic: MULHU, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Unsigned multiply, high 64 bits" }
+  - { code: 35, mnemonic: MULHS, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Signed multiply, high 64 bits" }
+  - { code: 36, mnemonic: DIVU, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Unsigned divide" }
+  - { code: 37, mnemonic: DIVS, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Signed divide" }
+  - { code: 38, mnemonic: MODU, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Unsigned remainder" }
+  - { code: 39, mnemonic: MODS, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Signed remainder" }
+  - { code: 40, mnemonic: NEG, category: alu, operands: [reg, reg], privileged: false, summary: "Negate" }
+  - { code: 41, mnemonic: INC, category: alu, operands: [reg], privileged: false, summary: "Add one" }
+  - { code: 42, mnemonic: DEC, category: alu, operands: [reg], privileged: false, summary: "Subtract one" }
+  - { code: 43, mnemonic: AND, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Bitwise and" }
+  - { code: 44, mnemonic: OR, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Bitwise or" }
+  - { code: 45, mnemonic: XOR, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Bitwise exclusive or" }
+  - { code: 46, mnemonic: NOT, category: alu, operands: [reg, reg], privileged: false, summary: "Bitwise not" }
+  - { code: 47, mnemonic: SHL, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Shift left" }
+  - { code: 48, mnemonic: SHR, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Shift right, filling with zeros" }
+  - { code: 49, mnemonic: SAR, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Shift right, keeping the sign" }
+  - { code: 50, mnemonic: ROL, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Rotate left" }
+  - { code: 51, mnemonic: ROR, category: alu, operands: [reg, reg, reg], privileged: false, summary: "Rotate right" }
+  - { code: 52, mnemonic: CMP, category: alu, operands: [reg, reg], privileged: false, summary: "Compare two registers and set flags" }
+  - { code: 53, mnemonic: CMPI, category: alu, operands: [reg, num], privileged: false, summary: "Compare a register with a number and set flags" }
+  - { code: 54, mnemonic: TEST, category: alu, operands: [reg, reg], privileged: false, summary: "Bitwise and, flags only" }
+  - { code: 55, mnemonic: POPCNT, category: alu, operands: [reg, reg], privileged: false, summary: "Count one bits" }
+  - { code: 56, mnemonic: CLZ, category: alu, operands: [reg, reg], privileged: false, summary: "Count leading zero bits" }
+  - { code: 57, mnemonic: CTZ, category: alu, operands: [reg, reg], privileged: false, summary: "Count trailing zero bits" }
+  - { code: 58, mnemonic: BSWAP, category: alu, operands: [reg, reg], privileged: false, summary: "Reverse byte order" }
+  # Control flow
+  - { code: 60, mnemonic: NOP, category: control, operands: [], privileged: false, summary: "Do nothing" }
+  - { code: 61, mnemonic: JMP, category: control, operands: [label], privileged: false, summary: "Jump" }
+  - { code: 62, mnemonic: JMPR, category: control, operands: [reg], privileged: false, summary: "Jump to the address in a register" }
+  - { code: 63, mnemonic: JZ, category: control, operands: [label], privileged: false, summary: "Jump if zero or equal" }
+  - { code: 64, mnemonic: JNZ, category: control, operands: [label], privileged: false, summary: "Jump if not zero or not equal" }
+  - { code: 65, mnemonic: JC, category: control, operands: [label], privileged: false, summary: "Jump if carry, or unsigned less" }
+  - { code: 66, mnemonic: JNC, category: control, operands: [label], privileged: false, summary: "Jump if no carry, or unsigned greater or equal" }
+  - { code: 67, mnemonic: JA, category: control, operands: [label], privileged: false, summary: "Jump if unsigned greater" }
+  - { code: 68, mnemonic: JBE, category: control, operands: [label], privileged: false, summary: "Jump if unsigned less or equal" }
+  - { code: 69, mnemonic: JL, category: control, operands: [label], privileged: false, summary: "Jump if signed less" }
+  - { code: 70, mnemonic: JGE, category: control, operands: [label], privileged: false, summary: "Jump if signed greater or equal" }
+  - { code: 71, mnemonic: JG, category: control, operands: [label], privileged: false, summary: "Jump if signed greater" }
+  - { code: 72, mnemonic: JLE, category: control, operands: [label], privileged: false, summary: "Jump if signed less or equal" }
+  - { code: 73, mnemonic: JO, category: control, operands: [label], privileged: false, summary: "Jump if signed overflow" }
+  - { code: 74, mnemonic: JNO, category: control, operands: [label], privileged: false, summary: "Jump if no signed overflow" }
+  - { code: 75, mnemonic: LOOP, category: control, operands: [reg, label], privileged: false, summary: "Subtract one and jump if not zero" }
+  - { code: 76, mnemonic: CALL, category: control, operands: [label], privileged: false, summary: "Call a function" }
+  - { code: 77, mnemonic: CALLR, category: control, operands: [reg], privileged: false, summary: "Call the address in a register" }
+  - { code: 78, mnemonic: RET, category: control, operands: [], privileged: false, summary: "Return from a function" }
+  - { code: 79, mnemonic: SYSCALL, category: control, operands: [], privileged: false, summary: "Enter the kernel; number and arguments are in registers" }
+  # Conditional moves and atomics
+  - { code: 80, mnemonic: CMOVZ, category: atomic, operands: [reg, reg], privileged: false, summary: "Copy if zero or equal" }
+  - { code: 81, mnemonic: CMOVNZ, category: atomic, operands: [reg, reg], privileged: false, summary: "Copy if not zero or not equal" }
+  - { code: 82, mnemonic: CMOVC, category: atomic, operands: [reg, reg], privileged: false, summary: "Copy if unsigned less" }
+  - { code: 83, mnemonic: CMOVNC, category: atomic, operands: [reg, reg], privileged: false, summary: "Copy if unsigned greater or equal" }
+  - { code: 84, mnemonic: CMOVL, category: atomic, operands: [reg, reg], privileged: false, summary: "Copy if signed less" }
+  - { code: 85, mnemonic: CMOVGE, category: atomic, operands: [reg, reg], privileged: false, summary: "Copy if signed greater or equal" }
+  - { code: 86, mnemonic: ATOMIC_XCHG, category: atomic, operands: [reg, reg, reg], privileged: false, summary: "Atomically swap a register with memory" }
+  - { code: 87, mnemonic: ATOMIC_CAS, category: atomic, operands: [reg, reg, reg], privileged: false, summary: "Atomically compare and swap memory" }
+  - { code: 88, mnemonic: ATOMIC_ADD, category: atomic, operands: [reg, reg, reg], privileged: false, summary: "Atomically add to memory, returning the old value" }
+  - { code: 89, mnemonic: ATOMIC_AND, category: atomic, operands: [reg, reg, reg], privileged: false, summary: "Atomically and into memory, returning the old value" }
+  - { code: 90, mnemonic: ATOMIC_OR, category: atomic, operands: [reg, reg, reg], privileged: false, summary: "Atomically or into memory, returning the old value" }
+  # Memory management and protection
+  - { code: 92, mnemonic: MAP_PAGE, category: memory, operands: [reg, reg, reg], privileged: true, summary: "Map a virtual page to a physical frame with permissions" }
+  - { code: 93, mnemonic: UNMAP_PAGE, category: memory, operands: [reg], privileged: true, summary: "Remove a page mapping" }
+  - { code: 94, mnemonic: SET_PERMISSIONS, category: memory, operands: [reg, reg], privileged: true, summary: "Change a page's permissions" }
+  - { code: 95, mnemonic: FLUSH_TLB, category: memory, operands: [reg], privileged: true, summary: "Forget the cached translation of one page" }
+  - { code: 96, mnemonic: FLUSH_TLB_ALL, category: memory, operands: [], privileged: true, summary: "Forget all cached translations" }
+  - { code: 97, mnemonic: ALLOC_PHYS, category: memory, operands: [reg], privileged: true, summary: "Take a physical frame" }
+  - { code: 98, mnemonic: FREE_PHYS, category: memory, operands: [reg], privileged: true, summary: "Return a physical frame" }
+  - { code: 99, mnemonic: COPY_PAGE, category: memory, operands: [reg, reg], privileged: true, summary: "Copy a 4 KiB page" }
+  - { code: 100, mnemonic: ZERO_PAGE, category: memory, operands: [reg], privileged: true, summary: "Clear a 4 KiB page" }
+  - { code: 101, mnemonic: FENCE, category: memory, operands: [], privileged: false, summary: "Order memory accesses" }
+  # Process and scheduling
+  - { code: 104, mnemonic: SPAWN, category: process, operands: [reg, reg], privileged: true, summary: "Create a process context" }
+  - { code: 105, mnemonic: EXIT, category: process, operands: [reg], privileged: true, summary: "End the current context" }
+  - { code: 106, mnemonic: YIELD, category: process, operands: [], privileged: true, summary: "Give up the processor" }
+  - { code: 107, mnemonic: WAIT, category: process, operands: [reg, reg], privileged: true, summary: "Wait for a context to end" }
+  - { code: 108, mnemonic: SIGNAL, category: process, operands: [reg, reg], privileged: true, summary: "Mark a signal as pending for a context" }
+  - { code: 109, mnemonic: SET_PRIORITY, category: process, operands: [reg, reg], privileged: true, summary: "Set a context's priority" }
+  - { code: 110, mnemonic: GET_PID, category: process, operands: [reg], privileged: true, summary: "Read the current context's id" }
+  - { code: 111, mnemonic: CONTEXT_SAVE, category: process, operands: [reg], privileged: true, summary: "Save all registers to memory" }
+  - { code: 112, mnemonic: CONTEXT_RESTORE, category: process, operands: [reg], privileged: true, summary: "Load all registers from memory" }
+  - { code: 113, mnemonic: CREATE_THREAD, category: process, operands: [reg, reg, reg], privileged: true, summary: "Create a context that shares the address space" }
+  # I/O and devices
+  - { code: 116, mnemonic: IN, category: io, operands: [reg, reg], privileged: true, summary: "Read a device register" }
+  - { code: 117, mnemonic: OUT, category: io, operands: [reg, reg], privileged: true, summary: "Write a device register" }
+  - { code: 118, mnemonic: READ_BLOCK, category: io, operands: [reg, reg, reg], privileged: true, summary: "Start reading a disk block" }
+  - { code: 119, mnemonic: WRITE_BLOCK, category: io, operands: [reg, reg, reg], privileged: true, summary: "Start writing a disk block" }
+  - { code: 120, mnemonic: DMA_SETUP, category: io, operands: [reg, reg, reg], privileged: true, summary: "Set up a transfer between a device and memory" }
+  - { code: 121, mnemonic: SET_IRQ_HANDLER, category: io, operands: [reg, reg], privileged: true, summary: "Set the handler for an interrupt" }
+  - { code: 122, mnemonic: INTERRUPT_ACK, category: io, operands: [reg], privileged: true, summary: "Acknowledge an interrupt" }
+  - { code: 123, mnemonic: IRQ_ENABLE, category: io, operands: [], privileged: true, summary: "Allow interrupts" }
+  - { code: 124, mnemonic: IRQ_DISABLE, category: io, operands: [], privileged: true, summary: "Block interrupts" }
+  - { code: 125, mnemonic: WAIT_IRQ, category: io, operands: [], privileged: true, summary: "Sleep until an interrupt" }
+  - { code: 126, mnemonic: CLOCK_READ, category: io, operands: [reg], privileged: false, summary: "Read the clock" }
+  - { code: 127, mnemonic: TIMER_SET, category: io, operands: [reg], privileged: true, summary: "Set the timer" }
+  # System and privileged
+  - { code: 130, mnemonic: HALT, category: system, operands: [reg], privileged: true, summary: "Stop the machine with an exit status" }
+  - { code: 131, mnemonic: REBOOT, category: system, operands: [], privileged: true, summary: "Restart the machine" }
+  - { code: 132, mnemonic: PANIC, category: system, operands: [reg], privileged: true, summary: "Stop after a fatal error" }
+  - { code: 133, mnemonic: LOAD_MODULE, category: system, operands: [reg, reg], privileged: true, summary: "Load a kernel module image" }
+  - { code: 134, mnemonic: SET_PAGE_TABLE, category: system, operands: [reg], privileged: true, summary: "Switch to another page table" }
+  - { code: 135, mnemonic: GET_CONTROL, category: system, operands: [reg, num], privileged: true, summary: "Read a control register" }
+  - { code: 136, mnemonic: SET_CONTROL, category: system, operands: [num, reg], privileged: true, summary: "Write a control register" }
+  - { code: 137, mnemonic: SET_TRAP_HANDLER, category: system, operands: [reg, reg], privileged: true, summary: "Set the handler for a fault or SYSCALL" }
+  - { code: 138, mnemonic: SYSRET, category: system, operands: [], privileged: true, summary: "Return from SYSCALL to user mode" }
+  - { code: 139, mnemonic: JMP_RING, category: system, operands: [reg, reg], privileged: true, summary: "Jump to an address in another ring" }
+  - { code: 140, mnemonic: CHECK_CAPABILITY, category: system, operands: [reg, reg, reg], privileged: true, summary: "Test a capability" }
+  - { code: 141, mnemonic: LOG, category: system, operands: [reg, reg], privileged: true, summary: "Write a debug message to the host log" }
+  - { code: 142, mnemonic: BREAK, category: system, operands: [], privileged: false, summary: "Trap to the debugger" }
+  # Floating point
+  - { code: 144, mnemonic: FADD, category: float, operands: [reg, reg, reg], privileged: false, summary: "Add" }
+  - { code: 145, mnemonic: FSUB, category: float, operands: [reg, reg, reg], privileged: false, summary: "Subtract" }
+  - { code: 146, mnemonic: FMUL, category: float, operands: [reg, reg, reg], privileged: false, summary: "Multiply" }
+  - { code: 147, mnemonic: FDIV, category: float, operands: [reg, reg, reg], privileged: false, summary: "Divide" }
+  - { code: 148, mnemonic: FMA, category: float, operands: [reg, reg, reg, reg], privileged: false, summary: "Multiply then add, rounding once" }
+  - { code: 149, mnemonic: FSQRT, category: float, operands: [reg, reg], privileged: false, summary: "Square root" }
+  - { code: 150, mnemonic: FNEG, category: float, operands: [reg, reg], privileged: false, summary: "Negate" }
+  - { code: 151, mnemonic: FABS, category: float, operands: [reg, reg], privileged: false, summary: "Absolute value" }
+  - { code: 152, mnemonic: FCMP, category: float, operands: [reg, reg], privileged: false, summary: "Compare and set flags" }
+  - { code: 153, mnemonic: INT_TO_F, category: float, operands: [reg, reg], privileged: false, summary: "Signed integer to 64-bit float" }
+  - { code: 154, mnemonic: F_TO_INT, category: float, operands: [reg, reg], privileged: false, summary: "64-bit float to signed integer, dropping the fraction" }
+  - { code: 155, mnemonic: F32_TO_F, category: float, operands: [reg, reg], privileged: false, summary: "32-bit float to 64-bit float" }
+  - { code: 156, mnemonic: F_TO_F32, category: float, operands: [reg, reg], privileged: false, summary: "64-bit float to 32-bit float" }

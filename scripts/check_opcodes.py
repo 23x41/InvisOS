@@ -7,8 +7,10 @@ import yaml
 
 FIELDS = {"code", "mnemonic", "category", "operands", "privileged", "summary"}
 CODEPOINTS = [0x200B, 0x200C, 0x200D]
-OPCODE_LENGTH = 5
-OPCODE_COUNT = len(CODEPOINTS) ** OPCODE_LENGTH  # 243
+GROUP_LENGTH = 4
+PAGE_SIZE = len(CODEPOINTS) ** GROUP_LENGTH - 1  # 80; the last group is the extension prefix
+OPCODE_COUNT = 2 * PAGE_SIZE  # 160
+OPERANDS = {"reg", "num", "label"}
 
 
 def problems(table):
@@ -37,6 +39,10 @@ def problems(table):
             yield f"{label}: unknown category {op['category']}"
         elif not cat["first"] <= op["code"] <= cat["last"]:
             yield f"{label}: code {op['code']} is outside category {cat['id']}"
+        if op["code"] == 0:
+            yield f"{label}: code 0 must stay unassigned"
+        if not set(op["operands"]) <= OPERANDS:
+            yield f"{label}: operand kinds must be from {sorted(OPERANDS)}"
         if op["code"] in codes:
             yield f"{label}: duplicate code {op['code']}"
         if op["mnemonic"] in names:

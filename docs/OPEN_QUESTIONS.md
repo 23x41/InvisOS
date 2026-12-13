@@ -1,42 +1,42 @@
 # Open questions
 
 Gaps or conflicts in `PLAN.md`. **The recommendations are proposals; the owner has
-not approved them.** They assume the three-character alphabet and five-character groups
+not approved them.** They assume the three-character alphabet and four-character groups
 of `PLAN.md` section 16. When one is settled, add a line: `**Decided (date):** ...`.
 
 ## Settle before Phase 0 code
 
 ### Q1. How does a number end?
 Section 2 ends a number with a terminator group. If digit groups can take all
-243 values, no value is left for the terminator.
-**Recommend:** a digit group holds four base-3 digits (values 0-80, first
-character `A`), and `CCCCC` (242) is the terminator. A 64-bit number then takes up
-to 11 digit groups.
+81 values, no value is left for the terminator.
+**Recommend:** a digit group holds three base-3 digits (values 0-26, first
+character `A`), and `CCCC` (80) is the terminator. A 64-bit number then takes up
+to 14 digit groups. A terminator with no digits means 0.
 
 ### Q2. How are operands encoded?
-The plan fixes opcodes at five characters but does not say how an instruction
+The plan fixes opcodes at one or two groups but does not say how an instruction
 names its registers.
 **Recommend:** one group per register operand, values 0-31 for R0-R31; anything
 else is an illegal instruction. Immediates use the literal prefix opcode, which
 also needs a slot in the table.
 
 ### Q3. What does the VM execute from memory?
-Each character is 3 bytes in UTF-8, so a group takes 15 bytes. The plan does not
+Each character is 3 bytes in UTF-8, so a group takes 12 bytes. The plan does not
 say whether the program counter walks UTF-8 text or a decoded form.
-**Recommend:** the loader decodes each group to one byte (0-242) and the PC
+**Recommend:** the loader decodes each group to one byte (0-80) and the PC
 counts those bytes. Files stay invisible; memory stays compact and addressable.
 
 ### Q4. How are labels and strings encoded?
 Variable-length labels change size as the linker fills them in. Strings hold 8-bit
-values, but one group has only 243 values.
-**Recommend:** pad every label to a fixed 8 digit groups, enough for a 48-bit
+values, but one group has only 81 values.
+**Recommend:** pad every label to a fixed 11 digit groups, enough for a 48-bit
 address. Store each string byte as two Q1 digit groups, after a length.
 
 ### Q5. What happens to stray characters?
 Section 2 ignores any other code point. But losing one invisible character shifts
 every later group.
 **Recommend:** ignore other code points in source, as planned, but reject any file
-whose count of the three is not a multiple of five. Give images a header with a
+whose count of the three is not a multiple of four. Give images a header with a
 length and checksum.
 
 ### Q6. Is SYSCALL privileged?

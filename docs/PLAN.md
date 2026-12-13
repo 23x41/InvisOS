@@ -106,8 +106,8 @@ A processor only runs its own machine code, so the translated VM is stored as a 
 
 Success: on a machine without Rust, InvisOS rebuilds its kernel, userspace, tools, translator and VM from invisible source, and a second rebuild using those results is byte-for-byte identical.
 
-16. Three-Character Alphabet, Five-Character Opcodes
-(Added 2026-12-13 at the owner's request. Where it differs from sections 1-15, this section wins.)
+16. Three-Character Alphabet, Four-Character Groups
+(Added 2026-12-13 at the owner's request, and revised the same day from five-character opcodes. Where it differs from sections 1-15, this section wins.)
 
 The language uses three invisible characters instead of six:
 - `A` = U+200B ZERO WIDTH SPACE, digit 0
@@ -116,6 +116,22 @@ The language uses three invisible characters instead of six:
 
 U+2060, U+FEFF and U+180E are no longer part of the language and are ignored like any other code point.
 
-Every opcode is a fixed group of exactly five characters, read as a base-3 integer with the first character most significant. This yields 243 opcodes, 0-242 (`AAAAA` to `CCCCC`). Wherever earlier sections say six characters, triplet, base-6 or 216 opcodes, read three characters, five-character group, base-3 and 243 opcodes.
+Code is read in groups of exactly four characters. A group is a base-3 integer with the first character most significant, 0-80 (`AAAA` to `CCCC`). Where an opcode is expected:
+- Groups 0-79 are opcodes 0-79. These are the common instructions.
+- Group 80 (`CCCC`) means "look at the next group too". The next group, 0-79, selects opcodes 80-159.
+- `CCCC CCCC` is reserved. If 160 opcodes are ever too few, it will start a third page of 80 more, without changing existing programs.
 
-The category ranges in section 3 are unchanged, except that System & privileged grows from 192-215 to 192-242 to take in the 27 new opcodes.
+This gives 160 opcodes. Opcode 0 is never assigned, so that running into empty memory traps. Wherever earlier sections say six characters, triplet, base-6 or 216 opcodes, read three characters, four-character group, base-3 and 160 opcodes.
+
+These categories replace the ranges in section 3:
+- 0–27: Data movement and stack
+- 28–59: Arithmetic and logic
+- 60–79: Control flow
+- 80–91: Conditional moves and atomics
+- 92–103: Memory management and protection
+- 104–115: Process and scheduling
+- 116–129: I/O and devices
+- 130–143: System and privileged
+- 144–159: Floating point
+
+Floating point is new. It uses the general registers instead of a separate set.
