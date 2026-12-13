@@ -4,9 +4,9 @@ InvisOS is a planned operating system written in a programming language you can'
 see. Its source code uses only three zero-width Unicode characters, so every source
 file looks empty.
 
-> **Status: early development.** The assembler and VM can run a small invisible
-> program, such as Hello World. There is no operating system yet, and the linker and
-> debugger are stubs that print "not implemented".
+> **Status: early development.** The assembler, linker and VM can build and run small
+> invisible programs, such as Hello World. There is no operating system yet, and the
+> debugger is a stub that prints "not implemented".
 > This README describes the goal and says where things stand today.
 
 ## Contents
@@ -146,11 +146,11 @@ target/debug/invis-vm tests/acceptance/hello.invis
 | [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) | Undecided design points, with recommendations |
 | [`CLAUDE.md`](CLAUDE.md) | Instructions and rules for AI coding agents |
 | [`opcodes.yaml`](opcodes.yaml) | The alphabet, opcode categories and opcode table |
-| [`docs/ISA.md`](docs/ISA.md) | Encoding, flags, devices and assembly syntax |
+| [`docs/ISA.md`](docs/ISA.md) | Encoding, flags, devices, assembly syntax and file formats |
 | `crates/invis-isa` | Instruction set shared by the VM and assembler |
 | `crates/invis-vm` | Virtual machine |
 | `crates/invis-asm` | Assembler and disassembler |
-| `crates/invis-ld` | Linker (stub) |
+| `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger (stub) |
 | `kernel/` | Kernel source (empty until Phase 1) |
 | `drivers/` | Device drivers (empty until Phase 2) |
@@ -172,7 +172,7 @@ target/debug/invis-vm tests/acceptance/hello.invis
 | 4 | Networking, modules, users, compiler | Ongoing | Not started |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-Phase 0 still needs the linker, the debugger and a pre-commit hook.
+Phase 0 still needs the debugger and a pre-commit hook.
 
 ### Phase 5: removing Rust
 

@@ -1,8 +1,9 @@
 //! InvisOS assembler: .iasm to .invis, and back with -d. Syntax: docs/ISA.md.
 
-use invis_isa::{ALPHABET, GROUP_LENGTH, LABEL_DIGITS, OPCODES, Opcode, Operand};
-use invis_isa::{decode, encode_number, encode_opcode, group_chars, load};
-use std::collections::HashMap;
+use invis_isa::{ALPHABET, GROUP_LENGTH, Kind, LABEL_DIGITS, OPCODES, Opcode, Operand, Reader};
+use invis_isa::{decode, encode_container, encode_number, encode_opcode, encode_string};
+use invis_isa::{group_chars, load, parse_container};
+use std::collections::{BTreeMap, HashMap};
 use std::{env, fs, process::ExitCode};
 
 const USAGE: &str = "usage: invis-asm PROGRAM.iasm -o PROGRAM.invis
@@ -124,6 +125,10 @@ struct Assembler {
     labels: HashMap<String, usize>,
     /// Where an address must be filled in: position, label, line number.
     fixups: Vec<(usize, String, usize)>,
+    /// Labels that other modules may use, with the line that says so.
+    globals: BTreeMap<String, usize>,
+    /// Labels defined in other modules, also with the line.
+    externs: BTreeMap<String, usize>,
 }
 
 impl Assembler {
@@ -148,8 +153,22 @@ impl Assembler {
             ("", _) => {}
             (".string", [text]) => {
                 let bytes = quoted(text, '"')?;
-                self.number(bytes.len() as u64, 0);
-                self.groups.extend(bytes.iter().flat_map(|b| [b / 27, b % 27]));
+                encode_string(&bytes, |g| self.groups.push(g));
+            }
+            (".global" | ".extern", [_, ..]) => {
+                for label in args {
+                    if !is_label(&label) {
+                        return Err(format!("bad label name: {label}"));
+                    }
+                    if self.globals.contains_key(&label) || self.externs.contains_key(&label) {
+                        return Err(format!("label {label} is already .global or .extern"));
+                    }
+                    if name == ".global" {
+                        self.globals.insert(label, line_number);
+                    } else {
+                        self.externs.insert(label, line_number);
+                    }
+                }
             }
             (".num", [value]) => self.number(number(value)?, 0),
             (".zero", [count]) => {
@@ -205,18 +224,90 @@ impl Assembler {
     }
 }
 
-/// Assembles a program to groups. Errors start with the line number.
+/// Assembles a file to groups: an object if it uses .global or .extern, otherwise a
+/// plain program. Errors start with the line number.
 fn assemble(source: &str) -> Result<Vec<u8>, String> {
     let mut asm = Assembler::default();
     for (i, line) in source.lines().enumerate() {
         asm.line(line, i + 1).map_err(|e| format!("{}: {e}", i + 1))?;
     }
+    if let Some((label, line)) = asm.externs.iter().find(|(l, _)| asm.labels.contains_key(*l)) {
+        return Err(format!("{line}: label {label} is defined here, so it cannot be .extern"));
+    }
+    // Where the linker must adjust an address, and where it must fill one in.
+    let (mut local, mut external) = (Vec::new(), Vec::new());
     for (at, label, line) in std::mem::take(&mut asm.fixups) {
+        if asm.externs.contains_key(&label) {
+            external.push((at, label));
+            continue;
+        }
+        local.push(at);
         let address = asm.labels.get(&label).ok_or(format!("{line}: unknown label {label}"))?;
         let mut slot = asm.groups[at..].iter_mut();
         encode_number(*address as u64, LABEL_DIGITS, |g| *slot.next().unwrap() = g);
     }
-    Ok(asm.groups)
+    if asm.globals.is_empty() && asm.externs.is_empty() {
+        return Ok(asm.groups);
+    }
+
+    let mut body = Vec::new();
+    let mut put = |group| body.push(group);
+    encode_number(asm.groups.len() as u64, 0, &mut put);
+    asm.groups.iter().for_each(|&group| put(group));
+    encode_number(asm.globals.len() as u64, 0, &mut put);
+    for (label, line) in &asm.globals {
+        let address = asm.labels.get(label).ok_or(format!("{line}: unknown label {label}"))?;
+        encode_string(label.as_bytes(), &mut put);
+        encode_number(*address as u64, 0, &mut put);
+    }
+    encode_number(local.len() as u64, 0, &mut put);
+    for at in local {
+        encode_number(at as u64, 0, &mut put);
+    }
+    encode_number(external.len() as u64, 0, &mut put);
+    for (at, label) in external {
+        encode_number(at as u64, 0, &mut put);
+        encode_string(label.as_bytes(), &mut put);
+    }
+    let mut object = Vec::new();
+    encode_container(Kind::Object, &body, |group| object.push(group));
+    Ok(object)
+}
+
+/// Splits a file into what comes before its code, the code and what comes after.
+fn split(groups: &[u8]) -> Result<(usize, usize), String> {
+    let Some((kind, body)) = parse_container(groups).map_err(|e| e.to_string())? else {
+        return Ok((0, groups.len()));
+    };
+    let mut reader = Reader::new(&groups[body.clone()]);
+    let number = reader.number().map_err(|_| "bad header")?;
+    let start = body.start + reader.at;
+    match kind {
+        Kind::Image => Ok((start, groups.len())),
+        Kind::Object => {
+            reader.take(number).map_err(|_| "bad header")?;
+            Ok((start, body.start + reader.at))
+        }
+    }
+}
+
+/// Disassembles a whole file. Headers and link tables become .group lines, so the
+/// result assembles back to the same file.
+fn disassemble_file(groups: &[u8]) -> Result<String, String> {
+    let (start, end) = split(groups)?;
+    let raw = |title: &str, groups: &[u8]| {
+        let lines = groups.chunks(16).map(|chunk| {
+            let list: Vec<String> = chunk.iter().map(u8::to_string).collect();
+            format!("    .group {}\n", list.join(", "))
+        });
+        match groups {
+            [] => String::new(),
+            _ => format!("; {title}\n{}", lines.collect::<String>()),
+        }
+    };
+    Ok(raw("header", &groups[..start])
+        + &disassemble(&groups[start..end])
+        + &raw("link tables", &groups[end..]))
 }
 
 /// Writes groups as assembly that assembles back to the same groups. Anything that
@@ -251,8 +342,8 @@ fn run(args: &[&str]) -> Result<(), String> {
         ["-d", input] => {
             let text = read(input)?;
             let mut groups = vec![0; text.len() / (GROUP_LENGTH * ALPHABET[0].len_utf8())];
-            let len = load(&text, &mut groups).map_err(|e| format!("{input}: {e:?}"))?;
-            print!("{}", disassemble(&groups[..len]));
+            let len = load(&text, &mut groups).map_err(|e| format!("{input}: {e}"))?;
+            print!("{}", disassemble_file(&groups[..len]).map_err(|e| format!("{input}: {e}"))?);
             Ok(())
         }
         [input, "-o", output] if input != output => {
@@ -300,10 +391,27 @@ mod tests {
             ("LIT r1, 18446744073709551616", "1: bad number: 18446744073709551616"),
             (".string \"x", "1: missing closing quote"),
             (".group 81", "1: a group is 0-80, found 81"),
+            (".global a", "1: unknown label a"),
+            (".extern a\na:", "1: label a is defined here, so it cannot be .extern"),
+            (".extern a\n.global a", "2: label a is already .global or .extern"),
         ] {
             assert_eq!(assemble(source), Err(error.to_string()));
         }
         assert!(assemble(&format!("; {}", ALPHABET[0])).is_err());
+    }
+
+    #[test]
+    fn modules_become_objects() {
+        let source = ".global f\n.extern g\nNOP\nf: JMP f\nJMP g";
+        let object = assemble(source).unwrap();
+        let (kind, body) = parse_container(&object).unwrap().unwrap();
+        assert_eq!(kind, Kind::Object);
+        let tables = [1, 80, 1, 80, 3, 21, 1, 80, 1, 80, 2, 80, 1, 80, 15, 80, 1, 80, 3, 22];
+        let (start, end) = split(&object).unwrap();
+        assert_eq!(object[body.start..start], [1, 0, 80]);
+        assert_eq!(object[start..start + 3], [60, 61, 0]);
+        assert_eq!(object[end..], tables);
+        assert_eq!(assemble(&disassemble_file(&object).unwrap()), Ok(object));
     }
 
     #[test]

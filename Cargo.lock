@@ -20,6 +20,9 @@ version = "0.0.0"
 [[package]]
 name = "invis-ld"
 version = "0.0.0"
+dependencies = [
+ "invis-isa",
+]
 
 [[package]]
 name = "invis-vm"

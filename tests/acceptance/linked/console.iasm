@@ -1,0 +1,30 @@
+; Console output, for other modules to call.
+
+    .global print
+
+; Prints the string at r1. Uses r1-r5.
+print:
+    CLEAR r2            ; length so far
+    LIT r5, 27          ; numbers and text count in base 27
+length:
+    LOAD8 r3, r1, 0
+    INC r1
+    CMPI r3, 80         ; CCCC ends the number
+    JZ next
+    MUL r2, r2, r5
+    ADD r2, r2, r3
+    JMP length
+next:
+    TEST r2, r2
+    JZ done
+    LOAD8 r3, r1, 0     ; each byte is two groups: high * 27 + low
+    LOAD8 r4, r1, 1
+    MUL r3, r3, r5
+    ADD r3, r3, r4
+    CLEAR r4            ; device register 0 is the console
+    OUT r4, r3
+    ADDI r1, r1, 2
+    DEC r2
+    JMP next
+done:
+    RET

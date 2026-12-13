@@ -1,0 +1,16 @@
+; Prints two strings, one from this module and one from text.iasm, using print from
+; console.iasm. The image starts here although console.iasm is linked first.
+
+    .global start
+    .extern print, greeting
+
+start:
+    LEA r1, greeting
+    CALL print
+    LEA r1, own
+    CALL print
+    CLEAR r0
+    HALT r0
+
+own:
+    .string "Hello from main.\n"

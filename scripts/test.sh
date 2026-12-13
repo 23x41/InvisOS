@@ -6,6 +6,7 @@ cargo test --quiet --workspace --locked --offline
 cargo build --quiet --workspace --locked --offline
 
 asm=target/debug/invis-asm
+ld=target/debug/invis-ld
 vm=target/debug/invis-vm
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -44,10 +45,21 @@ done < <(find kernel drivers userspace tests -name '*.invis' | sort)
 
 # NAME.expected holds the exact output of a program that must exit 0.
 # NAME.trap holds the message of a program that must trap (status 70).
-for program in tests/acceptance/*.invis; do
+# A directory NAME/ holds modules that are linked into one program.
+for program in tests/acceptance/*.invis tests/acceptance/*/; do
     name=${program%.invis}
+    name=${name%/}
+    if [ -d "$program" ]; then
+        if ! "$ld" "$program"*.invis -o "$tmp/image.invis"; then
+            fail "$program does not link"
+            continue
+        fi
+        run=$tmp/image.invis
+    else
+        run=$program
+    fi
     status=0
-    timeout 10 "$vm" "$program" >"$tmp/out" 2>"$tmp/err" </dev/null || status=$?
+    timeout 10 "$vm" "$run" >"$tmp/out" 2>"$tmp/err" </dev/null || status=$?
     if [ -f "$name.expected" ]; then
         if [ "$status" -eq 0 ] && cmp "$tmp/out" "$name.expected"; then
             ok "$program runs"

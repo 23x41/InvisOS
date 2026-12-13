@@ -4,9 +4,9 @@ An operating system written in a language whose source is only three zero-width
 Unicode characters, running on a custom VM. Four characters make
 one group: opcodes 0-79 take one group, 80-159 take `CCCC` and then a second group.
 
-**Status: Phase 0 in progress.** The assembler and VM run an invisible Hello World.
-`invis-ld` and `invis-dbg` are still stubs that print "not implemented" and exit 1.
-Next: the linker, the debugger and the pre-commit hook.
+**Status: Phase 0 in progress.** The assembler, linker and VM run invisible programs.
+`invis-dbg` is still a stub that prints "not implemented" and exits 1.
+Next: the debugger and the pre-commit hook.
 
 ## Start here
 
@@ -17,7 +17,7 @@ Next: the linker, the debugger and the pre-commit hook.
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
-4. `docs/ISA.md`: encoding, flags, devices and assembly syntax. Keep it up to date.
+4. `docs/ISA.md`: encoding, flags, devices, assembly syntax and file formats. Keep it up to date.
 5. Run `make check` and `make test`.
 
 ## Rules
@@ -66,6 +66,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 
 An acceptance program `NAME.iasm` needs `NAME.expected` (exact output, exit status 0)
 or `NAME.trap` (expected trap message) beside it.
+A directory `NAME/` of modules is linked first.
 
 ## Environment
 

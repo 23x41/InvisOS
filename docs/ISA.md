@@ -73,5 +73,42 @@ invis-asm -d program.invis      # disassemble; data may show up as instructions
 invis-vm program.invis
 ```
 
-The VM runs a single `.invis` file directly for now. The header with a length and
-checksum (Q5) belongs to linked images, so it arrives with the linker.
+## Modules and linking
+
+A file without `.global` or `.extern` is a plain program: it runs directly and cannot be
+linked. A file with either one is a module, and assembles to an object file.
+
+| Directive | Meaning |
+| --- | --- |
+| `.global NAME, ...` | Other modules may use these labels, which are defined here |
+| `.extern NAME, ...` | These labels are defined in another module |
+
+```sh
+invis-ld main.invis console.invis -o program.invis
+invis-vm program.invis
+```
+
+The linker places modules in the order given and writes one image. It starts at the
+label `start`, which exactly one module must make `.global`. Other labels stay private
+to their module. A label operand written as a number is never moved.
+
+## Object and image files
+
+These are invisible text too. Each starts with a header:
+
+1. group 0 (`AAAA`), which no working program starts with, since opcode 0 is unassigned
+2. group 1 for an image or 2 for an object
+3. number: groups in the body
+4. number: checksum, 64-bit FNV-1a over the kind group and then each body group
+
+The tools reject a file whose length or checksum is wrong.
+
+**Image body:** the address to start at, then the code. The VM loads only the code, at
+address 0.
+
+**Object body:** four lists, each starting with its length as a number:
+
+1. the code, with addresses counted from the start of the module
+2. global labels: name (string), address
+3. positions in the code of this module's own addresses, which the linker moves
+4. positions of addresses in other modules, each followed by the label's name (string)
