@@ -1,0 +1,225 @@
+# InvisOS
+
+InvisOS is a planned operating system written in a programming language you can't
+see. Its source code uses only six zero-width Unicode characters, so every source
+file looks empty.
+
+> **Status: design and setup only.** There is no working VM, assembler or operating
+> system yet. The four programs in `crates/` are stubs that print "not implemented".
+> This README describes the goal and says where things stand today.
+
+## Contents
+
+- [The goal](#the-goal)
+- [How the language works](#how-the-language-works)
+- [How the system fits together](#how-the-system-fits-together)
+- [Getting started](#getting-started)
+- [Repository layout](#repository-layout)
+- [Roadmap](#roadmap)
+- [Working with invisible files](#working-with-invisible-files)
+- [Running it in VirtualBox](#running-it-in-virtualbox)
+- [Contributing](#contributing)
+- [FAQ](#faq)
+
+## The goal
+
+A small Unix-like system, roughly comparable to early Minix, with:
+
+- multitasking, processes and threads
+- virtual memory with separate kernel and user modes
+- a hierarchical file system (InvisFS)
+- device drivers and basic networking
+- a multi-user shell and the usual utilities, such as `ls`, `cat`, `cp` and `mkdir`
+
+In the end **all of its code will be invisible**, including the assembler, linker,
+debugger, compiler and the virtual machine itself. Rust is only used to get started.
+
+## How the language works
+
+There are six characters, each standing for a digit from 0 to 5:
+
+| Letter | Digit | Code point | Unicode name |
+| --- | --- | --- | --- |
+| `A` | 0 | U+200B | ZERO WIDTH SPACE |
+| `B` | 1 | U+200C | ZERO WIDTH NON-JOINER |
+| `C` | 2 | U+200D | ZERO WIDTH JOINER |
+| `D` | 3 | U+2060 | WORD JOINER |
+| `E` | 4 | U+FEFF | ZERO WIDTH NO-BREAK SPACE |
+| `F` | 5 | U+180E | MONGOLIAN VOWEL SEPARATOR |
+
+The letters are only a readable way to write them down. Three characters in a row
+make one opcode, read as a base-6 number, which gives 6 × 6 × 6 = **216 opcodes**.
+
+For example, opcode 100 is `CEE`:
+
+```
+C = 2, E = 4, E = 4
+2 × 36 + 4 × 6 + 4 = 100
+```
+
+Each character takes 3 bytes in UTF-8, so an opcode takes 9 bytes in a file.
+
+The opcodes are grouped by purpose:
+
+| Opcodes | Category |
+| --- | --- |
+| 0–31 | Data movement and stack |
+| 32–63 | Arithmetic and logic |
+| 64–95 | Control flow |
+| 96–127 | Memory management and protection |
+| 128–159 | Process and scheduling |
+| 160–191 | I/O and devices |
+| 192–215 | System and privileged |
+
+Individual opcodes haven't been assigned yet. That happens in Phase 0, in
+[`opcodes.yaml`](opcodes.yaml). How numbers, strings and registers are encoded is
+also still to be decided; see [open questions](docs/OPEN_QUESTIONS.md) 1–5.
+
+## How the system fits together
+
+Ordinary processors can't run the language, so InvisOS runs on its own virtual
+machine (VM):
+
+```
+  Shell, utilities, applications     invisible
+  Kernel and drivers                 invisible
+  ------------------------------------------------------------
+  InvisOS VM                         Rust at first, invisible later
+  ------------------------------------------------------------
+  Linux, or directly on a PC
+```
+
+The VM is planned as a 64-bit machine with 32 general-purpose registers, a 48-bit
+address space, 4 KiB pages, kernel and user modes, a timer, and a virtual disk,
+console, network card, clock and screen.
+
+Nobody can type invisible code by hand, so development goes through readable assembly:
+
+```
+  program.iasm  --assembler-->  program.invis  --linker-->  bootable image  -->  VM
+   (readable)                    (invisible)
+```
+
+## Getting started
+
+You need:
+
+- Rust and Cargo 1.85 or later (setup was tested with 1.95)
+- Python 3 with PyYAML
+- git, GNU Make and Bash
+
+The repository is private, so sign in to GitHub with an account that has access:
+
+```sh
+gh repo clone 23x41/InvisOS
+cd InvisOS
+make check
+```
+
+| Command | What it does |
+| --- | --- |
+| `make check` | Checks the tools, validates `opcodes.yaml` and checks that the crates compile |
+| `make build` | Builds the crates (only stubs for now) |
+| `make clean` | Removes build output |
+
+There is no `make test` yet because there is nothing to test. It arrives in Phase 0.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [`docs/PLAN.md`](docs/PLAN.md) | The full plan and source of truth |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Each phase as a checklist, with its acceptance tests |
+| [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) | Undecided design points, with recommendations |
+| [`CLAUDE.md`](CLAUDE.md) | Instructions and rules for AI coding agents |
+| [`opcodes.yaml`](opcodes.yaml) | The alphabet, opcode categories and opcode table |
+| `crates/invis-vm` | Virtual machine (stub) |
+| `crates/invis-asm` | Assembler (stub) |
+| `crates/invis-ld` | Linker (stub) |
+| `crates/invis-dbg` | Debugger (stub) |
+| `kernel/` | Kernel source (empty until Phase 1) |
+| `drivers/` | Device drivers (empty until Phase 2) |
+| `userspace/` | Init, shell and utilities (empty until Phase 2) |
+| `tests/golden/` | Assembler input with its exact expected output (empty until Phase 0) |
+| `tests/acceptance/` | Test programs for each phase (empty until Phase 0) |
+| `images/` | Generated disk images, not stored in git |
+| `scripts/` | Scripts behind `make check` |
+
+## Roadmap
+
+| Phase | What gets built | Planned time | Status |
+| --- | --- | --- | --- |
+| Setup | Repository, documents and stubs | – | Done |
+| 0 | Opcode table, VM, assembler, Hello World | 2 weeks | Next |
+| 1 | Virtual memory, processes, basic scheduler | 4 weeks | Not started |
+| 2 | System calls, console, shell | 4 weeks | Not started |
+| 3 | File system, disk driver, utilities | 6 weeks | Not started |
+| 4 | Networking, modules, users, compiler | Ongoing | Not started |
+| 5 | Everything rewritten in the invisible language | Not estimated | Not started |
+
+Open questions 1–8 need answers before Phase 0 code is written.
+
+### Phase 5: removing Rust
+
+Nothing can run invisible code until a VM exists, so Rust starts the chain and is
+then replaced:
+
+1. The Rust VM and tools bring up InvisOS.
+2. The tools are rewritten in the invisible language.
+3. The VM is rewritten too, and first runs on top of the Rust VM.
+4. An invisible translator turns invisible programs into x86-64 machine code, so the
+   new VM can run directly on a processor.
+5. InvisOS rebuilds all of itself without Rust, twice, with identical results.
+
+The finished VM is stored as a machine-code binary, because that is all a processor
+can run. It is generated from invisible source, never written by hand.
+
+## Working with invisible files
+
+Invisible files are easy to damage without noticing:
+
+- **Don't edit `.invis` files by hand.** Change the `.iasm` file and assemble it again.
+- **Don't copy and paste invisible code.** Many apps remove or change these characters.
+- **Don't run formatters on `.invis` files.** The included `.editorconfig` and
+  `.gitattributes` tell editors and git to leave them alone.
+- **Never put the raw characters in readable files.** Write the letters `A`–`F` or
+  escapes such as `\u{200B}`, so that reviewers can see them.
+
+To see what is in an invisible file, look at its bytes with `xxd file.invis`. For
+example, opcode 100 (`CEE`) is `e2 80 8d  ef bb bf  ef bb bf`. The debugger will
+later have a "reveal" mode for this.
+
+## Running it in VirtualBox
+
+Not possible yet, but planned in two steps:
+
+1. **With a minimal Linux underneath** that opens the InvisOS VM full screen. Possible
+   once there is a shell, after Phase 2.
+2. **Booting directly, without Linux**, using the translated VM from Phase 5.
+
+## Contributing
+
+1. Read [`docs/PLAN.md`](docs/PLAN.md), then [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md).
+2. Work through [`docs/ROADMAP.md`](docs/ROADMAP.md) in order. Tick a box only when the
+   work is finished and its test passes.
+3. Define opcodes only in `opcodes.yaml`. The VM and assembler both derive from it.
+4. Keep the Rust code small and free of dependencies, because it will all be rewritten.
+5. Keep the VM's core separate from screen, keyboard, disk and clock code.
+6. Run `make check` before committing.
+
+AI agents should start with [`CLAUDE.md`](CLAUDE.md).
+
+## FAQ
+
+**Is the code encrypted or hidden for security?**
+No. Anyone can decode it with the table above. It is an esoteric language, not protection.
+
+**Will it be fast?**
+Not at first. The VM interprets every instruction, and correctness comes before speed.
+
+**Why are some files readable?**
+Documentation, repository settings and the opcode table will stay readable. The Rust
+code is temporary. What happens to `.iasm` files in the end is open question 14.
+
+**What license is it under?**
+None has been chosen yet.
