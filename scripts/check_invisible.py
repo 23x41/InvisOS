@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Check that .i files hold only the three characters, and that every other
-text file holds no invisible characters at all."""
+text file holds no invisible characters at all. PDFs are not text."""
 import os
 import sys
 from pathlib import Path
@@ -33,7 +33,7 @@ def main():
         folders[:] = sorted(set(folders) - SKIP)
         for name in sorted(files):
             path = Path(folder, name)
-            if not path.is_file():
+            if not path.is_file() or path.suffix == ".pdf":
                 continue
             for problem in problems(path):
                 print(f"{path}: {problem}", file=sys.stderr)

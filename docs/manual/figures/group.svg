@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 150">
+  <rect x="90" y="10" width="64" height="40" rx="4" fill="#e7eef6" stroke="#12355b"/>
+  <text x="122.0" y="34.0" font-family="DejaVu Sans Mono" font-size="12" text-anchor="middle" fill="#1c2126">v</text>
+  <rect x="170" y="10" width="64" height="40" rx="4" fill="#e7eef6" stroke="#12355b"/>
+  <text x="202.0" y="34.0" font-family="DejaVu Sans Mono" font-size="12" text-anchor="middle" fill="#1c2126">&gt;</text>
+  <rect x="250" y="10" width="64" height="40" rx="4" fill="#e7eef6" stroke="#12355b"/>
+  <text x="282.0" y="34.0" font-family="DejaVu Sans Mono" font-size="12" text-anchor="middle" fill="#1c2126">v</text>
+  <rect x="330" y="10" width="64" height="40" rx="4" fill="#e7eef6" stroke="#12355b"/>
+  <text x="362.0" y="34.0" font-family="DejaVu Sans Mono" font-size="12" text-anchor="middle" fill="#1c2126">&gt;</text>
+  <text x="122" y="76" font-family="Liberation Sans" font-size="12" text-anchor="middle" fill="#1c2126">1 × 27</text>
+  <text x="202" y="76" font-family="Liberation Sans" font-size="12" text-anchor="middle" fill="#1c2126">2 × 9</text>
+  <text x="282" y="76" font-family="Liberation Sans" font-size="12" text-anchor="middle" fill="#1c2126">1 × 3</text>
+  <text x="362" y="76" font-family="Liberation Sans" font-size="12" text-anchor="middle" fill="#1c2126">2 × 1</text>
+  <text x="162" y="76" font-family="Liberation Sans" font-size="12" text-anchor="middle" fill="#1c2126">+</text>
+  <text x="242" y="76" font-family="Liberation Sans" font-size="12" text-anchor="middle" fill="#1c2126">+</text>
+  <text x="322" y="76" font-family="Liberation Sans" font-size="12" text-anchor="middle" fill="#1c2126">+</text>
+  <path d="M418 30L470 30" stroke="#555" fill="none"/>
+  <path d="M470 30L463.8 33.3L463.8 26.7Z" fill="#555"/>
+  <rect x="470" y="10" width="90" height="40" rx="4" fill="#e7eef6" stroke="#12355b"/>
+  <text x="515.0" y="28.0" font-family="Liberation Sans" font-size="12" text-anchor="middle" fill="#1c2126">50</text>
+  <text x="515.0" y="43.0" font-family="Liberation Sans" font-size="9.5" text-anchor="middle" fill="#555">ROL</text>
+  <text x="300" y="112" font-family="Liberation Sans" font-size="11" text-anchor="middle" fill="#555">In the file: 4 characters, 12 bytes of UTF-8</text>
+  <text x="300" y="132" font-family="Liberation Sans" font-size="11" text-anchor="middle" fill="#555">In the VM: one byte of memory holding 50</text>
+</svg>

@@ -1,0 +1,67 @@
+# How it fits together {#architecture}
+
+## The layers
+
+{{figure:layers|The system as planned. Only the VM layer exists today.}}
+
+Everything above the VM is loaded from invisible `.i` files. The VM's core (decoding,
+executing, memory and traps) is kept apart from the code that talks to the screen and
+keyboard. The core is a Rust `no_std` library: it doesn't use an operating system at all.
+This is deliberate, because InvisOS must later boot without Linux underneath.
+
+## From readable text to a running program
+
+{{figure:pipeline|The two ways to make a program: a single file, or modules joined by the linker.}}
+
+There are four kinds of file:
+
+| File | What it is | Can the VM run it? |
+| --- | --- | --- |
+| `.iasm` | Readable assembly, the form people edit | No, assemble it first |
+| Plain program, `.i` | Only instructions and data, starting at address 0 | Yes |
+| Object, `.i` | One module with lists of labels for the linker | No, link it first |
+| Image, `.i` | Linked modules, with a start address and checksum | Yes |
+
+The last three are all invisible text. The assembler makes an object if the source has a
+`.global` or `.extern` line, and a plain program otherwise.
+
+## The crates
+
+A crate is Rust's unit of code. There are five, and the shared knowledge is in one place:
+
+| Crate | Kind | Uses | Job |
+| --- | --- | --- | --- |
+| `invis-isa` | `no_std` library | `opcodes.yaml` | Opcode table, encoding and decoding, file headers |
+| `invis-vm` | `no_std` library and a program | `invis-isa` | The machine, and its Linux host |
+| `invis-asm` | Program | `invis-isa` | Assembler and disassembler |
+| `invis-ld` | Program | `invis-isa` | Linker |
+| `invis-dbg` | Program | `invis-isa`, `invis-vm` | Debugger and reveal |
+
+Because the debugger runs the same VM library as `invis-vm`, a program behaves the same in
+both. Because the assembler and VM share one decoder, they can't disagree on encoding.
+
+## Why `opcodes.yaml` matters
+
+The opcode table is written down exactly once. When Cargo builds `invis-isa`, its
+`build.rs` reads `opcodes.yaml` and generates the Rust table, the alphabet, and a constant
+for each opcode such as `op::ADD`. The assembler, disassembler, VM and debugger all use
+those. So adding a line to the YAML file is enough for the assembler to know a new
+instruction; the VM only needs the code that carries it out.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `README.md` | Short introduction |
+| `CLAUDE.md` | Rules and starting points for AI agents |
+| `MANUAL/InvisOS_Manual.pdf` | This manual, generated |
+| `opcodes.yaml` | Alphabet, opcode categories and opcode table |
+| `crates/` | The Rust tools described above |
+| `docs/` | Plan, open questions, roadmap, instruction set reference |
+| `docs/manual/` | The chapters this manual is built from |
+| `kernel/`, `drivers/`, `userspace/` | Invisible-language source. Empty for now |
+| `tests/golden/` | Assembler input with exact expected output |
+| `tests/acceptance/` | Whole programs with expected output or trap |
+| `tests/debugger/` | Debugger sessions with exact expected output |
+| `scripts/` | What the `make` commands and the commit hook run |
+| `images/` | Generated disk images, ignored by git |

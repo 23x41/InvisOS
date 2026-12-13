@@ -1,0 +1,98 @@
+# Development guide {#development}
+
+## Rules that matter most
+
+1. **The plan belongs to the owner.** Don't edit `docs/PLAN.md` unless asked. The owner also
+   decides when a phase starts.
+2. **The end goal is that all code is invisible.** Keep the Rust code small, simple and free of
+   dependencies, since each line will be rewritten.
+3. **Never edit a `.i` file.** Change its `.iasm` and run `make invis`. Commit both.
+4. **Opcodes are defined only in `opcodes.yaml`**, and existing ones never change.
+5. **Never put the raw characters in a readable file.** Write `<`, `v` and `>` or escapes.
+6. **Keep the VM's core free of any operating system.** Host code belongs in `main.rs`.
+7. **Work through the roadmap in order**, and settle a phase's open questions before its code.
+8. **Update this manual with every major change**, in the same commit.
+
+## A normal change
+
+```sh
+# edit .iasm or Rust files
+make invis          # if any .iasm or opcode changed
+make manual         # if anything in this manual changed
+make check
+make test
+git add -A && git commit
+```
+
+`make hooks`, once per clone, turns on the pre-commit hook. It checks what is *about to be
+committed*, not the files on your disk, so forgetting to `git add` the new `.i` is caught
+too. It stops the commit if `opcodes.yaml` is invalid, an `.i` doesn't match its `.iasm`, a
+readable file holds invisible characters, or the manual is out of date.
+
+## Adding an instruction
+
+1. Pick a free code in the right category. Free now: {{free-codes}}.
+2. Add one line to `opcodes.yaml`, in the same form as its neighbours. The destination comes
+   first.
+3. Add a line using it to `tests/golden/opcodes.iasm`.
+4. Add an arm to the `match` in `Vm::step`, in `crates/invis-vm/src/lib.rs`. Until then the VM
+   reports it as not implemented.
+5. Add checks to `tests/acceptance/cpu.iasm`.
+6. If it touches flags or devices, describe that in `docs/ISA.md`.
+7. Run `make invis`, `make manual`, `make check` and `make test`.
+
+The assembler and disassembler need no changes.
+
+## Adding a device
+
+Give it a free device register number, add it to the table in `docs/ISA.md`, and handle it in
+`read` and `write` of the `Devices` trait, both in `invis-vm/src/main.rs` and in the debugger's
+`Console`. The core doesn't change.
+
+## Working with invisible files safely
+
+- Editors, chat apps, web forms and formatters may remove or change these characters. Copy
+  files, not text.
+- `.gitattributes` tells git not to convert, compare or merge `.i` files. After a merge
+  conflict, resolve the `.iasm` and run `make invis`.
+- `.editorconfig` tells editors to leave `.i` files alone, but not every editor obeys.
+- To see what a file holds, use `invis-dbg --reveal` or `xxd`.
+
+## Keeping this manual current
+
+The PDF is generated. Its text is in `docs/manual/`, one Markdown file per chapter, in the
+order of the file names. To change it, edit a chapter and run `make manual`, then commit the
+chapter and the PDF together.
+
+Some content is pulled in from other files when the manual is built: the opcode table, example
+programs, parts of `docs/ISA.md`, the roadmap, the decisions and the plan. The start of
+`scripts/build_manual.py` lists how to do that. Prefer it to copying.
+
+| If you change | Then |
+| --- | --- |
+| `opcodes.yaml`, the roadmap, questions, plan or ISA document | Run `make manual` |
+| What a tool or the VM does | Update chapters 5-7, then run `make manual` |
+| Commands, scripts or tests | Update chapters 2, 8 and 9, then run `make manual` |
+| What works, such as finishing part of a phase | Update chapters 1 and 11, then run `make manual` |
+
+The PDF carries a fingerprint of its sources. `make test` and the commit hook fail if it
+doesn't match. A script can't tell whether the words are still *true*, so the hook also prints
+a reminder when tool code changes and no chapter does. That reminder never stops a commit.
+
+## Troubleshooting {#troubleshooting}
+
+| What you see | What to do |
+| --- | --- |
+| `tool: … MISSING` or `PyYAML MISSING` | Install it, then run `make check` again |
+| `does not match … (run make invis …)` | Run `make invis`. If the change surprises you, find out why first |
+| `manual: … is older than its sources` | Run `make manual` and commit the PDF |
+| `invisible character U+200B; write it as an escape` | A readable file holds a raw character at that line. Replace it |
+| `has no .iasm beside it` | Every `.i` in the repository needs its source |
+| `invisible characters are missing or extra` | The `.i` file is damaged. Regenerate it |
+| `this is an object file; link it …` | The source uses `.global` or `.extern`. Run `invis-ld` first |
+| `not an object file; …` | The linker got a plain program. Add a `.global` line |
+| `no module has a .global start` | One module must define `start` and make it global |
+| `bad header` | The file starts with a 0 group but isn't a valid image or object |
+| `illegal instruction` just past the last one | The program ran off its end. Add `HALT` or `RET` |
+| `memory fault` in `RET` or `POP` | More was popped than pushed |
+| A register changed after a call | The function uses it. `PUSH` it before and `POP` it after |

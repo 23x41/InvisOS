@@ -1,0 +1,65 @@
+@page {
+  size: A4;
+  margin: 22mm 20mm 20mm;
+  @top-right { content: string(chapter); font: 8pt "Liberation Sans"; color: #666; }
+  @top-left { content: "InvisOS Manual"; font: 8pt "Liberation Sans"; color: #666; }
+  @bottom-center { content: counter(page); font: 8.5pt "Liberation Sans"; color: #444; }
+}
+@page cover { margin: 0; @top-left { content: none } @top-right { content: none } @bottom-center { content: none } }
+
+html { font: 10pt/1.5 "Liberation Sans", "DejaVu Sans", sans-serif; color: #1c2126; }
+h1, h2, h3 { line-height: 1.25; break-after: avoid; color: #12355b; }
+h1 { font-size: 21pt; margin: 0 0 8mm; padding-bottom: 3mm; border-bottom: 1.5pt solid #12355b;
+  break-before: page; string-set: chapter content(); }
+h2 { font-size: 14pt; margin: 8mm 0 2.5mm; }
+h3 { font-size: 11pt; margin: 5.5mm 0 1.5mm; }
+h1 .number, h2 .number { margin-right: 0.35em; color: #5b7fa6; }
+p, ul, ol { margin: 0 0 2.8mm; }
+ul, ol { padding-left: 6mm; }
+li { margin-bottom: 0.9mm; }
+li > p { margin-bottom: 1mm; }
+a { color: #1a5a96; text-decoration: none; }
+p { orphans: 3; widows: 3; }
+
+code { font: 0.88em "DejaVu Sans Mono"; background: #eef1f4; padding: 0 0.2em; border-radius: 2pt; }
+pre { font: 8pt/1.4 "DejaVu Sans Mono"; background: #f5f7f9; border-left: 2.5pt solid #9db4cc;
+  padding: 2.5mm 3mm; margin: 0 0 4mm; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre code { font: inherit; background: none; padding: 0; }
+pre:has(code.language-plan) { font: 9.5pt/1.5 "Liberation Sans"; background: none; border: 0; padding: 0; }
+
+table { border-collapse: collapse; width: 100%; margin: 0 0 4.5mm; font-size: 8.8pt; line-height: 1.35; }
+thead { display: table-header-group; }
+th { text-align: left; background: #12355b; color: white; }
+th code { background: none; color: inherit; }
+th, td { padding: 1.2mm 2mm; vertical-align: top; border-bottom: 0.4pt solid #cdd5dd; }
+tr { break-inside: avoid; }
+td:first-child code, td:nth-child(2) code { white-space: nowrap; }
+
+blockquote { margin: 0 0 4mm; padding: 2.5mm 4mm; background: #fdf6e3; border-left: 2.5pt solid #d9a521; }
+blockquote p:last-child { margin: 0; }
+figure { margin: 4mm 0 5mm; text-align: center; break-inside: avoid; }
+figure svg { width: 100%; }
+figcaption { font-size: 8.5pt; color: #555; margin-top: 1.5mm; }
+
+.cover { page: cover; height: 297mm; box-sizing: border-box; padding: 88mm 25mm 0; background: #12355b; color: white; }
+.cover .mark { font: 30pt "DejaVu Sans Mono"; color: #8fb3d9; margin-bottom: 6mm; }
+.cover h1 { color: white; border: 0; font-size: 38pt; margin: 0 0 4mm; padding: 0; break-before: auto;
+  string-set: none; bookmark-level: none; }
+.cover p { font-size: 13pt; }
+.cover .status { margin-top: 85mm; font-size: 10.5pt; color: #c9dbee; }
+
+nav ul { list-style: none; padding: 0; }
+nav li { margin: 0; line-height: 1.36; }
+nav .level1 { font-weight: bold; margin-top: 1.5mm; break-after: avoid; }
+nav .level2 { padding-left: 7mm; font-size: 9.3pt; }
+nav a { color: inherit; }
+nav .number { display: inline-block; min-width: 8mm; margin-right: 1mm; color: #5b7fa6; }
+nav a::after { content: leader(" . ") target-counter(attr(href), page); font-weight: normal; color: #666; }
+
+#opcodes ~ table { table-layout: fixed; }
+#opcodes ~ table th:nth-child(1) { width: 6%; }
+#opcodes ~ table th:nth-child(2) { width: 12%; }
+#opcodes ~ table th:nth-child(3) { width: 29%; }
+#opcodes ~ table th:nth-child(4) { width: 5%; }
+dt { font-weight: bold; break-after: avoid; }
+dd { margin: 0 0 1.8mm 6mm; }

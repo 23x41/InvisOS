@@ -41,6 +41,12 @@ else
     fail "invisible characters"
 fi
 
+if python3 scripts/build_manual.py --check; then
+    ok "the manual is built from its current sources"
+else
+    fail "manual"
+fi
+
 finish() {
     echo "test: $passed passed, $failed failed"
     [ "$failed" -eq 0 ]

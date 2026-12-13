@@ -22,7 +22,7 @@ identical bytes.
 ## Phase 1: memory and processes (4 weeks)
 
 - [ ] VM: page tables, page faults, kernel/user rings, timer interrupt, deterministic mode
-- [ ] Settle Q13 and Q16 in `OPEN_QUESTIONS.md` with the owner
+- [x] Settle Q13 and Q16 in `OPEN_QUESTIONS.md` with the owner
 - [ ] Boot loader and kernel entry point
 - [ ] Physical frame allocator (bitmap and buddy), slab allocator
 - [ ] Process creation, context switch, minimal scheduler

@@ -9,6 +9,10 @@ file looks empty.
 > There is no operating system yet.
 > This README describes the goal and says where things stand today.
 
+**Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
+whole project: the language, the tools, how to develop it, the plans and the decisions behind
+them. It is updated with every major change.
+
 ## Contents
 
 - [The goal](#the-goal)
@@ -114,10 +118,8 @@ You need:
 - Python 3 with PyYAML
 - git, GNU Make and Bash
 
-The repository is private, so sign in to GitHub with an account that has access:
-
 ```sh
-gh repo clone 23x41/InvisOS
+git clone https://github.com/23x41/InvisOS.git
 cd InvisOS
 make check
 ```
@@ -125,8 +127,9 @@ make check
 | Command | What it does |
 | --- | --- |
 | `make check` | Checks the tools, validates `opcodes.yaml` and checks that the crates compile |
-| `make test` | Runs the unit tests, golden-file tests and acceptance programs |
+| `make test` | Runs the unit tests, golden-file tests, acceptance programs and the manual check |
 | `make invis` | Regenerates every `.i` file from its `.iasm` |
+| `make manual` | Rebuilds the manual PDF from `docs/manual/` |
 | `make hooks` | Turns on the pre-commit hook, once per clone |
 | `make build` | Builds the crates |
 | `make clean` | Removes build output |
@@ -142,6 +145,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 
 | Path | Contents |
 | --- | --- |
+| [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) | The manual, built from `docs/manual/` |
 | [`docs/PLAN.md`](docs/PLAN.md) | The full plan and source of truth |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Each phase as a checklist, with its acceptance tests |
 | [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) | Undecided design points, with recommendations |
@@ -174,7 +178,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 4 | Networking, modules, users, compiler | Ongoing | Not started |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-Before Phase 1 code is written, open questions 13 and 16 need answers.
+The design questions that Phase 1 depends on (13 and 16) are settled.
 
 ### Phase 5: removing Rust
 
@@ -223,7 +227,9 @@ Not possible yet, but planned in two steps:
 4. Keep the Rust code small and free of dependencies, because it will all be rewritten.
 5. Keep the VM's core separate from screen, keyboard, disk and clock code.
 6. Run `make hooks` once. The hook stops commits whose `.iasm` and `.i` files don't match.
-7. Run `make check` and `make test` before committing.
+7. With every major change, update the chapters in `docs/manual/` and run `make manual`. This
+   needs the Python packages Markdown and WeasyPrint.
+8. Run `make check` and `make test` before committing.
 
 AI agents should start with [`CLAUDE.md`](CLAUDE.md).
 

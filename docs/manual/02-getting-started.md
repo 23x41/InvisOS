@@ -1,0 +1,101 @@
+# Getting started {#getting-started}
+
+## What you need
+
+- Linux with Bash, git and GNU Make
+- Rust and Cargo 1.85 or later. The project uses no outside crates, so it builds offline
+- Python 3 with PyYAML, for the check scripts
+- Only to rebuild this manual: the Python packages Markdown and WeasyPrint
+
+## Get it and check it
+
+```sh
+git clone https://github.com/23x41/InvisOS.git
+cd InvisOS
+make check      # tools present, opcode table valid, everything compiles
+make test       # every test
+make hooks      # once per clone: check each commit automatically
+```
+
+`make test` ends with a line such as `test: 35 passed, 0 failed`. If it doesn't, see
+[Troubleshooting](#troubleshooting).
+
+## Run the first program
+
+`tests/acceptance/hello.i` is an invisible Hello World. Build the tools and run it:
+
+```sh
+make build
+target/debug/invis-vm tests/acceptance/hello.i
+```
+
+```text
+Hello, World!
+```
+
+Now try to read the source:
+
+```sh
+cat tests/acceptance/hello.i        # prints 2088 bytes, and you see nothing
+```
+
+The file isn't empty. `--reveal` lists every group of four characters with its position,
+number, visible symbols and Unicode escapes:
+
+```sh
+target/debug/invis-dbg --reveal tests/acceptance/hello.i
+```
+
+```text
+     0   3  <<v<  \u{200b}\u{200b}\u{200c}\u{200b}
+     1   1  <<<v  \u{200b}\u{200b}\u{200b}\u{200c}
+     2   0  <<<<  \u{200b}\u{200b}\u{200b}\u{200b}
+     ...
+```
+
+The first group is 3, the opcode `LEA`. The second is 1, register `r1`.
+
+## Write your own
+
+Nobody types invisible characters. You write assembly in an `.iasm` file and the assembler
+produces the `.i` file. Save this as `/tmp/add.iasm`:
+
+```iasm
+; Adds two numbers and returns the sum as the exit status.
+    LIT r1, 40
+    LIT r2, 2
+    ADD r0, r1, r2
+    HALT r0
+```
+
+```sh
+target/debug/invis-asm /tmp/add.iasm -o /tmp/add.i
+target/debug/invis-vm /tmp/add.i
+echo $?
+```
+
+```text
+42
+```
+
+Step through it with the debugger. `s` runs one instruction, `r` shows the registers and
+`q` quits:
+
+```sh
+target/debug/invis-dbg /tmp/add.i
+```
+
+To keep a program in the repository, put it where it belongs, run `make invis` to produce
+its `.i`, and commit both files. [Development guide](#development) covers that.
+
+## The make commands
+
+| Command | What it does |
+| --- | --- |
+| `make check` | Checks that tools are present, validates `opcodes.yaml`, compiles the workspace |
+| `make test` | Runs unit tests, golden files, acceptance programs, debugger sessions and the manual check |
+| `make build` | Builds the tools into `target/debug/` |
+| `make invis` | Regenerates every `.i` from its `.iasm` |
+| `make manual` | Rebuilds this PDF |
+| `make hooks` | Turns on the pre-commit hook |
+| `make clean` | Removes build output |

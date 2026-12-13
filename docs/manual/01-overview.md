@@ -1,0 +1,78 @@
+# Overview {#overview}
+
+InvisOS is an operating system project with one unusual rule: its source code is written
+in a programming language you can't see. The language has three characters, all of them
+zero-width Unicode characters, so every source file looks empty in an editor.
+
+It is an esoteric project, but a serious one. The goal is a small Unix-like system,
+roughly comparable to early Minix, with processes, virtual memory, a file system, drivers,
+networking and a multi-user shell. In the end **all** of its code will be invisible,
+including the assembler, linker, debugger, compiler and the virtual machine that runs it.
+
+> **Where the project is today.** Phase 0 is done: the language, assembler, linker,
+> virtual machine and debugger work. They run small programs such as Hello World.
+> **There is no operating system yet**: no kernel, processes, files or shell. Chapter 11
+> describes those as plans.
+
+## Who this manual is for
+
+It is written for three readers: a newcomer who has never seen the project, the developer
+coming back after a break, and an AI agent starting a fresh session.
+
+| If you want to | Read |
+| --- | --- |
+| Understand the idea | This chapter and [How it fits together](#architecture) |
+| Build it and run a program | [Getting started](#getting-started) |
+| Write invisible programs | [The language](#language), [The machine](#machine) and [Writing programs](#programming) |
+| Change the tools | [Inside the tools](#tools), [Testing](#testing) and [Development guide](#development) |
+| Know what comes next | [The planned system](#planned) and [Roadmap](#roadmap) |
+| Know why something is the way it is | [Decisions and open questions](#decisions) |
+| Look something up | The appendices |
+
+## What works and what doesn't
+
+| Part | State |
+| --- | --- |
+| Instruction set | Final: {{assigned}} opcodes assigned, {{free}} free. Existing ones will not change |
+| Assembler and disassembler | Work for every opcode |
+| Linker | Works; always places the program at address 0 |
+| Virtual machine | Runs {{running}} of the {{assigned}} opcodes, one program at a time, always in kernel mode |
+| Debugger | Works: stepping, breakpoints, registers, memory, listing, reveal |
+| Page tables, user mode, interrupts, trap handlers | Not built: Phase 1 |
+| Floating point | Opcodes assigned, not built in the VM: Phase 4 |
+| Kernel, drivers, userspace | Empty directories |
+
+## Why there is a virtual machine
+
+No processor understands the invisible language, so something has to interpret it. That is
+the InvisOS virtual machine (VM), a 64-bit computer made of software. It begins as a Rust
+program on Linux. The rest of the toolchain is also Rust, for the same reason: nothing can
+run invisible code until these tools exist.
+
+The Rust code is a *temporary seed*. Phase 5 rewrites each tool, and then the VM, in the
+invisible language. A translator then turns the invisible VM into x86-64 machine code, so
+that a real processor can run it and Rust is no longer needed. That plan explains many
+choices in the code: it is kept small, plain and free of dependencies because every line
+will have to be written again.
+
+## Is the code hidden for secrecy?
+
+No. The encoding is public and the tools reveal it in one command. It is an esoteric
+language, not encryption. For day-to-day work, every invisible file (`.i`) has a readable
+assembly file (`.iasm`) beside it.
+
+## Where the truth lives
+
+This manual explains the project. If it ever disagrees with one of these, they win:
+
+| Source | Decides |
+| --- | --- |
+| `docs/PLAN.md` | What is being built. The owner's document, printed in [the last appendix](#plan). Sections 15 and 16 win over 1-14 |
+| `docs/OPEN_QUESTIONS.md` | Gaps in the plan and how each was settled |
+| `docs/ROADMAP.md` | Order of work and the test that ends each phase |
+| `opcodes.yaml` | Every opcode number, name and operand |
+| `docs/ISA.md` | Encoding, flags, devices, syntax and file formats |
+| `CLAUDE.md` | Rules for working in the repository |
+
+The opcode tables, example programs, roadmap, decisions and plan in this manual are copied
+from those files automatically whenever it is built.

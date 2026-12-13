@@ -1,9 +1,18 @@
 #!/usr/bin/env bash
 # Check what is about to be committed, which may differ from the working files:
 # opcodes.yaml is valid, every .iasm produces its .i and survives a round trip,
-# and no readable file hides invisible characters.
+# no readable file hides invisible characters, and the manual is up to date.
 # Turn on with `make hooks`.
 set -euo pipefail
+
+# A script cannot tell whether the manual is still true, so only remind.
+changed=$(git diff --cached --name-only)
+if grep -qE '^(crates|scripts|kernel|drivers|userspace)/|^Makefile$' <<<"$changed" &&
+    ! grep -q '^docs/manual/.*\.md$' <<<"$changed"; then
+    echo "pre-commit: reminder: code changed but no chapter in docs/manual/ did." >&2
+    echo "pre-commit: if the manual is no longer right, update it and run make manual." >&2
+fi
+
 tree=$(mktemp -d)
 trap 'rm -rf "$tree"' EXIT
 git checkout-index --all --prefix="$tree/"
@@ -12,6 +21,6 @@ unset "${!GIT_@}"
 
 if ! { python3 scripts/check_opcodes.py && scripts/test.sh --files; } >"$tree/log" 2>&1; then
     grep -v '^ok: ' "$tree/log" >&2
-    echo "pre-commit: commit stopped. Fix the problem, or run make invis, then git add." >&2
+    echo "pre-commit: commit stopped. Fix the problem, or run make invis or make manual, then git add." >&2
     exit 1
 fi

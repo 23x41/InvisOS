@@ -1,4 +1,4 @@
-.PHONY: check build test invis hooks clean
+.PHONY: check build test invis manual hooks clean
 
 check:
 	./scripts/check.sh
@@ -11,6 +11,9 @@ test:
 
 invis:
 	./scripts/assemble.sh
+
+manual:
+	python3 scripts/build_manual.py
 
 hooks:
 	git config core.hooksPath scripts/hooks

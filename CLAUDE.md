@@ -5,19 +5,22 @@ Unicode characters, running on a custom VM. Four characters make
 one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second group.
 
 **Status: Phase 0 is done.** The assembler, linker, VM and debugger work on
-invisible programs. Next: Phase 1, starting with Q13 and Q16.
+invisible programs. Next: Phase 1, when the owner says to start.
+Q13 and Q16 are decided.
 
 ## Start here
 
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q8 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q8, Q11, Q13 and Q16 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
 4. `docs/ISA.md`: encoding, flags, devices, assembly syntax and file formats. Keep it up to date.
-5. Run `make check` and `make test`.
+5. `docs/manual/`: the chapters of `MANUAL/InvisOS_Manual.pdf`, which explains the whole
+   project. Chapters 3 and 7 are the quickest way to understand the code.
+6. Run `make check` and `make test`.
 
 ## Rules
 
@@ -33,6 +36,10 @@ invisible programs. Next: Phase 1, starting with Q13 and Q16.
   operating system (`no_std`), so that InvisOS can later boot without Linux.
 - `opcodes.yaml` is the only place opcodes are defined. The assembler and VM must
   both derive from it; never copy the table by hand.
+- **Keep the manual current.** Every major change (behaviour, commands, formats, layout,
+  decisions, phase progress) updates the affected chapters in `docs/manual/` in the same
+  commit, followed by `make manual`. Chapter 9 says which chapter covers what. Never edit
+  the PDF itself, and describe only what works as working.
 - In visible files, write the three characters as `<`, `v` and `>` or as `\u{200B}`
   escapes, never as the raw characters. Nobody can see them in review.
 - Read invisible bytes with `invis-dbg --reveal FILE`, or `xxd`.
@@ -50,6 +57,8 @@ invisible programs. Next: Phase 1, starting with Q13 and Q16.
 | `kernel/`, `drivers/`, `userspace/` | Invisible-language source |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
+| `docs/manual/` | Manual chapters, figures and style (Markdown) |
+| `MANUAL/` | The generated manual, committed |
 | `images/` | Generated disk images (ignored by git) |
 | `scripts/` | Check, test and assemble scripts |
 
@@ -61,6 +70,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make check`: tools present, `opcodes.yaml` valid, workspace compiles
 - `make test`: unit tests, golden files and acceptance programs
 - `make invis`: regenerate every `.i` from its `.iasm`
+- `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates
 - `make clean`: remove build output
