@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Unit tests, then golden-file tests, then the acceptance programs.
+# Unit tests, golden-file tests, acceptance programs and debugger sessions.
+# With --files, only check that the .iasm and .invis files are right.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo test --quiet --workspace --locked --offline
+[ "${1-}" = --files ] || cargo test --quiet --workspace --locked --offline
 cargo build --quiet --workspace --locked --offline
 
 asm=target/debug/invis-asm
@@ -34,15 +35,18 @@ while read -r source; do
     fi
 done < <(find kernel drivers userspace tests -name '*.iasm' | sort)
 
-# An .invis file holds nothing but the three characters.
-while read -r invis; do
-    if python3 -c 'import sys; sys.exit(bool(set(open(sys.argv[1], encoding="utf-8", newline="").read()) - set(map(chr, (0x200B, 0x200C, 0x200D)))))' "$invis"; then
-        ok "$invis is fully invisible"
-    else
-        fail "$invis contains other characters"
-    fi
-    [ -f "${invis%.invis}.iasm" ] || fail "$invis has no .iasm"
-done < <(find kernel drivers userspace tests -name '*.invis' | sort)
+if python3 scripts/check_invisible.py; then
+    ok "invisible characters are only in .invis files"
+else
+    fail "invisible characters"
+fi
+
+finish() {
+    echo "test: $passed passed, $failed failed"
+    [ "$failed" -eq 0 ]
+    exit
+}
+[ "${1-}" != --files ] || finish
 
 # NAME.expected holds the exact output of a program that must exit 0.
 # NAME.trap holds the message of a program that must trap (status 70).
@@ -98,5 +102,4 @@ for expected in tests/debugger/*.reveal; do
     fi
 done
 
-echo "test: $passed passed, $failed failed"
-[ "$failed" -eq 0 ]
+finish

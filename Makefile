@@ -1,4 +1,4 @@
-.PHONY: check build test invis clean
+.PHONY: check build test invis hooks clean
 
 check:
 	./scripts/check.sh
@@ -11,6 +11,9 @@ test:
 
 invis:
 	./scripts/assemble.sh
+
+hooks:
+	git config core.hooksPath scripts/hooks
 
 clean:
 	cargo clean

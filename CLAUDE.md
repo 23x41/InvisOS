@@ -5,7 +5,7 @@ Unicode characters, running on a custom VM. Four characters make
 one group: opcodes 0-79 take one group, 80-159 take `CCCC` and then a second group.
 
 **Status: Phase 0 in progress.** The assembler, linker, VM and debugger work on
-invisible programs. Next: the pre-commit hook and finalizing the opcode table.
+invisible programs. Next: finalizing the opcode table.
 
 ## Start here
 
@@ -61,6 +61,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make check`: tools present, `opcodes.yaml` valid, workspace compiles
 - `make test`: unit tests, golden files and acceptance programs
 - `make invis`: regenerate every `.invis` from its `.iasm`
+- `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates
 - `make clean`: remove build output
 

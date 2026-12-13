@@ -127,6 +127,7 @@ make check
 | `make check` | Checks the tools, validates `opcodes.yaml` and checks that the crates compile |
 | `make test` | Runs the unit tests, golden-file tests and acceptance programs |
 | `make invis` | Regenerates every `.invis` file from its `.iasm` |
+| `make hooks` | Turns on the pre-commit hook, once per clone |
 | `make build` | Builds the crates |
 | `make clean` | Removes build output |
 
@@ -173,7 +174,7 @@ target/debug/invis-vm tests/acceptance/hello.invis
 | 4 | Networking, modules, users, compiler | Ongoing | Not started |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-Phase 0 still needs a pre-commit hook and a final opcode table.
+Phase 0 still needs a final opcode table.
 
 ### Phase 5: removing Rust
 
@@ -221,7 +222,8 @@ Not possible yet, but planned in two steps:
 3. Define opcodes only in `opcodes.yaml`. The VM and assembler both derive from it.
 4. Keep the Rust code small and free of dependencies, because it will all be rewritten.
 5. Keep the VM's core separate from screen, keyboard, disk and clock code.
-6. Run `make check` and `make test` before committing.
+6. Run `make hooks` once. The hook stops commits whose `.iasm` and `.invis` files don't match.
+7. Run `make check` and `make test` before committing.
 
 AI agents should start with [`CLAUDE.md`](CLAUDE.md).
 
