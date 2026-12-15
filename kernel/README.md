@@ -1,3 +1,5 @@
 # kernel
 
-InvisOS kernel source. Empty until Phase 1. See docs/PLAN.md sections 5-7 and 11.
+InvisOS kernel source, linked by `make kernel` at `0x8000_0000_0000`. Each module
+includes `kernel.inc`. Chapter 8 of the manual explains the kernel; `docs/ISA.md` gives
+the machine's side of every layout.

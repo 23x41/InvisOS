@@ -69,13 +69,13 @@ fn parse(groups: &[u8]) -> Result<Object, String> {
     }
 }
 
-/// Links named objects, placed in the given order.
-fn link(objects: &[(String, Object)]) -> Result<Vec<u8>, String> {
+/// Links named objects, placed in the given order from address `origin`.
+fn link(objects: &[(String, Object)], origin: u64) -> Result<Vec<u8>, String> {
     let mut code = Vec::new();
     let mut bases = Vec::new();
     let mut symbols: HashMap<&str, (u64, &str)> = HashMap::new();
     for (file, object) in objects {
-        let base = code.len() as u64;
+        let base = origin + code.len() as u64;
         for (label, address) in &object.globals {
             if let Some((_, other)) = symbols.insert(label, (base + address, file)) {
                 return Err(format!("{label} is defined in both {other} and {file}"));
@@ -88,7 +88,7 @@ fn link(objects: &[(String, Object)]) -> Result<Vec<u8>, String> {
     let mut missing = Vec::new();
     for ((file, object), base) in objects.iter().zip(bases) {
         let mut write = |at: usize, address: u64| {
-            let mut slot = code[base as usize + at..].iter_mut();
+            let mut slot = code[(base - origin) as usize + at..].iter_mut();
             encode_number(address, LABEL_DIGITS, |group| *slot.next().unwrap() = group);
         };
         for &at in &object.local {
@@ -109,10 +109,14 @@ fn link(objects: &[(String, Object)]) -> Result<Vec<u8>, String> {
     }
 
     let (entry, file) = symbols.get(ENTRY).ok_or(format!("no module has a .global {ENTRY}"))?;
-    if *entry >= code.len() as u64 {
+    if *entry - origin >= code.len() as u64 {
         return Err(format!("{file}: there is no code at {ENTRY}"));
     }
+    if (origin + code.len() as u64) >> 48 != 0 {
+        return Err("the image does not fit below address 2^48".into());
+    }
     let mut body = Vec::new();
+    encode_number(origin, 0, |group| body.push(group));
     encode_number(*entry, 0, |group| body.push(group));
     body.extend(code);
     let mut image = Vec::new();
@@ -120,12 +124,30 @@ fn link(objects: &[(String, Object)]) -> Result<Vec<u8>, String> {
     Ok(image)
 }
 
+const USAGE: &str = "usage: invis-ld [--base ADDRESS] MODULE.i... -o IMAGE.i";
+
+/// A decimal or 0x hex address, which may contain `_`.
+fn address(text: &str) -> Option<u64> {
+    let text = text.replace('_', "");
+    let value = match text.strip_prefix("0x") {
+        Some(hex) => u64::from_str_radix(hex, 16).ok()?,
+        None => text.parse().ok()?,
+    };
+    (value >> 48 == 0).then_some(value)
+}
+
 fn run(args: &[String]) -> Result<(), String> {
+    let (origin, args) = match args {
+        [flag, base, rest @ ..] if flag == "--base" => {
+            (address(base).ok_or(format!("bad base address: {base}"))?, rest)
+        }
+        _ => (0, args),
+    };
     let [inputs @ .., flag, output] = args else {
-        return Err("usage: invis-ld MODULE.i... -o IMAGE.i".into());
+        return Err(USAGE.into());
     };
     if flag != "-o" || inputs.is_empty() || inputs.contains(output) {
-        return Err("usage: invis-ld MODULE.i... -o IMAGE.i".into());
+        return Err(USAGE.into());
     }
     let mut objects = Vec::new();
     for path in inputs {
@@ -135,7 +157,7 @@ fn run(args: &[String]) -> Result<(), String> {
         let object = parse(&groups[..len]).map_err(|e| format!("{path}: {e}"))?;
         objects.push((path.clone(), object));
     }
-    let text: String = link(&objects)?.into_iter().flat_map(group_chars).collect();
+    let text: String = link(&objects, origin)?.into_iter().flat_map(group_chars).collect();
     fs::write(output, text).map_err(|e| format!("{output}: {e}"))
 }
 
@@ -169,21 +191,33 @@ mod tests {
         (name.into(), object)
     }
 
-    fn address(code: &[u8]) -> u64 {
+    fn read_address(code: &[u8]) -> u64 {
         Reader::new(code).number().unwrap()
     }
 
     #[test]
     fn addresses_are_moved_and_filled_in() {
-        let image = link(&[module("a", 3, "start", Some("b")), module("b", 0, "b", None)]).unwrap();
-        let (kind, body) = parse_container(&image).unwrap().unwrap();
-        assert_eq!(kind, Kind::Image);
-        let mut reader = Reader::new(&image[body]);
-        assert_eq!(reader.number(), Ok(1));
-        let code = reader.take(27).unwrap();
-        assert!(reader.is_empty());
-        assert_eq!(address(code), 16); // b: base 15, plus 1
-        assert_eq!(address(&code[15..]), 15); // address 0 of module b
+        let modules = [module("a", 3, "start", Some("b")), module("b", 0, "b", None)];
+        for origin in [0, 0x8000_0000_0000] {
+            let image = link(&modules, origin).unwrap();
+            let (kind, body) = parse_container(&image).unwrap().unwrap();
+            assert_eq!(kind, Kind::Image);
+            let mut reader = Reader::new(&image[body]);
+            assert_eq!(reader.number(), Ok(origin));
+            assert_eq!(reader.number(), Ok(origin + 1));
+            let code = reader.take(27).unwrap();
+            assert!(reader.is_empty());
+            assert_eq!(read_address(code), origin + 16); // b: base 15, plus 1
+            assert_eq!(read_address(&code[15..]), origin + 15); // address 0 of module b
+        }
+    }
+
+    #[test]
+    fn base_addresses_are_checked() {
+        assert_eq!(address("0x8000_0000_0000"), Some(1 << 47));
+        assert_eq!(address("65536"), Some(65536));
+        assert_eq!(address("0x1_0000_0000_0000"), None);
+        assert_eq!(address("x"), None);
     }
 
     #[test]
@@ -199,7 +233,7 @@ mod tests {
                 "a: gone is not defined in any module",
             ),
         ] {
-            assert_eq!(link(&modules), Err(error.to_string()));
+            assert_eq!(link(&modules, 0), Err(error.to_string()));
         }
         assert!(parse(&[60]).is_err());
         assert!(parse_body(&[80, 80, 1, 80, 80, 80]).is_err()); // position outside the code

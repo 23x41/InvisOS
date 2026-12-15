@@ -21,16 +21,19 @@ identical bytes.
 
 ## Phase 1: memory and processes (4 weeks)
 
-- [ ] VM: page tables, page faults, kernel/user rings, timer interrupt, deterministic mode
+- [x] VM: page tables, page faults, kernel/user rings, timer interrupt, deterministic mode
 - [x] Settle Q13 and Q16 in `OPEN_QUESTIONS.md` with the owner
-- [ ] Boot loader and kernel entry point
-- [ ] Physical frame allocator (bitmap and buddy), slab allocator
-- [ ] Process creation, context switch, minimal scheduler
-- [ ] Copy-on-write and demand paging
+- [x] Settle Q17-Q20, which came up while building it
+- [x] Boot loader and kernel entry point
+- [x] Physical frame allocator (bitmap and buddy), slab allocator
+- [x] Process creation, context switch, minimal scheduler
+- [x] Copy-on-write and demand paging
 
 **Done when:** two user processes that never yield both make progress; a bad
 access kills only the process that made it; a privileged opcode in user mode
 traps; and two deterministic runs produce identical traces.
+These are the system tests `preempt`, `faults` (which includes the privileged opcode),
+and the trace comparison that every system test makes.
 
 ## Phase 2: system calls, console and shell (4 weeks)
 

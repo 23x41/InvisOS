@@ -1,12 +1,12 @@
 //! InvisOS debugger. `--reveal` shows the invisible characters of any file.
 
-use invis_isa::{ALPHABET, GROUP_LENGTH, Instruction, LAST_GROUP, SYMBOLS, decode, load_program};
-use invis_vm::{Devices, MEMORY_SIZE, Trap, Vm};
+use invis_isa::{ALPHABET, GROUP_LENGTH, LAST_GROUP, SYMBOLS};
+use invis_vm::{Devices, KERNEL_RING, MEMORY_SIZE, Trap, Vm};
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::{env, fs, process::ExitCode};
 
-const USAGE: &str = "usage: invis-dbg PROGRAM.i [INPUT]    (INPUT is what the program reads)
+const USAGE: &str = "usage: invis-dbg [--input FILE] PROGRAM.i [MODULE...]
        invis-dbg --reveal FILE";
 
 const HELP: &str = "s [N]          step one instruction, or N
@@ -63,12 +63,9 @@ fn symbols(group: u8) -> String {
     [27, 9, 3, 1].iter().map(|place| SYMBOLS[(group / place % 3) as usize]).collect()
 }
 
-fn instruction_at(memory: &[u8], at: u64) -> Option<Instruction> {
-    decode(memory.get(usize::try_from(at).ok()?..)?).ok()
-}
-
 struct Debugger<'a, W> {
     text: &'a str,
+    modules: &'a [&'a [u8]],
     vm: Vm<'a>,
     console: Console<W>,
     breakpoints: BTreeSet<u64>,
@@ -78,9 +75,7 @@ struct Debugger<'a, W> {
 
 impl<W: Write> Debugger<'_, W> {
     fn restart(&mut self) -> Result<(), String> {
-        self.vm.memory.fill(0);
-        let entry = load_program(self.text, self.vm.memory).map_err(|e| e.to_string())?;
-        self.vm.reset(entry);
+        self.vm.boot(self.text, self.modules).map_err(|e| e.to_string())?;
         self.console.read = 0;
         self.finished = false;
         Ok(())
@@ -90,15 +85,15 @@ impl<W: Write> Debugger<'_, W> {
     fn describe(&self, at: u64) -> (String, u64) {
         let marker = if at == self.vm.pc { "=>" } else { "  " };
         let stop = if self.breakpoints.contains(&at) { '*' } else { ' ' };
-        let Some(&group) = usize::try_from(at).ok().and_then(|i| self.vm.memory.get(i)) else {
+        let Some(group) = self.vm.peek(at) else {
             return (format!("{marker}{stop}{at:>6}  (outside memory)"), at);
         };
-        let (text, len) = match instruction_at(self.vm.memory, at) {
+        let (text, len) = match self.vm.instruction_at(at) {
             Some(ins) => (ins.to_string(), ins.len),
             None if group <= LAST_GROUP => (format!(".group {group}"), 1),
             None => (format!("byte {group}"), 1),
         };
-        let groups = &self.vm.memory[at as usize..at as usize + len];
+        let groups: Vec<u8> = (at..at + len as u64).filter_map(|i| self.vm.peek(i)).collect();
         let shown: Vec<String> =
             groups.iter().filter(|&&g| g <= LAST_GROUP).map(|&g| symbols(g)).collect();
         let line = format!("{marker}{stop}{at:>6}  {text:<28}  {}", shown.join(" "));
@@ -152,19 +147,21 @@ impl<W: Write> Debugger<'_, W> {
             .filter_map(|(bit, name)| (self.vm.flags >> bit & 1 == 1).then_some(name))
             .collect();
         let flags = if flags.is_empty() { "none".into() } else { flags.join(" ") };
-        self.console.say(&format!("pc {}  sp {}  flags {flags}", self.vm.pc, self.vm.sp))
+        let mode = if self.vm.ring == KERNEL_RING { "kernel" } else { "user" };
+        let (pc, sp) = (self.vm.pc, self.vm.sp);
+        self.console.say(&format!("pc {pc}  sp {sp}  flags {flags}  {mode} mode"))
     }
 
+    /// Shows memory as the kernel sees it now, up to the first address it can't read.
     fn memory(&mut self, at: u64, len: u64) -> io::Result<()> {
-        let size = self.vm.memory.len() as u64;
-        if at >= size {
+        let bytes: Vec<u8> =
+            (0..len).map_while(|i| at.checked_add(i).and_then(|a| self.vm.peek(a))).collect();
+        if bytes.is_empty() {
             return self.console.say("outside memory");
         }
-        let end = at.saturating_add(len).min(size);
-        for start in (at..end).step_by(16) {
-            let row = &self.vm.memory[start as usize..(start + 16).min(end) as usize];
-            let bytes: Vec<String> = row.iter().map(|b| format!("{b:02x}")).collect();
-            self.console.say(&format!("{start:>8}  {}", bytes.join(" ")))?;
+        for (row, start) in bytes.chunks(16).zip((at..).step_by(16)) {
+            let row: Vec<String> = row.iter().map(|b| format!("{b:02x}")).collect();
+            self.console.say(&format!("{start:>8}  {}", row.join(" ")))?;
         }
         Ok(())
     }
@@ -215,7 +212,7 @@ impl<W: Write> Debugger<'_, W> {
                 self.breakpoints.insert(at);
                 let line = self.describe(at).0;
                 self.console.say(&line)?;
-                if instruction_at(self.vm.memory, at).is_none() {
+                if self.vm.instruction_at(at).is_none() {
                     self.console.say("warning: no instruction there; use an address from l")?;
                 }
             }
@@ -250,12 +247,13 @@ impl<W: Write> Debugger<'_, W> {
     }
 }
 
-fn debug(path: &str, input: Vec<u8>) -> Result<(), String> {
+fn debug(path: &str, modules: &[&[u8]], input: Vec<u8>) -> Result<(), String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let mut memory = vec![0; MEMORY_SIZE];
     let console = Console { out: io::stdout().lock(), input, read: 0, mid_line: false };
     let mut debugger = Debugger {
         text: &text,
+        modules,
         vm: Vm::new(&mut memory),
         console,
         breakpoints: BTreeSet::new(),
@@ -311,6 +309,16 @@ fn reveal(text: &str) -> String {
     out
 }
 
+/// Reads the modules and debugs the program.
+fn start(path: &str, modules: &[&str], input: Vec<u8>) -> Result<(), String> {
+    let mut texts = Vec::new();
+    for module in modules {
+        texts.push(fs::read(module).map_err(|e| format!("{module}: {e}"))?);
+    }
+    let texts: Vec<&[u8]> = texts.iter().map(Vec::as_slice).collect();
+    debug(path, &texts, input)
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
@@ -318,10 +326,10 @@ fn main() -> ExitCode {
         ["--reveal", path] => fs::read_to_string(path)
             .and_then(|text| io::stdout().write_all(reveal(&text).as_bytes()))
             .map_err(|e| format!("{path}: {e}")),
-        [path] if !path.starts_with('-') => debug(path, Vec::new()),
-        [path, input] if !path.starts_with('-') => {
-            fs::read(input).map_err(|e| format!("{input}: {e}")).and_then(|i| debug(path, i))
+        ["--input", input, path, modules @ ..] if !path.starts_with('-') => {
+            fs::read(input).map_err(|e| format!("{input}: {e}")).and_then(|i| start(path, modules, i))
         }
+        [path, modules @ ..] if !path.starts_with('-') => start(path, modules, Vec::new()),
         _ => Err(USAGE.into()),
     };
     match result {

@@ -1,0 +1,16 @@
+; Jumps to a zero-filled page, which is not executable.
+
+    .include "../user.inc"
+    .global start
+
+start:
+    LIT r1, 0x200_0000
+    STORE8 r1, 0, r1    ; the page now exists
+    JMPR r1
+    LEA r1, missed
+    CALL print
+    CLEAR r1
+    CALL exit
+
+missed:
+    .string "6_execute was not stopped\n"

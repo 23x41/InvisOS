@@ -2,7 +2,7 @@
 
 ## The layers
 
-{{figure:layers|The system as planned. Only the VM layer exists today.}}
+{{figure:layers|The system as planned. The VM and a first kernel exist today.}}
 
 Everything above the VM is loaded from invisible `.i` files. The VM's core (decoding,
 executing, memory and traps) is kept apart from the code that talks to the screen and
@@ -20,7 +20,7 @@ There are four kinds of file:
 | `.iasm` | Readable assembly, the form people edit | No, assemble it first |
 | Plain program, `.i` | Only instructions and data, starting at address 0 | Yes |
 | Object, `.i` | One module with lists of labels for the linker | No, link it first |
-| Image, `.i` | Linked modules, with a start address and checksum | Yes |
+| Image, `.i` | Linked modules, with a base, a start address and a checksum | Yes |
 
 The last three are all invisible text. The assembler makes an object if the source has a
 `.global` or `.extern` line, and a plain program otherwise.
@@ -59,9 +59,12 @@ instruction; the VM only needs the code that carries it out.
 | `crates/` | The Rust tools described above |
 | `docs/` | Plan, open questions, roadmap, instruction set reference |
 | `docs/manual/` | The chapters this manual is built from |
-| `kernel/`, `drivers/`, `userspace/` | Invisible-language source. Empty for now |
+| `kernel/` | The kernel's invisible source, and `kernel.inc` with its shared numbers |
+| `drivers/`, `userspace/` | Invisible-language source. Empty for now |
 | `tests/golden/` | Assembler input with exact expected output |
 | `tests/acceptance/` | Whole programs with expected output or trap |
+| `tests/system/` | User programs run under the kernel, with expected output |
 | `tests/debugger/` | Debugger sessions with exact expected output |
 | `scripts/` | What the `make` commands and the commit hook run |
 | `images/` | Generated disk images, ignored by git |
+| `build/` | The linked kernel from `make kernel`, ignored by git |

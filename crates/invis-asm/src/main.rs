@@ -9,6 +9,40 @@ use std::{env, fs, process::ExitCode};
 const USAGE: &str = "usage: invis-asm PROGRAM.iasm -o PROGRAM.i
        invis-asm -d PROGRAM.i    (disassemble to standard output)";
 
+/// How deeply .include may nest, which also stops a file including itself.
+const MAX_INCLUDE_DEPTH: usize = 8;
+
+/// A source line and where it came from, for messages: `file:line`, or just the
+/// line number for text that is not from a file.
+struct Line {
+    place: String,
+    text: String,
+}
+
+/// Reads a file into lines, replacing each `.include "FILE"` with that file's
+/// lines. FILE is relative to the file that includes it.
+fn read_source(path: &str, depth: usize) -> Result<Vec<Line>, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let dir = std::path::Path::new(path).parent().unwrap_or(std::path::Path::new(""));
+    let mut lines = Vec::new();
+    for (i, text) in text.lines().enumerate() {
+        let place = format!("{path}:{}", i + 1);
+        let words = fields(text.trim()).map_err(|e| format!("{place}: {e}"))?;
+        let Some(name) = words.first().and_then(|w| w.strip_prefix(".include ")) else {
+            lines.push(Line { place, text: text.to_string() });
+            continue;
+        };
+        if words.len() != 1 || depth >= MAX_INCLUDE_DEPTH {
+            return Err(format!("{place}: bad or too deeply nested .include"));
+        }
+        let name = String::from_utf8(quoted(name.trim(), '"').map_err(|e| format!("{place}: {e}"))?)
+            .map_err(|_| format!("{place}: bad file name"))?;
+        let included = dir.join(name);
+        lines.extend(read_source(&included.to_string_lossy(), depth + 1)?);
+    }
+    Ok(lines)
+}
+
 /// Splits a line into comma-separated fields, dropping the comment. Quotes protect
 /// commas and semicolons.
 fn fields(line: &str) -> Result<Vec<String>, String> {
@@ -81,6 +115,7 @@ fn quoted(text: &str, quote: char) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
+/// A number written in the source: decimal, hex or a character.
 fn number(text: &str) -> Result<u64, String> {
     let bad = || format!("bad number: {text}");
     if text.starts_with('\'') {
@@ -123,12 +158,14 @@ fn is_label(text: &str) -> bool {
 struct Assembler {
     groups: Vec<u8>,
     labels: HashMap<String, usize>,
-    /// Where an address must be filled in: position, label, line number.
-    fixups: Vec<(usize, String, usize)>,
-    /// Labels that other modules may use, with the line that says so.
-    globals: BTreeMap<String, usize>,
-    /// Labels defined in other modules, also with the line.
-    externs: BTreeMap<String, usize>,
+    /// Names given to numbers by .equ.
+    constants: HashMap<String, u64>,
+    /// Where an address must be filled in: position, label, place in the source.
+    fixups: Vec<(usize, String, String)>,
+    /// Labels that other modules may use, with the place that says so.
+    globals: BTreeMap<String, String>,
+    /// Labels defined in other modules, also with the place.
+    externs: BTreeMap<String, String>,
 }
 
 impl Assembler {
@@ -136,7 +173,16 @@ impl Assembler {
         encode_number(value, min_digits, |g| self.groups.push(g));
     }
 
-    fn line(&mut self, line: &str, line_number: usize) -> Result<(), String> {
+    /// A number, or the name of one from .equ.
+    fn value(&self, text: &str) -> Result<u64, String> {
+        match self.constants.get(text) {
+            Some(&value) => Ok(value),
+            None if is_label(text) => Err(format!("unknown constant {text}")),
+            None => number(text),
+        }
+    }
+
+    fn line(&mut self, line: &str, place: &str) -> Result<(), String> {
         if line.contains(ALPHABET) {
             return Err("invisible character in source; write it as \\u{200B}".into());
         }
@@ -164,15 +210,25 @@ impl Assembler {
                         return Err(format!("label {label} is already .global or .extern"));
                     }
                     if name == ".global" {
-                        self.globals.insert(label, line_number);
+                        self.globals.insert(label, place.to_string());
                     } else {
-                        self.externs.insert(label, line_number);
+                        self.externs.insert(label, place.to_string());
                     }
                 }
             }
-            (".num", [value]) => self.number(number(value)?, 0),
+            (".equ", [constant, value]) => {
+                if !is_label(constant) {
+                    return Err(format!("bad constant name: {constant}"));
+                }
+                let value = self.value(value)?;
+                if self.constants.insert(constant.clone(), value).is_some() {
+                    return Err(format!("constant {constant} is already defined"));
+                }
+            }
+            (".include", _) => return Err(".include works only in files".into()),
+            (".num", [value]) => self.number(self.value(value)?, 0),
             (".zero", [count]) => {
-                let count = number(count)?;
+                let count = self.value(count)?;
                 if count > 1 << 30 {
                     return Err(".zero is too large".into());
                 }
@@ -180,7 +236,7 @@ impl Assembler {
             }
             (".group", [_, ..]) => {
                 for arg in &args {
-                    let group = number(arg)?;
+                    let group = self.value(arg)?;
                     if group > 80 {
                         return Err(format!("a group is 0-80, found {group}"));
                     }
@@ -188,12 +244,12 @@ impl Assembler {
                 }
             }
             _ if name.starts_with('.') => return Err(format!("bad directive: {rest}")),
-            _ => self.instruction(name, &args, line_number)?,
+            _ => self.instruction(name, &args, place)?,
         }
         Ok(())
     }
 
-    fn instruction(&mut self, name: &str, args: &[String], line: usize) -> Result<(), String> {
+    fn instruction(&mut self, name: &str, args: &[String], place: &str) -> Result<(), String> {
         let op: &Opcode = OPCODES
             .iter()
             .find(|op| op.mnemonic.eq_ignore_ascii_case(name))
@@ -206,13 +262,13 @@ impl Assembler {
         for (kind, arg) in op.operands.iter().zip(args) {
             match kind {
                 Operand::Reg => self.groups.push(register(arg)?),
-                Operand::Num => self.number(number(arg)?, 0),
-                Operand::Label if is_label(arg) => {
-                    self.fixups.push((self.groups.len(), arg.clone(), line));
+                Operand::Num => self.number(self.value(arg)?, 0),
+                Operand::Label if is_label(arg) && !self.constants.contains_key(arg) => {
+                    self.fixups.push((self.groups.len(), arg.clone(), place.to_string()));
                     self.number(0, LABEL_DIGITS);
                 }
                 Operand::Label => {
-                    let address = number(arg)?;
+                    let address = self.value(arg)?;
                     if address >= 1 << 48 {
                         return Err(format!("address is over 48 bits: {arg}"));
                     }
@@ -224,12 +280,18 @@ impl Assembler {
     }
 }
 
-/// Assembles a file to groups: an object if it uses .global or .extern, otherwise a
-/// plain program. Errors start with the line number.
+/// Assembles text that is not from a file. Errors start with the line number.
 fn assemble(source: &str) -> Result<Vec<u8>, String> {
+    let lines = source.lines().enumerate();
+    assemble_lines(&lines.map(|(i, text)| Line { place: (i + 1).to_string(), text: text.into() }).collect::<Vec<_>>())
+}
+
+/// Assembles lines to groups: an object if they use .global or .extern, otherwise a
+/// plain program. Errors start with the place in the source.
+fn assemble_lines(lines: &[Line]) -> Result<Vec<u8>, String> {
     let mut asm = Assembler::default();
-    for (i, line) in source.lines().enumerate() {
-        asm.line(line, i + 1).map_err(|e| format!("{}: {e}", i + 1))?;
+    for line in lines {
+        asm.line(&line.text, &line.place).map_err(|e| format!("{}: {e}", line.place))?;
     }
     if let Some((label, line)) = asm.externs.iter().find(|(l, _)| asm.labels.contains_key(*l)) {
         return Err(format!("{line}: label {label} is defined here, so it cannot be .extern"));
@@ -280,7 +342,11 @@ fn split(groups: &[u8]) -> Result<(usize, usize), String> {
         return Ok((0, groups.len()));
     };
     let mut reader = Reader::new(&groups[body.clone()]);
+    // An image starts with its base and entry point, an object with its code length.
     let number = reader.number().map_err(|_| "bad header")?;
+    if kind == Kind::Image {
+        reader.number().map_err(|_| "bad header")?;
+    }
     let start = body.start + reader.at;
     match kind {
         Kind::Image => Ok((start, groups.len())),
@@ -341,7 +407,7 @@ fn run(args: &[&str]) -> Result<(), String> {
             Ok(())
         }
         [input, "-o", output] if input != output => {
-            let groups = assemble(&read(input)?).map_err(|e| format!("{input}:{e}"))?;
+            let groups = assemble_lines(&read_source(input, 0)?)?;
             let text: String = groups.into_iter().flat_map(group_chars).collect();
             fs::write(output, text).map_err(|e| format!("{output}: {e}"))
         }
@@ -388,10 +454,20 @@ mod tests {
             (".global a", "1: unknown label a"),
             (".extern a\na:", "1: label a is defined here, so it cannot be .extern"),
             (".extern a\n.global a", "2: label a is already .global or .extern"),
+            ("LIT r1, SIZE", "1: unknown constant SIZE"),
+            (".equ A, 1\n.equ A, 2", "2: constant A is already defined"),
+            (".include \"x\"", "1: .include works only in files"),
         ] {
             assert_eq!(assemble(source), Err(error.to_string()));
         }
         assert!(assemble(&format!("; {}", ALPHABET[0])).is_err());
+    }
+
+    #[test]
+    fn constants_stand_for_numbers() {
+        let named = assemble(".equ SIZE, 0x1c\n.equ SAME, SIZE\nLIT r0, SAME\nJMP SIZE\n.num SIZE");
+        let plain = assemble("LIT r0, 28\nJMP 28\n.num 28");
+        assert_eq!(named, plain);
     }
 
     #[test]

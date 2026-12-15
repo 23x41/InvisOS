@@ -1,0 +1,169 @@
+; Buddy allocator for contiguous kernel memory: a pool of 2^POOL_ORDER pages, handed
+; out in blocks of 2^order pages. A free block keeps its list links in its first
+; 16 bytes: the next block, then the previous one (0 = none). tags holds, for each
+; page, order + 1 if a free block of that order starts there, otherwise 0.
+
+    .include "kernel.inc"
+    .global buddy_init, buddy_alloc, buddy_free, buddy_order
+
+pool:   .zero 8                 ; kernel address of the pool
+heads:  .zero 64                ; first free block of each order 0-7
+tags:   .zero POOL_PAGES
+
+; buddy_init(r1 = kernel address of the pool): the whole pool is one free block.
+buddy_init:
+    LEA r9, pool
+    STORE64 r9, 0, r1
+    MOV r2, r1
+    LIT r1, POOL_ORDER
+    JMP push_block
+
+; tag_address(r2 = block) -> r8 = address of its tag. Changes r7 and r8.
+tag_address:
+    LEA r8, pool
+    LOAD64 r8, r8, 0
+    SUB r8, r2, r8
+    LIT r7, PAGE_SHIFT
+    SHR r8, r8, r7
+    LEA r7, tags
+    ADD r8, r8, r7
+    RET
+
+; head_address(r1 = order) -> r6 = address of that order's list head. Changes r6, r7.
+head_address:
+    LIT r7, 8
+    MUL r6, r1, r7
+    LEA r7, heads
+    ADD r6, r6, r7
+    RET
+
+; push_block(r1 = order, r2 = block): puts a block on its free list.
+push_block:
+    CALL head_address
+    LOAD64 r3, r6, 0            ; old first block
+    STORE64 r2, 0, r3
+    CLEAR r4
+    STORE64 r2, 8, r4
+    TEST r3, r3
+    JZ push_first
+    STORE64 r3, 8, r2
+push_first:
+    STORE64 r6, 0, r2
+    CALL tag_address
+    ADDI r4, r1, 1
+    STORE8 r8, 0, r4
+    RET
+
+; remove_block(r1 = order, r2 = block): takes a block off its free list.
+remove_block:
+    LOAD64 r3, r2, 0            ; next
+    LOAD64 r4, r2, 8            ; previous
+    TEST r4, r4
+    JZ remove_first
+    STORE64 r4, 0, r3
+    JMP remove_next
+remove_first:
+    CALL head_address
+    STORE64 r6, 0, r3
+remove_next:
+    TEST r3, r3
+    JZ remove_tag
+    STORE64 r3, 8, r4
+remove_tag:
+    CALL tag_address
+    CLEAR r4
+    STORE8 r8, 0, r4
+    RET
+
+; buddy_alloc(r1 = order) -> r0 = kernel address of 2^order pages. The zero flag
+; is set on success and clear if no block is big enough.
+buddy_alloc:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1                 ; order wanted
+    MOV r11, r1                 ; order being looked at
+alloc_find:
+    CMPI r11, POOL_ORDER
+    JA alloc_none
+    MOV r1, r11
+    CALL head_address
+    LOAD64 r2, r6, 0
+    TEST r2, r2
+    JNZ alloc_found
+    INC r11
+    JMP alloc_find
+alloc_found:
+    MOV r0, r2
+    CALL remove_block
+alloc_split:
+    CMP r11, r10
+    JZ alloc_done
+    DEC r11                     ; keep the lower half, free the upper half
+    LIT r2, PAGE_SIZE
+    SHL r2, r2, r11
+    ADD r2, r0, r2
+    MOV r1, r11
+    CALL push_block
+    JMP alloc_split
+alloc_done:
+    POP r11
+    POP r10
+    CMP r0, r0                  ; success
+    RET
+alloc_none:
+    POP r11
+    POP r10
+    CLEAR r0
+    INC r0                      ; clears the zero flag
+    RET
+
+; buddy_free(r1 = block, r2 = its order): gives a block back, joining it with its
+; buddy for as long as the buddy is free and the same size.
+buddy_free:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1                 ; block
+    MOV r11, r2                 ; order
+free_join:
+    CMPI r11, POOL_ORDER
+    JZ free_push
+    LEA r9, pool
+    LOAD64 r9, r9, 0
+    SUB r2, r10, r9
+    LIT r3, PAGE_SIZE
+    SHL r3, r3, r11
+    XOR r2, r2, r3
+    ADD r2, r2, r9              ; the buddy
+    CALL tag_address
+    LOAD8 r3, r8, 0
+    ADDI r4, r11, 1
+    CMP r3, r4
+    JNZ free_push
+    MOV r1, r11
+    CALL remove_block
+    CMP r2, r10                 ; the joined block starts at the lower address
+    JNC free_bigger
+    MOV r10, r2
+free_bigger:
+    INC r11
+    JMP free_join
+free_push:
+    MOV r1, r11
+    MOV r2, r10
+    CALL push_block
+    POP r11
+    POP r10
+    RET
+
+; buddy_order(r1 = bytes) -> r0 = the smallest order that holds them.
+buddy_order:
+    CLEAR r0
+    LIT r2, PAGE_SIZE
+order_loop:
+    CMP r2, r1
+    JNC order_done
+    INC r0
+    ADD r2, r2, r2
+    JMP order_loop
+order_done:
+    RET

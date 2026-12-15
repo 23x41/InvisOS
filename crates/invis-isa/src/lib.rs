@@ -5,7 +5,7 @@
 #![no_std]
 
 mod container;
-pub use container::{Kind, encode_container, load_program, parse_container};
+pub use container::{Kind, Loaded, encode_container, load_program, parse_container, physical};
 
 use core::fmt;
 
@@ -21,6 +21,10 @@ pub const DIGIT_BASE: u64 = 27;
 pub const MAX_DIGITS: usize = 14;
 /// Digit groups in every label.
 pub const LABEL_DIGITS: usize = 11;
+/// The first kernel address. In kernel mode, `KERNEL_BASE + P` is physical address P.
+pub const KERNEL_BASE: u64 = 1 << 47;
+/// Bytes in a page or frame.
+pub const PAGE_SIZE: u64 = 4096;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Operand {

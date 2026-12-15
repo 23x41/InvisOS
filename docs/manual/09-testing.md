@@ -11,6 +11,7 @@
 | Round trip | Every `.i` | Disassembling and reassembling gives the same bytes |
 | Hidden characters | Every file | `.i` files hold only the three characters; readable files hold none |
 | Acceptance programs | `tests/acceptance/` | Output, or trap message, is exactly as expected |
+| System tests | `tests/system/` | The kernel runs the programs with exactly the expected output, the same way twice |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
 | Manual | `MANUAL/`, `docs/manual/` | The PDF was built from the current sources |
 
@@ -31,8 +32,24 @@ failed, so a failure with status 37 means: look for `; 37` in the source.
 3. Run `make invis` and then `make test`.
 
 For a program in several modules, make a directory `NAME/` with the `.iasm` files and put
-`NAME.expected` beside the directory. The modules are linked in alphabetical order.
+`NAME.expected` beside the directory. The modules are linked in alphabetical order. A file
+`NAME/link` can name more `.i` files to link after them, one path per line; that is how
+`tests/acceptance/allocators/` tests the kernel's buddy and slab allocators on their own.
 Acceptance programs get no console input and are stopped after 10 seconds.
+
+## Adding a system test
+
+A system test runs user programs under the kernel. Make a directory `tests/system/NAME/` with
+one `.iasm` per program, each a module with `.global start`, and put the exact console output
+in `tests/system/NAME.expected`. The test script links the kernel from `kernel/*.i`, links each
+program at `0x1_0000`, and boots them in name order, so the first gets id 1. It runs the whole
+test twice in deterministic mode with `--trace`: the output must match and end with status 0,
+and the two traces must be identical. That last check is Phase 1's test that runs repeat
+exactly.
+
+The programs can include `tests/system/user.inc` for the system call numbers and a few
+routines. Make the expected file by running the test once, then read it line by line: the
+free-frame counts at the start and the end should be equal.
 
 ## Adding a debugger test
 

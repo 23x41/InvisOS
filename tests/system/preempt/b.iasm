@@ -1,0 +1,23 @@
+; Prints B five times with a long busy loop between, and never yields. If the
+; timer did not take turns, every B would come out together.
+
+    .include "../user.inc"
+    .global start
+
+start:
+    LIT r10, 5
+again:
+    LIT r1, 'B'
+    LIT r0, SYS_PUTC
+    SYSCALL
+    LIT r1, 3000        ; about three time slices
+    CALL spin
+    DEC r10
+    JNZ again
+    LEA r1, done
+    CALL print
+    CLEAR r1
+    CALL exit
+
+done:
+    .string "\nB is done\n"

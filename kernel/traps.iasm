@@ -1,0 +1,204 @@
+; Trap and interrupt handlers. The VM has already saved the user program in its
+; context block (control register CR_CONTEXT) and switched to the kernel stack, so
+; each handler starts afresh and ends by running a process: never by returning.
+
+    .include "kernel.inc"
+    .global traps_init
+    .extern schedule, process_exit, process_fork, put_char, print, print_hex
+    .extern print_decimal, frame_alloc, frame_users, frame_unref, space_entry, space_map
+
+; traps_init(): every fault goes to on_fault, SYSCALL to on_syscall and the timer
+; to on_timer.
+traps_init:
+    LEA r1, on_fault
+    CLEAR r2
+init_faults:
+    SET_TRAP_HANDLER r2, r1
+    INC r2
+    CMPI r2, CAUSE_SYSCALL
+    JNZ init_faults
+    LEA r1, on_syscall
+    SET_TRAP_HANDLER r2, r1
+    LIT r2, TIMER_IRQ
+    LEA r1, on_timer
+    SET_IRQ_HANDLER r2, r1
+    RET
+
+; The time slice is over, or the program ran YIELD: run the next process.
+on_timer:
+    JMP schedule
+
+; A provisional system call: number in r0, argument in r1, result in r0.
+on_syscall:
+    GET_CONTROL r10, CR_CONTEXT
+    LOAD64 r1, r10, CTX_R0
+    LOAD64 r2, r10, CTX_R1
+    CMPI r1, SYS_PUTC
+    JZ sys_putc
+    CMPI r1, SYS_EXIT
+    JZ sys_exit
+    CMPI r1, SYS_FORK
+    JZ sys_fork
+    CMPI r1, SYS_GETPID
+    JZ sys_getpid
+    LIT r0, -1                  ; no such call
+syscall_return:
+    STORE64 r10, CTX_R0, r0
+    CONTEXT_RESTORE r10
+sys_putc:
+    MOV r1, r2
+    CALL put_char
+    CLEAR r0
+    JMP syscall_return
+sys_exit:
+    MOV r1, r10
+    CALL process_exit
+    JMP schedule
+sys_fork:
+    MOV r1, r10
+    CALL process_fork
+    JNZ fork_failed
+    LOAD64 r0, r0, CTX_ID       ; the parent gets the child's id
+    JMP syscall_return
+fork_failed:
+    LIT r0, -1
+    JMP syscall_return
+sys_getpid:
+    GET_PID r0
+    JMP syscall_return
+
+; A fault. A write to a copy-on-write page gets its own copy, and a first touch of
+; a page between USER_DEMAND_START and USER_STACK_TOP gets a cleared page. Anything
+; else ends the process.
+on_fault:
+    GET_CONTROL r10, CR_CONTEXT
+    GET_CONTROL r11, CR_CAUSE
+    CMPI r11, CAUSE_MEMORY
+    JNZ kill
+    GET_CONTROL r12, CR_FAULT_ADDRESS
+    GET_CONTROL r13, CR_FAULT_ACCESS
+    LIT r1, KERNEL_BASE
+    CMP r12, r1
+    JNC kill
+    LOAD64 r14, r10, CTX_PAGE_TABLE
+    LIT r1, PAGE_OFFSET
+    NOT r1, r1
+    AND r19, r12, r1            ; the page
+    MOV r1, r14
+    MOV r2, r12
+    CLEAR r3
+    CALL space_entry
+    JNZ fault_missing
+    LOAD64 r16, r0, 0
+    LIT r1, PTE_PRESENT
+    TEST r16, r1
+    JZ fault_missing
+    CMPI r13, ACCESS_WRITE
+    JNZ kill
+    LIT r1, PTE_COW
+    TEST r16, r1
+    JZ kill
+
+    LIT r1, FRAME_MASK          ; copy on write
+    AND r17, r16, r1            ; the shared frame
+    LIT r1, PTE_PERMISSIONS
+    AND r18, r16, r1
+    LIT r1, PTE_NOT_WRITE_OR_COW
+    AND r18, r18, r1
+    LIT r1, PTE_WRITE
+    OR r18, r18, r1             ; its own page, writable
+    MOV r1, r17
+    CALL frame_users
+    CMPI r0, 1
+    JNZ cow_copy
+    SET_PERMISSIONS r14, r19, r18   ; the last user keeps the frame
+    JMP fault_resume
+cow_copy:
+    CALL frame_alloc
+    JNZ kill
+    MOV r20, r0
+    LIT r1, KERNEL_BASE
+    ADD r2, r20, r1
+    ADD r3, r17, r1
+    COPY_PAGE r2, r3
+    MAP_PAGE r14, r19, r20, r18
+    MOV r1, r17
+    CALL frame_unref
+fault_resume:
+    FLUSH_TLB r19
+    CONTEXT_RESTORE r10
+
+fault_missing:
+    CMPI r13, ACCESS_EXECUTE
+    JZ kill
+    LIT r1, USER_DEMAND_START
+    CMP r12, r1
+    JC kill
+    LIT r1, USER_STACK_TOP
+    CMP r12, r1
+    JNC kill
+    CALL frame_alloc
+    JNZ kill
+    MOV r20, r0
+    MOV r1, r14
+    MOV r2, r19
+    MOV r3, r20
+    LIT r4, PTE_USER_DATA
+    CALL space_map
+    JZ fault_resume
+    MOV r1, r20
+    CALL frame_unref
+
+; Ends the process with status KILLED_STATUS + cause, and says why.
+kill:
+    LEA r1, killed_process
+    CALL print
+    LOAD64 r1, r10, CTX_ID
+    CALL print_decimal
+    LEA r1, reason_trap
+    CMPI r11, CAUSE_ILLEGAL
+    JNZ reason_1
+    LEA r1, reason_illegal
+reason_1:
+    CMPI r11, CAUSE_DIVIDE
+    JNZ reason_2
+    LEA r1, reason_divide
+reason_2:
+    CMPI r11, CAUSE_BREAKPOINT
+    JNZ reason_3
+    LEA r1, reason_breakpoint
+reason_3:
+    CMPI r11, CAUSE_MEMORY
+    JNZ reason_4
+    LEA r1, reason_memory
+reason_4:
+    CMPI r11, CAUSE_PRIVILEGED
+    JNZ reason_5
+    LEA r1, reason_privileged
+reason_5:
+    CMPI r11, CAUSE_UNIMPLEMENTED
+    JNZ reason_done
+    LEA r1, reason_unimplemented
+reason_done:
+    CALL print
+    CMPI r11, CAUSE_MEMORY
+    JNZ kill_end
+    MOV r1, r12
+    CALL print_hex
+kill_end:
+    LEA r1, killed_end
+    CALL print
+    MOV r1, r10
+    ADDI r2, r11, KILLED_STATUS
+    CALL process_exit
+    JMP schedule
+
+killed_process:     .string "[kernel] process "
+reason_trap:        .string ": trap"
+reason_illegal:     .string ": illegal instruction"
+reason_divide:      .string ": division by zero"
+reason_breakpoint:  .string ": breakpoint"
+reason_memory:      .string ": memory fault at "
+reason_privileged:  .string ": privileged instruction"
+reason_unimplemented: .string ": instruction not implemented"
+killed_end:         .string "; killed\n"

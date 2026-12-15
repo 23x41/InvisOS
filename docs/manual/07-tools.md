@@ -24,20 +24,24 @@ The encoders take a small function that receives each group, instead of returnin
 lets them work in a crate that has no memory allocation.
 
 `src/container.rs` holds the headers of images and objects. `load_program()` is what the VM
-and debugger call. It accepts a plain program or an image, checks the header, moves the code
-to address 0, clears what is left behind it, and returns the start address.
+calls when it boots. It accepts a plain program or an image, checks the header, moves the code
+to its base (an address in the kernel window becomes the physical address under it), clears
+the rest, and returns the start address and where the code ends.
 
 ## The assembler, `invis-asm`
 
 It makes one pass over the source and then fills in the labels:
 
-1. `fields()` splits a line into operands, minding quotes and dropping the comment.
-2. `Assembler::line()` records a label, handles a directive, or calls `instruction()`.
-3. `instruction()` finds the mnemonic, checks the number of operands and emits groups. For a
+1. `read_source()` reads the file and replaces each `.include` line with the lines of the
+   file it names, remembering where every line came from for error messages.
+2. `fields()` splits a line into operands, minding quotes and dropping the comment.
+3. `Assembler::line()` records a label, defines an `.equ` constant, handles a directive, or
+   calls `instruction()`. Wherever a number may go, `value()` also accepts a constant.
+4. `instruction()` finds the mnemonic, checks the number of operands and emits groups. For a
    label it writes a padded zero and remembers the place in `fixups`.
-4. `assemble()` goes through the fixups. A local label gets its address. An `.extern` label
-   goes on the list for the linker.
-5. Without `.global` or `.extern` the groups are the result. Otherwise they are wrapped as an
+5. `assemble_lines()` goes through the fixups. A local label gets its address. An `.extern`
+   label goes on the list for the linker.
+6. Without `.global` or `.extern` the groups are the result. Otherwise they are wrapped as an
    object.
 
 **The disassembler** (`-d`) prints assembly that assembles back to exactly the same file.
@@ -49,14 +53,14 @@ text often shows up as odd instructions. The number after each `;` is the addres
 ## The linker, `invis-ld`
 
 1. Read each object and check its length, checksum and lists.
-2. Place the modules one after another in the order given, and note each one's base address.
+2. Place the modules one after another in the order given, from the `--base` address (0 if not
+   given), and note each one's base address.
 3. Collect the global labels. The same name twice is an error.
 4. Go through each module's addresses: add the base to its own, and fill in the others by name.
    All missing labels are reported together.
-5. Find `start` and write the image.
+5. Find `start` and write the image, with the base first.
 
-It always links for address 0. The Phase 1 kernel belongs in the upper half of memory, so the
-linker will have to learn to place code elsewhere.
+The kernel is linked at `0x8000_0000_0000` and user programs at `0x1_0000`.
 
 ## The file formats
 
@@ -72,21 +76,32 @@ copying; it doesn't protect against someone changing a file on purpose.
 
 {{figure:step|What Vm::step does for each instruction.}}
 
-`src/lib.rs` is the machine. `Vm` holds the registers, `sp`, `pc`, flags and a borrowed block
-of memory. `step()` runs one instruction, and `run()` repeats it until `HALT` or a trap:
+`src/lib.rs` is the machine. `Vm` holds the registers, `sp`, `pc`, flags, the mode, the
+control registers, the handler addresses, the timer and a borrowed block of memory. `boot()`
+loads a program and its modules. `step()` runs one instruction, and `run()` repeats it until
+`HALT` or a trap that stops the machine:
 
-1. Decode the instruction at `pc`.
-2. Work out `next`, the address after it.
-3. Run the matching arm of one large `match`. Jumps change `next`.
+1. Advance the clock, by 100 ns in deterministic mode. If the timer has run out, mark its
+   interrupt pending. If an interrupt can be delivered now, `enter()` the kernel and stop.
+2. Fetch and decode the instruction at `pc`, through the page table if there is one, and trap
+   if it is privileged in user mode.
+3. Run the matching arm of one large `match`, with `next` the address after the instruction.
+   Jumps change `next`.
 4. Set `pc` to `next`. If an arm fails, `?` returns the trap before this happens, so `pc` stays
-   on the instruction at fault.
+   on the instruction at fault and nothing has changed.
+5. `handle()` passes a trap to the kernel's handler if a user program caused it and there is
+   one. `enter()` saves the program in its context block and starts the handler.
 
-All memory access goes through one function, `slice()`, which checks bounds. Page tables can
-be added there. All flag setting goes through `set_flags()`.
+Every memory access goes through `translate()`, which applies the kernel window, the page
+table and the permissions, and returns a physical address or a fault. `span()` does this for
+the bytes of one load or store, so an access across two pages is checked on both before
+anything is written. All flag setting goes through `set_flags()`. The core tests are in
+`src/tests.rs`; they build small programs in place, without the assembler.
 
-Devices are behind the `Devices` trait, which has only `read` and `write`. The machine doesn't
-know what is on the other side. `src/main.rs` is the Linux side: it reads the file, gives the
-VM its memory, connects the console to the terminal and turns the result into an exit status.
+Devices, the clock and tracing are behind the `Devices` trait: `read`, `write`, `now`,
+`sleep_until`, `log` and `event`. The machine doesn't know what is on the other side.
+`src/main.rs` is the Linux side: it reads the files, boots the VM, connects the console to the
+terminal, writes the trace, and turns the result into an exit status.
 
 | Exit status of `invis-vm` | Meaning |
 | --- | --- |
@@ -96,7 +111,8 @@ VM its memory, connects the console to the terminal and turns the result into an
 
 A program can also halt with 2 or 70; the message on standard error tells them apart.
 
-**Speed.** The VM decodes every instruction each time it runs and looks opcodes up by searching
+**Speed.** The VM decodes every instruction each time it runs, walks the page table on every
+access instead of caching translations, and looks opcodes up by searching
 the table. That is slow on purpose: correctness and simplicity come first.
 
 ## The debugger, `invis-dbg`
@@ -105,8 +121,12 @@ It calls `step()` in a loop and looks at the state between steps. Breakpoints ar
 addresses kept outside the program, so memory is never altered. `BREAK` arrives as a trap,
 which the debugger reports before moving past it.
 
+It boots the same way as `invis-vm`, modules included, and always in deterministic mode, so
+a session repeats exactly. Memory and listings go through the VM's view, so kernel addresses
+work.
+
 The program's console input can't come from the terminal, since the debugger uses that for
-commands. It comes from the optional second file on the command line.
+commands. It comes from the file given with `--input`.
 
 `--reveal` works on characters, not on the loaded program. That is why it can show damaged
 files that the other tools refuse, including stray characters and an incomplete last group.

@@ -1,0 +1,20 @@
+; Runs for many time slices while the other programs fault, then ends normally.
+; It shows that a fault ends only the process that made it.
+
+    .include "../user.inc"
+    .global start
+
+start:
+    LEA r1, starts
+    CALL print
+    LIT r1, 20000       ; about twenty time slices
+    CALL spin
+    LEA r1, ends
+    CALL print
+    CLEAR r1
+    CALL exit
+
+starts:
+    .string "survivor starts\n"
+ends:
+    .string "survivor ends\n"

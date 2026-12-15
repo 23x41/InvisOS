@@ -2,7 +2,8 @@
 
 > **Nothing in this chapter is built yet.** It summarises `docs/PLAN.md` as changed by its
 > sections 15 and 16 and by the decisions made so far. Details will change when each phase
-> begins. Opcode numbers are the exception: those are final.
+> begins. Opcode numbers are the exception: those are final. What Phase 1 built is in
+> [The kernel](#kernel).
 
 ## The division of work
 
@@ -10,36 +11,22 @@ The plan gives the machine opcodes for jobs such as creating processes and mappi
 and also gives those jobs to the kernel. The rule that settles it (question 7): **opcodes are
 small hardware steps, and every decision is made by the kernel.** `SPAWN`, for example, only
 fills in a block of memory describing a program. Choosing what runs, and when, is kernel code.
+Phase 1 followed this rule; [The machine](#machine) says what each opcode does.
 
-{{section:docs/ISA.md#Kernel opcodes}}
+## Processes (Phases 2-4)
 
-## Memory (Phase 1)
-
-- Each process has its own 48-bit address space of 4 KiB pages. Addresses from
-  `0x8000_0000_0000` up belong to the kernel, and the upper 16 bits of a pointer must be zero
-  (question 13).
-- Multilevel page tables, with a page fault for missing or forbidden access.
-- *Copy-on-write*: after a fork, two processes share pages until one of them writes.
-- *Demand paging*: a page gets real memory only when it is first used.
-- The kernel keeps a bitmap of free frames, a buddy allocator for larger blocks and a slab
-  allocator for its own objects.
-
-## Processes (Phases 1-4)
-
-- A process has its own page tables, open files, signal handlers and priority. Threads are
-  processes that share an address space.
-- A timer interrupt lets the kernel switch programs even if one never gives up the processor.
-- When a trap or interrupt arrives, the VM itself saves all registers to the *context block*
-  named by a control register and switches to the kernel's stack (question 16). Otherwise the
-  kernel would need a free register to say where to save them, and none is free.
-- The scheduler starts out minimal and later becomes a multilevel feedback queue, which favours
-  programs that use little time, with optional real-time priorities.
+- A process will also have open files and signal handlers. Threads are processes that share an
+  address space, made with `CREATE_THREAD`.
+- Processes wait for each other, and signals are delivered, from Phase 2.
+- The round-robin scheduler becomes a multilevel feedback queue, which favours programs that
+  use little time, with optional real-time priorities.
 - Processes communicate through pipes, then shared memory and mailboxes.
+- With a disk (Phase 3), demand paging can also read a program's pages from its file.
 
 ## System calls (Phase 2)
 
-A program puts a call number and arguments in registers and runs `SYSCALL`. The kernel does the
-work and returns with `SYSRET`. About 80 calls in the style of POSIX are planned:
+A program puts a call number and arguments in registers and runs `SYSCALL`, as the provisional
+calls of Phase 1 already do. About 80 calls in the style of POSIX are planned:
 
 | Group | Calls named in the plan |
 | --- | --- |
@@ -64,9 +51,9 @@ be loaded from the disk it drives, so how that starts is still open (question 9)
 
 ## Starting up
 
-A boot loader puts the kernel image in memory, sets up the first page tables and jumps to the
-kernel. The kernel prepares memory, the scheduler and the root file system, then starts
-`/sbin/init`, which starts a login shell.
+Today the VM's loader puts the kernel and its programs in memory, and the kernel runs them
+(Phase 1). Later the kernel will mount the root file system and start `/sbin/init`, which
+starts a login shell.
 
 ## Everything invisible (Phase 5)
 

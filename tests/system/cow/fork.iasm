@@ -1,0 +1,68 @@
+; Forks. Parent and child share their pages copy-on-write; each then sees only its
+; own writes, to a variable in its code pages and to a value on its stack.
+
+    .include "../user.inc"
+    .global start
+
+start:
+    LEA r10, value
+    LIT r1, 1
+    STORE64 r10, 0, r1  ; before the fork: 1 in both places
+    PUSH r1
+    LIT r0, SYS_FORK
+    SYSCALL
+    TEST r0, r0
+    JZ child
+    MOV r11, r0
+    LIT r1, 10000       ; let the child write first
+    CALL spin
+    LEA r1, parent_text
+    CALL print
+    MOV r1, r11
+    CALL print_digit
+    LEA r1, parent_sees
+    CALL print
+    LOAD64 r1, r10, 0
+    CALL print_digit
+    POP r1
+    CALL print_digit
+    LEA r1, newline
+    CALL print
+    CLEAR r1
+    CALL exit
+
+child:
+    LIT r1, 2
+    STORE64 r10, 0, r1
+    POP r1
+    LIT r1, 3
+    PUSH r1
+    LEA r1, child_text
+    CALL print
+    LIT r0, SYS_GETPID
+    SYSCALL
+    MOV r1, r0
+    CALL print_digit
+    LEA r1, child_sees
+    CALL print
+    LOAD64 r1, r10, 0
+    CALL print_digit
+    POP r1
+    CALL print_digit
+    LEA r1, newline
+    CALL print
+    CLEAR r1
+    CALL exit
+
+value:
+    .zero 8
+parent_text:
+    .string "parent: child is process "
+parent_sees:
+    .string ", parent sees "
+child_text:
+    .string "child: I am process "
+child_sees:
+    .string ", child sees "
+newline:
+    .string "\n"

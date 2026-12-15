@@ -1,0 +1,15 @@
+; Reads a kernel address, which user programs may not.
+
+    .include "../user.inc"
+    .global start
+
+start:
+    LIT r1, 0x8000_0000_0000
+    LOAD8 r2, r1, 0
+    LEA r1, missed
+    CALL print
+    CLEAR r1
+    CALL exit
+
+missed:
+    .string "3_kernel was not stopped\n"

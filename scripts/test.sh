@@ -10,6 +10,9 @@ asm=target/debug/invis-asm
 ld=target/debug/invis-ld
 vm=target/debug/invis-vm
 dbg=target/debug/invis-dbg
+# Where the kernel and user programs are linked; kernel/kernel.inc agrees.
+kernel_base=0x8000_0000_0000
+user_base=0x1_0000
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 failed=0
@@ -56,12 +59,15 @@ finish() {
 
 # NAME.expected holds the exact output of a program that must exit 0.
 # NAME.trap holds the message of a program that must trap (status 70).
-# A directory NAME/ holds modules that are linked into one program.
+# A directory NAME/ holds modules that are linked into one program, with any
+# others that its file `link` names, one path per line.
 for program in tests/acceptance/*.i tests/acceptance/*/; do
     name=${program%.i}
     name=${name%/}
     if [ -d "$program" ]; then
-        if ! "$ld" "$program"*.i -o "$tmp/image.i"; then
+        extra=()
+        [ ! -f "$program/link" ] || mapfile -t extra <"$program/link"
+        if ! "$ld" "$program"*.i "${extra[@]}" -o "$tmp/image.i"; then
             fail "$program does not link"
             continue
         fi
@@ -85,6 +91,36 @@ for program in tests/acceptance/*.i tests/acceptance/*/; do
         fi
     else
         fail "$program has no .expected or .trap file"
+    fi
+done
+
+# System tests: the kernel boots with the programs in tests/system/NAME/ as boot
+# modules, in name order. NAME.expected holds the exact output, which must end
+# with status 0, and two deterministic runs must leave identical traces.
+if "$ld" --base "$kernel_base" kernel/*.i -o "$tmp/kernel.i"; then
+    ok "the kernel links"
+else
+    fail "the kernel does not link"
+fi
+for dir in tests/system/*/; do
+    name=${dir%/}
+    programs=()
+    for program in "$dir"*.i; do
+        image=$tmp/$(basename "$program")
+        "$ld" --base "$user_base" "$program" -o "$image" || fail "$program does not link"
+        programs+=("$image")
+    done
+    status=0
+    for run in 1 2; do
+        timeout 60 "$vm" --deterministic --trace "$tmp/trace$run" "$tmp/kernel.i" "${programs[@]}" \
+            >"$tmp/out$run" 2>"$tmp/err" </dev/null || status=$?
+    done
+    if [ "$status" -ne 0 ] || ! cmp "$tmp/out1" "$name.expected"; then
+        fail "$dir: status $status $(cat "$tmp/err")"
+    elif ! cmp -s "$tmp/trace1" "$tmp/trace2" || ! cmp -s "$tmp/out1" "$tmp/out2"; then
+        fail "$dir: two deterministic runs differ"
+    else
+        ok "$dir runs, the same way twice"
     fi
 done
 

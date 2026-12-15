@@ -1,0 +1,15 @@
+; Writes just above the top of the stack.
+
+    .include "../user.inc"
+    .global start
+
+start:
+    LIT r1, 0x1000_0000
+    STORE8 r1, 0, r1
+    LEA r1, missed
+    CALL print
+    CLEAR r1
+    CALL exit
+
+missed:
+    .string "8_above_stack was not stopped\n"

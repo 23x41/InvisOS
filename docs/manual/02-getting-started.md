@@ -88,6 +88,19 @@ target/debug/invis-dbg /tmp/add.i
 To keep a program in the repository, put it where it belongs, run `make invis` to produce
 its `.i`, and commit both files. [Development guide](#development) covers that.
 
+## Boot the kernel
+
+The kernel runs other programs, each in its own memory. Give it two that take turns:
+
+```sh
+make kernel
+target/debug/invis-ld --base 0x1_0000 tests/system/preempt/a.i -o /tmp/a.i
+target/debug/invis-ld --base 0x1_0000 tests/system/preempt/b.i -o /tmp/b.i
+target/debug/invis-vm build/kernel.i /tmp/a.i /tmp/b.i
+```
+
+[The kernel](#kernel) explains what you see.
+
 ## The make commands
 
 | Command | What it does |
@@ -96,6 +109,7 @@ its `.i`, and commit both files. [Development guide](#development) covers that.
 | `make test` | Runs unit tests, golden files, acceptance programs, debugger sessions and the manual check |
 | `make build` | Builds the tools into `target/debug/` |
 | `make invis` | Regenerates every `.i` from its `.iasm` |
+| `make kernel` | Links the kernel into `build/kernel.i` |
 | `make manual` | Rebuilds this PDF |
 | `make hooks` | Turns on the pre-commit hook |
 | `make clean` | Removes build output |

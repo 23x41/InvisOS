@@ -118,6 +118,40 @@ then only for switches that the kernel starts itself.
 
 **Decided (2026-12-13):** as recommended.
 
+### Q17. How does the kernel reach its own memory? (Phase 1)
+Q13 puts the kernel at or above `0x8000_0000_0000` but does not say how those addresses
+are translated.
+**Recommend:** a fixed window. In kernel mode, address `0x8000_0000_0000 + P` is
+physical address P, without a page table. Page tables cover only user space, so no boot
+page tables are needed and the kernel reaches every frame directly.
+
+**Decided (2026-12-15):** as recommended.
+
+### Q18. What happens when the kernel itself traps? (Phase 1)
+Q16 saves a user program's registers on a trap, but a second trap inside the kernel
+would overwrite them.
+**Recommend:** a trap in kernel mode stops the machine with its message, as in Phase 0.
+Interrupts are delivered only in user mode, so they wait while the kernel runs.
+
+**Decided (2026-12-15):** as recommended.
+
+### Q19. How do user programs reach the kernel before there is a file system? (Phase 1)
+**Recommend:** boot modules. `invis-vm kernel.i prog.i ...` loads the kernel image and
+places the invisible text of each further file in memory, with a table that lists them.
+The kernel decodes each one with `LOAD_MODULE`. Programs are linked to user addresses
+with a new `invis-ld --base` option.
+
+**Decided (2026-12-15):** as recommended.
+
+### Q20. Which system calls does Phase 1 have? (Phase 1)
+The Phase 1 tests need user programs that print, exit and fork, but Q12 belongs to
+Phase 2.
+**Recommend:** a few provisional calls (write a byte, exit, fork, get the process id),
+marked as provisional in `docs/ISA.md`. Phase 2 replaces their numbers with the table
+from Q12.
+
+**Decided (2026-12-15):** as recommended.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

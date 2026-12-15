@@ -1,0 +1,183 @@
+; Processes and the scheduler. A process is a context block (its first CTX_SIZE
+; bytes, laid out by the VM) followed by the kernel's own fields, allocated from a
+; slab cache. The table holds a pointer per slot; every process in it can run.
+
+    .include "kernel.inc"
+    .global process_init, process_create, process_fork, process_exit, schedule
+    .extern slab_init, slab_alloc, slab_free, space_clone, space_free, print
+    .extern print_decimal, frames_free
+
+procs:      .zero 128           ; MAX_PROCS pointers; 0 = free slot
+current:    .zero 8             ; slot of the process that ran last
+next_id:    .zero 8
+proc_cache: .zero 16
+
+process_init:
+    LEA r1, proc_cache
+    LIT r2, PROC_SIZE
+    CALL slab_init
+    LEA r9, next_id
+    LIT r1, 1
+    STORE64 r9, 0, r1
+    LEA r9, current
+    LIT r1, LAST_SLOT           ; so that slot 0 runs first
+    STORE64 r9, 0, r1
+    RET
+
+; new_process() -> r0 = a cleared process with an id and a slot. The zero flag is
+; set on success and clear if the table is full or memory ran out.
+new_process:
+    PUSH r10
+    PUSH r11
+    LEA r10, procs
+    CLEAR r11
+slot_loop:
+    LOAD64 r2, r10, 0
+    TEST r2, r2
+    JZ slot_found
+    ADDI r10, r10, 8
+    INC r11
+    CMPI r11, MAX_PROCS
+    JNZ slot_loop
+    INC r11                     ; table full: clears the zero flag
+    JMP new_done
+slot_found:
+    LEA r1, proc_cache
+    CALL slab_alloc
+    JNZ new_done
+    STORE64 r10, 0, r0
+    STORE64 r0, PROC_SLOT, r11
+    LEA r9, next_id
+    LOAD64 r1, r9, 0
+    STORE64 r0, CTX_ID, r1
+    INC r1
+    STORE64 r9, 0, r1
+    LIT r1, DEFAULT_PRIORITY
+    SET_PRIORITY r0, r1
+    CMP r0, r0                  ; success
+new_done:
+    POP r11
+    POP r10
+    RET
+
+; process_create(r1 = page table, r2 = entry point) -> r0 = a new process that
+; starts at the entry point with its stack at USER_STACK_TOP. Zero flag set on
+; success.
+process_create:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    MOV r11, r2
+    CALL new_process
+    JNZ create_done
+    LIT r3, USER_STACK_TOP
+    SPAWN r0, r11, r3, r10
+    CMP r0, r0
+create_done:
+    POP r11
+    POP r10
+    RET
+
+; process_fork(r1 = process) -> r0 = a copy of it that shares its pages until one
+; of them writes. The copy's r0 is 0. Zero flag set on success.
+process_fork:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    CALL space_clone
+    MOV r11, r0                 ; the new page table, or 0
+    JNZ fork_failed
+    CALL new_process
+    JNZ fork_failed
+    CLEAR r3                    ; copy registers, stack, pc, flags and ring
+fork_copy:
+    ADD r4, r10, r3
+    LOAD64 r5, r4, 0
+    ADD r4, r0, r3
+    STORE64 r4, 0, r5
+    ADDI r3, r3, 8
+    CMPI r3, CTX_PAGE_TABLE
+    JNZ fork_copy
+    STORE64 r0, CTX_PAGE_TABLE, r11
+    CLEAR r3
+    STORE64 r0, CTX_R0, r3
+    CMP r0, r0                  ; success
+    JMP fork_done
+fork_failed:
+    TEST r11, r11
+    JZ fork_nothing
+    MOV r1, r11
+    CALL space_free
+fork_nothing:
+    CLEAR r0
+    INC r0                      ; clears the zero flag
+fork_done:
+    POP r11
+    POP r10
+    RET
+
+; process_exit(r1 = process, r2 = exit status): ends it and frees everything it had.
+; If it is running, its page table must not be used again: call schedule next.
+process_exit:
+    PUSH r10
+    MOV r10, r1
+    EXIT r10, r2
+    CLEAR r1
+    SET_PAGE_TABLE r1
+    FLUSH_TLB_ALL
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    CALL space_free
+    LOAD64 r1, r10, PROC_SLOT
+    LIT r2, 8
+    MUL r1, r1, r2
+    LEA r2, procs
+    ADD r1, r1, r2
+    CLEAR r2
+    STORE64 r1, 0, r2
+    LEA r1, proc_cache
+    MOV r2, r10
+    CALL slab_free
+    POP r10
+    RET
+
+; schedule(): runs the next process after the current one, round robin, for a
+; whole time slice. Does not return. When no process is left, stops the machine with status 0.
+schedule:
+    LEA r9, current
+    LOAD64 r1, r9, 0
+    LIT r3, MAX_PROCS
+    MOV r4, r3                  ; slots left to look at
+schedule_loop:
+    INC r1
+    MODU r1, r1, r3
+    LIT r5, 8
+    MUL r5, r1, r5
+    LEA r6, procs
+    ADD r5, r5, r6
+    LOAD64 r0, r5, 0
+    TEST r0, r0
+    JNZ schedule_run
+    DEC r4
+    JNZ schedule_loop
+    LEA r1, all_ended
+    CALL print
+    CALL frames_free
+    MOV r1, r0
+    CALL print_decimal
+    LEA r1, frames_text
+    CALL print
+    CLEAR r0
+    HALT r0
+schedule_run:
+    STORE64 r9, 0, r1
+    LIT r1, TIMER_IRQ           ; a whole time slice, from now
+    INTERRUPT_ACK r1
+    LIT r1, TIME_SLICE
+    TIMER_SET r1
+    CONTEXT_RESTORE r0
+
+all_ended:
+    .string "[kernel] every process has ended; "
+frames_text:
+    .string " frames free\n"

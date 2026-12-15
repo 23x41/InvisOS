@@ -9,10 +9,10 @@ roughly comparable to early Minix, with processes, virtual memory, a file system
 networking and a multi-user shell. In the end **all** of its code will be invisible,
 including the assembler, linker, debugger, compiler and the virtual machine that runs it.
 
-> **Where the project is today.** Phase 0 is done: the language, assembler, linker,
-> virtual machine and debugger work. They run small programs such as Hello World.
-> **There is no operating system yet**: no kernel, processes, files or shell. Chapter 11
-> describes those as plans.
+> **Where the project is today.** Phases 0 and 1 are done: the language, the tools, a
+> virtual machine with page tables, user mode and a timer, and an invisible kernel that
+> runs several programs at once, each in its own memory. **There are no files, shell or
+> real system calls yet.** Chapter 12 describes those as plans.
 
 ## Who this manual is for
 
@@ -24,6 +24,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Understand the idea | This chapter and [How it fits together](#architecture) |
 | Build it and run a program | [Getting started](#getting-started) |
 | Write invisible programs | [The language](#language), [The machine](#machine) and [Writing programs](#programming) |
+| Understand the kernel | [The kernel](#kernel) |
 | Change the tools | [Inside the tools](#tools), [Testing](#testing) and [Development guide](#development) |
 | Know what comes next | [The planned system](#planned) and [Roadmap](#roadmap) |
 | Know why something is the way it is | [Decisions and open questions](#decisions) |
@@ -35,12 +36,13 @@ coming back after a break, and an AI agent starting a fresh session.
 | --- | --- |
 | Instruction set | Final: {{assigned}} opcodes assigned, {{free}} free. Existing ones will not change |
 | Assembler and disassembler | Work for every opcode |
-| Linker | Works; always places the program at address 0 |
-| Virtual machine | Runs {{running}} of the {{assigned}} opcodes, one program at a time, always in kernel mode |
+| Linker | Works, at any base address |
+| Virtual machine | Runs {{running}} of the {{assigned}} opcodes, with page tables, kernel and user modes, traps, a timer and a deterministic mode |
 | Debugger | Works: stepping, breakpoints, registers, memory, listing, reveal |
-| Page tables, user mode, interrupts, trap handlers | Not built: Phase 1 |
+| Kernel | Phase 1: boots, loads programs, preemptive scheduling, copy-on-write, demand paging, ends faulty programs. See [The kernel](#kernel) |
+| System calls | Four provisional ones; the real table comes in Phase 2 |
+| Disk, file system, shell, drivers, userspace | Not built: Phases 2 and 3 |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
-| Kernel, drivers, userspace | Empty directories |
 
 ## Why there is a virtual machine
 

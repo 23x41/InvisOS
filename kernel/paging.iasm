@@ -1,0 +1,230 @@
+; Address spaces: four-level page tables for user space. A table is a frame of 512
+; entries; table addresses are physical, and the kernel reads them through its
+; window at KERNEL_BASE.
+
+    .include "kernel.inc"
+    .global space_new, space_map, space_entry, space_free, space_clone
+    .extern frame_alloc, frame_ref, frame_unref
+
+; space_new() -> r0 = physical address of an empty top-level table. Zero flag as
+; frame_alloc.
+space_new:
+    JMP frame_alloc
+
+; space_entry(r1 = table, r2 = address, r3 = 1 to add missing levels, else 0)
+; -> r0 = kernel address of the last-level entry for the address. The zero flag is
+; set if there is one; clear if a level is missing, or no frame was free for it.
+space_entry:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1                 ; table
+    MOV r11, r2                 ; address
+    MOV r12, r3                 ; whether to add levels
+    LIT r13, 39                 ; shift of this level's index
+entry_level:
+    SHR r4, r11, r13
+    LIT r5, 511
+    AND r4, r4, r5
+    LIT r5, 8
+    MUL r4, r4, r5
+    LIT r5, FRAME_MASK
+    AND r14, r10, r5
+    ADD r14, r14, r4
+    LIT r5, KERNEL_BASE
+    ADD r14, r14, r5            ; kernel address of the entry
+    CMPI r13, PAGE_SHIFT
+    JZ entry_found
+    LOAD64 r10, r14, 0
+    LIT r5, PTE_PRESENT
+    TEST r10, r5
+    JNZ entry_down
+    TEST r12, r12
+    JZ entry_missing
+    CALL frame_alloc
+    JNZ entry_missing
+    LIT r5, PTE_PRESENT
+    OR r10, r0, r5
+    STORE64 r14, 0, r10
+entry_down:
+    ADDI r13, r13, -9
+    JMP entry_level
+entry_found:
+    MOV r0, r14
+    CMP r0, r0
+    JMP entry_return
+entry_missing:
+    CLEAR r0
+    INC r0                      ; clears the zero flag
+entry_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; space_map(r1 = table, r2 = address, r3 = frame, r4 = permissions): maps one page,
+; adding table levels as needed. Zero flag set on success.
+space_map:
+    MAP_PAGE r1, r2, r3, r4
+    JZ map_done
+    PUSH r1
+    PUSH r2
+    PUSH r3
+    PUSH r4
+    LIT r3, 1
+    CALL space_entry
+    POP r4
+    POP r3
+    POP r2
+    POP r1
+    JNZ map_done
+    MAP_PAGE r1, r2, r3, r4
+map_done:
+    RET
+
+; space_free(r1 = table): gives up every page and table of a user address space.
+space_free:
+    LIT r2, 3
+    JMP free_table
+
+; free_table(r1 = table, r2 = levels below it): frees what the table maps, then the
+; table itself. The top level covers only the user half, entries 0-255.
+free_table:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    MOV r11, r2
+    CLEAR r12                   ; entry index
+    LIT r13, 512
+    CMPI r11, 3
+    JNZ free_entries
+    LIT r13, 256
+free_entries:
+    CMP r12, r13
+    JZ free_self
+    LIT r3, 8
+    MUL r3, r12, r3
+    ADD r3, r3, r10
+    LIT r4, KERNEL_BASE
+    ADD r3, r3, r4
+    LOAD64 r1, r3, 0
+    LIT r4, PTE_PRESENT
+    TEST r1, r4
+    JZ free_skip
+    LIT r4, FRAME_MASK
+    AND r1, r1, r4
+    TEST r11, r11
+    JNZ free_lower
+    CALL frame_unref            ; a page
+    JMP free_skip
+free_lower:
+    ADDI r2, r11, -1            ; a lower table
+    CALL free_table
+free_skip:
+    INC r12
+    JMP free_entries
+free_self:
+    MOV r1, r10
+    CALL frame_unref
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; space_clone(r1 = table) -> r0 = a new table that shares every page with the old
+; one. Writable pages become read-only and copy-on-write in both. The zero flag is
+; set on success. On failure r0 is 0, or a partial table to free with space_free.
+space_clone:
+    PUSH r10
+    MOV r10, r1
+    CALL frame_alloc
+    JZ clone_start
+    CLEAR r0                    ; nothing to free; CLEAR keeps the flags
+    JMP clone_out
+clone_start:
+    MOV r1, r10
+    MOV r2, r0
+    LIT r3, 3
+    PUSH r0
+    CALL clone_table
+    POP r0
+clone_out:
+    POP r10
+    RET
+
+; clone_table(r1 = old table, r2 = new table, r3 = levels below them). Zero flag
+; set on success.
+clone_table:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    LIT r4, KERNEL_BASE
+    ADD r10, r1, r4             ; kernel addresses of both tables
+    ADD r11, r2, r4
+    MOV r12, r3
+    CLEAR r13                   ; offset of the entry
+    LIT r14, 4096
+    CMPI r12, 3
+    JNZ clone_entries
+    LIT r14, 2048               ; the user half of the top level
+clone_entries:
+    CMP r13, r14
+    JZ clone_success
+    ADD r4, r10, r13
+    LOAD64 r15, r4, 0           ; old entry
+    LIT r5, PTE_PRESENT
+    TEST r15, r5
+    JZ clone_next
+    TEST r12, r12
+    JNZ clone_lower
+    LIT r5, PTE_WRITE           ; a page: share it
+    TEST r15, r5
+    JZ clone_share
+    LIT r5, PTE_NOT_WRITE_OR_COW
+    AND r15, r15, r5
+    LIT r5, PTE_COW
+    OR r15, r15, r5
+    STORE64 r4, 0, r15
+clone_share:
+    ADD r4, r11, r13
+    STORE64 r4, 0, r15
+    LIT r5, FRAME_MASK
+    AND r1, r15, r5
+    CALL frame_ref
+    JMP clone_next
+clone_lower:
+    CALL frame_alloc            ; a table: copy it
+    JNZ clone_failed
+    LIT r5, PTE_PRESENT
+    OR r5, r0, r5
+    ADD r4, r11, r13
+    STORE64 r4, 0, r5
+    LIT r5, FRAME_MASK
+    AND r1, r15, r5
+    MOV r2, r0
+    ADDI r3, r12, -1
+    CALL clone_table
+    JNZ clone_failed
+clone_next:
+    ADDI r13, r13, 8
+    JMP clone_entries
+clone_success:
+    CMP r13, r13
+clone_failed:
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET

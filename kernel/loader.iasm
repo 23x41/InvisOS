@@ -1,0 +1,170 @@
+; Program loader: checks a linked image in memory (groups, as LOAD_MODULE leaves
+; them) and builds an address space with its code. Image format: docs/ISA.md.
+
+    .include "kernel.inc"
+    .global load_image, read_number
+    .extern space_new, space_map, space_free, frame_alloc, frame_unref
+
+; read_number(r1 = address of a number's groups) -> r0 = its value, r1 = the address
+; after its end marker. The zero flag is set if it is well formed.
+read_number:
+    CLEAR r0
+    LIT r2, 15                  ; at most 14 digits, then the end
+    LIT r4, 27
+number_loop:
+    LOAD8 r3, r1, 0
+    INC r1
+    CMPI r3, 80
+    JZ number_done
+    CMPI r3, 27
+    JNC number_bad
+    MUL r0, r0, r4
+    ADD r0, r0, r3
+    DEC r2
+    JNZ number_loop
+number_bad:
+    CLEAR r2
+    INC r2                      ; clears the zero flag
+number_done:
+    RET
+
+; load_image(r1 = groups, r2 = how many) -> r0 = page table of a new address space
+; holding the program, r1 = its entry point. The zero flag is set on success and
+; clear if the image is damaged, does not fit in user space, or memory ran out.
+load_image:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    PUSH r16
+    PUSH r17
+    PUSH r18
+    PUSH r19
+    PUSH r20
+    PUSH r21
+    MOV r10, r1
+    ADD r11, r1, r2             ; end of the groups
+    LOAD8 r3, r10, 0            ; header: group 0, then 1 for an image
+    TEST r3, r3
+    JNZ image_bad
+    LOAD8 r3, r10, 1
+    CMPI r3, 1
+    JNZ image_bad
+    ADDI r1, r10, 2
+    CALL read_number
+    JNZ image_bad
+    MOV r13, r0                 ; groups in the body
+    CALL read_number
+    JNZ image_bad
+    MOV r14, r0                 ; checksum
+    MOV r12, r1                 ; the body
+    ADD r3, r12, r13
+    CMP r3, r11
+    JNZ image_bad
+
+    LIT r4, 0xcbf2_9ce4_8422_2325   ; 64-bit FNV-1a over the kind, then the body
+    LIT r5, 0x100_0000_01b3
+    LIT r3, 1
+    XOR r4, r4, r3
+    MUL r4, r4, r5
+    MOV r6, r12
+sum_loop:
+    CMP r6, r11
+    JZ sum_done
+    LOAD8 r3, r6, 0
+    XOR r4, r4, r3
+    MUL r4, r4, r5
+    INC r6
+    JMP sum_loop
+sum_done:
+    CMP r4, r14
+    JNZ image_bad
+
+    MOV r1, r12
+    CALL read_number
+    JNZ image_bad
+    MOV r15, r0                 ; base
+    CALL read_number
+    JNZ image_bad
+    MOV r16, r0                 ; entry point
+    MOV r17, r1                 ; the code
+    SUB r18, r11, r17           ; its length
+    LIT r3, PAGE_OFFSET
+    TEST r15, r3
+    JNZ image_bad               ; the base must start a page
+    CMPI r15, USER_LOWEST
+    JC image_bad
+    ADD r3, r15, r18
+    LIT r4, USER_DEMAND_START
+    CMP r3, r4
+    JA image_bad
+    SUB r3, r16, r15
+    CMP r3, r18
+    JNC image_bad               ; the entry point must be in the code
+
+    CALL space_new
+    JNZ image_bad
+    MOV r19, r0
+    CLEAR r20                   ; offset of the page being loaded
+page_loop:
+    CMP r20, r18
+    JNC pages_done
+    CALL frame_alloc
+    JNZ image_bad_space
+    MOV r21, r0
+    LIT r4, KERNEL_BASE
+    ADD r4, r21, r4             ; where the page goes
+    ADD r5, r17, r20            ; what goes there
+    SUB r6, r18, r20            ; bytes left
+    LIT r3, PAGE_SIZE
+    CMP r6, r3
+    JC copy_bytes
+    COPY_PAGE r4, r5
+    JMP copy_done
+copy_bytes:
+    LOAD8 r3, r5, 0
+    STORE8 r4, 0, r3
+    INC r4
+    INC r5
+    DEC r6
+    JNZ copy_bytes
+copy_done:
+    MOV r1, r19
+    ADD r2, r15, r20
+    MOV r3, r21
+    LIT r4, PTE_USER_CODE
+    CALL space_map
+    JZ page_next
+    MOV r1, r21
+    CALL frame_unref
+    JMP image_bad_space
+page_next:
+    ADDI r20, r20, PAGE_SIZE
+    JMP page_loop
+pages_done:
+    MOV r0, r19
+    MOV r1, r16
+    CMP r0, r0                  ; success
+    JMP image_return
+image_bad_space:
+    MOV r1, r19
+    CALL space_free
+image_bad:
+    CLEAR r0
+    INC r0                      ; clears the zero flag
+image_return:
+    POP r21
+    POP r20
+    POP r19
+    POP r18
+    POP r17
+    POP r16
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET

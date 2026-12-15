@@ -37,6 +37,9 @@ A few details worth knowing:
   N bytes of zero.
 - Don't begin a plain program with a 0 group, for example with `.zero`. Files that begin that
   way are taken for images or objects, so the VM reports `bad header`.
+- An `.equ` constant must be defined before it is used. Numbers that several files need go in
+  a shared file that each one includes, as `kernel/kernel.inc` does for the kernel. An included
+  file shouldn't be named `.iasm`, or it would be assembled on its own as well.
 
 ## Common patterns
 
@@ -122,10 +125,16 @@ at the label `start`.
 
 {{section:docs/ISA.md#Modules and linking}}
 
+## Programs for the kernel
+
+Programs that run under the kernel are linked with `--base 0x1_0000` and use system calls
+instead of `OUT` and `HALT`. [The kernel](#kernel) shows how, with an example.
+
 ## Debugging a program
 
 ```sh
 target/debug/invis-dbg program.i
+target/debug/invis-dbg build/kernel.i /tmp/a.i /tmp/b.i     # the kernel and its programs
 ```
 
 {{section:docs/ISA.md#Debugging}}

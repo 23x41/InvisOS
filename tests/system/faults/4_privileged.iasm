@@ -1,0 +1,15 @@
+; Runs HALT, which only the kernel may.
+
+    .include "../user.inc"
+    .global start
+
+start:
+    CLEAR r1
+    HALT r1
+    LEA r1, missed
+    CALL print
+    CLEAR r1
+    CALL exit
+
+missed:
+    .string "4_privileged was not stopped\n"

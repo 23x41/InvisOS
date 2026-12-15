@@ -1,0 +1,137 @@
+; Kernel entry point. The VM's loader has placed the kernel at physical address 0,
+; linked at KERNEL_BASE, and each boot module's text after it. r1 holds the
+; physical address of the boot information. Kernel addresses reach physical
+; memory through the window at KERNEL_BASE (Q17).
+
+    .include "kernel.inc"
+    .global start
+    .extern print, print_decimal, frames_init, frames_reserve, buddy_init, buddy_order
+    .extern buddy_alloc, buddy_free, process_init, process_create, load_image
+    .extern space_free, traps_init, schedule, frames_free
+
+start:
+    LIT r20, KERNEL_BASE
+    ADD r10, r1, r20            ; boot information
+    LOAD64 r11, r10, BOOT_MEMORY_SIZE
+    ADD r1, r11, r20            ; the kernel stack is at the top of memory
+    SETSP r1
+    SET_CONTROL CR_KERNEL_STACK, r1
+    LEA r1, banner
+    CALL print
+    LIT r1, 1024
+    DIVU r1, r11, r1
+    CALL print_decimal
+    LEA r1, banner_end
+    CALL print
+
+    ; After what the loader placed: the frame bitmap, the user counts and the
+    ; buddy pool, each a whole number of pages.
+    LOAD64 r12, r10, BOOT_FREE
+    LIT r2, PAGE_SIZE
+    DIVU r13, r11, r2           ; frames
+    LIT r3, 0x8000              ; bits in a page
+    ADDI r4, r13, 0x7fff
+    DIVU r4, r4, r3
+    MUL r4, r4, r2
+    ADD r14, r12, r4            ; the user counts
+    ADDI r4, r13, PAGE_OFFSET
+    DIVU r4, r4, r2
+    MUL r4, r4, r2
+    ADD r15, r14, r4            ; the pool
+    LIT r4, POOL_SIZE
+    ADD r16, r15, r4            ; the first frame for anyone else
+    LIT r4, KERNEL_STACK_SIZE
+    SUB r4, r11, r4
+    CMP r16, r4
+    JA too_small
+
+    ADD r1, r12, r20
+    MOV r2, r13
+    ADD r3, r14, r20
+    CALL frames_init
+    CLEAR r1
+    MOV r2, r16
+    CALL frames_reserve
+    LIT r1, KERNEL_STACK_SIZE
+    SUB r1, r11, r1
+    MOV r2, r11
+    CALL frames_reserve
+    ADD r1, r15, r20
+    CALL buddy_init
+    CALL process_init
+    CALL traps_init
+    CALL frames_free            ; every one of these is free again at the end
+    MOV r1, r0
+    CALL print_decimal
+    LEA r1, frames_text
+    CALL print
+
+    ; Each module is a program: decode its text, check it and give it a process.
+    LOAD64 r12, r10, BOOT_MODULES
+    ADDI r13, r10, BOOT_LIST
+    CLEAR r14                   ; modules done
+module_loop:
+    CMP r14, r12
+    JZ modules_done
+    LOAD64 r15, r13, 0
+    ADD r15, r15, r20           ; its text
+    LOAD64 r16, r13, 8          ; its length in bytes
+    LIT r1, 12                  ; a group takes 12 bytes of text
+    DIVU r1, r16, r1
+    INC r1
+    CALL buddy_order
+    MOV r17, r0
+    MOV r1, r17
+    CALL buddy_alloc
+    JNZ module_bad
+    MOV r18, r0                 ; room for its groups
+    LOAD_MODULE r19, r18, r15, r16
+    JNZ module_bad_buffer
+    MOV r1, r18
+    MOV r2, r19
+    CALL load_image
+    JNZ module_bad_buffer
+    MOV r21, r0                 ; page table
+    MOV r22, r1                 ; entry point
+    MOV r1, r18
+    MOV r2, r17
+    CALL buddy_free
+    MOV r1, r21
+    MOV r2, r22
+    CALL process_create
+    JZ module_next
+    MOV r1, r21
+    CALL space_free
+    JMP module_bad
+module_bad_buffer:
+    MOV r1, r18
+    MOV r2, r17
+    CALL buddy_free
+module_bad:
+    LEA r1, bad_module
+    CALL print
+    ADDI r1, r14, 1
+    CALL print_decimal
+    LEA r1, bad_module_end
+    CALL print
+module_next:
+    INC r14
+    ADDI r13, r13, 16
+    JMP module_loop
+
+modules_done:
+    IRQ_ENABLE
+    JMP schedule
+
+too_small:
+    LEA r1, small
+    CALL print
+    LIT r1, 1
+    HALT r1
+
+banner:         .string "[kernel] InvisOS, "
+banner_end:     .string " KiB of memory\n[kernel] "
+frames_text:    .string " frames free\n"
+bad_module:     .string "[kernel] module "
+bad_module_end: .string " is not a program; skipped\n"
+small:          .string "[kernel] not enough memory\n"

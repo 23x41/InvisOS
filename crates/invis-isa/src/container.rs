@@ -3,7 +3,7 @@
 //! Both start with group 0. That opcode is never assigned, so no working program
 //! starts the same way. The bodies are described in `docs/ISA.md`.
 
-use crate::{LoadError, Reader, encode_number, load};
+use crate::{KERNEL_BASE, LoadError, Reader, encode_number, load};
 use core::ops::Range;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,25 +51,46 @@ pub fn parse_container(groups: &[u8]) -> Result<Option<(Kind, Range<usize>)>, Lo
     }
 }
 
-/// Loads a plain program or a linked image at address 0 of cleared memory. Returns
-/// the address of its first instruction.
-pub fn load_program(text: &str, memory: &mut [u8]) -> Result<u64, LoadError> {
+/// Where code linked at `base` lies in physical memory: user addresses as they are,
+/// kernel addresses through the kernel window.
+pub fn physical(base: u64) -> u64 {
+    if base >= KERNEL_BASE { base - KERNEL_BASE } else { base }
+}
+
+/// A program in memory.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Loaded {
+    /// The address of its first instruction.
+    pub entry: u64,
+    /// The physical address just after its last group.
+    pub end: usize,
+}
+
+/// Loads a plain program at address 0, or a linked image at its base, into cleared
+/// memory.
+pub fn load_program(text: &str, memory: &mut [u8]) -> Result<Loaded, LoadError> {
     let len = load(text, memory)?;
     let body = match parse_container(&memory[..len])? {
-        None => return Ok(0),
+        None => return Ok(Loaded { entry: 0, end: len }),
         Some((Kind::Object, _)) => return Err(LoadError::NotLinked),
         Some((Kind::Image, body)) => body,
     };
     let mut reader = Reader::new(&memory[body.clone()]);
+    let base = reader.number().map_err(|_| LoadError::BadHeader)?;
     let entry = reader.number().map_err(|_| LoadError::BadHeader)?;
     let code = body.start + reader.at..len;
-    if entry >= code.len() as u64 {
+    let code_len = code.len() as u64;
+    if base >= 1 << 48 || entry.wrapping_sub(base) >= code_len {
         return Err(LoadError::BadHeader);
     }
-    let code_len = code.len();
-    memory.copy_within(code, 0);
-    memory[code_len..len].fill(0);
-    Ok(entry)
+    let start = physical(base);
+    let end = start.checked_add(code_len).filter(|&end| end <= memory.len() as u64);
+    let end = end.ok_or(LoadError::TooLarge)? as usize;
+    let start = start as usize;
+    memory.copy_within(code, start);
+    memory[..start].fill(0);
+    memory[end..].fill(0);
+    Ok(Loaded { entry, end })
 }
 
 #[cfg(test)]
@@ -90,18 +111,31 @@ mod tests {
     }
 
     #[test]
-    fn images_load_at_address_zero() {
-        // Entry point 2, then four groups of code.
-        let image = container(Kind::Image, &[2, 80, 9, 8, 7, 6]);
+    fn images_load_at_their_base() {
+        // Base 0, entry point 2, then four groups of code.
+        let image = container(Kind::Image, &[80, 2, 80, 9, 8, 7, 6]);
         let mut memory = [0; 64];
-        assert_eq!(load_program(&text(&image), &mut memory), Ok(2));
+        assert_eq!(load_program(&text(&image), &mut memory), Ok(Loaded { entry: 2, end: 4 }));
         assert_eq!(memory[..4], [9, 8, 7, 6]);
         assert!(memory[4..].iter().all(|&g| g == 0));
+
+        // Base 30 in the kernel window, which is physical address 30.
+        let mut body = Vec::new();
+        encode_number(KERNEL_BASE + 30, 0, |g| body.push(g));
+        encode_number(KERNEL_BASE + 31, 0, |g| body.push(g));
+        body.extend([9, 8]);
+        let image = container(Kind::Image, &body);
+        let loaded = load_program(&text(&image), &mut memory);
+        assert_eq!(loaded, Ok(Loaded { entry: KERNEL_BASE + 31, end: 32 }));
+        assert_eq!(memory[30..32], [9, 8]);
+        assert!(memory.iter().enumerate().all(|(i, &g)| (30..32).contains(&i) || g == 0));
+        let image = container(Kind::Image, &[2, 10, 80, 2, 10, 80, 9]);
+        assert_eq!(load_program(&text(&image), &mut memory), Err(LoadError::TooLarge));
     }
 
     #[test]
     fn damage_is_detected() {
-        let image = container(Kind::Image, &[2, 80, 9, 8, 7, 6]);
+        let image = container(Kind::Image, &[80, 2, 80, 9, 8, 7, 6]);
         for at in 0..image.len() {
             for change in 1..81 {
                 let mut bad = image.clone();
@@ -121,7 +155,7 @@ mod tests {
         let mut memory = [0; 64];
         let object = text(&container(Kind::Object, &[80]));
         assert_eq!(load_program(&object, &mut memory), Err(LoadError::NotLinked));
-        let outside = text(&container(Kind::Image, &[1, 80, 9]));
+        let outside = text(&container(Kind::Image, &[80, 1, 80, 9]));
         assert_eq!(load_program(&outside, &mut memory), Err(LoadError::BadHeader));
     }
 }

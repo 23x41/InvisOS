@@ -4,9 +4,9 @@ InvisOS is a planned operating system written in a programming language you can'
 see. Its source code uses only three zero-width Unicode characters, so every source
 file looks empty.
 
-> **Status: early development.** The assembler, linker and VM can build and run small
-> invisible programs, such as Hello World. There is also a debugger.
-> There is no operating system yet.
+> **Status: early development.** The assembler, linker, debugger and VM work, and an
+> invisible kernel runs several programs at once, each in its own memory (Phase 1).
+> There are no files or shell yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -99,9 +99,9 @@ machine (VM):
   Linux, or directly on a PC
 ```
 
-The VM is planned as a 64-bit machine with 32 general-purpose registers, a 48-bit
-address space, 4 KiB pages, kernel and user modes, a timer, and a virtual disk,
-console, network card, clock and screen.
+The VM is a 64-bit machine with 32 general-purpose registers, a 48-bit address space,
+4 KiB pages, kernel and user modes, a timer and a console. A virtual disk, network card
+and screen are planned.
 
 Nobody can type invisible code by hand, so development goes through readable assembly:
 
@@ -129,6 +129,7 @@ make check
 | `make check` | Checks the tools, validates `opcodes.yaml` and checks that the crates compile |
 | `make test` | Runs the unit tests, golden-file tests, acceptance programs and the manual check |
 | `make invis` | Regenerates every `.i` file from its `.iasm` |
+| `make kernel` | Links the kernel into `build/kernel.i` |
 | `make manual` | Rebuilds the manual PDF from `docs/manual/` |
 | `make hooks` | Turns on the pre-commit hook, once per clone |
 | `make build` | Builds the crates |
@@ -157,12 +158,13 @@ target/debug/invis-vm tests/acceptance/hello.i
 | `crates/invis-asm` | Assembler and disassembler |
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
-| `kernel/` | Kernel source (empty until Phase 1) |
+| `kernel/` | Kernel source |
 | `drivers/` | Device drivers (empty until Phase 2) |
 | `userspace/` | Init, shell and utilities (empty until Phase 2) |
 | `tests/golden/` | Assembler input with its exact expected output |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/acceptance/` | Test programs for each phase |
+| `tests/system/` | User programs run under the kernel |
 | `images/` | Generated disk images, not stored in git |
 | `scripts/` | Scripts behind the `make` commands |
 
@@ -172,13 +174,13 @@ target/debug/invis-vm tests/acceptance/hello.i
 | --- | --- | --- | --- |
 | Setup | Repository, documents and stubs | – | Done |
 | 0 | Opcode table, VM, assembler, Hello World | 2 weeks | Done |
-| 1 | Virtual memory, processes, basic scheduler | 4 weeks | Next |
-| 2 | System calls, console, shell | 4 weeks | Not started |
+| 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
+| 2 | System calls, console, shell | 4 weeks | Next |
 | 3 | File system, disk driver, utilities | 6 weeks | Not started |
 | 4 | Networking, modules, users, compiler | Ongoing | Not started |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-The design questions that Phase 1 depends on (13 and 16) are settled.
+Phase 2 needs question 12, the system call table, to be settled first.
 
 ### Phase 5: removing Rust
 

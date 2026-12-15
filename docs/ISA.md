@@ -2,7 +2,7 @@
 
 How invisible programs are encoded and run today. Opcode numbers and operands are in
 `opcodes.yaml`; the decisions behind this are in `PLAN.md` section 16 and
-`OPEN_QUESTIONS.md` Q1-Q7.
+`OPEN_QUESTIONS.md` Q1-Q7, Q13 and Q16-Q20.
 
 ## Encoding
 
@@ -20,35 +20,180 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 
 ## Running
 
-- The VM loads each group into one byte of memory, from address 0, and starts there in
-  kernel mode. Addresses count bytes, so a label is a group's position in the program.
+- `invis-vm PROGRAM.i [MODULE...]` loads a plain program at address 0, or a linked image
+  at its base, and starts it in kernel mode with no page table. Further files are boot
+  modules: see Boot below.
 - Memory is 16 MiB. The stack starts at the top and grows down, 8 bytes per push.
 - Loads and stores are little-endian and need no alignment. In memory, program text is
   still groups, so read a string byte as `high * 27 + low`.
 - `HALT` ends the VM with the register's value as its exit status (255 if larger).
-- A trap, including `BREAK`, stops the VM with a message and exit status 70. Trap handlers come in Phase 1.
+- A trap that no handler takes, including `BREAK`, stops the VM with a message and exit
+  status 70. So do `PANIC`, with its message, and `WAIT_IRQ` when no interrupt can come.
 - Unassigned opcodes trap as illegal. Assigned ones the VM lacks so far trap as
-  "not implemented yet": `SYSCALL`, floating point, and most privileged opcodes.
+  "not implemented yet": floating point, the disk opcodes, `DMA_SETUP` and `REBOOT`.
+- `--deterministic` makes every instruction take exactly 100 ns of machine time, so a run
+  depends only on its input. Without it the clock is the host's. `--trace FILE` writes a
+  line, with the time, each time a user program enters the kernel and each time one
+  starts or resumes. Two deterministic runs of the same files give the same trace.
+
+## Modes and memory
+
+There are two modes: kernel (ring 0) and user (ring 3). Privileged opcodes trap in user
+mode. Addresses are 48 bits; the upper 16 bits of a pointer must be zero (Q13).
+
+| Address | Kernel mode | User mode |
+| --- | --- | --- |
+| `0x8000_0000_0000` + P | Physical address P, always: the kernel window (Q17) | Fault |
+| Lower, no page table | Physical address, as in Phase 0 | Fault |
+| Lower, with a page table | Through the page table | Through the page table, user pages only |
+
+A fault is a trap with the address and the kind of access: read, write or execute.
+Instruction fetch needs execute permission, and an access that crosses into a second page
+needs permission on both.
+
+## Page tables
+
+Four levels of 512 eight-byte entries, each table one 4 KiB frame, named by its physical
+address. Bits 47-39 of an address pick the top-level entry, then 38-30, 29-21 and 20-12.
+An entry holds a physical frame address in bits 12-47 and these bits:
+
+| Bit | Meaning |
+| --- | --- |
+| 0 | Present |
+| 1 | Write |
+| 2 | Execute |
+| 3 | User |
+| 9-11 | The kernel's own; the VM keeps them and ignores them |
+
+Upper levels need only the present bit; permissions are checked on the last level. A
+present page can always be read. The VM caches no translations, so the `FLUSH_TLB` opcodes
+do nothing yet, but a kernel must still use them after changing a mapping.
+
+## Traps and interrupts
+
+When a user program traps and a handler is set for the cause (`SET_TRAP_HANDLER`), or when
+an interrupt with a handler (`SET_IRQ_HANDLER`) is pending while a user program runs with
+interrupts enabled (`IRQ_ENABLE`), the VM does this (Q16):
+
+1. It saves r0-r31, `sp`, `pc`, flags, the ring and the page table in the context block
+   named by control register 0. `pc` is the instruction at fault, or the next one for
+   `SYSCALL`, `YIELD` and interrupts.
+2. It switches to kernel mode and sets `sp` to control register 1.
+3. It sets control register 2 to the cause, and for a memory fault sets 3 and 4 to the
+   address and the access.
+4. It continues at the handler.
+
+A trap in kernel mode, or one with no handler, stops the machine (Q18). Interrupts are never
+delivered in kernel mode; they stay pending until a user program runs. The kernel goes
+back to a program with `CONTEXT_RESTORE`.
+
+| Cause | Trap |
+| --- | --- |
+| 0 | Illegal instruction |
+| 1 | Division by zero |
+| 2 | `BREAK` |
+| 3 | Memory fault |
+| 4 | Privileged instruction in user mode |
+| 5 | No such device register |
+| 6 | Not implemented |
+| 7 | `SYSCALL` |
+| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired |
+
+## Control registers
+
+For `GET_CONTROL` and `SET_CONTROL`. Any other number is an illegal instruction.
+
+| Number | Holds |
+| --- | --- |
+| 0 | Kernel address of the current context block. `CONTEXT_RESTORE` sets it |
+| 1 | The kernel's stack pointer after a trap or interrupt |
+| 2 | The cause of the last entry into the kernel |
+| 3 | The address of the last memory fault |
+| 4 | Its access: 0 read, 1 write, 2 execute |
+| 5 | Physical address of the current page table; 0 = none. `SET_PAGE_TABLE` sets it |
+| 6 | Pending interrupts, one bit each. `INTERRUPT_ACK` clears one |
+
+## Context blocks
+
+A program's state while it isn't running: 336 bytes of 8-byte fields, at a kernel address.
+
+| Offset | Field |
+| --- | --- |
+| 0 | r0-r31 |
+| 256 | `sp` |
+| 264 | `pc` |
+| 272 | Flags |
+| 280 | Ring: 0 or 3 |
+| 288 | Physical address of the page table |
+| 296 | Id, set by the kernel |
+| 304 | Priority |
+| 312 | Pending signals, one bit each |
+| 320 | 1 once ended |
+| 328 | Exit status |
+
+## The clock and the timer
+
+`CLOCK_READ` gives nanoseconds since the start. `TIMER_SET` makes interrupt 0 pending once,
+that many nanoseconds later; 0 turns it off. `WAIT_IRQ` waits until an interrupt is
+pending.
+
+## Boot
+
+The loader places each boot module's bytes, unchanged, at a page boundary after the
+program. Before them, at the next page boundary after the program, it writes this table and
+puts its physical address in `r1`. Each field is 8 bytes:
+
+| Offset | Field |
+| --- | --- |
+| 0 | Bytes of memory |
+| 8 | First physical address after everything loaded, page aligned |
+| 16 | Number of modules |
+| 24 | For each module: physical address, then length in bytes |
+
+## Provisional system calls
+
+Phase 1 has only what its tests need (Q20). The number goes in `r0` and the argument in
+`r1`; the result comes back in `r0`, and every other register is kept. Phase 2 replaces
+these numbers with the table from Q12.
+
+| Number | Call |
+| --- | --- |
+| 1 | Exit with status `r1` |
+| 2 | Write the byte in `r1` to the console |
+| 3 | Fork: the parent gets the child's id, the child 0; -1 if it failed |
+| 4 | The caller's id |
+
+Anything else returns -1.
 
 ## Kernel opcodes
 
-The VM does not run these yet. Their numbers and operands are final; the block and
-table layouts are settled in Phase 1. Each does one small step on memory that the
-kernel owns, and the kernel makes every decision (Q7):
+Each does one small step on memory that the kernel owns, and the kernel makes every
+decision (Q7). Opcodes that can fail without trapping set the zero flag on success and
+clear it on failure; only that flag changes.
 
-- **Context block:** where a program's registers are kept while it is not running, with
-  its id, priority, pending signals and exit status. `SPAWN`, `EXIT`, `WAIT`, `SIGNAL`
-  and the others in their group only read or write a block. Choosing what runs next is
-  the kernel's job, ending in `CONTEXT_RESTORE`.
-- **Page table:** named by its address, so the kernel can change any program's memory,
-  not only the current one's. The kernel supplies missing table levels.
-- **Frame bitmap:** `ALLOC_PHYS` and `FREE_PHYS` work on the kernel's own bitmap, one bit
-  per frame. The VM keeps no list of its own.
-- **`LOAD_MODULE`:** only turns invisible text into groups, as the VM does at start. The
-  kernel checks the header and fills in addresses.
-
-Opcodes that can fail without trapping set the zero flag on success and clear it on
-failure.
+- **Page tables** (`MAP_PAGE`, `UNMAP_PAGE`, `SET_PERMISSIONS`): the table is named by its
+  physical address, so the kernel can change any program's memory. They take only user
+  addresses. `MAP_PAGE` fails if an upper level is missing; the kernel adds it and tries
+  again. Permissions are bits 1-3 and 9-11 of an entry; the present bit is set for you.
+- **Frames** (`ALLOC_PHYS`, `FREE_PHYS frame, bitmap`): a bitmap at a kernel address, one bit
+  per frame, 1 meaning in use. `ALLOC_PHYS` claims the lowest free frame below the count and
+  returns its physical address. The VM keeps no list of its own.
+- **`COPY_PAGE`, `ZERO_PAGE`**: 4096 bytes at kernel addresses, which need not be aligned.
+- **Context blocks** (`SPAWN`, `CREATE_THREAD`, `EXIT`, `WAIT`, `SIGNAL`, `SET_PRIORITY`,
+  `GET_PID`, `CONTEXT_SAVE`): only read or write a block. `SPAWN` clears the registers and
+  sets `sp`, `pc`, ring 3 and the page table, with no signals, end or status; the kernel
+  sets the id and priority. Choosing what runs next is the kernel's job, ending in
+  `CONTEXT_RESTORE`, which loads a block, makes it the current one (control register 0)
+  and continues there.
+- **`SYSRET`**: returns to the program in the current block, at its saved `pc`, `sp`, flags
+  and page table, keeping the registers as they are now.
+- **`JMP_RING address, ring`**: jumps and changes ring, keeping everything else.
+- **`LOAD_MODULE count, to, text, length`**: decodes invisible text to groups, as the
+  loader does, and fails if a group is incomplete. It writes at most a twelfth of the
+  length. The kernel checks the header and fills in addresses.
+- **`CHECK_CAPABILITY result, set, n`**: bit n of the bitmap at `set`.
+- **`LOG address, length`**: passes up to 256 bytes to the host, which prints them.
+- **`PANIC address, length`**: stops the machine with that message.
 
 ## Flags
 
@@ -89,6 +234,8 @@ negative or contain `_`.
 | `.num N` | A number |
 | `.group N, ...` | Raw groups, 0-80 |
 | `.zero N` | N groups of 0 |
+| `.equ NAME, N` | Nothing; NAME stands for N wherever a number or address may go, from here on |
+| `.include "FILE"` | The lines of FILE, relative to this file. By convention FILE ends in `.inc` |
 
 ```sh
 invis-asm program.iasm -o program.i
@@ -96,10 +243,13 @@ invis-asm -d program.i          # disassemble; data may show up as instructions
 invis-vm program.i
 ```
 
+Constants and included files leave no trace in the `.i` file, so the disassembler shows
+plain numbers.
+
 ## Debugging
 
 ```sh
-invis-dbg program.i [INPUT]        # INPUT is a file the program reads as its console
+invis-dbg [--input FILE] program.i [MODULE...]   # FILE is what the program reads
 invis-dbg --reveal file.i          # every group as a number, symbols and escapes
 ```
 
@@ -113,8 +263,9 @@ invis-dbg --reveal file.i          # every group as a number, symbols and escape
 | `l [ADDR [N]]` | List N instructions, with their groups as symbols |
 | `restart`, `h`, `q` | Start again, help, quit |
 
-ADDR can be a number, `pc`, `sp` or a register. Breakpoints are kept outside the
-program, so they never change its memory. Labels are not stored in `.i` files, so
+ADDR can be a number, `pc`, `sp` or a register. Memory is shown as the kernel sees it now,
+so kernel addresses work. The debugger always runs in deterministic mode. Breakpoints are
+kept outside the program, so they never change its memory. Labels are not stored in `.i` files, so
 the debugger shows addresses only. `--reveal` also works on damaged files and points
 out characters that do not belong.
 
@@ -131,9 +282,12 @@ linked. A file with either one is a module, and assembles to an object file.
 ```sh
 invis-ld main.i console.i -o program.i
 invis-vm program.i
+invis-ld --base 0x8000_0000_0000 kernel/*.i -o kernel.i   # the kernel
+invis-ld --base 0x1_0000 program.i -o user.i              # a user program
 ```
 
-The linker places modules in the order given and writes one image. It starts at the
+The linker places modules in the order given from the base, which is 0 if not given,
+and writes one image. It starts at the
 label `start`, which exactly one module must make `.global`. Other labels stay private
 to their module. A label operand written as a number is never moved.
 
@@ -148,8 +302,9 @@ These are invisible text too. Each starts with a header:
 
 The tools reject a file whose length or checksum is wrong.
 
-**Image body:** the address to start at, then the code. The VM loads only the code, at
-address 0.
+**Image body:** the base, the address to start at, then the code. The VM loads only the
+code, at its base. A base at or above `0x8000_0000_0000` is loaded through the kernel
+window, so the kernel, linked there, lands at physical address 0.
 
 **Object body:** four lists, each starting with its length as a number:
 

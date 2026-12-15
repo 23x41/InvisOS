@@ -11,19 +11,21 @@ is listed in [the first appendix](#opcodes).
 | Stack pointer, `sp` | 64 bits | 16777216, just past the end of memory |
 | Program counter, `pc` | 64 bits | 0, or the image's start address |
 | Flags | 4 bits | All clear |
+| Mode | kernel or user | Kernel |
+| Control registers 0-6 | 64 bits | 0 |
 
-No general register is special to the hardware; `r0` is an ordinary register, not a fixed
-zero. The stack pointer isn't an instruction operand. Read it with `GETSP` and write it with
-`SETSP`. There is no calling convention yet. The example programs pass the first argument in
-`r1` and say in a comment which registers a function changes.
+`r1` also starts with the address of the boot table described below. No general register is
+special to the hardware; `r0` is an ordinary register, not a fixed zero. The stack pointer
+isn't an instruction operand. Read it with `GETSP` and write it with `SETSP`. The hardware has
+no calling convention. The kernel's is in [its chapter](#kernel).
 
 ## Memory
 
-{{figure:memory|Memory today, and the address space planned for Phase 1.}}
-
-Memory is 16 MiB of bytes, cleared to zero, shared by the program, its data and its stack.
-Nothing is protected yet, so a program can overwrite its own instructions. Loads and stores
-are little-endian and may be unaligned. The address is always a register plus a number:
+Memory is 16 MiB of bytes, cleared to zero. A program that runs without a kernel, such as
+Hello World, has all of it in kernel mode and can overwrite its own instructions. Under the
+kernel, each user program sees only its own pages; see [Modes and memory](#modes). Loads and
+stores are little-endian and may be unaligned. The address is always a register plus a
+number:
 
 ```iasm
     LOAD64 r1, r2, 8        ; r1 = the 8 bytes at r2 + 8
@@ -73,28 +75,60 @@ in a general register. So far there is one, the console:
 
 ## Traps
 
-A trap is the machine stopping because an instruction can't be carried out. Today every trap
-ends the program: the VM prints the reason and exits with status 70. `pc` still points at the
-instruction that caused it, which is the number in the message.
+A trap is the machine refusing to carry out an instruction. If a user program caused it and
+the kernel has a handler for it, the kernel takes over, as described below. Otherwise the VM
+prints the reason and exits with status 70. `pc` still points at the instruction that caused
+it, which is the number in the message.
 
 | Trap | Cause |
 | --- | --- |
 | `illegal instruction` | Unassigned opcode, register above 31, or a badly formed number |
 | `division by zero` | `DIVU`, `DIVS`, `MODU` or `MODS` with a zero divisor |
-| `memory fault at address …` | Access outside the 16 MiB, including by the stack or `pc` |
+| `memory fault at address …` | An address that is outside memory, unmapped or forbidden, including by the stack or `pc` |
+| `… is privileged` | A privileged opcode in user mode |
 | `no device register …` | `IN` or `OUT` with a register that doesn't exist |
 | `breakpoint` | The `BREAK` instruction; in the debugger it only pauses |
 | `… is not implemented yet` | An assigned opcode that the VM doesn't support so far |
+| `SYSCALL with no handler` | `SYSCALL` in kernel mode, or before the kernel set a handler |
 
-In Phase 1 the kernel will handle traps itself, so that a fault ends only the program that
-caused it. Page faults and privilege violations will be added then.
+`PANIC` stops the machine with the kernel's own message, and `WAIT_IRQ` stops it when no
+interrupt could ever come.
 
-## Kernel mode
+## Modes and memory {#modes}
 
-Opcodes marked **K** in the appendix are *privileged*: they will trap outside kernel mode.
-The VM always runs in kernel mode today, so this has no effect yet. Programs use this now,
-since `HALT` and `OUT` are privileged. From Phase 2 on, user programs will ask the kernel
-through `SYSCALL`, which is not privileged.
+A program on its own runs in kernel mode, which is why Hello World may use `HALT` and `OUT`,
+both marked **K** in the appendix. User programs ask the kernel instead, through `SYSCALL`,
+which is not privileged.
+
+{{section:docs/ISA.md#Modes and memory}}
+
+### Page tables
+
+{{section:docs/ISA.md#Page tables}}
+
+## Traps and interrupts
+
+{{section:docs/ISA.md#Traps and interrupts}}
+
+### Control registers
+
+{{section:docs/ISA.md#Control registers}}
+
+### Context blocks
+
+{{section:docs/ISA.md#Context blocks}}
+
+### The clock and the timer
+
+{{section:docs/ISA.md#The clock and the timer}}
+
+### What the kernel opcodes do
+
+{{section:docs/ISA.md#Kernel opcodes}}
+
+## Boot
+
+{{section:docs/ISA.md#Boot}}
 
 ## Running rules
 

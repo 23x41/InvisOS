@@ -1,0 +1,48 @@
+; Touches zero-filled pages far apart, then recurses deep enough to need a dozen
+; stack pages. Each page appears on first use, cleared.
+
+    .include "../user.inc"
+    .global start
+
+start:
+    LIT r10, 0x100_0000     ; the lowest such page
+    CALL check
+    LIT r10, 0x800_0000
+    CALL check
+    LIT r10, 0xff0_0ff8     ; near the stack, on a page no call has reached
+    CALL check
+    LIT r1, 6000            ; 6000 return addresses, about 47 KiB of stack
+    CALL deep
+    LEA r1, works
+    CALL print
+    CLEAR r1
+    CALL exit
+
+; A new page reads as 0 and keeps what is written to it.
+check:
+    LOAD64 r1, r10, 0
+    TEST r1, r1
+    JNZ wrong
+    LIT r2, 77
+    STORE64 r10, 0, r2
+    LOAD64 r1, r10, 0
+    CMP r1, r2
+    JNZ wrong
+    RET
+wrong:
+    LEA r1, failed
+    CALL print
+    LIT r1, 1
+    CALL exit
+
+deep:
+    DEC r1
+    JZ deep_done
+    CALL deep
+deep_done:
+    RET
+
+works:
+    .string "demand paging works\n"
+failed:
+    .string "a new page was wrong\n"

@@ -72,8 +72,9 @@ programs, parts of `docs/ISA.md`, the roadmap, the decisions and the plan. The s
 | --- | --- |
 | `opcodes.yaml`, the roadmap, questions, plan or ISA document | Run `make manual` |
 | What a tool or the VM does | Update chapters 5-7, then run `make manual` |
-| Commands, scripts or tests | Update chapters 2, 8 and 9, then run `make manual` |
-| What works, such as finishing part of a phase | Update chapters 1 and 11, then run `make manual` |
+| The kernel | Update chapter 8, then run `make manual` |
+| Commands, scripts or tests | Update chapters 2, 9 and 11, then run `make manual` |
+| What works, such as finishing part of a phase | Update chapters 1, 8 and 12, then run `make manual` |
 
 The PDF carries a fingerprint of its sources. `make test` and the commit hook fail if it
 doesn't match. A script can't tell whether the words are still *true*, so the hook also prints
