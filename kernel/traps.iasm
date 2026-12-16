@@ -4,7 +4,7 @@
 ; by returning.
 
     .include "kernel.inc"
-    .global traps_init
+    .global traps_init, on_console
     .extern switch, resume, on_syscall, fix_fault, signal_send, kill_process
     .extern console_interrupt, disk_interrupt, net_interrupt
 

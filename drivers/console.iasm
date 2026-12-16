@@ -12,12 +12,13 @@
 ;
 ; Typed characters are echoed. In raw mode (ioctl SET_RAW) bytes are passed on as
 ; they come, without echo or editing. While SET_ECHO is 0, as for a password, only the
-; newline shows. Output goes to the terminal unchanged, so
+; newline shows. When a raw reader is slow and the buffer is full, the rest waits in the
+; device, with the interrupt off, until there is room. Output goes to the terminal unchanged, so
 ; programs can use ANSI escape sequences for colour and cursor movement.
 
     .include "../kernel/kernel.inc"
     .global console_interrupt, console_read, console_write, console_ioctl
-    .extern copy_in, copy_out, wakeup, signal_group, put_char
+    .extern on_console, copy_in, copy_out, wakeup, signal_group, put_char
 
 .equ LINE_SIZE, 512
 .equ LINE_ROOM, 511             ; for characters: a newline always fits
@@ -32,6 +33,7 @@ raw:        .zero 8
 quiet:      .zero 8             ; 1 while typed characters are not echoed
 escape:     .zero 8             ; 1 after ESC, 2 inside ESC [
 foreground: .zero 8             ; the process group that gets Ctrl-C
+held:       .zero 8             ; 1 while the interrupt is off, as the buffer is full
 scratch:    .zero 256
 
 ; console_interrupt(): takes all waiting input and acknowledges the interrupt.
@@ -51,6 +53,22 @@ console_interrupt:
     CALL wakeup
     JMP console_interrupt
 interrupt_byte:
+    LEA r9, raw
+    LOAD64 r1, r9, 0
+    TEST r1, r1
+    JZ interrupt_take
+    LEA r9, ready
+    LOAD64 r1, r9, 0
+    CMPI r1, LINE_SIZE
+    JNZ interrupt_take
+    LEA r9, held                ; no room: it waits until console_read makes some
+    LIT r1, 1
+    STORE64 r9, 0, r1
+    LIT r1, CONSOLE_IRQ
+    CLEAR r2
+    SET_IRQ_HANDLER r1, r2
+    JMP interrupt_done
+interrupt_take:
     LIT r1, CONSOLE
     IN r1, r1
     CALL take_byte
@@ -311,6 +329,16 @@ read_shift:
     DEC r4
     JMP read_shift
 read_shifted:
+    LEA r9, held
+    LOAD64 r4, r9, 0
+    TEST r4, r4
+    JZ read_room
+    CLEAR r4                    ; there is room now for what waits in the device
+    STORE64 r9, 0, r4
+    LIT r1, CONSOLE_IRQ
+    LEA r2, on_console
+    SET_IRQ_HANDLER r1, r2
+read_room:
     MOV r0, r12
 read_return:
     POP r12

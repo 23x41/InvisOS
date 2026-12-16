@@ -19,6 +19,9 @@ unveil /test/files/chooses.veil
 unveil /test/files/compared.veil
 unveil /test/files/type.veil
 manifest /test/files/belongs.veil -o /tmp/x
+manifest /test/files/deeper.veil -o /tmp/x
+manifest /test/files/edge.veil -o /tmp/x
+manifest /test/files/below.veil -o /tmp/x
 manifest /test/files/block.veil -o /tmp/x
 manifest /test/files/carved.veil -o /tmp/x
 manifest /test/files/cast.veil -o /tmp/x
@@ -73,6 +76,12 @@ ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i
 /tmp/hello
 conjure /tmp/hello.veil
 lost
+conjure /tmp/pasted.veil
+[200~ghost main
+    x < 1
+    > x[201~
+> 0
+unveil /tmp/pasted.veil
 echo x > /tmp/odd
 cat /bin/asm >> /tmp/odd
 chmod 755 /tmp/odd

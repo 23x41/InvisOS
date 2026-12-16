@@ -399,7 +399,8 @@ line is ready. Output goes to the terminal unchanged, so programs can use ANSI e
 sequences.
 
 Ctrl-C sends `SIGINT` to the console's *foreground process group*, which the shell sets with
-`ioctl`. In *raw mode*, also set with `ioctl`, bytes go to the reader as they come. Echo can be
+`ioctl`. In *raw mode*, also set with `ioctl`, bytes go to the reader as they come; when
+512 of them wait, the driver turns its interrupt off and leaves the rest in the device until some are read. Echo can be
 turned off, which hides passwords. The shell puts all this back before each prompt.
 
 ## Loadable modules {#modules}

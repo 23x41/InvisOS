@@ -322,7 +322,8 @@ Veil is easier than assembly, and its source is invisible. [The last appendix](#
 $ conjure /tmp/hello.veil
 ```
 
-The arrows, Home, End, Page Up and Page Down move, and Enter keeps the indentation. Ctrl-W writes the file and Ctrl-X leaves. Type this:
+The arrows, Home, End, Page Up and Page Down move, and Enter keeps the indentation, so type the
+four spaces only on the first line of a block. Pasted text stays as it is. Ctrl-W writes the file and Ctrl-X leaves. Type this:
 
 ```text
 summon lib

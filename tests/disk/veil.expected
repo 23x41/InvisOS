@@ -52,6 +52,12 @@ ghost main
     take empty Two
 $ manifest /test/files/belongs.veil -o /tmp/x
 manifest: /test/files/belongs.veil:4: < and > should show what this belongs to
+$ manifest /test/files/deeper.veil -o /tmp/x
+manifest: /test/files/deeper.veil:4: this is indented further than the line above it
+$ manifest /test/files/edge.veil -o /tmp/x
+manifest: /test/files/edge.veil:4: this belongs in a ghost, so it should be indented
+$ manifest /test/files/below.veil -o /tmp/x
+manifest: /test/files/below.veil:2: this is indented further than the line above it
 $ manifest /test/files/block.veil -o /tmp/x
 manifest: /test/files/block.veil:3: what belongs to the line above should be indented
 $ manifest /test/files/carved.veil -o /tmp/x
@@ -125,7 +131,7 @@ seen.veil
 wc
 wc.veil
 $ conjure /tmp/hello.veil
-[2J[H[K
+[?2004h[2J[H[K
 [K
 [K
 [K
@@ -332,7 +338,7 @@ ghost six n[K
 [K
 [K
 [K
-/tmp/hello.veil, line 9, changed. Ctrl-W writes, Ctrl-X leaves[K[9;1H[2J[H$ unveil /tmp/hello.veil
+/tmp/hello.veil, line 9, changed. Ctrl-W writes, Ctrl-X leaves[K[9;1H[?2004l[2J[H$ unveil /tmp/hello.veil
 summon lib
 
 ghost main
@@ -351,7 +357,7 @@ $ /tmp/hello
 42
 Made unseen
 $ conjure /tmp/hello.veil
-[2J[Hsummon lib[K
+[?2004h[2J[Hsummon lib[K
 [K
 ghost main[K
     whisper six 7[K
@@ -374,7 +380,58 @@ ghost six n[K
 [K
 [K
 [K
-/tmp/hello.veil, line 1. Ctrl-W writes, Ctrl-X leaves[K[1;1H[2J[H$ echo x > /tmp/odd
+/tmp/hello.veil, line 1. Ctrl-W writes, Ctrl-X leaves[K[1;1H[?2004l[2J[H$ conjure /tmp/pasted.veil
+[?2004h[2J[H[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/pasted.veil, line 1. It is new. Ctrl-W writes, Ctrl-X leaves[K[1;1H[Hghost main[K
+    x < 1[K
+    > x[K
+    [K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/pasted.veil, line 4, changed. Ctrl-W writes, Ctrl-X leaves[K[4;5H[?2004l[2J[H$ unveil /tmp/pasted.veil
+ghost main
+    x < 1
+    > x
+    > 0$ echo x > /tmp/odd
 $ cat /bin/asm >> /tmp/odd
 $ chmod 755 /tmp/odd
 $ /tmp/odd
