@@ -1,0 +1,263 @@
+//! InvisOS without Linux: the virtual machine's core with drivers for the PC that
+//! VirtualBox imitates. The first IDE disk holds this program and the kernel, as
+//! scripts/box_disk.py puts them there; the others are InvisOS's disks 0, 1 and 2.
+//!
+//! One thing happens at a time. Interrupts only wake the processor from `cpu::sleep`; the
+//! drivers look at their hardware every millisecond, and whenever the machine is idle.
+#![no_std]
+#![no_main]
+
+mod boot;
+mod cpu;
+mod disk;
+mod keyboard;
+mod network;
+mod screen;
+
+use core::fmt::Write;
+use cpu::Clock;
+use disk::{Disk, SECTOR};
+use invis_vm::{
+    BLOCK_SIZE, CONSOLE_IRQ, Devices, FRAME_SIZE, MEMORY_SIZE, NETWORK_IRQ, Trap, Vm, device,
+};
+use keyboard::Keyboard;
+use network::Card;
+use screen::Screen;
+
+/// The text of kernel.i.
+const KERNEL: usize = 0x40_0000;
+const KERNEL_ROOM: usize = 0xc0_0000;
+/// The machine's memory.
+const MEMORY: usize = 0x100_0000;
+
+const BLOCK_SECTORS: u64 = (BLOCK_SIZE / SECTOR) as u64;
+/// Instructions between two looks at the clock, and nanoseconds between two at the hardware.
+const STEPS: u32 = 256;
+const POLL: u64 = 1_000_000;
+/// Looks at the hardware between two updates of the screen.
+const FLUSH: u32 = 16;
+/// Nanoseconds to wait for a network cable.
+const CABLE: u64 = 6_000_000_000;
+
+struct Host {
+    clock: Clock,
+    screen: Screen,
+    keyboard: Keyboard,
+    card: Option<Card>,
+    disks: [Option<Disk>; 3],
+    steps: u32,
+    next_poll: u64,
+    polls: u32,
+}
+
+impl Host {
+    fn disk(&self, disk: u64, block: u64) -> Option<&Disk> {
+        let disk = self.disks.get(disk as usize)?.as_ref()?;
+        (block < disk.sectors / BLOCK_SECTORS).then_some(disk)
+    }
+
+    fn raised(&mut self) -> u64 {
+        let frame = self.card.as_mut().is_some_and(|card| card.waiting() > 0);
+        u64::from(self.keyboard.waiting()) << CONSOLE_IRQ | u64::from(frame) << NETWORK_IRQ
+    }
+}
+
+impl Devices for Host {
+    fn read(&mut self, register: u64) -> Option<u64> {
+        match register {
+            device::CONSOLE => {
+                self.screen.flush();
+                loop {
+                    self.keyboard.poll();
+                    if let Some(byte) = self.keyboard.take() {
+                        return Some(byte.into());
+                    }
+                    cpu::sleep();
+                }
+            }
+            device::CONSOLE_STATUS => {
+                Some(if self.keyboard.waiting() { device::BYTE } else { device::NOTHING })
+            }
+            device::REAL_TIME => Some(cpu::real_time()),
+            device::RANDOM => cpu::random(),
+            device::NET_ADDRESS => Some(self.card.as_ref().map_or(0, |card| card.address)),
+            device::NET_LENGTH => Some(self.card.as_mut().map_or(0, |card| card.waiting() as u64)),
+            _ => {
+                let disk = register.checked_sub(device::DISK_SIZE).filter(|&n| n < device::DISKS)?;
+                let disk = self.disks.get(disk as usize).copied().flatten();
+                Some(disk.map_or(0, |disk| disk.sectors / BLOCK_SECTORS))
+            }
+        }
+    }
+
+    fn write(&mut self, register: u64, value: u64) -> Option<()> {
+        match register {
+            device::CONSOLE => self.screen.put(value as u8),
+            device::NET_ADDRESS => {
+                let card = self.card.as_mut()?;
+                // What is sent before the cable is in gets lost, and with it the first questions.
+                let patience = self.clock.now() + CABLE;
+                while value != 0 && !card.linked() && self.clock.now() < patience {
+                    cpu::sleep();
+                }
+                card.turn(value != 0);
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    fn now(&mut self) -> u64 {
+        self.clock.now()
+    }
+
+    fn interrupts(&mut self) -> u64 {
+        self.steps += 1;
+        if self.steps >= STEPS {
+            self.steps = 0;
+            let now = self.clock.now();
+            if now >= self.next_poll {
+                self.next_poll = now + POLL;
+                self.keyboard.poll();
+                self.polls += 1;
+                if self.polls % FLUSH == 0 {
+                    self.screen.flush();
+                }
+            }
+        }
+        self.raised()
+    }
+
+    fn idle(&mut self, until: Option<u64>) -> bool {
+        self.screen.flush();
+        loop {
+            self.keyboard.poll();
+            if self.raised() != 0 {
+                return true;
+            }
+            if until.is_some_and(|until| self.clock.now() >= until) {
+                return false;
+            }
+            cpu::sleep();
+        }
+    }
+
+    fn read_block(&mut self, disk: u64, block: u64, data: &mut [u8; BLOCK_SIZE]) -> Option<bool> {
+        Some(self.disk(disk, block)?.read(block * BLOCK_SECTORS, data))
+    }
+
+    fn write_block(&mut self, disk: u64, block: u64, data: &[u8; BLOCK_SIZE]) -> Option<bool> {
+        Some(self.disk(disk, block)?.write(block * BLOCK_SECTORS, data))
+    }
+
+    fn send_frame(&mut self, frame: &[u8]) -> bool {
+        self.card.as_mut().map(|card| card.send(frame)).is_some()
+    }
+
+    fn receive_frame(&mut self, frame: &mut [u8; FRAME_SIZE]) -> Option<usize> {
+        self.card.as_mut()?.receive(frame)
+    }
+
+    fn log(&mut self, message: &[u8]) {
+        let _ = self.screen.write_str("invis-box: log: ");
+        message.iter().for_each(|byte| self.screen.put(*byte));
+        self.screen.put(b'\n');
+    }
+}
+
+/// Says why the machine stops, and leaves it on the screen.
+fn give_up(screen: &mut Screen, why: core::fmt::Arguments) -> ! {
+    let _ = writeln!(screen, "\ninvis-box: {why}");
+    screen.flush();
+    cpu::stop()
+}
+
+unsafe extern "C" {
+    static kernel_sector: u32;
+    static kernel_bytes: u32;
+}
+
+/// Reads the kernel from the disk we came from.
+fn load_kernel(disk: &Disk) -> Result<&'static str, &'static str> {
+    let (sector, len) = unsafe { (u64::from(kernel_sector), kernel_bytes as usize) };
+    if len > KERNEL_ROOM {
+        return Err("the kernel is too large");
+    }
+    let room = unsafe { core::slice::from_raw_parts_mut(KERNEL as *mut u8, len.next_multiple_of(SECTOR)) };
+    for (i, part) in room.chunks_mut(BLOCK_SIZE).enumerate() {
+        if !disk.read(sector + BLOCK_SECTORS * i as u64, part) {
+            return Err("the kernel can't be read from the disk");
+        }
+    }
+    core::str::from_utf8(&room[..len]).map_err(|_| "the kernel is damaged")
+}
+
+#[unsafe(no_mangle)]
+extern "C" fn box_main() -> ! {
+    let mut screen = Screen::new();
+    cpu::interrupts_init();
+    let memory = MEMORY + MEMORY_SIZE;
+    if cpu::memory_size() < memory as u64 {
+        give_up(&mut screen, format_args!("this needs {} MiB of memory", memory >> 20));
+    }
+    let Some(first) = Disk::find(0) else {
+        give_up(&mut screen, format_args!("there is no first IDE disk"));
+    };
+    let text = match load_kernel(&first) {
+        Ok(text) => text,
+        Err(why) => give_up(&mut screen, format_args!("{why}")),
+    };
+    let memory = unsafe { core::slice::from_raw_parts_mut(MEMORY as *mut u8, MEMORY_SIZE) };
+    let mut vm = Vm::new(memory);
+    if let Err(why) = vm.boot(text, &[]) {
+        give_up(&mut screen, format_args!("the kernel: {why}"));
+    }
+    let mut host = Host {
+        clock: Clock::new(),
+        screen,
+        keyboard: Keyboard::new(),
+        card: Card::find(),
+        disks: [1, 2, 3].map(Disk::find),
+        steps: 0,
+        next_poll: 0,
+        polls: 0,
+    };
+    let result = vm.run(&mut host);
+    host.screen.flush();
+    match result {
+        Ok(0) => cpu::power_off(),
+        Ok(status) => give_up(&mut host.screen, format_args!("stopped with status {status}")),
+        Err(Trap::Reboot) => cpu::reset(),
+        Err(Trap::Panic(at, len)) => {
+            let _ = write!(host.screen, "\npanic: ");
+            for byte in (0..len.min(1024)).map_while(|i| vm.peek(at.wrapping_add(i))) {
+                host.screen.put(byte);
+            }
+            give_up(&mut host.screen, format_args!("panic at pc {}", vm.pc))
+        }
+        Err(trap) => give_up(&mut host.screen, format_args!("trap at pc {}: {trap}", vm.pc)),
+    }
+}
+
+/// A trap of the processor: a bug in this program. `stack` has the vector, perhaps an
+/// error code, and then the address it happened at.
+#[unsafe(no_mangle)]
+extern "C" fn box_fault(vector: u64, stack: *const [u64; 3]) -> ! {
+    let mut screen = Screen::new();
+    let [_, a, b] = unsafe { *stack };
+    give_up(&mut screen, format_args!("processor trap {vector} ({a:#x} {b:#x})"))
+}
+
+#[panic_handler]
+fn panic(info: &core::panic::PanicInfo) -> ! {
+    let mut screen = Screen::new();
+    give_up(&mut screen, format_args!("{info}"))
+}
+
+// Named by the ready-made parts of Rust's library, but never called.
+#[unsafe(no_mangle)]
+extern "C" fn rust_eh_personality() {}
+#[unsafe(no_mangle)]
+extern "C" fn _Unwind_Resume() -> ! {
+    cpu::stop()
+}

@@ -1,0 +1,13 @@
+# Read when cargo runs in this directory, as scripts/box.sh does. The target is named so
+# that these flags aren't used for build scripts, which run on Linux.
+[build]
+target = "x86_64-unknown-linux-gnu"
+target-dir = "../../target/box"
+rustflags = [
+    "-C", "relocation-model=static",
+    "-C", "link-arg=-nostdlib",
+    "-C", "link-arg=-static",
+    "-C", "link-arg=-no-pie",
+    "-C", "link-arg=-Wl,--build-id=none",
+    "-C", "link-arg=-Wl,-T,layout.ld",
+]

@@ -241,6 +241,14 @@ comments, is the only source, and `conjure` shows and saves it.
 2. **Veil**, the compiler.
 3. **HTTPS, written in Veil**: TLS 1.3 with certificate checks, so that `get https://...` works.
 
+### Q32. How does InvisOS get to VirtualBox, a desktop, and more Veil? (Phase 4)
+**Decided (2026-12-16):** as `docs/GHOST.md` describes it, before HTTPS:
+
+1. It boots directly, without Linux: the Rust VM gets a second host with drivers for VirtualBox's hardware. That
+   host is replaced when the VM itself is (Phase 5).
+2. Everything new is written in Veil. Old assembly moves to Veil after the desktop, a piece at a time.
+3. The desktop runs in VirtualBox only. On Linux the VM just saves the screen as a picture, for tests.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

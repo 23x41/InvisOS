@@ -41,7 +41,8 @@ The proof is that a machine without Rust rebuilds everything, and that doing it 
 results gives byte-for-byte the same files. The finished VM is stored as a machine-code binary,
 because that is all a processor can run, but it is generated from invisible source.
 
-## VirtualBox
+## A desktop, and more Veil
 
-There are two steps. From now on, an image can hold a minimal Linux that opens the VM full
-screen. Booting directly, without Linux, comes with the translated VM in Phase 5.
+InvisOS [boots in VirtualBox](#virtualbox) already. Next come a display device and a mouse, a desktop
+called `seance`, with fog and windows that fade, and then the old assembly in Veil, the kernel last. `docs/GHOST.md` has the
+plan. HTTPS follows after that.

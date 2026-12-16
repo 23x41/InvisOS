@@ -27,6 +27,10 @@ that existing encodings never change: if one does, its `.i` no longer matches.
 the check's number in `r31`. It exits with 0, or with the number of the first check that
 failed, so a failure with status 37 means: look for `; 37` in the source.
 
+`scripts/virtualbox_test.py` isn't part of `make test` either: it needs VirtualBox and a connection. Run it after a change to
+`crates/invis-box`, the VM or the disk scripts. It makes a machine called `InvisOS-test`, types at its keyboard, reads its serial port, and
+removes it again.
+
 `scripts/internet_test.py` is not part of `make test`, since it needs `passt` and a connection. Run it
 by hand after changing the network or `boot.sh`: it boots the way `make run` does, with and without `passt`.
 

@@ -10,12 +10,17 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `manifest.py` | `make invis`, `test.sh` | Boots InvisOS and lets its compiler turn programs in Veil into assembly |
 | `veil.py` | By hand, git | `show` prints a `.veil` file in readable form, `hide` makes one |
 | `userspace.sh` | `make userspace`, `test.sh` | Links each program with the library |
-| `boot.sh` | `make run` | Links everything, makes or updates the disk image, and boots InvisOS from it, with `passt` unless there is `--offline`; passes other arguments to the VM |
-| `install.sh` | `boot.sh`, `test.sh` | Boots InvisOS's own installer to put the programs on a disk image |
+| `boot.sh` | `make run` | Links everything and boots InvisOS from its disk image, with `passt` unless there is `--offline`; passes other arguments to the VM |
+| `disk.sh` | `boot.sh`, `virtualbox.sh` | Makes or updates the disk image, unless a machine is using it |
+| `virtualbox.sh` | `make virtualbox` | Makes the boot disk and the VirtualBox machine, and starts it |
+| `box_disk.py` | `virtualbox.sh` | Puts the VM without Linux, and the kernel, on a disk that a PC can boot |
+| `vmdk.py` | `virtualbox.sh` | Writes the small file that describes a disk image to VirtualBox |
+| `virtualbox_test.py` | By hand | Boots a VirtualBox machine of its own, types at it, and removes it |
+| `install.sh` | `disk.sh`, `test.sh` | Boots InvisOS's own installer to put the programs on a disk image |
 | `net_test.py` | `test.sh` | Joins two machines with a bad cable and checks that they can talk |
 | `passt.sh` | `boot.sh` | Starts `passt`, which joins a machine to the internet |
 | `internet_test.py` | By hand | Boots as `make run` does, then pings, looks up a name and downloads a file; also boots without `passt` |
-| `sources.sh` | `boot.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
+| `sources.sh` | `disk.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
 | `check_disk.py` | `test.sh`, or by hand | Checks the file system in a disk image. `--list` shows its files |
 | `stop_test.py` | `test.sh` | Stops a session after every number of disk writes and sees that it recovers |
 | `test.sh` | `make test`, the hook | All tests, including linking and booting the kernel. With `--files`, only those about files |

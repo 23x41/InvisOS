@@ -258,6 +258,8 @@ impl Disk {
     fn open(path: &str) -> Result<Self, String> {
         let file = fs::OpenOptions::new().read(true).write(true).open(path);
         let file = file.map_err(|e| format!("{path}: {e}"))?;
+        // Two machines on one disk would each undo what the other writes.
+        file.try_lock().map_err(|_| format!("{path}: another machine is using this disk"))?;
         let len = file.metadata().map_err(|e| format!("{path}: {e}"))?.len();
         if len == 0 || len % BLOCK_SIZE as u64 != 0 {
             return Err(format!("{path}: a disk image is a whole number of {BLOCK_SIZE}-byte blocks"));

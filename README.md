@@ -176,10 +176,12 @@ target/debug/invis-vm tests/acceptance/hello.i
 | [`CLAUDE.md`](CLAUDE.md) | Instructions and rules for AI coding agents |
 | [`opcodes.yaml`](opcodes.yaml) | The alphabet, opcode categories and opcode table |
 | [`syscalls.yaml`](syscalls.yaml) | System calls, errors and signals |
+| [`docs/GHOST.md`](docs/GHOST.md) | The plan for VirtualBox, the desktop, and more Veil |
 | [`docs/LANGUAGE.md`](docs/LANGUAGE.md) | Veil, the language of the compiler |
 | [`docs/ISA.md`](docs/ISA.md) | Encoding, flags, devices, assembly syntax and file formats |
 | `crates/invis-isa` | Instruction set shared by the VM and assembler |
-| `crates/invis-vm` | Virtual machine |
+| `crates/invis-vm` | Virtual machine, and its Linux host |
+| `crates/invis-box` | The same machine without Linux, for VirtualBox |
 | `crates/invis-asm` | Assembler and disassembler |
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
@@ -206,7 +208,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
 | 2 | System calls, console, shell | 4 weeks | Done |
 | 3 | File system, disk driver, utilities | 6 weeks | Done |
-| 4 | Networking, modules, users, compiler | Ongoing | In progress: next is HTTPS |
+| 4 | Networking, modules, users, compiler | Ongoing | In progress: next is the desktop |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
 ### Phase 5: removing Rust
@@ -243,11 +245,16 @@ each group as a number, symbols and escapes. To see its instructions, use
 
 ## Running it in VirtualBox
 
-Not built yet, but planned in two steps:
+```sh
+make virtualbox
+```
 
-1. **With a minimal Linux underneath** that opens the InvisOS VM full screen. Possible
-   now that there is a shell.
-2. **Booting directly, without Linux**, using the translated VM from Phase 5.
+This makes a VirtualBox machine called `InvisOS`, the first time, and starts it. There is no Linux in
+it: the VM itself starts from the boot sector and has its own drivers for the screen, keyboard, disks, clock
+and network card. It uses the same disk as `make run`, so your files are there too; only one
+of the two can run at a time. Type `halt` as root to turn it off.
+
+A desktop comes next: see [`docs/GHOST.md`](docs/GHOST.md).
 
 ## Contributing
 

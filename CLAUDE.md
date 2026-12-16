@@ -9,14 +9,15 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 **Phase 4 is in progress** in the order of Q28: users and login, the assembler and
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
-for Veil (Q30), written in Veil, are done; next: HTTPS in Veil.
+for Veil (Q30), written in Veil, are done, and so is booting in VirtualBox without Linux. Next are parts 2-4 of
+`docs/GHOST.md` (Q32): a display, the desktop `seance`, and old code to Veil; then HTTPS.
 
 ## Start here
 
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q31 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q32 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
@@ -35,7 +36,7 @@ for Veil (Q30), written in Veil, are done; next: HTTPS in Veil.
   free of dependencies, because each one will be rewritten in the invisible language.
 - Kernel, drivers, userspace and acceptance tests are written in the invisible
   language. Development happens in visible `.iasm` assembly, which the assembler
-  turns into `.i`. Commit both, side by side. New programs are better written in Veil.
+  turns into `.i`. Commit both, side by side. Everything new is written in Veil (Q32), where Veil can do it.
 - **Veil** (`.veil`) has no visible source. Read with `python3 scripts/veil.py show FILE`, write with
   `python3 scripts/veil.py hide READABLE FILE.veil`, then `make invis`, which boots InvisOS and runs its
   compiler, `userspace/bin/manifest.veil` (`scripts/manifest.py`). The committed `manifest.i` is what compiles the
@@ -76,6 +77,7 @@ for Veil (Q30), written in Veil, are done; next: HTTPS in Veil.
 | `include/` | For the kernel and programs: generated `syscalls.inc`, and `invisfs.inc`, the disk layout |
 | `crates/invis-isa` | Opcode table generated from `opcodes.yaml`, encoding (`no_std`) |
 | `crates/invis-vm` | Virtual machine: `lib.rs` is the `no_std` core, `main.rs` the Linux host |
+| `crates/invis-box` | The VM's other host: boot code and drivers for VirtualBox, without Linux. A workspace of its own; run cargo in its directory |
 | `crates/invis-asm` | Assembler |
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
@@ -89,6 +91,7 @@ for Veil (Q30), written in Veil, are done; next: HTTPS in Veil.
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; run by hand, it needs a connection |
+| `scripts/virtualbox_test.py` | Boots a temporary VirtualBox machine and types at it; run by hand, it needs a connection |
 | `tests/disk/` | Sessions that boot several times from one disk, checked after each |
 | `docs/manual/` | Manual chapters, figures and style (Markdown) |
 | `MANUAL/` | The generated manual, committed |
@@ -109,6 +112,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make run`: boot InvisOS from `images/invisos.img` to `login`, installing it there if
   need be, with a network through `passt` if that is installed; Ctrl-] stops the VM. `scripts/boot.sh single=/dev/null` gives a root shell;
   `--offline` leaves the network out
+- `make virtualbox`: boot in VirtualBox from the same disk, in a machine called `InvisOS`, made if there is none
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates

@@ -1,0 +1,20 @@
+[package]
+name = "invis-box"
+description = "InvisOS without Linux: the virtual machine and its drivers for VirtualBox (docs/GHOST.md)."
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+invis-isa = { path = "../invis-isa" }
+invis-vm = { path = "../invis-vm" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+# A workspace of its own: it needs other linker settings than the tools (.cargo/config.toml).
+[workspace]

@@ -141,3 +141,10 @@ which is not privileged.
 ## Running rules
 
 {{section:docs/ISA.md#Running}}
+
+## VirtualBox, without Linux {#virtualbox}
+
+The VM's core doesn't know what is around it. On Linux, `invis-vm` gives it a terminal, files and
+sockets. `crates/invis-box` is the other host: it gives it the hardware of a PC, and nothing lies below it.
+
+{{section:docs/ISA.md#Without Linux}}

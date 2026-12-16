@@ -13,21 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 make --quiet kernel userspace >&2
 image=${INVISOS_DISK:-images/invisos.img}
-if [ ! -e "$image" ]; then
-    mkdir -p "$(dirname "$image")"
-    truncate -s 64M "$image"
-    rm -f "$image.programs"
-fi
-# What is on the image: the checksums of the programs, and of their source, which goes in
-# /src, when they were last installed.
-mapfile -t sources < <(./scripts/sources.sh)
-programs=$(cd build/root && find . -name '*.i' | sort | xargs sha256sum)
-programs+=$'\n'$(sha256sum "${sources[@]#*=}")
-if [ "$programs" != "$(cat "$image.programs" 2>/dev/null)" ]; then
-    echo "boot: installing the programs on $image" >&2
-    ./scripts/install.sh "$image" build/kernel.i build/root "${sources[@]}"
-    echo "$programs" >"$image.programs"
-fi
+./scripts/disk.sh "$image"
 options=()
 internet=1
 modules=()

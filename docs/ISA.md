@@ -25,6 +25,7 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
   boot modules, each with the name before `=` if there is one: see Boot below.
 - `--disk IMAGE` attaches a disk, up to four times: disk 0, disk 1 and so on. The image is
   a file of whole 4096-byte blocks, and what the machine writes goes straight into it.
+  The VM locks it, so that no second one can use it at the same time.
 - `--stop-after-writes N` is for tests: the VM stops dead once N blocks have been written,
   as if the power failed, with exit status 75.
 - Memory is 16 MiB. The stack starts at the top and grows down, 8 bytes per push.
@@ -188,6 +189,35 @@ writes this table and puts its physical address in `r1`. Each field is 8 bytes:
 | 8 | First physical address after everything loaded, page aligned |
 | 16 | Number of modules |
 | 24 | For each module, 32 bytes: physical address and length of its text, then of its name. A module without a name has length 0 |
+
+## Without Linux
+
+`crates/invis-box` runs the same core on a PC as VirtualBox imitates it, started by its BIOS. The first IDE
+disk is for that only, and `scripts/box_disk.py` makes it: the boot sector, the rest of the program, then
+`kernel.i`. The boot sector has three 4-byte numbers at offset 432: how many more sectors the program has, the
+kernel's first sector, and its length in bytes. The other three IDE disks are InvisOS's disks 0, 1 and 2.
+
+| Physical address | Contents |
+| --- | --- |
+| `0x1000` | Page tables: the first 4 GiB, each address at itself |
+| `0x7c00` | The program and its variables, below the BIOS's memory at `0x9f000` |
+| `0x20_0000` | The stack, down from `0x30_0000` |
+| `0x40_0000` | The text of the kernel |
+| `0x100_0000` | The machine's 16 MiB |
+
+| Part | Hardware |
+| --- | --- |
+| Console output | The text screen, 80 × 25. It knows the escape sequences `A B C D H J K m`; characters without a width stay invisible, and others that aren't ASCII show as `?`. The first serial port, if there is one, gets a copy |
+| Console input | A PS/2 keyboard with a US layout. It gives the bytes a terminal would |
+| Disks | IDE. A write is flushed before its interrupt |
+| Clock | The processor's cycle counter, measured against the PC's timer at the start |
+| Device register 2 | The battery clock, which must hold UTC |
+| Device register 3 | The processor's `RDRAND`. Without that, reading the register traps |
+| Network card | Intel 82540EM. Turning it on waits up to 6 seconds for the cable, as VirtualBox puts it in late |
+
+`HALT` with status 0 turns the PC off, and `REBOOT` restarts it. Any other end stays on the screen with its message. The
+processor sleeps in `WAIT_IRQ`, and wakes a thousand times a second to look at its hardware. `--deterministic` and
+traces exist on Linux only. `scripts/virtualbox.sh` has the settings of the machine.
 
 ## System calls
 

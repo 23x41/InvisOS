@@ -86,11 +86,15 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
       makes it again from its own source, byte for byte the same, and so `wc`, `head`, `cmp` and
       `rebuild`, which are now in Veil; the session test `veil` tries the language, and the disk test `veil`
       its mistakes, hiding, and the editor
-- [ ] HTTPS in Veil (Q31): TLS 1.3 with certificate checks, used by `get`
 - [x] Assembler that runs inside InvisOS (Q11), and a linker: the disk test `rebuild`
       makes every program again from `/src`, byte for byte the same as the Rust tools do
-- [ ] VirtualBox, option 1: an image where a minimal Linux starts the VM full screen.
-      Possible any time after Phase 2. Test: it boots to the InvisOS shell unattended
+- [x] VirtualBox, without Linux (Q32, `docs/GHOST.md` part 1): `scripts/virtualbox_test.py`, run by hand since it needs
+      VirtualBox and a connection (the first boot, files, every sign on the keyboard, the network, a
+      restart, turning off, and a sound disk)
+- [ ] A faster VM, a display device, a mouse, and a line editor for each terminal (`docs/GHOST.md` part 2)
+- [ ] The desktop, `seance`, in Veil (`docs/GHOST.md` part 3)
+- [ ] The programs, the library, the drivers and the kernel in Veil (`docs/GHOST.md` part 4)
+- [ ] HTTPS in Veil (Q31): TLS 1.3 with certificate checks, used by `get`
 - [ ] Floating-point opcodes in the VM
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
@@ -106,10 +110,8 @@ Stages are defined in `PLAN.md` section 15. Stage 1 is Phases 0-4.
 - [ ] Stage 3: VM in the invisible language, running on the Rust VM
 - [ ] Stage 4: translator from invisible programs to x86-64 machine code
 - [ ] Stage 4: translated VM boots InvisOS without the Rust VM
-- [ ] VirtualBox, option 2: boot the translated VM directly, with no Linux. Needs boot
-      code and screen, keyboard, disk and timer support (Q15). Test: it boots to the
-      InvisOS shell in VirtualBox. Could be done sooner with the Rust VM (after
-      Phase 3), but that work would be replaced here
+- [ ] The translated VM takes the place of `crates/invis-box`, which boots in VirtualBox since Phase 4:
+      boot code and drivers without Rust (Q15). Test: `scripts/virtualbox_test.py`
 - [ ] Stage 5: full rebuild without Rust, then remove the Rust crates
 
 **Done when:** each rewritten tool gives the same output as its Rust version on every

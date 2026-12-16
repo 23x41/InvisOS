@@ -19,4 +19,5 @@ python3 -c 'import yaml' || { echo "python: PyYAML MISSING" >&2; missing=1; }
 python3 scripts/check_opcodes.py
 python3 scripts/syscalls.py --check
 cargo check --workspace --locked --offline
+(cd crates/invis-box && cargo check --release --locked --offline)
 echo "check: all passed"

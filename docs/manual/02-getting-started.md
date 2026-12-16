@@ -116,6 +116,15 @@ which is safe; root can also type `halt`.
 [The shell and programs](#shell) lists the commands, and [The kernel](#kernel) explains what
 runs them.
 
+## Boot it in VirtualBox
+
+```sh
+make virtualbox
+```
+
+This needs VirtualBox, and the program `objcopy` from binutils. It makes a machine called `InvisOS`, the first time, and starts it
+in a window, from the same disk as `make run`. There is no Linux in it. [VirtualBox](#virtualbox) explains how that works.
+
 ## The make commands
 
 | Command | What it does |
@@ -127,6 +136,7 @@ runs them.
 | `make kernel` | Links the kernel into `build/kernel.i` |
 | `make userspace` | Links the programs into `build/root` |
 | `make run` | Boots InvisOS from its disk image to the shell, and makes the image if there is none |
+| `make virtualbox` | Boots InvisOS in VirtualBox from the same disk |
 | `make manual` | Rebuilds this PDF |
 | `make hooks` | Turns on the pre-commit hook |
 | `make clean` | Removes build output |

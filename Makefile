@@ -1,4 +1,4 @@
-.PHONY: check build test invis kernel userspace run manual hooks clean
+.PHONY: check build test invis kernel userspace run virtualbox manual hooks clean
 
 check:
 	./scripts/check.sh
@@ -24,6 +24,10 @@ userspace: build
 # Boots InvisOS to the shell. Ctrl-] stops the VM.
 run:
 	./scripts/boot.sh
+
+# Boots InvisOS in VirtualBox, without Linux underneath, from the same disk.
+virtualbox:
+	./scripts/virtualbox.sh
 
 manual:
 	python3 scripts/build_manual.py

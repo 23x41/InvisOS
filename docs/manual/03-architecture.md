@@ -28,12 +28,13 @@ The last four are all invisible text. The assembler makes an object if the sourc
 
 ## The crates
 
-A crate is Rust's unit of code. There are five, and the shared knowledge is in one place:
+A crate is Rust's unit of code. There are six, and the shared knowledge is in one place:
 
 | Crate | Kind | Uses | Job |
 | --- | --- | --- | --- |
 | `invis-isa` | `no_std` library | `opcodes.yaml` | Opcode table, encoding and decoding, file headers |
 | `invis-vm` | `no_std` library and a program | `invis-isa` | The machine, and its Linux host |
+| `invis-box` | Program without an operating system | `invis-isa`, `invis-vm` | The same machine started by a PC itself, with drivers for VirtualBox |
 | `invis-asm` | Program | `invis-isa` | Assembler and disassembler |
 | `invis-ld` | Program | `invis-isa` | Linker |
 | `invis-dbg` | Program | `invis-isa`, `invis-vm` | Debugger and reveal |
