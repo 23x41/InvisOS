@@ -13,6 +13,14 @@ machine=${INVISOS_MACHINE:-InvisOS}
 image=$(realpath -m "${INVISOS_DISK:-images/invisos.img}")
 start=gui
 [ "${1-}" != --headless ] || start=headless
+# A saved machine remembers the disk as it was, so the disk mustn't change under it.
+if VBoxManage showvminfo "$machine" --machinereadable 2>/dev/null | grep -q '^VMState="saved"'; then
+    cat >&2 <<END
+virtualbox: $machine is saved, not turned off. Start it in VirtualBox and type halt, or throw away what
+virtualbox: it was doing, as if the power failed: VBoxManage discardstate $machine
+END
+    exit 1
+fi
 make --quiet kernel userspace >&2
 ./scripts/disk.sh "$image"
 (cd crates/invis-box && cargo build --quiet --release --locked --offline)

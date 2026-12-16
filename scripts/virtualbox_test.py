@@ -116,11 +116,23 @@ def main():
                     ("time sleep 2", r"took 2\d\d\d ms"),
                     ("net", r"address 10\.0\.\d+\.15/24"),
                     ("ping -n 2 10.0.2.2", "2 of 2 answered"),
+                    ("ping -n 2 1.1.1.1", "2 of 2 answered"),
                     ("lookup deb.debian.org", r"\d+\.\d+\.\d+\.\d+"),
                     ("get http://deb.debian.org/debian/dists/stable/Release /page", r"^\S*$"),
                     ("head -n 1 </page", "^Origin: Debian$")]:
                 output = box.run(line)
                 check(line, re.search(wanted, output.strip("\n")), output)
+            time.sleep(20)  # a clock that stands still meanwhile ends every wait at once
+            for line, wanted in [("ping -n 2 1.1.1.1", "2 of 2 answered"),
+                                 ("lookup deb.debian.org", r"\d+\.\d+\.\d+\.\d+")]:
+                output = box.run(line)
+                check(f"{line}, after doing nothing for a while", re.search(wanted, output), output)
+            # Nobody has this address, so each question waits its whole second.
+            begun = time.monotonic()
+            output = box.run("ping -n 3 10.0.2.77")
+            took = time.monotonic() - begun
+            check("waits a real second for an answer", "0 of 3" in output and 2.5 < took < 6,
+                  f"{took:.1f} s: {output}")
             box.type("cat")
             box.type(KEYS)
             box.wait(re.escape(f"{KEYS}\n{KEYS}\n"))  # what was typed, then what cat says

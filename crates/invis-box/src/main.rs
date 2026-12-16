@@ -36,6 +36,8 @@ const STEPS: u32 = 256;
 const POLL: u64 = 1_000_000;
 /// Looks at the hardware between two updates of the screen.
 const FLUSH: u32 = 16;
+/// Nanoseconds to let go of a key before a restart.
+const LET_GO: u64 = 300_000_000;
 /// Nanoseconds to wait for a network cable.
 const CABLE: u64 = 6_000_000_000;
 
@@ -212,6 +214,7 @@ extern "C" fn box_main() -> ! {
     if let Err(why) = vm.boot(text, &[]) {
         give_up(&mut screen, format_args!("the kernel: {why}"));
     }
+    vm.deterministic = false; // real time, not a count of instructions
     let mut host = Host {
         clock: Clock::new(),
         screen,
@@ -227,7 +230,17 @@ extern "C" fn box_main() -> ! {
     match result {
         Ok(0) => cpu::power_off(),
         Ok(status) => give_up(&mut host.screen, format_args!("stopped with status {status}")),
-        Err(Trap::Reboot) => cpu::reset(),
+        Err(Trap::Reboot) => {
+            // Enter is still being let go. If half of that code were left in the keyboard's
+            // controller, the first key after the restart would be lost.
+            let end = host.clock.now() + LET_GO;
+            while host.clock.now() < end {
+                host.keyboard.poll();
+                while host.keyboard.take().is_some() {}
+                cpu::sleep();
+            }
+            cpu::reset()
+        }
         Err(Trap::Panic(at, len)) => {
             let _ = write!(host.screen, "\npanic: ");
             for byte in (0..len.min(1024)).map_while(|i| vm.peek(at.wrapping_add(i))) {

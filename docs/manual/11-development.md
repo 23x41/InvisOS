@@ -137,5 +137,6 @@ a reminder when tool code changes and no chapter does. That reminder never stops
 | `memory fault` in `RET` or `POP` | More was popped than pushed |
 | You want a fresh disk | Delete `images/invisos.img`; `make run` makes a new one |
 | `InvisOS is running already` | `make run` or the VirtualBox machine is using the disk. Type `halt` there first |
+| `InvisOS is saved, not turned off` | Its window was closed with "Save the machine state". Do what the message says; next time type `halt`, or choose "Power off the machine" |
 | VirtualBox can't start `InvisOS` after its disk was moved | Remove the machine in VirtualBox, but keep the files; `make virtualbox` makes a new one |
 | A register changed after a call | The function uses it. `PUSH` it before and `POP` it after |
