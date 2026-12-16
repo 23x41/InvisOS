@@ -24,10 +24,8 @@ Journaling is optional: InvisFS is safe without it, because of the order in whic
 
 ## Drivers (Phase 4)
 
-[Loadable modules](#modules) and [the network](#network) are built, between machines on one computer.
-The internet comes next (question 29): a program outside the VM will be at the other end of the cable
-and pass traffic on. `passt`, which speaks the same protocol on its socket, is meant for this, but
-has not been tried.
+[Loadable modules](#modules) and [the network](#network) are built, with a way to the internet.
+Encryption, which most web sites need, is not planned so far.
 
 ## The compiler (Phase 4)
 

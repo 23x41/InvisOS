@@ -71,7 +71,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 - [x] Network stub driver, then a simple TCP/IP stack: the session test `sockets` (pings,
       datagrams and streams within one machine), and `scripts/net_test.py` (two machines, with a name
       lookup and files sent both ways while every tenth frame is lost or damaged)
-- [ ] The real network, through a helper program outside the VM (Q29)
+- [x] The real network, through the helper program `passt` (Q29): `scripts/internet_test.py`, run by
+      hand since it needs a connection (ping, a name lookup and a download)
 - [x] Shared memory, mailboxes, threads: the session test `processes`, and the disk test
       `threads` (files used by several threads at once, and by threads that are ended)
 - [x] Multilevel feedback queue with real-time priorities: the session test `processes`

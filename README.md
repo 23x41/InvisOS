@@ -9,8 +9,7 @@ file looks empty.
 > the usual small utilities. Phase 4 has begun: there are users, with passwords and file
 > permissions, InvisOS can rebuild its own programs from source with its own assembler
 > and linker, programs can use threads, shared memory and mailboxes, drivers can be
-> loaded while the system runs, and two machines can talk over a virtual network. There is
-> no internet connection or compiler yet.
+> loaded while the system runs, and it can use the internet. There is no compiler yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -204,7 +203,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
 | 2 | System calls, console, shell | 4 weeks | Done |
 | 3 | File system, disk driver, utilities | 6 weeks | Done |
-| 4 | Networking, modules, users, compiler | Ongoing | In progress: all but the internet and the compiler |
+| 4 | Networking, modules, users, compiler | Ongoing | In progress: all but the compiler |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
 ### Phase 5: removing Rust

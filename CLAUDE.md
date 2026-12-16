@@ -8,8 +8,7 @@ one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second gro
 a disk to an invisible shell: system calls, pipes, signals, InvisFS and file utilities.
 **Phase 4 is in progress** in the order of Q28: users and login, the assembler and
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
-scheduler), loadable kernel modules and networking between VMs are done; next are the internet
-(Q29) and the compiler (Q30).
+scheduler), loadable kernel modules and networking (Q29) are done; next is the compiler (Q30).
 
 ## Start here
 
@@ -82,6 +81,7 @@ scheduler), loadable kernel modules and networking between VMs are done; next ar
 | `tests/system/` | User programs booted under the kernel, with expected output |
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames; part of `make test` |
+| `scripts/internet_test.py` | Ping, lookup and download through `passt`; run by hand, it needs a connection |
 | `tests/disk/` | Sessions that boot several times from one disk, checked after each |
 | `docs/manual/` | Manual chapters, figures and style (Markdown) |
 | `MANUAL/` | The generated manual, committed |
@@ -100,7 +100,8 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make kernel`: link the kernel into `build/kernel.i`
 - `make userspace`: link each program with the library into `build/root`
 - `make run`: boot InvisOS from `images/invisos.img` to `login`, installing it there if
-  need be; Ctrl-] stops the VM. `scripts/boot.sh single=/dev/null` gives a root shell
+  need be; Ctrl-] stops the VM. `scripts/boot.sh single=/dev/null` gives a root shell;
+  `scripts/boot.sh --internet` has a network (needs `passt`)
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates

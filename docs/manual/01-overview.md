@@ -14,8 +14,8 @@ including the assembler, linker, debugger, compiler and the virtual machine that
 > files, pipes, signals and the usual small utilities. Phase 4 has begun: there are users, with
 > passwords and file permissions, InvisOS can rebuild its own programs from source with its
 > own assembler and linker, programs can use threads, shared memory and mailboxes,
-> drivers can be loaded while the system runs, and two machines can talk over a network. A
-> connection to the internet and a compiler are still plans, described in chapter 13.
+> drivers can be loaded while the system runs, and it can use the internet. A
+> compiler is still a plan, described in chapter 13.
 
 ## Who this manual is for
 
@@ -51,7 +51,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Users | Work: login, passwords, permissions, `su`. See [Users](#users) |
 | Assembler and linker inside InvisOS | Work: `rebuild` makes every program again from `/src`. See [Rebuilding InvisOS](#rebuild) |
 | Loadable kernel modules | Work: `/dev/zero` is one. See [Loadable modules](#modules) |
-| Networking | Works between machines on one computer: TCP, UDP, ping, names and web downloads. See [Networking](#networking). The internet: not yet |
+| Networking | Works, between machines on one computer and to the internet: TCP, UDP, ping, names and web downloads, without encryption. See [Networking](#networking) |
 | Compiler | Not built: Phase 4 |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
 

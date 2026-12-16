@@ -182,7 +182,26 @@ gateway, which passes on what goes to other networks, and the name server, as in
 `10.0.0.1/24 10.0.0.2 10.0.0.2`. Names are asked for there; only `localhost` is known without. Nothing is
 encrypted.
 
-A connection to the internet is [not set up yet](#planned).
+### The internet
+
+`passt`, a program for Linux, can be at the other end of the cable and pass everything on (question 29).
+Install it once (on Debian or Kali: `sudo apt install passt`), then:
+
+```sh
+scripts/boot.sh --internet
+```
+
+The machine is then `10.0.2.15`, with the gateway `10.0.2.2` and the name server `10.0.2.3`. So, as root, once:
+
+```text
+$ echo card > /etc/modules
+$ echo 10.0.2.15/24 10.0.2.2 10.0.2.3 > /etc/network
+$ halt -r
+```
+
+From then on, `ping 1.1.1.1`, `lookup example.com` and `get http://example.com/` work. Pages at `https`
+addresses don't. InvisOS can open connections to other machines, but none can connect to it, and it
+can't reach services that listen only on your own computer. `10.0.2.2` doesn't answer pings.
 
 ## The programs
 

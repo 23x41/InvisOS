@@ -26,6 +26,9 @@ that existing encodings never change: if one does, its `.i` no longer matches.
 the check's number in `r31`. It exits with 0, or with the number of the first check that
 failed, so a failure with status 37 means: look for `; 37` in the source.
 
+`scripts/internet_test.py` is not part of `make test`, since it needs `passt` and a connection. Run it
+by hand after changing the network.
+
 ## Adding an acceptance program
 
 1. Write `tests/acceptance/NAME.iasm`.
