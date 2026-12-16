@@ -240,6 +240,7 @@
 .equ SET_RAW, 3
 .equ SET_ECHO, 4
 .equ INPUT_ENDED, 5
+.equ GET_SIZE, 6
 
 ; Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings
 .equ NETWORK, 2

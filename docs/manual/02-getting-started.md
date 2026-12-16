@@ -125,6 +125,12 @@ make virtualbox
 This needs VirtualBox, and the program `objcopy` from binutils. It makes a machine called `InvisOS`, the first time, and starts it
 in a window, from the same disk as `make run`. There is no Linux in it. [VirtualBox](#virtualbox) explains how that works.
 
+- **Scrolling:** click in the window, then use the mouse wheel. The right Ctrl key lets the mouse go again. Shift with Page Up or Page Down
+  works too. Typing goes back to the newest line. In `conjure` the wheel moves through the file.
+- **Another size:** `INVISOS_SCREEN=1920x1080x2 make virtualbox`. The last number, which can be left out, makes the letters larger. Without
+  `INVISOS_SCREEN` it is 1600x900, which has 56 rows of 200 characters. A machine that is running keeps its size until it starts again.
+- **Turning it off:** type `halt` as root. If you close the window, choose "Power off the machine".
+
 ## The make commands
 
 | Command | What it does |

@@ -14,6 +14,11 @@ pub fn out16(port: u16, value: u16) {
 pub fn out32(port: u16, value: u32) {
     unsafe { asm!("out dx, eax", in("dx") port, in("eax") value, options(nostack, preserves_flags)) }
 }
+pub fn in16(port: u16) -> u16 {
+    let value;
+    unsafe { asm!("in ax, dx", in("dx") port, out("ax") value, options(nostack, preserves_flags)) }
+    value
+}
 pub fn in8(port: u16) -> u8 {
     let value;
     unsafe { asm!("in al, dx", in("dx") port, out("al") value, options(nostack, preserves_flags)) }
@@ -37,6 +42,27 @@ pub fn out_words(port: u16, data: &[u8]) {
         asm!("rep outsw", in("dx") port, inout("rsi") data.as_ptr() => _,
             inout("rcx") data.len() / 2 => _, options(nostack, preserves_flags));
     }
+}
+
+/// A register of a device on the PCI bus.
+pub fn pci(device: u32, register: u32) -> u32 {
+    out32(0xcf8, 1 << 31 | device << 11 | register);
+    in32(0xcfc)
+}
+
+/// The device with this number, its maker in the lower half.
+pub fn pci_find(number: u32) -> Option<u32> {
+    (0..32).find(|&device| pci(device, 0) == number)
+}
+
+/// Lets the processor cache memory that boot.rs took for a device's registers: a display's
+/// pixels are ordinary memory, and far faster that way.
+pub fn cache(address: usize, len: usize) {
+    for page in address >> 21..(address + len).div_ceil(1 << 21) {
+        let entry = (0x3000 + 8 * page) as *mut u64;
+        unsafe { entry.write_volatile(entry.read_volatile() & !0x18) };
+    }
+    unsafe { asm!("mov {0}, cr3", "mov cr3, {0}", out(reg) _, options(nostack, preserves_flags)) };
 }
 
 unsafe extern "C" {

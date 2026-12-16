@@ -274,7 +274,7 @@ fsync:
     SYSCALL
     RET
 
-; ioctl(fd, request, argument): Device control; for the console: 1 get and 2 set the foreground group, 3 raw mode on (1) or off (0)
+; ioctl(fd, request, argument): Device control; for the console: 1 get and 2 set the foreground group, 3 raw mode on (1) or off (0), 6 its size, rows * 65536 + columns
 ioctl:
     LIT r0, SYS_IOCTL
     SYSCALL

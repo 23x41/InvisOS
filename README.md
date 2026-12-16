@@ -254,6 +254,10 @@ it: the VM itself starts from the boot sector and has its own drivers for the sc
 and network card. It uses the same disk as `make run`, so your files are there too; only one
 of the two can run at a time. Type `halt` as root to turn it off.
 
+The screen has 1600 × 900 pixels. `INVISOS_SCREEN=1920x1080x2 make virtualbox` gives another size, here with letters twice as
+large. To scroll with the mouse wheel, click in the window first; the right Ctrl key lets the mouse go again. Shift with
+Page Up and Page Down scrolls too.
+
 A desktop comes next: see [`docs/GHOST.md`](docs/GHOST.md).
 
 ## Contributing

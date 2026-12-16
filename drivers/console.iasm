@@ -428,7 +428,7 @@ ioctl_quiet:
     RET
 ioctl_ended:                    ; 1 if there will never be anything to read again
     CMPI r1, INPUT_ENDED
-    JNZ ioctl_bad
+    JNZ ioctl_size
     CLEAR r0
     LEA r9, ready
     LOAD64 r1, r9, 0
@@ -437,6 +437,12 @@ ioctl_ended:                    ; 1 if there will never be anything to read agai
     LEA r9, ended
     LOAD64 r0, r9, 0
 ioctl_return:
+    RET
+ioctl_size:                     ; rows * 65536 + columns, 0 if unknown
+    CMPI r1, GET_SIZE
+    JNZ ioctl_bad
+    LIT r9, CONSOLE_SIZE
+    IN r0, r9
     RET
 ioctl_bad:
     LIT r0, -EINVAL

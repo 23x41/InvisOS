@@ -50,7 +50,7 @@ impl<W: Write> Devices for Console<W> {
             }
             device::CONSOLE_STATUS => Some(self.status()),
             // The debugger has no disks, and always the same time and random number.
-            device::REAL_TIME | device::RANDOM => Some(0),
+            device::REAL_TIME | device::RANDOM | device::CONSOLE_SIZE => Some(0),
             device::DISK_SIZE.. if register < device::DISK_SIZE + device::DISKS => Some(0),
             _ => None,
         }

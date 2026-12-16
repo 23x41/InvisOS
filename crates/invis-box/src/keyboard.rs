@@ -1,4 +1,5 @@
-//! A PS/2 keyboard with a US layout, giving the bytes that a terminal would.
+//! A PS/2 keyboard with a US layout, giving the bytes that a terminal would, and the wheel of
+//! a PS/2 mouse, which comes the same way.
 
 use crate::cpu::{in8, out8};
 
@@ -17,6 +18,33 @@ const PAD_OFF: [&[u8]; 13] = [
 
 const WAITING: usize = 256;
 
+/// Waits until the controller can be written to, or has something to read.
+fn ready(to_read: bool) -> bool {
+    (0..100_000).any(|_| if to_read { in8(STATUS) & 1 != 0 } else { in8(STATUS) & 2 == 0 })
+}
+
+fn controller(port: u16, value: u8) {
+    ready(false);
+    out8(port, value);
+}
+
+/// Sends a byte to the mouse, and returns whether it has taken it.
+fn tell_mouse(value: u8) -> bool {
+    controller(STATUS, 0xd4);
+    controller(DATA, value);
+    (0..10).any(|_| ready(true) && in8(DATA) == 0xfa)
+}
+
+/// Starts the mouse. Returns how many bytes it sends at a time: 4 with a wheel.
+fn start_mouse() -> usize {
+    controller(STATUS, 0xa8);
+    // Setting these three rates in a row is how one asks for the wheel.
+    let asked = [0xf3, 200, 0xf3, 100, 0xf3, 80, 0xf2].into_iter().all(tell_mouse);
+    let wheel = asked && ready(true) && in8(DATA) == 3;
+    tell_mouse(0xf4);
+    if wheel { 4 } else { 3 }
+}
+
 pub struct Keyboard {
     bytes: [u8; WAITING],
     first: usize,
@@ -29,11 +57,18 @@ pub struct Keyboard {
     extended: bool,
     /// Codes to leave out, after 0xe1 (Pause).
     skip: u8,
+    /// What the mouse has sent of its next message, and how long those are.
+    mouse: [u8; 4],
+    mouse_count: usize,
+    mouse_length: usize,
+    /// Steps of the wheel not used yet, above 0 for up, and pages with Shift and Page Up.
+    pub wheel: isize,
+    pub pages: isize,
 }
 
 impl Keyboard {
     pub fn new() -> Self {
-        out8(STATUS, 0xa7); // the mouse stays quiet until the desktop needs it
+        let mouse_length = start_mouse();
         while in8(STATUS) & 1 != 0 {
             in8(DATA); // typed before we were there
         }
@@ -47,6 +82,11 @@ impl Keyboard {
             numbers: false,
             extended: false,
             skip: 0,
+            mouse: [0; 4],
+            mouse_count: 0,
+            mouse_length,
+            wheel: 0,
+            pages: 0,
         }
     }
 
@@ -60,7 +100,31 @@ impl Keyboard {
             let code = in8(DATA);
             if status & 0x20 == 0 {
                 self.code(code);
+            } else {
+                self.mouse_byte(code);
             }
+        }
+    }
+
+    /// Takes a byte from the mouse: its buttons, then how far it went, then the wheel.
+    fn mouse_byte(&mut self, byte: u8) {
+        if self.mouse_count == 0 && byte & 8 == 0 {
+            return; // not the start of a message
+        }
+        self.mouse[self.mouse_count] = byte;
+        self.mouse_count += 1;
+        if self.mouse_count == self.mouse_length {
+            self.mouse_count = 0;
+            if self.mouse_length == 4 {
+                self.wheel -= isize::from(byte as i8);
+            }
+        }
+    }
+
+    /// Adds bytes as if they had been typed, if there is room.
+    pub fn pretend(&mut self, bytes: &[u8]) {
+        if self.count + bytes.len() <= WAITING - 8 {
+            self.give(bytes);
         }
     }
 
@@ -110,7 +174,10 @@ impl Keyboard {
             0x37 if !extended => self.give(b"*"),
             0x47..=0x53 => {
                 let key = usize::from(key - 0x47);
-                if !extended && self.numbers {
+                let shift = self.shift[0] || self.shift[1];
+                if shift && matches!(key, 2 | 10) {
+                    self.pages += if key == 2 { 1 } else { -1 };
+                } else if !extended && self.numbers {
                     self.give(&PAD[key..=key]);
                 } else {
                     self.give(PAD_OFF[key]);

@@ -8,6 +8,7 @@
 //! | 0x1000 | Page tables: the first 4 GiB, each address at itself |
 //! | 0x7c00 | This program and its variables |
 //! | 0x20_0000 | The stack, which starts at 0x30_0000 and grows down |
+//! | 0x30_0000 | What the screen shows, and its lines (screen.rs) |
 
 use core::arch::global_asm;
 
@@ -66,6 +67,13 @@ load_failed:
 loaded:
     movw $3, %ax                # the 80 x 25 text screen
     int $0x10
+    pushw %es
+    movw $0x1130, %ax           # where the letters of 8 x 16 are
+    movb $6, %bh
+    int $0x10
+    movw %bp, font_place
+    movw %es, font_place + 2
+    popw %es
     inb $0x92, %al              # address line 20 on
     orb $2, %al
     andb $0xfe, %al
@@ -109,6 +117,9 @@ loaded:
     ljmp $8, $boot_long
 
 boot_drive: .byte 0
+    .global font_place
+    .balign 2
+font_place: .word 0, 0
 load_message: .asciz "invis-box: the disk can't be read"
     .balign 4
 packet:     .byte 16, 0
@@ -120,10 +131,11 @@ gdt_pointer: .word gdt_pointer - gdt - 1
 
     # Filled in by scripts/box_disk.py.
     .org boot_start + 432
-    .global kernel_sector, kernel_bytes
+    .global kernel_sector, kernel_bytes, screen_size
 vm_sectors:     .long 0
 kernel_sector:  .long 0
 kernel_bytes:   .long 0
+screen_size:    .word 0, 0, 0
     .org boot_start + 510
     .word 0xaa55
 

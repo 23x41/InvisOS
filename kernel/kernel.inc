@@ -64,6 +64,7 @@
 .equ CONSOLE_STATUS, 1                 ; what is waiting:
 .equ STATUS_BYTE, 1                    ;   a byte
 .equ STATUS_END, 2                     ;   the end of input
+.equ CONSOLE_SIZE, 6                   ; read: rows * 65536 + columns, 0 if unknown
 .equ REAL_TIME, 2                      ; read: seconds since 1970
 .equ RANDOM, 3                         ; read: 64 random bits
 .equ NET_ADDRESS, 4                    ; read: the network card's address, 0 if none;

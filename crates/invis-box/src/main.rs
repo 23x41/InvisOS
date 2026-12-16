@@ -36,6 +36,8 @@ const STEPS: u32 = 256;
 const POLL: u64 = 1_000_000;
 /// Looks at the hardware between two updates of the screen.
 const FLUSH: u32 = 16;
+/// Lines for a step of the mouse's wheel.
+const WHEEL: isize = 3;
 /// Nanoseconds to let go of a key before a restart.
 const LET_GO: u64 = 300_000_000;
 /// Nanoseconds to wait for a network cable.
@@ -58,6 +60,29 @@ impl Host {
         (block < disk.sectors / BLOCK_SECTORS).then_some(disk)
     }
 
+    /// Looks at the keyboard and the mouse.
+    fn look(&mut self) {
+        let typed = self.keyboard.waiting();
+        self.keyboard.poll();
+        if !typed && self.keyboard.waiting() {
+            self.screen.look_now();
+        }
+        let wheel = WHEEL * core::mem::take(&mut self.keyboard.wheel);
+        let pages = core::mem::take(&mut self.keyboard.pages);
+        if self.screen.editing {
+            // The editor scrolls by itself: these are its arrows and Page Up and Down.
+            for _ in 0..wheel.unsigned_abs() {
+                self.keyboard.pretend(if wheel > 0 { b"\x1b[A" } else { b"\x1b[B" });
+            }
+            for _ in 0..pages.unsigned_abs() {
+                self.keyboard.pretend(if pages > 0 { b"\x1b[5~" } else { b"\x1b[6~" });
+            }
+        } else if wheel != 0 || pages != 0 {
+            self.screen.scroll(wheel + pages * self.screen.page());
+            self.screen.flush();
+        }
+    }
+
     fn raised(&mut self) -> u64 {
         let frame = self.card.as_mut().is_some_and(|card| card.waiting() > 0);
         u64::from(self.keyboard.waiting()) << CONSOLE_IRQ | u64::from(frame) << NETWORK_IRQ
@@ -70,7 +95,7 @@ impl Devices for Host {
             device::CONSOLE => {
                 self.screen.flush();
                 loop {
-                    self.keyboard.poll();
+                    self.look();
                     if let Some(byte) = self.keyboard.take() {
                         return Some(byte.into());
                     }
@@ -82,6 +107,7 @@ impl Devices for Host {
             }
             device::REAL_TIME => Some(cpu::real_time()),
             device::RANDOM => cpu::random(),
+            device::CONSOLE_SIZE => Some(self.screen.size()),
             device::NET_ADDRESS => Some(self.card.as_ref().map_or(0, |card| card.address)),
             device::NET_LENGTH => Some(self.card.as_mut().map_or(0, |card| card.waiting() as u64)),
             _ => {
@@ -120,7 +146,7 @@ impl Devices for Host {
             let now = self.clock.now();
             if now >= self.next_poll {
                 self.next_poll = now + POLL;
-                self.keyboard.poll();
+                self.look();
                 self.polls += 1;
                 if self.polls % FLUSH == 0 {
                     self.screen.flush();
@@ -133,7 +159,7 @@ impl Devices for Host {
     fn idle(&mut self, until: Option<u64>) -> bool {
         self.screen.flush();
         loop {
-            self.keyboard.poll();
+            self.look();
             if self.raised() != 0 {
                 return true;
             }

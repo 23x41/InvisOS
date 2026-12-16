@@ -195,20 +195,22 @@ writes this table and puts its physical address in `r1`. Each field is 8 bytes:
 `crates/invis-box` runs the same core on a PC as VirtualBox imitates it, started by its BIOS. The first IDE
 disk is for that only, and `scripts/box_disk.py` makes it: the boot sector, the rest of the program, then
 `kernel.i`. The boot sector has three 4-byte numbers at offset 432: how many more sectors the program has, the
-kernel's first sector, and its length in bytes. The other three IDE disks are InvisOS's disks 0, 1 and 2.
+kernel's first sector, and its length in bytes. Then, in 2 bytes each, come the screen's width and height, and how many
+times larger its letters are. The other three IDE disks are InvisOS's disks 0, 1 and 2.
 
 | Physical address | Contents |
 | --- | --- |
 | `0x1000` | Page tables: the first 4 GiB, each address at itself |
 | `0x7c00` | The program and its variables, below the BIOS's memory at `0x9f000` |
 | `0x20_0000` | The stack, down from `0x30_0000` |
+| `0x30_0000` | What the screen shows, then its lines |
 | `0x40_0000` | The text of the kernel |
 | `0x100_0000` | The machine's 16 MiB |
 
 | Part | Hardware |
 | --- | --- |
-| Console output | The text screen, 80 × 25. It knows the escape sequences `A B C D H J K m`; characters without a width stay invisible, and others that aren't ASCII show as `?`. The first serial port, if there is one, gets a copy |
-| Console input | A PS/2 keyboard with a US layout. It gives the bytes a terminal would |
+| Console output | VirtualBox's display, with the letters of the PC's font, 8 × 16 pixels; without that display, the text screen, 80 × 25. It knows the escape sequences `A B C D H J K m`, and keeps the lines that scroll off; characters without a width stay invisible, and others that aren't ASCII show as `?`. The first serial port, if there is one, gets a copy |
+| Console input | A PS/2 keyboard with a US layout. It gives the bytes a terminal would. The wheel of a PS/2 mouse, and Shift with Page Up or Down, look back at older lines; InvisOS doesn't see that. A program that turned on `ESC [ ? 2004 h`, as `conjure` does, gets arrow and page keys instead |
 | Disks | IDE. A write is flushed before its interrupt |
 | Clock | The processor's cycle counter, measured against the PC's timer at the start |
 | Device register 2 | The battery clock, which must hold UTC |
@@ -285,6 +287,7 @@ For `IN` and `OUT`. Any other register traps.
 | 3 | 64 random bits from the host | – |
 | 4 | The network card's address as a number, 0 if there is no card | 1 turns the card on, 0 off |
 | 5 | Length of the next frame that waits, 0 if none | – |
+| 6 | The console's rows times 65536, plus its columns; 0 if unknown, as in deterministic mode | – |
 | 16 + N | Number of blocks on disk N, 0-3; 0 if there is no such disk | – |
 
 Interrupt 1 is raised while the console status is not 0, and stays pending until

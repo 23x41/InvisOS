@@ -4,6 +4,9 @@
 # InvisOS, or as INVISOS_MACHINE says, and is made if there is none; its settings are then left
 # alone. --headless opens no window.
 #
+# INVISOS_SCREEN is the size of the screen, 1600x900 if not given. 1920x1080x2 has letters twice as
+# large.
+#
 # For tests: INVISOS_SERIAL is a file for a copy of the console, and INVISOS_FOLDER the
 # directory for a new machine. INVISOS_PREPARE=1 makes everything, but doesn't start.
 set -euo pipefail
@@ -24,7 +27,7 @@ fi
 make --quiet kernel userspace >&2
 ./scripts/disk.sh "$image"
 (cd crates/invis-box && cargo build --quiet --release --locked --offline)
-./scripts/box_disk.py target/box/x86_64-unknown-linux-gnu/release/invis-box build/kernel.i "$image.boot"
+./scripts/box_disk.py target/box/x86_64-unknown-linux-gnu/release/invis-box build/kernel.i "$image.boot" "${INVISOS_SCREEN:-1600x900}"
 for disk in "$image.boot" "$image"; do
     ./scripts/vmdk.py "$disk" "$disk.vmdk"
 done

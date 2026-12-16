@@ -115,6 +115,8 @@ pub mod device {
     pub const NET_ADDRESS: u64 = 4;
     /// Read only: the length of the next frame that has arrived, 0 if there is none.
     pub const NET_LENGTH: u64 = 5;
+    /// Read only: the console's rows times 65536, plus its columns; 0 if nobody knows.
+    pub const CONSOLE_SIZE: u64 = 6;
     /// Read only: register DISK_SIZE + N is how many blocks disk N has, 0 if there
     /// is no such disk.
     pub const DISK_SIZE: u64 = 16;

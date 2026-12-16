@@ -6,6 +6,7 @@ Usage: virtualbox_test.py. It needs VirtualBox and a connection, so it isn't par
 machine is called InvisOS-test; it is made here, and removed at the end. No other is touched."""
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,7 @@ class Box:
     """The machine, seen through its serial port, and typed at through its keyboard."""
 
     def __init__(self, directory):
+        self.directory = directory
         self.serial = f"{directory}/serial"
         self.env = os.environ | {"INVISOS_DISK": f"{directory}/disk", "INVISOS_MACHINE": NAME,
                                  "INVISOS_SERIAL": self.serial, "INVISOS_FOLDER": directory}
@@ -79,6 +81,27 @@ class Box:
         self.wait("Password: ")
         self.type("rootpass")
         self.wait(r"\n[$#] ")
+
+    def picture(self):
+        """The screen, once it has been drawn: a PNG file."""
+        time.sleep(0.5)
+        manage("controlvm", NAME, "screenshotpng", f"{self.directory}/screen.png")
+        with open(f"{self.directory}/screen.png", "rb") as file:
+            return file.read()
+
+    def wheel(self, steps):
+        """Turns the mouse's wheel, up if steps is above 0. Only VirtualBox's Python library can."""
+        turn = ("import sys, time, vboxapi\n"
+                "manager = vboxapi.VirtualBoxManager(None, None)\n"
+                "session = manager.getSessionObject(None)\n"
+                f"manager.getVirtualBox().findMachine({NAME!r}).lockMachine(session, 1)\n"
+                f"for _ in range({abs(steps)}):\n"
+                f"    session.console.mouse.putMouseEvent(0, 0, {-1 if steps > 0 else 1}, 0, 0)\n"
+                "    time.sleep(0.05)\n"
+                "session.unlockMachine()\n")
+        done = subprocess.run([sys.executable, "-c", turn], capture_output=True, text=True)
+        if done.returncode:
+            raise RuntimeError(done.stderr)
 
     def wait_off(self):
         end = time.monotonic() + 30
@@ -139,6 +162,19 @@ def main():
             manage("controlvm", NAME, "keyboardputscancode", "1d", "20", "a0", "9d")  # Ctrl-D
             box.wait(r"[$#] ")
             print("ok   types every sign")
+            box.run("ls -l /bin")
+            box.run("ls -l /bin")
+            now = box.picture()
+            size = struct.unpack(">II", now[16:24])
+            check("the screen has 1600 x 900 pixels", size == (1600, 900), size)
+            box.wheel(5)
+            back = box.picture()
+            check("the wheel goes back", back != now)
+            box.wheel(-5)
+            check("and forward again", box.picture() == now)
+            manage("controlvm", NAME, "keyboardputscancode",
+                   "2a", "e0", "49", "e0", "c9", "aa")  # Shift and Page Up
+            check("so does Shift with Page Up", box.picture() not in (now, back))
             box.type("halt -r")
             box.sign_in()
             check("restarts, and the files are still there", box.run("cmp /bin/sh /copy").strip() == "")

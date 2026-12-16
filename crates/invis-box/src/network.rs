@@ -1,6 +1,6 @@
 //! Intel's 82540EM network card, which VirtualBox gives a machine unless told otherwise.
 
-use crate::cpu::{in32, out32};
+use crate::cpu::{out32, pci, pci_find};
 use core::ptr::addr_of_mut;
 use core::sync::atomic::{Ordering, fence};
 use invis_vm::FRAME_SIZE;
@@ -59,14 +59,9 @@ pub struct Card {
     next_sent: usize,
 }
 
-fn pci(device: u32, register: u32) -> u32 {
-    out32(0xcf8, 1 << 31 | device << 11 | register);
-    in32(0xcfc)
-}
-
 impl Card {
     pub fn find() -> Option<Card> {
-        let device = (0..32).find(|&n| pci(n, 0) == 0x100e_8086)?;
+        let device = pci_find(0x100e_8086)?;
         let command = pci(device, 4);
         out32(0xcf8, 1 << 31 | device << 11 | 4);
         out32(0xcfc, command & 0xffff | 6); // its registers, and its way to memory

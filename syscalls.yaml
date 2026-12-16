@@ -85,7 +85,7 @@ calls:
   - { number: 41, name: chown, group: file, args: [path, user, group], phase: 4, summary: "Change a file's owner" }
   - { number: 42, name: truncate, group: file, args: [path, length], phase: 3, summary: "Change a file's length" }
   - { number: 43, name: fsync, group: file, args: [fd], phase: 3, summary: "Write a file's changes to disk" }
-  - { number: 44, name: ioctl, group: file, args: [fd, request, argument], phase: 2, summary: "Device control; for the console: 1 get and 2 set the foreground group, 3 raw mode on (1) or off (0)" }
+  - { number: 44, name: ioctl, group: file, args: [fd, request, argument], phase: 2, summary: "Device control; for the console: 1 get and 2 set the foreground group, 3 raw mode on (1) or off (0), 6 its size, rows * 65536 + columns" }
   - { number: 45, name: mknod, group: file, args: [path, mode, device], phase: 3, summary: "Make a device node" }
   - { number: 46, name: mount, group: file, args: [device, path, type], phase: 3, summary: "Attach a file system" }
   - { number: 47, name: umount, group: file, args: [path], phase: 3, summary: "Detach a file system" }
@@ -234,7 +234,7 @@ constants:
   - title: "What list_modules stores for each module: the bytes its code takes, and its name, which ends in 0"
     values: { MODULE_BYTES: 0, MODULE_NAME: 8, MODULE_NAME_ROOM: 32, MODULE_ENTRY: 40 }
   - title: "Console requests for ioctl"
-    values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3, SET_ECHO: 4, INPUT_ENDED: 5 }
+    values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3, SET_ECHO: 4, INPUT_ENDED: 5, GET_SIZE: 6 }
   - title: "Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings"
     values: { NETWORK: 2, SOCKET_STREAM: 1, SOCKET_DATAGRAM: 2, SOCKET_ECHO: 3 }
   - title: "The address of a socket, ADDRESS_BYTES long: two 4-byte numbers. 10.0.0.1 is 0x0a000001"

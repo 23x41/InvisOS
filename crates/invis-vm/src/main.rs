@@ -43,6 +43,17 @@ fn terminal_raw() {
     }
 }
 
+/// The terminal's rows times 65536, plus its columns, or 0 if there is none.
+fn terminal_size() -> u64 {
+    let size = Command::new("stty").arg("size").stdin(Stdio::inherit()).stderr(Stdio::null()).output();
+    let text = size.map(|size| String::from_utf8_lossy(&size.stdout).into_owned()).unwrap_or_default();
+    let mut numbers = text.split_whitespace().filter_map(|n| n.parse::<u16>().ok());
+    match (numbers.next(), numbers.next()) {
+        (Some(rows), Some(columns)) => u64::from(rows) << 16 | u64::from(columns),
+        _ => 0,
+    }
+}
+
 fn terminal_restore() {
     if let Some(saved) = TERMINAL.get() {
         let _ = Command::new("stty").arg(saved).stdin(Stdio::inherit()).status();
@@ -367,6 +378,8 @@ impl Devices for Host {
             device::CONSOLE_STATUS => Some(self.console.status()),
             device::REAL_TIME => Some(self.real_time()),
             device::RANDOM => self.random(),
+            device::CONSOLE_SIZE if self.random.is_none() => Some(terminal_size()),
+            device::CONSOLE_SIZE => Some(0),
             device::NET_ADDRESS => Some(self.cable.as_ref().map_or(0, |cable| cable.address)),
             device::NET_LENGTH => {
                 self.frames_wait();
