@@ -8,11 +8,11 @@ is listed in [the first appendix](#opcodes).
 | Register | Size | Starts as |
 | --- | --- | --- |
 | `r0`-`r31`, general purpose | 64 bits | 0 |
-| Stack pointer, `sp` | 64 bits | 16777216, just past the end of memory |
+| Stack pointer, `sp` | 64 bits | 67108864, just past the end of memory |
 | Program counter, `pc` | 64 bits | 0, or the image's start address |
 | Flags | 4 bits | All clear |
 | Mode | kernel or user | Kernel |
-| Control registers 0-7 | 64 bits | 0 |
+| Control registers 0-8 | 64 bits | 0 |
 
 `r1` also starts with the address of the boot table described below. No general register is
 special to the hardware; `r0` is an ordinary register, not a fixed zero. The stack pointer
@@ -21,7 +21,7 @@ no calling convention. The kernel's is in [its chapter](#kernel).
 
 ## Memory
 
-Memory is 16 MiB of bytes, cleared to zero. A program that runs without a kernel, such as
+Memory is 64 MiB of bytes, cleared to zero. A program that runs without a kernel, such as
 Hello World, has all of it in kernel mode and can overwrite its own instructions. Under the
 kernel, each user program sees only its own pages; see [Modes and memory](#modes). Loads and
 stores are little-endian and may be unaligned. The address is always a register plus a
@@ -69,7 +69,7 @@ Exactly which instructions set which flags:
 ## Devices
 
 A device is reached with `IN` and `OUT` and a *device register* number, which is itself held
-in a general register. There are the console, the sizes of the disks, and the network card:
+in a general register. There are the console, the sizes of the disks, the network card, the display and the pointer:
 
 {{section:docs/ISA.md#Device registers}}
 
@@ -80,6 +80,10 @@ in a general register. There are the console, the sizes of the disks, and the ne
 ### The network card
 
 {{section:docs/ISA.md#The network card}}
+
+### The display and the pointer {#display}
+
+{{section:docs/ISA.md#The display and the pointer}}
 
 ## Traps
 

@@ -18,6 +18,7 @@
     .global sys_sleep
     .extern net_tick, net_interrupt, process_at, process_free, process_count, print, print_decimal, frames_free
     .extern deliver_signals, console_interrupt, disk_interrupt, signal_send, thread_end
+    .extern pointer_interrupt
     .extern syscall_return, find_process, is_root, copy_out
 
 queues:     .zero 64            ; LEVELS words
@@ -548,8 +549,14 @@ idle_network:
     GET_CONTROL r1, CR_PENDING
     LIT r2, NETWORK_IRQ_BIT
     TEST r1, r2
-    JZ idle_timer
+    JZ idle_pointer
     CALL net_interrupt
+idle_pointer:
+    GET_CONTROL r1, CR_PENDING
+    LIT r2, POINTER_IRQ_BIT
+    TEST r1, r2
+    JZ idle_timer
+    CALL pointer_interrupt
 idle_timer:
     LIT r1, TIMER_IRQ
     INTERRUPT_ACK r1

@@ -4,6 +4,7 @@ the first boot, files, the network, a restart and turning off. Then the disk mus
 
 Usage: virtualbox_test.py. It needs VirtualBox and a connection, so it isn't part of make test. The
 machine is called InvisOS-test; it is made here, and removed at the end. No other is touched."""
+import glob
 import os
 import re
 import struct
@@ -11,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 import time
+
+import picture
 
 NAME = "InvisOS-test"
 ENTER = ("1c", "9c")
@@ -61,13 +64,14 @@ class Box:
                 raise TimeoutError(f"{wanted!r} didn't come, only:\n{text}")
             time.sleep(0.05)
 
-    def type(self, line):
+    def type(self, line, last=False):
+        """Types a line and Enter. After the last one the machine may be off before Enter is let go."""
         for i, part in enumerate(line.split("`")):
             if i:  # VBoxManage types ' instead
                 manage("controlvm", NAME, "keyboardputscancode", "29", "a9")
             if part:
                 manage("controlvm", NAME, "keyboardputstring", part)
-        manage("controlvm", NAME, "keyboardputscancode", *ENTER)
+        manage("controlvm", NAME, "keyboardputscancode", *ENTER, check=not last)
 
     def run(self, line, seconds=60):
         """What a command writes."""
@@ -90,13 +94,18 @@ class Box:
             return file.read()
 
     def wheel(self, steps):
-        """Turns the mouse's wheel, up if steps is above 0. Only VirtualBox's Python library can."""
+        """Turns the mouse's wheel, up if steps is above 0."""
+        self.mouse(*[(0, 0, -1 if steps > 0 else 1, 0)] * abs(steps))
+
+    def mouse(self, *events):
+        """How far right, down and around the wheel, and the buttons. Only VirtualBox's Python library
+        can do that."""
         turn = ("import sys, time, vboxapi\n"
                 "manager = vboxapi.VirtualBoxManager(None, None)\n"
                 "session = manager.getSessionObject(None)\n"
                 f"manager.getVirtualBox().findMachine({NAME!r}).lockMachine(session, 1)\n"
-                f"for _ in range({abs(steps)}):\n"
-                f"    session.console.mouse.putMouseEvent(0, 0, {-1 if steps > 0 else 1}, 0, 0)\n"
+                f"for x, y, wheel, buttons in {events}:\n"
+                "    session.console.mouse.putMouseEvent(x, y, wheel, 0, buttons)\n"
                 "    time.sleep(0.05)\n"
                 "session.unlockMachine()\n")
         done = subprocess.run([sys.executable, "-c", turn], capture_output=True, text=True)
@@ -109,6 +118,42 @@ class Box:
             if time.monotonic() > end:
                 raise TimeoutError("the machine doesn't turn off")
             time.sleep(0.2)
+
+
+def same_pictures(box, check):
+    """The program of the test tests/screen/draw shows here what it shows on Linux, as large."""
+    directory, size = box.directory, (1600, 900)
+    program = f"{directory}/draw.i"
+    subprocess.run(["target/debug/invis-ld", "--base", "0x1_0000", "tests/screen/draw/draw.i", "--library",
+                    *glob.glob("userspace/lib/*.i"), "-o", program], check=True)
+    subprocess.run(["scripts/install.sh", f"{directory}/disk", "build/kernel.i", "build/root",
+                    f"/test/draw={program}"], check=True)
+    modules = [f"/{path.removeprefix('build/root/').removesuffix('.i')}={path}"
+               for path in glob.glob("build/root/**/*.i", recursive=True)]
+    subprocess.run(["target/debug/invis-vm", "--deterministic", "--screen", "{}x{}".format(*size),
+                    "--script", "tests/screen/draw.script", "--pictures", directory, "build/kernel.i",
+                    *modules, f"/test/draw={program}"], check=True, stdin=subprocess.DEVNULL,
+                   stdout=subprocess.DEVNULL)
+
+    def look(name):
+        with open(f"{directory}/{name}.ppm", "rb") as file:
+            wrong = picture.difference(picture.read_png(box.picture()), picture.read_ppm(file.read()))
+        check(f"shows the same picture as on Linux: {name}", not wrong, wrong)
+
+    box.start()
+    box.sign_in()
+    text = box.picture()
+    box.type("/test/draw")
+    box.wait("half a drawing: 22")
+    look("drawn")
+    box.mouse((10, 5, 0, 0), (0, 0, 0, 1), (20, 10, 0, 1), (-100, -20, 0, 1), (-100, 20, 0, 1),
+              (0, 0, 0, 0), (100, 100, 0, 0), (0, 0, 3, 0))
+    look("painted")
+    box.mouse((0, 0, 0, 2), (0, 0, 0, 0))
+    box.wait(r"\n[$#] ")
+    check("the text comes back", picture.read_png(box.picture())[2] != picture.read_png(text)[2])
+    box.type("halt", last=True)
+    box.wait_off()
 
 
 def main():
@@ -178,12 +223,13 @@ def main():
             box.type("halt -r")
             box.sign_in()
             check("restarts, and the files are still there", box.run("cmp /bin/sh /copy").strip() == "")
-            box.type("halt")
+            box.type("halt", last=True)
             box.wait_off()
             print("ok   turns off")
             sound = subprocess.run([sys.executable, "scripts/check_disk.py", f"{directory}/disk"],
                                    capture_output=True, text=True)
             check("the disk is sound", sound.returncode == 0, sound.stdout + sound.stderr)
+            same_pictures(box, check)
         except TimeoutError as error:
             failures += 1
             print("FAIL", error)

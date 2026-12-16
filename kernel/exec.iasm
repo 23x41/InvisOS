@@ -458,6 +458,14 @@ lookup_device:
     LEA r2, null_path
     CALL same_path
     JZ lookup_kind
+    LIT r1, DEVICE_SCREEN
+    LEA r2, screen_path
+    CALL same_path
+    JZ lookup_kind
+    LIT r1, DEVICE_TERMINAL
+    LEA r2, terminal_path
+    CALL same_path
+    JZ lookup_kind
     LOAD8 r3, r10, 9            ; /dev/disk and a digit: compare it as /dev/disk0
     PUSH r3
     LIT r4, '0'
@@ -513,6 +521,8 @@ same_done:
 
 console_path: .string "/dev/console"
 null_path:    .string "/dev/null"
+screen_path:  .string "/dev/screen"
+terminal_path: .string "/dev/terminal"
 disk_path:    .string "/dev/disk0"
 path_bytes:   .zero 16
 

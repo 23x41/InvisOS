@@ -31,13 +31,13 @@ breakpoint at 119
  r5 000000000000001b  r13 0000000000000000  r21 0000000000000000  r29 0000000000000000
  r6 0000000000000000  r14 0000000000000000  r22 0000000000000000  r30 0000000000000000
  r7 0000000000000000  r15 0000000000000000  r23 0000000000000000  r31 0000000000000000
-pc 119  sp 16777208  flags none  kernel mode
+pc 119  sp 67108856  flags none  kernel mode
 ello, World!
 finished with status 0
 the program has finished; use restart
 =>      0  LEA r1, 144                   <<v< <<<v <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<<< <<v> <v<< >>>>
 =>     32  CLEAR r2                      <vv> <<<>
-16777215  00
+67108863  00
 outside memory
    9999999999  (outside memory)
 bad address or number; h for help

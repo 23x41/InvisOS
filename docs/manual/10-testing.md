@@ -15,6 +15,7 @@
 | System tests | `tests/system/` | The kernel runs the programs with exactly the expected output, the same way twice |
 | Session tests | `tests/session/` | Typed at the shell, the keys give exactly the expected screen, the same way twice |
 | Disk tests | `tests/disk/` | The same for systems that boot several times from a disk; after each boot an independent checker finds no error on it |
+| Screen tests | `tests/screen/` | What is typed and what the pointer does, at fixed times, gives the expected pictures, pixel for pixel |
 | Network test | `scripts/net_test.py` | Two machines, of which one gets its address from a DHCP server in the test, find each other, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
 | Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `calls.veil`, `errors.iasm` and `opcodes.iasm` in `userspace/lib/` | They match `syscalls.yaml` and `opcodes.yaml` |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
@@ -75,6 +76,18 @@ linked with the library, and can be run as `/test/FILE`.
 `signals/` has a program that checks signals, pipes and errors one by one. `processes/` has one with
 85 checks of threads, locks, shared memory, mailboxes, alarms, priorities and sessions. `tour` is the
 example session in [The shell and programs](#shell).
+
+`terminals/` has a program that runs shells on two terminals of its own.
+
+## Adding a screen test
+
+`tests/screen/NAME.script` says what happens at the keyboard and the pointer, and when: `wait 100`, `type ls\n`, `move 10 -5`,
+`press 1`, `release 1`, `wheel 3` and `picture NAME`. Times are in milliseconds of the deterministic machine, in which an instruction
+takes 100 ns. A first line `# screen 1024x768` sets the size, which is 480 × 270 otherwise. Programs in `tests/screen/NAME/` become
+`/test/FILE`, and the expected pictures are there too, as PNG files. `NAME.expected` is the console's output.
+
+`scripts/picture.py --save TAKEN.ppm EXPECTED.png` makes a picture the expected one. Look at it first. `scripts/virtualbox_test.py` runs
+the test `draw` in VirtualBox too, and its screen must show the same pixels.
 
 ## Adding a disk test {#disk-tests}
 

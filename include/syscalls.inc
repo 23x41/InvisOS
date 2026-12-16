@@ -188,6 +188,8 @@
 .equ DEVICE_NULL, 2
 .equ DEVICE_RANDOM, 3
 .equ DEVICE_ZERO, 4
+.equ DEVICE_SCREEN, 5
+.equ DEVICE_TERMINAL, 6
 .equ DEVICE_DISK, 16
 
 ; What stat fills in: offsets of 8-byte fields
@@ -234,13 +236,48 @@
 .equ MODULE_NAME_ROOM, 32
 .equ MODULE_ENTRY, 40
 
-; Console requests for ioctl
+; Console requests for ioctl, which other terminals have too. GET_SIZE is also for the screen, in pixels
 .equ GET_FOREGROUND, 1
 .equ SET_FOREGROUND, 2
 .equ SET_RAW, 3
 .equ SET_ECHO, 4
 .equ INPUT_ENDED, 5
 .equ GET_SIZE, 6
+
+; ioctl of what opening /dev/terminal gives: a descriptor of the new terminal for programs, and its size, rows * 65536 + columns
+.equ TERMINAL_PROGRAM, 7
+.equ SET_SIZE, 8
+
+; A drawing command for /dev/screen, DRAW_BYTES long: offsets of 8-byte fields, and what it can be. A picture at address 0 is the screen. Strength is 0-255
+.equ DRAW_WHAT, 0
+.equ DRAW_TO, 8
+.equ DRAW_TO_WIDTH, 16
+.equ DRAW_TO_HEIGHT, 24
+.equ DRAW_X, 32
+.equ DRAW_Y, 40
+.equ DRAW_WIDTH, 48
+.equ DRAW_HEIGHT, 56
+.equ DRAW_FROM, 64
+.equ DRAW_FROM_WIDTH, 72
+.equ DRAW_FROM_HEIGHT, 80
+.equ DRAW_FROM_X, 88
+.equ DRAW_FROM_Y, 96
+.equ DRAW_COLOUR, 104
+.equ DRAW_STRENGTH, 112
+.equ DRAW_BYTES, 128
+.equ DRAW_FILL, 1
+.equ DRAW_COPY, 2
+.equ DRAW_BLEND, 3
+.equ DRAW_SHAPE, 4
+
+; What /dev/screen gives to read, 8 bytes for each thing the pointer did: the buttons that are down in the lowest byte, then from bit 16 on 2 bytes right, 2 bytes down and a byte of the wheel, all with a sign
+.equ POINTER_BYTES, 8
+.equ POINTER_LEFT, 1
+.equ POINTER_RIGHT, 2
+.equ POINTER_MIDDLE, 4
+.equ POINTER_X_SHIFT, 16
+.equ POINTER_Y_SHIFT, 32
+.equ POINTER_WHEEL_SHIFT, 48
 
 ; Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings
 .equ NETWORK, 2

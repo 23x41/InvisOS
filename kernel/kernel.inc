@@ -36,6 +36,7 @@
 .equ CR_PAGE_TABLE, 5
 .equ CR_PENDING, 6
 .equ CR_DISK, 7
+.equ CR_DRAWN, 8                       ; bytes of drawing commands done
 .equ DISK_BUSY, 1                      ; values of CR_DISK
 .equ DISK_DONE, 2
 
@@ -55,9 +56,12 @@
 .equ DISK_IRQ_BIT, 4
 .equ NETWORK_IRQ, 3
 .equ NETWORK_IRQ_BIT, 8
+.equ POINTER_IRQ, 4
+.equ POINTER_IRQ_BIT, 16
 .equ ACCESS_READ, 0
 .equ ACCESS_WRITE, 1
 .equ ACCESS_EXECUTE, 2
+.equ ACCESS_WRONG, 3                    ; not an access: a wrong drawing command
 
 ; Device registers
 .equ CONSOLE, 0                        ; read a byte, or write one
@@ -70,8 +74,12 @@
 .equ NET_ADDRESS, 4                    ; read: the network card's address, 0 if none;
                                        ;   write: 1 turns it on and 0 off
 .equ NET_LENGTH, 5                     ; read: length of the next frame, 0 if none
+.equ SCREEN, 7                         ; read: height * 65536 + width, 0 if none; write: 1
+                                       ;   shows what is drawn, 0 the console's text
+.equ POINTER, 8                        ; read: what the pointer did next, 0 if nothing
 .equ NET_SEND, 1                       ; for DMA_SETUP
 .equ NET_RECEIVE, 2
+.equ DRAW, 3                            ; a list of drawing commands, at a user address
 .equ DISK_SIZE, 16                     ; DISK_SIZE + N: blocks on disk N, 0 if none
 .equ MAX_DISKS, 4
 
@@ -183,6 +191,9 @@
 .equ KIND_BOOT_DIRECTORY, 9            ; the list of them
 .equ KIND_DEVICE, 10                   ; a device that a module serves, see modules.iasm
 .equ KIND_SOCKET, 11                   ; a socket, see socket.iasm
+.equ KIND_SCREEN, 12                   ; the screen, see drivers/screen.iasm
+.equ KIND_TERMINAL, 13                 ; the side for programs of a terminal, and the other
+.equ KIND_TERMINAL_HOST, 14            ; side, see drivers/console.iasm
 .equ DEVICE_OPENS, 40                  ; in such a device: how many open files it has
 
 ; Inodes in use: where one comes from, and a copy of what is on the disk

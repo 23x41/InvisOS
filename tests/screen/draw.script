@@ -1,0 +1,19 @@
+# The program draws, the pointer paints, then the text comes back.
+wait 100
+type /test/draw\n
+wait 1500
+picture drawn
+move 10 5
+press 1
+move 20 10
+move -100 -20
+move -100 20
+release 1
+move 100 100
+wheel 3
+wait 50
+picture painted
+press 2
+wait 50
+picture gone
+type exit\n

@@ -143,12 +143,16 @@ anything is written. All flag setting goes through `set_flags()`. The core tests
 `src/tests.rs`; they build small programs in place, without the assembler.
 
 Devices, the clock and tracing are behind the `Devices` trait: `read`, `write`, `now`,
-`interrupts`, `idle`, `log`, `event`, `read_block` and `write_block`. The machine doesn't know what is on the other side.
+`interrupts`, `idle`, `log`, `event`, `read_block`, `write_block`, `screen` and those for network frames. The machine doesn't know what is on the other side.
 `interrupts` says which devices want attention, and `idle` waits while the kernel has nothing
 to do, until a device does or the timer runs out.
 
 A disk transfer moves its block at once, and the machine remembers when to report it:
 `disk_transfer()` starts one, and `expire()` raises the interrupt when its time has come.
+
+`src/draw.rs` is the display. It is in the core, so that a list of commands gives the same pixels on every host; a
+host only lends it the memory of its screen. `draw_one()` first looks whether the program may use every page that a command
+touches, then mixes a row at a time.
 
 `src/main.rs` is the Linux side: it reads the files, boots the VM, connects the console to the
 terminal and each disk to its image file, writes the trace, and turns the result into an exit status. A thread reads the
@@ -167,9 +171,12 @@ Ctrl-C with `stty`, and puts them back at the end.
 
 A program can also halt with 2 or 70; the message on standard error tells them apart.
 
-**Speed.** The VM decodes every instruction each time it runs, walks the page table on every
-access instead of caching translations, and looks opcodes up by searching
-the table. That is slow on purpose: correctness and simplicity come first.
+**Speed.** The VM runs about 100 million simple instructions a second. It remembers where pages are and
+which instructions it has decoded (`cache.rs`). Each 16 bytes of memory have a mark that says whether
+something was made from them, so a store forgets exactly what it changes: a program that writes its own
+instructions, or a kernel that writes a page table, sees the effect at once, and nothing else is
+different. Unless the machine is deterministic, it looks at the clock and the devices only every 64
+instructions.
 
 ## The debugger, `invis-dbg`
 

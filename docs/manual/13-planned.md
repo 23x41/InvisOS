@@ -43,6 +43,6 @@ because that is all a processor can run, but it is generated from invisible sour
 
 ## A desktop, and more Veil
 
-InvisOS [boots in VirtualBox](#virtualbox) already. Next come a display device and a mouse, a desktop
+InvisOS [boots in VirtualBox](#virtualbox) already, and has [a display and a mouse](#display). Next come a desktop
 called `seance`, with fog and windows that fade, and then the old assembly in Veil, the kernel last. `docs/GHOST.md` has the
 plan. HTTPS follows after that.

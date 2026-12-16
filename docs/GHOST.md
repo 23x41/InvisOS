@@ -1,6 +1,6 @@
 # VirtualBox, a ghostly desktop, and more Veil
 
-> **Approved 2026-12-16** with the recommended decisions (Q32). Part 1 is built; parts 2-4 are not. HTTPS (Q31, part 3)
+> **Approved 2026-12-16** with the recommended decisions (Q32). Parts 1 and 2 are built; parts 3 and 4 are not. HTTPS (Q31, part 3)
 > comes after them.
 
 ## Where we were
@@ -61,10 +61,10 @@ the other machines in VirtualBox.
 **Done when:** `scripts/virtualbox_test.py` boots it without a window, types a login and some commands, gets an address,
 restarts, and finds its files again; and `fsck` and `check_disk.py` find no errors.
 
-## Part 2: a faster machine, and a display
+## Part 2: a faster machine, and a display (done)
 
 1. **Speed.** Remember decoded instructions instead of decoding them each time, and forget them when their memory
-   changes. The aim is 100 million a second; that is a goal, not a measurement. Deterministic traces must stay the same.
+   changes. The aim was 100 million a second, and it is about that. Deterministic traces must stay the same.
 2. **Memory.** 64 MiB instead of 16, since one full-screen picture takes 3 MiB.
 3. **Display device.** `DMA_SETUP` gets a device that takes a list of drawing commands: fill, copy, blend, and
    draw a letter's shape in a colour. They work on the screen or on a window's memory, through the program's own page table, so a
@@ -72,7 +72,7 @@ restarts, and finds its files again; and `fsck` and `check_disk.py` find no erro
 4. **Pointer.** Device registers for a PS/2 mouse, with an interrupt of its own.
 5. **Kernel.** `/dev/screen`, for one program at a time. If that program ends or crashes, the text screen comes back.
 6. **Terminals.** The console driver has one line editor, with one set of variables. It becomes one for each
-   terminal, so that every terminal window has its own echo, editing and Ctrl-C.
+   terminal, so that every terminal window has its own echo, editing and Ctrl-C. Opening `/dev/terminal` makes one.
 
 **Done when:** every old test still passes, a test program's screen is the expected picture, pixel for pixel, and the same
 program shows it in VirtualBox.

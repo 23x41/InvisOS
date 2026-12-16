@@ -105,7 +105,7 @@ machine (VM):
 
 The VM is a 64-bit machine with 32 general-purpose registers, a 48-bit address space,
 4 KiB pages, kernel and user modes, a timer, a console, up to four disks and a network
-card. A screen is planned.
+card. It has a screen that programs can draw on, and a mouse; a desktop is planned.
 
 Nobody can type invisible code by hand, so development goes through readable assembly:
 
@@ -282,7 +282,7 @@ AI agents should start with [`CLAUDE.md`](CLAUDE.md).
 No. Anyone can decode it with the table above. It is an esoteric language, not protection.
 
 **Will it be fast?**
-Not at first. The VM interprets every instruction, and correctness comes before speed.
+Not very. The VM interprets every instruction, about 100 million a second, and correctness comes before speed.
 
 **Why are some files readable?**
 Documentation, repository settings and the opcode table will stay readable. The Rust

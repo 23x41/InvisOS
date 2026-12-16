@@ -14,7 +14,8 @@
     .extern slab_init, slab_alloc, slab_free, buddy_alloc, buddy_free, copy_in
     .extern net_ioctl, socket_close, device_ioctl, copy_out, wakeup, signal_send, syscall_return, console_read
     .extern console_write, console_ioctl, file_read, file_write, inode_put, inode_ref, fs_lock
-    .extern fs_unlock
+    .extern fs_unlock, screen_stop, screen_ioctl, console, terminal_close, terminal_hang_up
+    .extern terminal_ioctl
 
 console_file: .zero 40          ; KIND_CONSOLE, never freed
 file_cache:   .zero 16
@@ -26,6 +27,8 @@ files_init:
     STORE64 r1, FILE_KIND, r2
     LIT r2, 3                   ; O_READ and O_WRITE
     STORE64 r1, FILE_FLAGS, r2
+    LEA r2, console
+    STORE64 r1, FILE_OBJECT, r2
     LEA r1, file_cache
     LIT r2, FILE_SIZE
     CALL slab_init
@@ -69,6 +72,12 @@ file_unref:
     JZ unref_device
     CMPI r2, KIND_SOCKET
     JZ unref_socket
+    CMPI r2, KIND_SCREEN
+    JZ unref_screen
+    CMPI r2, KIND_TERMINAL
+    JZ unref_terminal
+    CMPI r2, KIND_TERMINAL_HOST
+    JZ unref_host
     LIT r3, PIPE_READERS        ; a pipe end closes
     CMPI r2, KIND_PIPE_READ
     JZ unref_end
@@ -103,6 +112,17 @@ unref_done:
 unref_socket:
     MOV r1, r11
     CALL socket_close
+    JMP unref_free_file
+unref_screen:
+    CALL screen_stop
+    JMP unref_free_file
+unref_terminal:
+    MOV r1, r11
+    CALL terminal_close
+    JMP unref_free_file
+unref_host:
+    MOV r1, r11
+    CALL terminal_hang_up
     JMP unref_free_file
 unref_device:
     LOAD64 r2, r11, DEVICE_OPENS
@@ -359,12 +379,15 @@ sys_read:
     LOAD64 r4, r13, FILE_KIND
     CMPI r4, KIND_CONSOLE
     JZ read_console
+    CMPI r4, KIND_TERMINAL
+    JZ read_console
     CMPI r4, KIND_PIPE_READ
     JNZ file_read               ; r10-r13 hold what it needs
     LOAD64 r4, r13, FILE_OBJECT
     CALL pipe_read
     JMP syscall_return
 read_console:
+    LOAD64 r4, r13, FILE_OBJECT
     CALL console_read
     JMP syscall_return
 ; write(fd, buffer, length)
@@ -380,6 +403,8 @@ sys_write:
     LOAD64 r4, r13, FILE_KIND
     CMPI r4, KIND_CONSOLE
     JZ write_console
+    CMPI r4, KIND_TERMINAL
+    JZ write_console
     CMPI r4, KIND_PIPE_WRITE
     JNZ file_write
     LOAD64 r4, r13, FILE_OBJECT
@@ -389,6 +414,7 @@ sys_write:
     CALL pipe_write
     JMP syscall_return
 write_console:
+    LOAD64 r4, r13, FILE_OBJECT
     CALL console_write
     JMP syscall_return
 write_broken:                   ; nobody will ever read it
@@ -521,7 +547,8 @@ pipe_no_memory:
     LIT r0, -ENOMEM
     JMP syscall_return
 
-; ioctl(fd, request, argument): only the console and devices of modules have requests.
+; ioctl(fd, request, argument): only terminals, the screen, sockets and devices of
+; modules have requests.
 sys_ioctl:
     MOV r11, r2
     MOV r12, r3
@@ -539,8 +566,19 @@ sys_ioctl:
     CALL net_ioctl
     JMP syscall_return
 ioctl_console:
+    CMPI r3, KIND_SCREEN
+    JNZ ioctl_terminal
+    CALL screen_ioctl
+    JMP syscall_return
+ioctl_terminal:
+    CMPI r3, KIND_TERMINAL_HOST
+    JZ terminal_ioctl
+    CMPI r3, KIND_TERMINAL
+    JZ ioctl_program
     CMPI r3, KIND_CONSOLE
     JNZ syscall_return
+ioctl_program:
+    MOV r3, r14
     CALL console_ioctl
     JMP syscall_return
 

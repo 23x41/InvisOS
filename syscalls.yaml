@@ -218,7 +218,7 @@ constants:
   - title: "A file's mode: its type, three special bits, and nine permission bits for the owner, the group and others"
     values: { MODE_TYPE: 0xf000, MODE_FILE: 0x8000, MODE_DIRECTORY: 0x4000, MODE_LINK: 0xa000, MODE_CHARACTER: 0x2000, MODE_BLOCK: 0x6000, MODE_PERMISSIONS: 0x1ff, MODE_EXECUTE: 0x49, MODE_CHANGEABLE: 0xfff, MODE_SET_USER: 0x800, MODE_SET_GROUP: 0x400, MODE_STICKY: 0x200 }
   - title: "Device numbers, for mknod. DEVICE_DISK + N is disk N"
-    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_RANDOM: 3, DEVICE_ZERO: 4, DEVICE_DISK: 16 }
+    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_RANDOM: 3, DEVICE_ZERO: 4, DEVICE_SCREEN: 5, DEVICE_TERMINAL: 6, DEVICE_DISK: 16 }
   - title: "What stat fills in: offsets of 8-byte fields"
     values: { STAT_INODE: 0, STAT_MODE: 8, STAT_LINKS: 16, STAT_USER: 24, STAT_GROUP: 32, STAT_SIZE: 40, STAT_TIME: 48, STAT_BLOCKS: 56, STAT_DEVICE: 64, STAT_BYTES: 72 }
   - title: "fcntl commands"
@@ -233,8 +233,14 @@ constants:
     values: { MESSAGE_SENDER: 0, MESSAGE_USER: 8, MESSAGE_TEXT: 16, MESSAGE_MOST: 1024, LOG_MOST: 256 }
   - title: "What list_modules stores for each module: the bytes its code takes, and its name, which ends in 0"
     values: { MODULE_BYTES: 0, MODULE_NAME: 8, MODULE_NAME_ROOM: 32, MODULE_ENTRY: 40 }
-  - title: "Console requests for ioctl"
+  - title: "Console requests for ioctl, which other terminals have too. GET_SIZE is also for the screen, in pixels"
     values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3, SET_ECHO: 4, INPUT_ENDED: 5, GET_SIZE: 6 }
+  - title: "ioctl of what opening /dev/terminal gives: a descriptor of the new terminal for programs, and its size, rows * 65536 + columns"
+    values: { TERMINAL_PROGRAM: 7, SET_SIZE: 8 }
+  - title: "A drawing command for /dev/screen, DRAW_BYTES long: offsets of 8-byte fields, and what it can be. A picture at address 0 is the screen. Strength is 0-255"
+    values: { DRAW_WHAT: 0, DRAW_TO: 8, DRAW_TO_WIDTH: 16, DRAW_TO_HEIGHT: 24, DRAW_X: 32, DRAW_Y: 40, DRAW_WIDTH: 48, DRAW_HEIGHT: 56, DRAW_FROM: 64, DRAW_FROM_WIDTH: 72, DRAW_FROM_HEIGHT: 80, DRAW_FROM_X: 88, DRAW_FROM_Y: 96, DRAW_COLOUR: 104, DRAW_STRENGTH: 112, DRAW_BYTES: 128, DRAW_FILL: 1, DRAW_COPY: 2, DRAW_BLEND: 3, DRAW_SHAPE: 4 }
+  - title: "What /dev/screen gives to read, 8 bytes for each thing the pointer did: the buttons that are down in the lowest byte, then from bit 16 on 2 bytes right, 2 bytes down and a byte of the wheel, all with a sign"
+    values: { POINTER_BYTES: 8, POINTER_LEFT: 1, POINTER_RIGHT: 2, POINTER_MIDDLE: 4, POINTER_X_SHIFT: 16, POINTER_Y_SHIFT: 32, POINTER_WHEEL_SHIFT: 48 }
   - title: "Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings"
     values: { NETWORK: 2, SOCKET_STREAM: 1, SOCKET_DATAGRAM: 2, SOCKET_ECHO: 3 }
   - title: "The address of a socket, ADDRESS_BYTES long: two 4-byte numbers. 10.0.0.1 is 0x0a000001"

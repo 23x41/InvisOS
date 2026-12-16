@@ -9,8 +9,8 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 **Phase 4 is in progress** in the order of Q28: users and login, the assembler and
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
-for Veil (Q30), written in Veil, are done, and so is booting in VirtualBox without Linux. Next are parts 2-4 of
-`docs/GHOST.md` (Q32): a display, the desktop `seance`, and old code to Veil; then HTTPS.
+for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Next are parts 3 and 4 of
+`docs/GHOST.md` (Q32): the desktop `seance`, and old code to Veil; then HTTPS.
 
 ## Start here
 
@@ -82,12 +82,13 @@ for Veil (Q30), written in Veil, are done, and so is booting in VirtualBox witho
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | The kernel; `kernel.inc` holds the numbers its modules share |
-| `drivers/` | Console and disk drivers, linked into the kernel |
+| `drivers/` | Drivers of terminals, the screen and disks, linked into the kernel |
 | `modules/` | Drivers loaded at run time: object files, installed as `/lib/modules/NAME` |
 | `userspace/` | `sbin/` (init, login, setup, mkfs, fsck and more), `bin/` programs and `lib/`, the library each links with |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
 | `tests/system/` | User programs booted under the kernel, with expected output |
+| `tests/screen/` | Scripts for the keyboard and pointer, with the expected pictures of the screen |
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; run by hand, it needs a connection |
@@ -125,6 +126,8 @@ A system test `tests/system/NAME/` holds user programs (linked at `0x1_0000`, bo
 name order) and `tests/system/NAME.expected`; it runs twice and the traces must match.
 A session test `tests/session/NAME.input` is typed at the shell, a line whenever the
 machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
+A screen test `tests/screen/NAME.script` types, points and takes pictures at fixed times; `NAME/` has its programs and the
+expected pictures (`scripts/picture.py --save` makes one; look at it first), and `NAME.expected` is the console's output.
 A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
 Optional: programs (installed as `/test/FILE`), `files/` (as they are, as `/test/files/FILE`), `modules/` (kernel modules, as `/test/modules/FILE`), `blocks` (disk size), `accounts` (boot to
 `login`; otherwise the boot module `single` gives a root shell), `sources` (the programs'

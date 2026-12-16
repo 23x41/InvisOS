@@ -307,6 +307,10 @@ aligned: between `lock_take` and `lock_free`, with its address in `r1`, no other
 Functions that keep data in the library's own memory, such as `stat`'s helpers and
 `run_program`, are not for two threads at once. [Threads](#threads) says how the kernel sees them.
 
+To draw, use `glass` from Veil (`userspace/lib/glass.veil`): `glass_open` takes the screen, ghosts such as `fill`, `paste` and `stamp`
+collect drawings on it or on a picture in memory, and `glass_flush` has them done. `pointer_next` waits for the mouse.
+`tests/screen/draw/` is an example. `terminal_start`, from `terminal.veil`, runs a program on a terminal of its own.
+
 To write a driver, see [Loadable modules](#modules). Put it in `modules/NAME.iasm`, and it becomes
 `/lib/modules/NAME`; or make one inside InvisOS with
 `asm /src/modules/zero.iasm -o /lib/modules/zero`.

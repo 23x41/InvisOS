@@ -1,7 +1,8 @@
-//! A PS/2 keyboard with a US layout, giving the bytes that a terminal would, and the wheel of
-//! a PS/2 mouse, which comes the same way.
+//! A PS/2 keyboard with a US layout, giving the bytes that a terminal would, and a PS/2 mouse,
+//! which comes the same way.
 
 use crate::cpu::{in8, out8};
+use invis_vm::pointer;
 
 const DATA: u16 = 0x60;
 const STATUS: u16 = 0x64;
@@ -17,6 +18,11 @@ const PAD_OFF: [&[u8]; 13] = [
 ];
 
 const WAITING: usize = 256;
+/// Messages of the mouse that can wait.
+const MOVES: usize = 64;
+
+/// Buttons, how far right and down, and the wheel.
+type Move = (u8, i16, i16, i8);
 
 /// Waits until the controller can be written to, or has something to read.
 fn ready(to_read: bool) -> bool {
@@ -61,6 +67,11 @@ pub struct Keyboard {
     mouse: [u8; 4],
     mouse_count: usize,
     mouse_length: usize,
+    /// A program draws, and gets what the mouse does. Otherwise only the wheel counts.
+    pointing: bool,
+    moves: [Move; MOVES],
+    first_move: usize,
+    move_count: usize,
     /// Steps of the wheel not used yet, above 0 for up, and pages with Shift and Page Up.
     pub wheel: isize,
     pub pages: isize,
@@ -85,6 +96,10 @@ impl Keyboard {
             mouse: [0; 4],
             mouse_count: 0,
             mouse_length,
+            pointing: false,
+            moves: [(0, 0, 0, 0); MOVES],
+            first_move: 0,
+            move_count: 0,
             wheel: 0,
             pages: 0,
         }
@@ -115,10 +130,51 @@ impl Keyboard {
         self.mouse_count += 1;
         if self.mouse_count == self.mouse_length {
             self.mouse_count = 0;
-            if self.mouse_length == 4 {
-                self.wheel -= isize::from(byte as i8);
+            let [flags, x, y, wheel] = self.mouse;
+            let wheel = if self.mouse_length == 4 { wheel as i8 } else { 0 };
+            if !self.pointing {
+                self.wheel -= isize::from(wheel);
+            } else if flags & 0xc0 == 0 {
+                // Nine bits each, the ninth among the flags; up is above 0.
+                let x = i16::from(x) - (i16::from(flags) << 4 & 0x100);
+                let y = i16::from(y) - (i16::from(flags) << 3 & 0x100);
+                self.moved((flags & 7, x, -y, wheel));
             }
         }
+    }
+
+    /// Keeps a message, together with the last one if only the place is different.
+    fn moved(&mut self, (buttons, x, y, wheel): Move) {
+        if self.move_count > 0 {
+            let last = &mut self.moves[(self.first_move + self.move_count - 1) % MOVES];
+            if last.0 == buttons && last.3 == 0 && wheel == 0 || self.move_count == MOVES {
+                let wheel = last.3.saturating_add(wheel);
+                *last = (buttons, last.1.saturating_add(x), last.2.saturating_add(y), wheel);
+                return;
+            }
+        }
+        self.moves[(self.first_move + self.move_count) % MOVES] = (buttons, x, y, wheel);
+        self.move_count += 1;
+    }
+
+    pub fn point(&mut self, pointing: bool) {
+        self.pointing = pointing;
+        self.move_count = 0;
+    }
+
+    pub fn has_moved(&self) -> bool {
+        self.move_count > 0
+    }
+
+    /// The next message, as device register 8 gives it, or 0.
+    pub fn take_move(&mut self) -> u64 {
+        if self.move_count == 0 {
+            return 0;
+        }
+        let (buttons, x, y, wheel) = self.moves[self.first_move];
+        self.first_move = (self.first_move + 1) % MOVES;
+        self.move_count -= 1;
+        pointer(buttons, x, y, wheel)
     }
 
     /// Adds bytes as if they had been typed, if there is room.

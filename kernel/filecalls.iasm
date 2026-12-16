@@ -18,6 +18,8 @@
     .extern file_system_unmount, file_open, fd_file, block_read, block_new, block_write
     .extern socket_read, socket_write, device_find, device_read, device_write, boot_lookup, boot_name, boot_module, disk_size, disk_mounted, inodes_reload
     .extern allowed, may_remove, owns, is_root, masked, drop_special
+    .extern screen_ready, screen_start, screen_read, screen_write
+    .extern terminal_new, terminal_hang_up, terminal_show, terminal_type
 
 .equ RANDOM_MOST, 4096
 
@@ -212,8 +214,18 @@ kind_null:
     JMP kind_found
 kind_random:
     CMPI r1, DEVICE_RANDOM
-    JNZ kind_disk
+    JNZ kind_screen
     LIT r1, KIND_RANDOM
+    JMP kind_found
+kind_screen:
+    CMPI r1, DEVICE_SCREEN
+    JNZ kind_terminal
+    LIT r1, KIND_SCREEN
+    JMP kind_found
+kind_terminal:
+    CMPI r1, DEVICE_TERMINAL
+    JNZ kind_disk
+    LIT r1, KIND_TERMINAL_HOST
     JMP kind_found
 kind_disk:
     CALL device_find
@@ -345,9 +357,35 @@ open_kind:
     LIT r0, -EBUSY
     JZ fail
 open_kind_file:
+    CMPI r1, KIND_SCREEN
+    JZ open_screen
+    CMPI r1, KIND_TERMINAL_HOST
+    JZ open_terminal
     MOV r3, r11
     CALL file_open
     MOV r15, r0
+    JMP finish
+open_screen:                    ; for one program at a time
+    CALL screen_ready
+    JNZ fail
+    MOV r3, r11
+    CALL file_open
+    JNZ fail
+    MOV r15, r0
+    CALL screen_start
+    JMP finish
+open_terminal:                  ; a new one each time
+    CALL terminal_new
+    JNZ fail
+    MOV r12, r0
+    LIT r1, KIND_TERMINAL_HOST
+    MOV r2, r12
+    MOV r3, r11
+    CALL file_open
+    MOV r15, r0
+    JZ finish
+    MOV r1, r12
+    CALL terminal_hang_up
     JMP finish
 open_boot:                      ; r0 = the name of a boot module or device
     MOV r1, r0
@@ -361,6 +399,10 @@ open_boot:                      ; r0 = the name of a boot module or device
 open_boot_file:
     CMPI r1, KIND_BOOT
     JC open_kind
+    CMPI r1, KIND_SCREEN
+    JZ open_kind
+    CMPI r1, KIND_TERMINAL_HOST
+    JZ open_kind
     LIT r0, -EROFS
     LIT r3, O_WRITE
     TEST r11, r3
@@ -391,6 +433,10 @@ file_read:
     JZ device_read
     CMPI r1, KIND_SOCKET
     JZ socket_read
+    CMPI r1, KIND_SCREEN
+    JZ screen_read
+    CMPI r1, KIND_TERMINAL_HOST
+    JZ terminal_show
     CLEAR r0
     CMPI r1, KIND_NULL
     JZ syscall_return
@@ -489,6 +535,10 @@ file_write:
     JZ device_write
     CMPI r3, KIND_SOCKET
     JZ socket_write
+    CMPI r3, KIND_SCREEN
+    JZ screen_write
+    CMPI r3, KIND_TERMINAL_HOST
+    JZ terminal_type
     CMPI r3, KIND_NULL
     JNZ syscall_return          ; r0 is still -EBADF
     MOV r0, r12
@@ -600,6 +650,8 @@ sys_seek:
     LIT r0, -ESPIPE
     CMPI r1, KIND_PIPE_WRITE    ; the console and pipes
     JBE syscall_return
+    CMPI r1, KIND_SCREEN        ; the screen and terminals
+    JNC syscall_return
     LOAD64 r2, r13, FILE_OBJECT
     CLEAR r3                    ; how long it is
     CMPI r1, KIND_INODE

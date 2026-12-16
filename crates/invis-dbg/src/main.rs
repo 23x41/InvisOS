@@ -1,7 +1,7 @@
 //! InvisOS debugger. `--reveal` shows the invisible characters of any file.
 
 use invis_isa::{ALPHABET, GROUP_LENGTH, LAST_GROUP, SYMBOLS};
-use invis_vm::{CONSOLE_IRQ, Devices, KERNEL_RING, MEMORY_SIZE, Module, Trap, Vm, device};
+use invis_vm::{CONSOLE_IRQ, Cache, Devices, KERNEL_RING, MEMORY_SIZE, Module, Trap, Vm, device};
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::{env, fs, process::ExitCode};
@@ -49,14 +49,14 @@ impl<W: Write> Devices for Console<W> {
                 Some(byte.map_or(u64::MAX, |&b| b.into()))
             }
             device::CONSOLE_STATUS => Some(self.status()),
-            // The debugger has no disks, and always the same time and random number.
-            device::REAL_TIME | device::RANDOM | device::CONSOLE_SIZE => Some(0),
+            // The debugger has no disks or screen, and always the same time and random number.
+            device::REAL_TIME | device::RANDOM | device::CONSOLE_SIZE | device::SCREEN | device::POINTER => Some(0),
             device::DISK_SIZE.. if register < device::DISK_SIZE + device::DISKS => Some(0),
             _ => None,
         }
     }
 
-    fn interrupts(&mut self) -> u64 {
+    fn interrupts(&mut self, _time: u64) -> u64 {
         if self.status() == device::NOTHING { 0 } else { 1 << CONSOLE_IRQ }
     }
 
@@ -276,10 +276,12 @@ fn debug(path: &str, modules: &[Module], input: Vec<u8>) -> Result<(), String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let mut memory = vec![0; MEMORY_SIZE];
     let console = Console { out: io::stdout().lock(), input, read: 0, mid_line: false };
+    // SAFETY: all zero bytes is a valid cache. It is too large for the stack.
+    let mut cache = unsafe { Box::<Cache>::new_zeroed().assume_init() };
     let mut debugger = Debugger {
         text: &text,
         modules,
-        vm: Vm::new(&mut memory),
+        vm: Vm::new(&mut memory, &mut cache),
         console,
         breakpoints: BTreeSet::new(),
         finished: false,

@@ -76,6 +76,10 @@ directory_next:
     CALL device
     LIT r13, DEVICE_ZERO
     CALL device
+    LIT r13, DEVICE_SCREEN
+    CALL device
+    LIT r13, DEVICE_TERMINAL
+    CALL device
     LIT r12, 0x2124             ; all may read
     LIT r13, DEVICE_RANDOM
     CALL device
@@ -274,6 +278,8 @@ directory_list: .string "/bin"
 device_list:    .string "/dev/console"
                 .string "/dev/null"
                 .string "/dev/zero"
+                .string "/dev/screen"
+                .string "/dev/terminal"
                 .string "/dev/random"
                 .string "/dev/disk0"
                 .string "/dev/disk1"

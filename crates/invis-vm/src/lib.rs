@@ -5,11 +5,16 @@
 //! control registers are described in `docs/ISA.md`.
 #![no_std]
 
+mod cache;
+mod draw;
+pub use cache::Cache;
+pub use draw::Screen;
+
 use core::fmt;
-use invis_isa::{DecodeError, Instruction, KERNEL_BASE, LoadError, PAGE_SIZE, decode, op};
+use invis_isa::{DecodeError, Instruction, KERNEL_BASE, LoadError, PAGE_SIZE, decode, op, opcode};
 
 /// Bytes of memory the host tools give a program.
-pub const MEMORY_SIZE: usize = 16 * 1024 * 1024;
+pub const MEMORY_SIZE: usize = 64 * 1024 * 1024;
 
 pub const ZERO: u64 = 1;
 pub const CARRY: u64 = 2;
@@ -42,7 +47,8 @@ pub mod control {
     pub const CAUSE: usize = 2;
     /// The address a memory fault was about.
     pub const FAULT_ADDRESS: usize = 3;
-    /// What the faulting access was: 0 read, 1 write, 2 execute.
+    /// What the faulting access was: 0 read, 1 write, 2 execute. 3 is a drawing command that
+    /// makes no sense.
     pub const FAULT_ACCESS: usize = 4;
     /// The physical address of the current page table; 0 means none.
     pub const PAGE_TABLE: usize = 5;
@@ -50,7 +56,9 @@ pub mod control {
     pub const PENDING: usize = 6;
     /// What the last disk transfer is doing: a value from [`super::disk`].
     pub const DISK: usize = 7;
-    pub const COUNT: usize = 8;
+    /// How many bytes of the last list of drawing commands were done.
+    pub const DRAWN: usize = 8;
+    pub const COUNT: usize = 9;
 }
 
 /// Byte offsets in a context block. Every field is 8 bytes.
@@ -94,6 +102,8 @@ pub const CONSOLE_IRQ: u64 = 1;
 pub const DISK_IRQ: u64 = 2;
 /// A network frame has arrived.
 pub const NETWORK_IRQ: u64 = 3;
+/// The pointer has moved, or a button of it.
+pub const POINTER_IRQ: u64 = 4;
 
 /// The longest network frame: an Ethernet header and 1500 bytes.
 pub const FRAME_SIZE: usize = 1514;
@@ -117,6 +127,11 @@ pub mod device {
     pub const NET_LENGTH: u64 = 5;
     /// Read only: the console's rows times 65536, plus its columns; 0 if nobody knows.
     pub const CONSOLE_SIZE: u64 = 6;
+    /// Read: the screen's height times 65536, plus its width, in pixels; 0 if there is none.
+    /// Write: 1 shows what is drawn, black at first, and 0 the console's text again.
+    pub const SCREEN: u64 = 7;
+    /// Read only: what the pointer did next, 0 if nothing; see [`pointer`](super::pointer).
+    pub const POINTER: u64 = 8;
     /// Read only: register DISK_SIZE + N is how many blocks disk N has, 0 if there
     /// is no such disk.
     pub const DISK_SIZE: u64 = 16;
@@ -127,12 +142,24 @@ pub mod device {
     pub const END: u64 = 2;
 }
 
+/// What a message of the pointer looks like: POINTER_MESSAGE is always in it, the buttons
+/// that are down now are in bits 0-2 (left, right, middle), and the lowest bits of how far it went
+/// are from these bits on.
+pub fn pointer(buttons: u8, right: i16, down: i16, wheel: i8) -> u64 {
+    let signed = |n: i16, at: u32| u64::from(n as u16) << at;
+    let wheel = u64::from(wheel as u8) << 48;
+    u64::from(buttons & 7) | POINTER_MESSAGE | signed(right, 16) | signed(down, 32) | wheel
+}
+pub const POINTER_MESSAGE: u64 = 1 << 8;
+
 /// What DMA_SETUP can give a memory area to.
 pub mod dma {
     /// The network card sends the frame there.
     pub const NET_SEND: u64 = 1;
     /// The network card puts the next frame there, and drops what doesn't fit.
     pub const NET_RECEIVE: u64 = 2;
+    /// The display runs the list of commands there, which is an address of the user program.
+    pub const DRAW: u64 = 3;
 }
 
 /// Values of the disk control register.
@@ -168,6 +195,8 @@ pub const DETERMINISTIC_STEP: u64 = 100;
 /// Nanoseconds a disk transfer takes in deterministic mode. Otherwise it takes as
 /// long as the host does.
 pub const DISK_TIME: u64 = 100_000;
+/// Instructions between two looks at the clock and the devices, unless deterministic.
+const STEPS: u32 = 64;
 /// LOG passes on at most this many bytes.
 pub const LOG_LIMIT: usize = 256;
 
@@ -204,11 +233,15 @@ pub trait Devices {
     fn now(&mut self) -> u64 {
         0
     }
-    /// Device interrupts that are raised now, one bit per interrupt number. They
+    /// Device interrupts that are raised at this time, one bit per interrupt number. They
     /// stay pending until the kernel acknowledges them, and are raised again while
     /// the device still wants attention.
-    fn interrupts(&mut self) -> u64 {
+    fn interrupts(&mut self, _time: u64) -> u64 {
         0
+    }
+    /// In deterministic mode: when a device will raise an interrupt by itself, if that is known.
+    fn next_event(&mut self) -> Option<u64> {
+        None
     }
     /// The machine has nothing to do until `until` (by `now`), or ever if `None`.
     /// Returns true as soon as a device interrupt is raised. Without a real clock
@@ -232,6 +265,10 @@ pub trait Devices {
     /// Takes the next frame that has arrived, as much as fits in `frame`, and returns
     /// its length; `None` if there is none.
     fn receive_frame(&mut self, _frame: &mut [u8; FRAME_SIZE]) -> Option<usize> {
+        None
+    }
+    /// The screen to draw on, if there is one.
+    fn screen(&mut self) -> Option<Screen<'_>> {
         None
     }
     /// A message from LOG.
@@ -320,6 +357,9 @@ pub struct Vm<'m> {
     /// DETERMINISTIC_STEP.
     pub time: u64,
     pub deterministic: bool,
+    /// Instructions until the next look at the clock and the devices.
+    steps: u32,
+    cache: &'m mut Cache,
 }
 
 /// Physical address of the 8-byte entry in `table` that maps `va` at a level.
@@ -329,8 +369,9 @@ fn entry_address(table: u64, va: u64, shift: u32) -> u64 {
 
 impl<'m> Vm<'m> {
     /// Starts at address 0 in kernel mode, deterministic, with the stack at the
-    /// top of memory.
-    pub fn new(memory: &'m mut [u8]) -> Self {
+    /// top of memory. `cache` only makes it faster; what was in it is forgotten.
+    pub fn new(memory: &'m mut [u8], cache: &'m mut Cache) -> Self {
+        cache.clear(memory.len());
         let mut vm = Vm {
             registers: [0; 32],
             sp: 0,
@@ -346,6 +387,8 @@ impl<'m> Vm<'m> {
             transfer: None,
             time: 0,
             deterministic: true,
+            steps: 1,
+            cache,
         };
         vm.reset(0);
         vm
@@ -373,6 +416,7 @@ impl<'m> Vm<'m> {
     pub fn boot(&mut self, program: &str, modules: &[Module]) -> Result<(), LoadError> {
         let align = |at: u64| at.div_ceil(PAGE_SIZE) * PAGE_SIZE;
         self.memory.fill(0);
+        self.cache.clear(self.memory.len());
         let loaded = invis_isa::load_program(program, self.memory)?;
         let info = align(loaded.end as u64);
         let mut at = align(info + boot::LIST + boot::ENTRY_SIZE * modules.len() as u64);
@@ -491,7 +535,51 @@ impl<'m> Vm<'m> {
         Ok(out)
     }
 
-    fn load(&self, at: u64, len: usize) -> Result<u64, Trap> {
+    /// The same as `translate` for the current ring, from the cache if it is there.
+    #[inline(always)]
+    fn place(&mut self, va: u64, access: Access) -> Result<usize, Trap> {
+        match self.cache.place(va, access, self.ring) {
+            Some(physical) => Ok(physical),
+            None => self.find_place(va, access),
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn find_place(&mut self, va: u64, access: Access) -> Result<usize, Trap> {
+        let physical = self.translate(va, access, self.ring)?;
+        let frame = physical - (va % PAGE_SIZE) as usize;
+        if frame + PAGE_SIZE as usize <= self.memory.len() {
+            self.cache.remember_place(va, access, self.ring, frame);
+            let mut table = self.control[control::PAGE_TABLE];
+            if va < KERNEL_BASE && table != 0 {
+                for shift in [39, 30, 21, 12] {
+                    let at = entry_address(table, va, shift);
+                    self.cache.mark_table(at as usize);
+                    table = self.physical_u64(at).unwrap_or(0);
+                }
+            }
+        }
+        Ok(physical)
+    }
+
+    #[inline(always)]
+    fn load(&mut self, at: u64, len: usize) -> Result<u64, Trap> {
+        if at % PAGE_SIZE + len as u64 <= PAGE_SIZE {
+            let physical = self.place(at, Access::Read)?;
+            if let Some(from) = self.memory.get(physical..physical + len) {
+                let mut bytes = [0; 8];
+                bytes[..len].copy_from_slice(from);
+                return Ok(u64::from_le_bytes(bytes));
+            }
+        }
+        self.load_apart(at, len)
+    }
+
+    /// Loads what may be on two pages.
+    #[cold]
+    #[inline(never)]
+    fn load_apart(&self, at: u64, len: usize) -> Result<u64, Trap> {
         let span = self.span(at, len, Access::Read)?;
         let mut bytes = [0; 8];
         for i in 0..len {
@@ -500,10 +588,63 @@ impl<'m> Vm<'m> {
         Ok(u64::from_le_bytes(bytes))
     }
 
+    #[inline(always)]
     fn store(&mut self, at: u64, len: usize, value: u64) -> Result<(), Trap> {
+        if at % PAGE_SIZE + len as u64 <= PAGE_SIZE {
+            let physical = self.place(at, Access::Write)?;
+            if let Some(to) = self.memory.get_mut(physical..physical + len) {
+                to.copy_from_slice(&value.to_le_bytes()[..len]);
+                self.cache.changed(physical, len);
+                return Ok(());
+            }
+        }
+        self.store_apart(at, len, value)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn store_apart(&mut self, at: u64, len: usize, value: u64) -> Result<(), Trap> {
         let span = self.span(at, len, Access::Write)?;
         for (i, byte) in value.to_le_bytes()[..len].iter().enumerate() {
             self.memory[span[i]] = *byte;
+            self.cache.changed(span[i], 1);
+        }
+        Ok(())
+    }
+
+    /// Writes a page table entry.
+    fn store_entry(&mut self, at: u64, entry: u64) {
+        self.memory[at as usize..at as usize + 8].copy_from_slice(&entry.to_le_bytes());
+        self.cache.changed(at as usize, 8);
+    }
+
+    /// Fills `data` from memory, a page at a time.
+    fn load_bytes(&mut self, at: u64, data: &mut [u8]) -> Result<(), Trap> {
+        let mut done = 0;
+        while done < data.len() {
+            let va = at.wrapping_add(done as u64);
+            let physical = self.place(va, Access::Read)?;
+            let count = ((PAGE_SIZE - va % PAGE_SIZE) as usize)
+                .min(data.len() - done)
+                .min(self.memory.len() - physical);
+            data[done..done + count].copy_from_slice(&self.memory[physical..physical + count]);
+            done += count;
+        }
+        Ok(())
+    }
+
+    /// Stores `data`, a page at a time. What comes before a fault is stored.
+    fn store_bytes(&mut self, at: u64, data: &[u8]) -> Result<(), Trap> {
+        let mut done = 0;
+        while done < data.len() {
+            let va = at.wrapping_add(done as u64);
+            let physical = self.place(va, Access::Write)?;
+            let count = ((PAGE_SIZE - va % PAGE_SIZE) as usize)
+                .min(data.len() - done)
+                .min(self.memory.len() - physical);
+            self.memory[physical..physical + count].copy_from_slice(&data[done..done + count]);
+            self.cache.changed(physical, count);
+            done += count;
         }
         Ok(())
     }
@@ -531,6 +672,25 @@ impl<'m> Vm<'m> {
                 Err(_) => return Err(Trap::IllegalInstruction),
             }
         }
+    }
+
+    /// Where the cache has the instruction at `pc`.
+    #[inline(always)]
+    fn next_instruction(&mut self) -> Result<usize, Trap> {
+        let physical = self.place(self.pc, Access::Execute)?;
+        match self.cache.find_instruction(physical) {
+            Some(slot) => Ok(slot),
+            None => self.decode_next(physical),
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn decode_next(&mut self, physical: usize) -> Result<usize, Trap> {
+        let ins = self.fetch_in(self.pc, self.ring)?;
+        // One that goes on in the next page depends on two translations, so it isn't kept.
+        let keep = self.pc % PAGE_SIZE + ins.len as u64 <= PAGE_SIZE;
+        Ok(self.cache.remember_instruction(physical, &ins, keep))
     }
 
     /// The instruction at `at`, for debuggers. Kernel view; no execute permission needed.
@@ -566,15 +726,18 @@ impl<'m> Vm<'m> {
         let mut done = 0;
         while done < len {
             let count = (len - done).min(PAGE_SIZE) as usize;
-            for (i, byte) in page[..count].iter_mut().enumerate() {
-                *byte = self.load(from.wrapping_add(done + i as u64), 1)? as u8;
-            }
-            for (i, byte) in page[..count].iter().enumerate() {
-                self.store(to.wrapping_add(done + i as u64), 1, u64::from(*byte))?;
-            }
+            self.load_bytes(from.wrapping_add(done), &mut page[..count])?;
+            self.store_bytes(to.wrapping_add(done), &page[..count])?;
             done += count as u64;
         }
         Ok(())
+    }
+
+    fn set_page_table(&mut self, table: u64) {
+        if self.control[control::PAGE_TABLE] != table {
+            self.control[control::PAGE_TABLE] = table;
+            self.cache.forget_places();
+        }
     }
 
     // ---- Flags ----
@@ -702,7 +865,7 @@ impl<'m> Vm<'m> {
         let flags = self.load(block + context::FLAGS, 8)?;
         let table = self.load(block + context::PAGE_TABLE, 8)?;
         (self.registers, self.sp, self.flags, self.ring) = (registers, sp, flags, ring);
-        self.control[control::PAGE_TABLE] = table;
+        self.set_page_table(table);
         self.control[control::CONTEXT] = block;
         if ring == USER_RING {
             devices.event(self.time, Event::Leave { pc, page_table: table });
@@ -738,16 +901,12 @@ impl<'m> Vm<'m> {
         }
         let mut data = [0; BLOCK_SIZE];
         let worked = if write {
-            for (i, byte) in data.iter_mut().enumerate() {
-                *byte = self.load(at.wrapping_add(i as u64), 1)? as u8;
-            }
+            self.load_bytes(at, &mut data)?;
             devices.write_block(disk, block, &data)
         } else {
             let worked = devices.read_block(disk, block, &mut data);
             if worked == Some(true) {
-                for (i, byte) in data.iter().enumerate() {
-                    self.store(at.wrapping_add(i as u64), 1, u64::from(*byte))?;
-                }
+                self.store_bytes(at, &data)?;
             }
             worked
         };
@@ -769,16 +928,12 @@ impl<'m> Vm<'m> {
         match device {
             dma::NET_SEND => {
                 let Some(frame) = frame.get_mut(..len as usize) else { return Ok(false) };
-                for (i, byte) in frame.iter_mut().enumerate() {
-                    *byte = self.load(at.wrapping_add(i as u64), 1)? as u8;
-                }
+                self.load_bytes(at, frame)?;
                 Ok(devices.send_frame(frame))
             }
             dma::NET_RECEIVE => {
                 let Some(received) = devices.receive_frame(&mut frame) else { return Ok(false) };
-                for (i, byte) in frame[..received].iter().enumerate().take(len as usize) {
-                    self.store(at.wrapping_add(i as u64), 1, u64::from(*byte))?;
-                }
+                self.store_bytes(at, &frame[..received.min(len as usize)])?;
                 Ok(true)
             }
             _ => Err(Trap::DeviceFault(device)),
@@ -787,12 +942,13 @@ impl<'m> Vm<'m> {
 
     /// Delivers the lowest pending interrupt that has a handler, if a user program
     /// is running with interrupts enabled.
+    #[inline(never)]
     fn interrupt(&mut self, devices: &mut impl Devices) -> Result<bool, Trap> {
         if self.timer.is_some() || self.transfer.is_some() {
             let now = self.clock(devices);
             self.expire(now);
         }
-        self.control[control::PENDING] |= devices.interrupts();
+        self.control[control::PENDING] |= devices.interrupts(self.time);
         if self.ring != USER_RING || !self.interrupts_enabled {
             return Ok(false);
         }
@@ -810,12 +966,19 @@ impl<'m> Vm<'m> {
 
     /// Runs one instruction, or enters the kernel for an interrupt. Returns the
     /// status if it was HALT.
+    #[inline(always)]
     pub fn step(&mut self, devices: &mut impl Devices) -> Result<Option<u64>, Trap> {
-        if self.deterministic {
-            self.time += DETERMINISTIC_STEP;
-        }
-        if self.interrupt(devices)? {
-            return Ok(None);
+        self.steps -= 1;
+        if self.steps == 0 {
+            if self.deterministic {
+                self.time += DETERMINISTIC_STEP;
+                self.steps = 1;
+            } else {
+                self.steps = STEPS;
+            }
+            if self.interrupt(devices)? {
+                return Ok(None);
+            }
         }
         match self.execute(devices) {
             Err(trap) => self.handle(trap, devices).map(|()| None),
@@ -823,18 +986,21 @@ impl<'m> Vm<'m> {
         }
     }
 
+    #[inline(always)]
     fn execute(&mut self, devices: &mut impl Devices) -> Result<Option<u64>, Trap> {
-        let ins = self.fetch_in(self.pc, self.ring)?;
-        if ins.opcode.privileged && self.ring != KERNEL_RING {
-            return Err(Trap::Privileged(ins.opcode.mnemonic));
+        let slot = self.next_instruction()?;
+        let ins = &self.cache.instructions[slot];
+        if ins.privileged && self.ring != KERNEL_RING {
+            return Err(Trap::Privileged(mnemonic(ins.code)));
         }
+        let code = ins.code;
         let mut next = self.pc + ins.len as u64;
 
         // `a` to `d` are the raw operands. `r!(x)` is the register named by x.
         let [a, b, c, d] = ins.args;
         macro_rules! r {
             ($x:expr) => {
-                self.registers[$x as usize]
+                self.registers[$x as usize & 31]
             };
         }
         let carry = self.flag(CARRY);
@@ -846,7 +1012,7 @@ impl<'m> Vm<'m> {
             }
         };
 
-        match ins.opcode.code {
+        match code {
             op::MOV => r!(a) = r!(b),
             op::LIT | op::LEA => r!(a) = b,
             op::LOAD8 => r!(a) = self.load(r!(b).wrapping_add(c), 1)?,
@@ -942,7 +1108,7 @@ impl<'m> Vm<'m> {
             }
             op::RET => next = self.pop()?,
             op::SYSCALL | op::YIELD => {
-                let (cause, handler) = if ins.opcode.code == op::SYSCALL {
+                let (cause, handler) = if code == op::SYSCALL {
                     (cause::SYSCALL, self.trap_handlers[cause::SYSCALL as usize])
                 } else {
                     (cause::INTERRUPT + TIMER_IRQ, self.irq_handlers[TIMER_IRQ as usize])
@@ -951,7 +1117,7 @@ impl<'m> Vm<'m> {
                     self.pc = next;
                     self.enter(cause, handler, devices)?;
                     return Ok(None);
-                } else if ins.opcode.code == op::SYSCALL {
+                } else if code == op::SYSCALL {
                     return Err(Trap::Syscall);
                 }
             }
@@ -989,8 +1155,7 @@ impl<'m> Vm<'m> {
                 let (va, entry) = (r!(b), r!(c) & page::FRAME | r!(d) & page::PERMISSIONS);
                 let slot = if va < KERNEL_BASE { self.leaf_entry(r!(a), va)? } else { None };
                 if let Some(at) = slot {
-                    self.memory[at as usize..at as usize + 8]
-                        .copy_from_slice(&(entry | page::PRESENT).to_le_bytes());
+                    self.store_entry(at, entry | page::PRESENT);
                 }
                 self.succeed(slot.is_some());
             }
@@ -998,14 +1163,14 @@ impl<'m> Vm<'m> {
                 let va = r!(b);
                 if let Some(at) = if va < KERNEL_BASE { self.leaf_entry(r!(a), va)? } else { None } {
                     let mut entry = self.physical_u64(at).unwrap();
-                    entry = if ins.opcode.code == op::UNMAP_PAGE {
+                    entry = if code == op::UNMAP_PAGE {
                         0
                     } else if entry & page::PRESENT != 0 {
                         entry & !page::PERMISSIONS | r!(c) & page::PERMISSIONS
                     } else {
                         entry
                     };
-                    self.memory[at as usize..at as usize + 8].copy_from_slice(&entry.to_le_bytes());
+                    self.store_entry(at, entry);
                 }
             }
             op::ALLOC_PHYS => {
@@ -1032,9 +1197,7 @@ impl<'m> Vm<'m> {
             }
             op::COPY_PAGE => self.copy(r!(a), r!(b), PAGE_SIZE)?,
             op::ZERO_PAGE => {
-                for i in 0..PAGE_SIZE / 8 {
-                    self.store(r!(a).wrapping_add(i * 8), 8, 0)?;
-                }
+                self.store_bytes(r!(a), &[0; PAGE_SIZE as usize])?;
             }
 
             op::SPAWN => self.spawn(r!(a), r!(b), r!(c), r!(d))?,
@@ -1073,8 +1236,12 @@ impl<'m> Vm<'m> {
                 self.succeed(started);
             }
             op::DMA_SETUP => {
-                let moved = self.network_transfer([r!(a), r!(b), r!(c)], devices)?;
-                self.succeed(moved);
+                let worked = if r!(a) == dma::DRAW {
+                    self.draw(r!(b), r!(c), devices)
+                } else {
+                    self.network_transfer([r!(a), r!(b), r!(c)], devices)?
+                };
+                self.succeed(worked);
             }
             op::SET_IRQ_HANDLER => {
                 let irq = r!(a);
@@ -1085,16 +1252,20 @@ impl<'m> Vm<'m> {
             op::IRQ_DISABLE => self.interrupts_enabled = false,
             op::WAIT_IRQ => {
                 if self.control[control::PENDING] == 0 {
+                    let event = if self.deterministic { devices.next_event() } else { None };
                     let until =
-                        [self.timer, self.transfer.map(|t| t.0)].into_iter().flatten().min();
+                        [self.timer, self.transfer.map(|t| t.0), event].into_iter().flatten().min();
                     if devices.idle(until) {
-                        self.control[control::PENDING] |= devices.interrupts();
+                        self.control[control::PENDING] |= devices.interrupts(self.time);
                     } else {
                         let at = until.ok_or(Trap::Deadlock)?;
                         if self.deterministic {
                             self.time = self.time.max(at);
                         }
                         self.expire(at);
+                        if event == until {
+                            self.control[control::PENDING] |= devices.interrupts(self.time);
+                        }
                     }
                 }
             }
@@ -1111,7 +1282,7 @@ impl<'m> Vm<'m> {
                 let (to, from, len) = (r!(b), r!(c), r!(d));
                 let (mut groups, mut digits, mut value, mut at) = (0, 0, 0, 0);
                 while at < len {
-                    let byte = |i| self.load(from.wrapping_add(at + i), 1);
+                    let mut byte = |i| self.load(from.wrapping_add(at + i), 1);
                     // The three characters are E2 80 8B, E2 80 8C and E2 80 8D in UTF-8.
                     if at + 3 <= len && byte(0)? == 0xe2 && byte(1)? == 0x80 {
                         if let digit @ 0x8b..=0x8d = byte(2)? {
@@ -1130,12 +1301,15 @@ impl<'m> Vm<'m> {
                 r!(a) = groups;
                 self.succeed(digits == 0);
             }
-            op::SET_PAGE_TABLE => self.control[control::PAGE_TABLE] = r!(a),
+            op::SET_PAGE_TABLE => self.set_page_table(r!(a)),
             op::GET_CONTROL => {
                 r!(a) = *self.control.get(b as usize).ok_or(Trap::IllegalInstruction)?;
             }
             op::SET_CONTROL => {
                 let value = r!(b);
+                if a as usize == control::PAGE_TABLE {
+                    self.set_page_table(value);
+                }
                 *self.control.get_mut(a as usize).ok_or(Trap::IllegalInstruction)? = value;
             }
             op::SET_TRAP_HANDLER => {
@@ -1150,7 +1324,7 @@ impl<'m> Vm<'m> {
                 let flags = self.load(block + context::FLAGS, 8)?;
                 let table = self.load(block + context::PAGE_TABLE, 8)?;
                 (self.sp, self.flags, self.ring, next) = (sp, flags, USER_RING, pc);
-                self.control[control::PAGE_TABLE] = table;
+                self.set_page_table(table);
                 devices.event(self.time, Event::Leave { pc, page_table: table });
             }
             op::JMP_RING => {
@@ -1171,17 +1345,19 @@ impl<'m> Vm<'m> {
             op::LOG => {
                 let (at, len) = (r!(a), r!(b).min(LOG_LIMIT as u64));
                 let mut message = [0; LOG_LIMIT];
-                for i in 0..len {
-                    message[i as usize] = self.load(at.wrapping_add(i), 1)? as u8;
-                }
+                self.load_bytes(at, &mut message[..len as usize])?;
                 devices.log(&message[..len as usize]);
             }
             op::BREAK => return Err(Trap::Breakpoint),
-            _ => return Err(Trap::Unimplemented(ins.opcode.mnemonic)),
+            _ => return Err(Trap::Unimplemented(mnemonic(code))),
         }
         self.pc = next;
         Ok(None)
     }
+}
+
+fn mnemonic(code: u8) -> &'static str {
+    opcode(code).map_or("", |op| op.mnemonic)
 }
 
 #[cfg(test)]

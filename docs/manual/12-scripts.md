@@ -24,6 +24,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `check_disk.py` | `test.sh`, or by hand | Checks the file system in a disk image. `--list` shows its files |
 | `stop_test.py` | `test.sh` | Stops a session after every number of disk writes and sees that it recovers |
 | `test.sh` | `make test`, the hook | All tests, including linking and booting the kernel. With `--files`, only those about files |
+| `picture.py` | `test.sh`, `virtualbox_test.py`, or by hand | Compares a picture of the screen with the expected one |
 | `check_invisible.py` | `test.sh` | Looks for characters where they don't belong |
 | `assemble.sh` | `make invis` | Regenerates the files made from `syscalls.yaml` and `opcodes.yaml`, then assembles every `.iasm` and compiles every program in Veil |
 | `build_manual.py` | `make manual`, `test.sh --check` | Builds this PDF, or checks that it is current |

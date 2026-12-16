@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that .i files hold only the three characters and have their source beside them,
 that .veil files hold Veil, and that every other text file holds no invisible characters at
-all. PDFs are not text."""
+all. PDFs and pictures are not text."""
 import os
 import sys
 from pathlib import Path
@@ -42,7 +42,7 @@ def main():
         folders[:] = sorted(set(folders) - SKIP)
         for name in sorted(files):
             path = Path(folder, name)
-            if not path.is_file() or path.suffix == ".pdf":
+            if not path.is_file() or path.suffix in (".pdf", ".png"):
                 continue
             for problem in problems(path):
                 print(f"{path}: {problem}", file=sys.stderr)

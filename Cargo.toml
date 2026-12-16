@@ -17,3 +17,10 @@ publish = false
 # The VM runs whole systems in the tests, so even debug builds are optimised.
 [profile.dev]
 opt-level = 2
+
+# Its speed decides how fast everything inside InvisOS is. Overflow is still checked.
+[profile.dev.package.invis-vm]
+opt-level = 3
+codegen-units = 1
+debug-assertions = false
+overflow-checks = true

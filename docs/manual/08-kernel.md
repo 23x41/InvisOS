@@ -57,7 +57,7 @@ leaked.
 | `socket.iasm` | Sockets, their calls, and UDP |
 | `net.inc` | Where things are in frames and sockets |
 | `signal.iasm` | Sending signals, running handlers, ending processes |
-| `file.iasm` | File descriptors, the console as a file, pipes |
+| `file.iasm` | File descriptors, terminals as files, pipes |
 | `filecalls.iasm` | The calls about files, directories and mounting |
 | `path.iasm` | Following a path to an inode, and the list of mounted file systems |
 | `directory.iasm` | The entries of a directory: finding, adding and removing names |
@@ -69,8 +69,9 @@ leaked.
 | `calls.iasm` | The calls about processes and time |
 | `users.iasm` | Who a process is, what it may do, and the calls about users and permissions |
 | `machine.iasm` | The time of day, and stopping or restarting the machine |
-| `traps.iasm` | What happens on a fault, a system call, the timer, console input, a disk or the network |
-| `drivers/console.iasm` | The console driver: line editing, echo, Ctrl-C |
+| `traps.iasm` | What happens on a fault, a system call, the timer, console input, a disk, the network or the pointer |
+| `drivers/console.iasm` | Terminals, of which the console is one: line editing, echo, Ctrl-C |
+| `drivers/screen.iasm` | The screen and the pointer |
 | `drivers/disk.iasm` | The disk driver: one transfer at a time |
 
 Each module includes `kernel.inc` with `.include`, and names its shared labels with
@@ -235,7 +236,7 @@ waits or goes back to its program.
 ## Files and pipes
 
 A process has 16 file descriptors, each 0 or a pointer to an open file: the console, one end of
-a pipe, a file or directory, a whole disk, or the null device. An open file has the position of
+a pipe, a side of a terminal, the screen, a file or directory, a whole disk, or the null device. An open file has the position of
 the next read or write. Descriptors 0, 1 and 2 are the console when a program starts from boot; after that,
 `fork` copies them and `exec` keeps them. Open files are counted, and the last close frees them.
 
@@ -389,7 +390,7 @@ also keeps the name server's address for programs, and doesn't use it itself.
 
 ## The drivers
 
-The console and disk drivers are linked into the kernel, since they are needed before anything can
+The drivers of terminals, the screen and disks are linked into the kernel, since they are needed before anything can
 be loaded (question 9). Others are [modules](#modules): `zero`, and `card` for the network card.
 
 **The console.** The VM
@@ -402,6 +403,19 @@ Ctrl-C sends `SIGINT` to the console's *foreground process group*, which the she
 `ioctl`. In *raw mode*, also set with `ioctl`, bytes go to the reader as they come; when
 512 of them wait, the driver turns its interrupt off and leaves the rest in the device until some are read. Echo can be
 turned off, which hides passwords. The shell puts all this back before each prompt.
+
+**Other terminals.** Opening `/dev/terminal` makes a new terminal, with a line editor, raw mode, echo and foreground group of its
+own. The descriptor is its *other side*, where the console has a keyboard and a screen: what a program writes there is typed, and
+what it reads there is what other programs show. `ioctl` with `TERMINAL_PROGRAM` gives a descriptor of the side for
+programs, which works as the console does. Up to 3072 bytes wait to be shown; who writes more sleeps. When
+the other side closes, the foreground group gets `SIGHUP`, and the rest read the end. A terminal is one page of memory.
+The session test `terminals` uses two at once.
+
+**The screen.** `/dev/screen` is for one program at a time; another gets `EBUSY`. Writing gives
+[the display](#display) a list of drawing commands, at most 64 KiB at a time. If the display finds that a page is missing, the kernel
+does what it does for the program itself, such as making a cleared page, and lets it go on. Reading gives the messages of the
+pointer, 8 bytes each, and waits for the first; 64 can wait, and then the oldest are lost. When the last descriptor closes, also
+because the program crashed, the console's text is back.
 
 ## Loadable modules {#modules}
 

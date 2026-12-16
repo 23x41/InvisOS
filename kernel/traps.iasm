@@ -6,11 +6,11 @@
     .include "kernel.inc"
     .global traps_init, on_console
     .extern switch, resume, on_syscall, fix_fault, signal_send, kill_process
-    .extern console_interrupt, disk_interrupt, net_interrupt
+    .extern console_interrupt, disk_interrupt, net_interrupt, pointer_interrupt
 
 ; traps_init(): every fault goes to on_fault, SYSCALL to on_syscall, the timer to
 ; on_timer, console input to on_console, the end of a disk transfer to on_disk and frames
-; to on_network.
+; to on_network, and what the pointer does to on_pointer.
 traps_init:
     LEA r1, on_fault
     CLEAR r2
@@ -33,6 +33,9 @@ init_faults:
     LIT r2, NETWORK_IRQ
     LEA r1, on_network
     SET_IRQ_HANDLER r2, r1
+    LIT r2, POINTER_IRQ
+    LEA r1, on_pointer
+    SET_IRQ_HANDLER r2, r1
     RET
 
 ; The time slice is over, or the program ran YIELD: let others run.
@@ -50,6 +53,12 @@ on_disk:
 ; Frames have come for the driver of the network card.
 on_network:
     CALL net_interrupt
+    GET_CONTROL r10, CR_CONTEXT
+    JMP resume
+
+; The pointer has moved: the driver of the screen keeps it for who reads.
+on_pointer:
+    CALL pointer_interrupt
     GET_CONTROL r10, CR_CONTEXT
     JMP resume
 

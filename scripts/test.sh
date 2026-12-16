@@ -234,6 +234,43 @@ for dir in tests/disk/*/; do
     fi
 done
 
+# Screen tests: booted as a session test, on a machine with a screen. NAME.script says what is
+# typed and what the pointer does, and when; NAME.expected is the console's output, and the
+# pictures that the script takes must be those in NAME/, pixel for pixel (scripts/picture.py).
+# A script can begin with "# screen WIDTHxHEIGHT"; otherwise it has 480 x 270 pixels.
+for script in tests/screen/*.script; do
+    name=${script%.script}
+    modules=()
+    while read -r image; do
+        path=${image#"$tmp/root"}
+        modules+=("${path%.i}=$image")
+    done < <(find "$tmp/root" -name '*.i' | sort)
+    for program in "$name"/*.i; do
+        [ -f "$program" ] || continue
+        image=$tmp/screen-$(basename "$program")
+        "$ld" --base "$user_base" "$program" --library userspace/lib/*.i -o "$image" ||
+            fail "$program does not link"
+        modules+=("/test/$(basename "$program" .i)=$image")
+    done
+    size=$(sed -n '1s/^# screen //p' "$script")
+    rm -rf "$tmp/pictures"
+    mkdir "$tmp/pictures"
+    status=0
+    timeout 120 "$vm" --deterministic --screen "${size:-480x270}" --script "$script" \
+        --pictures "$tmp/pictures" "$tmp/kernel.i" "${modules[@]}" \
+        </dev/null >"$tmp/out1" 2>"$tmp/err" || status=$?
+    same=1
+    for picture in "$name"/*.png "$tmp/pictures"/*.ppm; do
+        picture=$(basename "${picture%.*}")
+        python3 scripts/picture.py "$tmp/pictures/$picture.ppm" "$name/$picture.png" || same=0
+    done
+    if [ "$status" -ne 0 ] || [ "$same" -eq 0 ] || ! cmp "$tmp/out1" "$name.expected"; then
+        fail "$script: status $status $(cat "$tmp/err")"
+    else
+        ok "$script gives the expected pictures"
+    fi
+done
+
 # The network: two machines joined by a cable that loses and damages frames. This one runs in
 # real time, so it isn't the same each time, and only says what went wrong.
 truncate -s 8M "$tmp/net-disk"

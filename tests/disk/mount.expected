@@ -1,5 +1,5 @@
-[kernel] InvisOS, 16384 KiB of memory
-[kernel] 3743 frames free
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16028 frames free
 [kernel] disk 0 is the root file system
 $ cp /bin/true /tmp/t
 $ mkdir /tmp/d
@@ -54,9 +54,9 @@ fsck: /dev/disk2: no such device
 $ fsck /dev/null
 fsck: /dev/null: input or output error
 $ exit
-[kernel] every process has ended; 3743 frames free
-[kernel] InvisOS, 16384 KiB of memory
-[kernel] 3743 frames free
+[kernel] every process has ended; 16028 frames free
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16028 frames free
 [kernel] disk 0 is the root file system
 $ ls /mnt
 under
@@ -66,4 +66,4 @@ d
 x
 t
 $ exit
-[kernel] every process has ended; 3743 frames free
+[kernel] every process has ended; 16028 frames free

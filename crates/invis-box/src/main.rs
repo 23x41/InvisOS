@@ -18,7 +18,8 @@ use core::fmt::Write;
 use cpu::Clock;
 use disk::{Disk, SECTOR};
 use invis_vm::{
-    BLOCK_SIZE, CONSOLE_IRQ, Devices, FRAME_SIZE, MEMORY_SIZE, NETWORK_IRQ, Trap, Vm, device,
+    BLOCK_SIZE, CONSOLE_IRQ, Cache, Devices, FRAME_SIZE, MEMORY_SIZE, NETWORK_IRQ,
+    POINTER_IRQ, Trap, Vm, device,
 };
 use keyboard::Keyboard;
 use network::Card;
@@ -27,12 +28,13 @@ use screen::Screen;
 /// The text of kernel.i.
 const KERNEL: usize = 0x40_0000;
 const KERNEL_ROOM: usize = 0xc0_0000;
-/// The machine's memory.
+/// The machine's memory, and behind it the cache of the virtual machine.
 const MEMORY: usize = 0x100_0000;
+const CACHE: usize = MEMORY + MEMORY_SIZE;
 
 const BLOCK_SECTORS: u64 = (BLOCK_SIZE / SECTOR) as u64;
-/// Instructions between two looks at the clock, and nanoseconds between two at the hardware.
-const STEPS: u32 = 256;
+/// Calls of `interrupts` between two looks at the clock, and nanoseconds between two at the hardware.
+const STEPS: u32 = 16;
 const POLL: u64 = 1_000_000;
 /// Looks at the hardware between two updates of the screen.
 const FLUSH: u32 = 16;
@@ -69,7 +71,12 @@ impl Host {
         }
         let wheel = WHEEL * core::mem::take(&mut self.keyboard.wheel);
         let pages = core::mem::take(&mut self.keyboard.pages);
-        if self.screen.editing {
+        if self.screen.drawing {
+            let up = pages > 0;
+            for _ in 0..pages.unsigned_abs() {
+                self.keyboard.pretend(if up { b"\x1b[5;2~" } else { b"\x1b[6;2~" });
+            }
+        } else if self.screen.editing {
             // The editor scrolls by itself: these are its arrows and Page Up and Down.
             for _ in 0..wheel.unsigned_abs() {
                 self.keyboard.pretend(if wheel > 0 { b"\x1b[A" } else { b"\x1b[B" });
@@ -85,7 +92,9 @@ impl Host {
 
     fn raised(&mut self) -> u64 {
         let frame = self.card.as_mut().is_some_and(|card| card.waiting() > 0);
-        u64::from(self.keyboard.waiting()) << CONSOLE_IRQ | u64::from(frame) << NETWORK_IRQ
+        u64::from(self.keyboard.waiting()) << CONSOLE_IRQ
+            | u64::from(frame) << NETWORK_IRQ
+            | u64::from(self.keyboard.has_moved()) << POINTER_IRQ
     }
 }
 
@@ -108,6 +117,11 @@ impl Devices for Host {
             device::REAL_TIME => Some(cpu::real_time()),
             device::RANDOM => cpu::random(),
             device::CONSOLE_SIZE => Some(self.screen.size()),
+            device::SCREEN => {
+                let size = self.screen.picture().map(|(_, width, height)| height << 16 | width);
+                Some(size.unwrap_or(0) as u64)
+            }
+            device::POINTER => Some(self.keyboard.take_move()),
             device::NET_ADDRESS => Some(self.card.as_ref().map_or(0, |card| card.address)),
             device::NET_LENGTH => Some(self.card.as_mut().map_or(0, |card| card.waiting() as u64)),
             _ => {
@@ -130,6 +144,11 @@ impl Devices for Host {
                 }
                 card.turn(value != 0);
             }
+            device::SCREEN => {
+                self.screen.picture()?;
+                self.screen.draw(value != 0);
+                self.keyboard.point(value != 0);
+            }
             _ => return None,
         }
         Some(())
@@ -139,7 +158,7 @@ impl Devices for Host {
         self.clock.now()
     }
 
-    fn interrupts(&mut self) -> u64 {
+    fn interrupts(&mut self, _time: u64) -> u64 {
         self.steps += 1;
         if self.steps >= STEPS {
             self.steps = 0;
@@ -186,6 +205,11 @@ impl Devices for Host {
         self.card.as_mut()?.receive(frame)
     }
 
+    fn screen(&mut self) -> Option<invis_vm::Screen<'_>> {
+        let (pixels, width, height) = self.screen.picture()?;
+        Some(invis_vm::Screen { pixels, width, height })
+    }
+
     fn log(&mut self, message: &[u8]) {
         let _ = self.screen.write_str("invis-box: log: ");
         message.iter().for_each(|byte| self.screen.put(*byte));
@@ -195,6 +219,9 @@ impl Devices for Host {
 
 /// Says why the machine stops, and leaves it on the screen.
 fn give_up(screen: &mut Screen, why: core::fmt::Arguments) -> ! {
+    if screen.drawing {
+        screen.draw(false);
+    }
     let _ = writeln!(screen, "\ninvis-box: {why}");
     screen.flush();
     cpu::stop()
@@ -224,9 +251,9 @@ fn load_kernel(disk: &Disk) -> Result<&'static str, &'static str> {
 extern "C" fn box_main() -> ! {
     let mut screen = Screen::new();
     cpu::interrupts_init();
-    let memory = MEMORY + MEMORY_SIZE;
+    let memory = CACHE + size_of::<Cache>();
     if cpu::memory_size() < memory as u64 {
-        give_up(&mut screen, format_args!("this needs {} MiB of memory", memory >> 20));
+        give_up(&mut screen, format_args!("this needs {} MiB of memory", memory.div_ceil(1 << 20)));
     }
     let Some(first) = Disk::find(0) else {
         give_up(&mut screen, format_args!("there is no first IDE disk"));
@@ -236,7 +263,12 @@ extern "C" fn box_main() -> ! {
         Err(why) => give_up(&mut screen, format_args!("{why}")),
     };
     let memory = unsafe { core::slice::from_raw_parts_mut(MEMORY as *mut u8, MEMORY_SIZE) };
-    let mut vm = Vm::new(memory);
+    // SAFETY: all zero bytes is a valid cache, and nothing else is there.
+    let cache = unsafe {
+        core::ptr::write_bytes(CACHE as *mut Cache, 0, 1);
+        &mut *(CACHE as *mut Cache)
+    };
+    let mut vm = Vm::new(memory, cache);
     if let Err(why) = vm.boot(text, &[]) {
         give_up(&mut screen, format_args!("the kernel: {why}"));
     }

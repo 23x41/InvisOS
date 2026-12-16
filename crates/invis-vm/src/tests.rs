@@ -42,7 +42,7 @@ impl Devices for Host {
             _ => None,
         }
     }
-    fn interrupts(&mut self) -> u64 {
+    fn interrupts(&mut self, _time: u64) -> u64 {
         ((self.offered && !self.typed.is_empty()) as u64) << CONSOLE_IRQ
     }
     fn idle(&mut self, _: Option<u64>) -> bool {
@@ -66,6 +66,11 @@ impl Devices for Host {
 }
 
 const K: u64 = KERNEL_BASE;
+
+fn cache() -> &'static mut Cache {
+    // SAFETY: all zero bytes is a valid cache.
+    std::boxed::Box::leak(unsafe { std::boxed::Box::new_zeroed().assume_init() })
+}
 
 fn put(memory: &mut [u8], at: u64, value: u64) {
     memory[at as usize..at as usize + 8].copy_from_slice(&value.to_le_bytes());
@@ -100,7 +105,7 @@ fn kernel_window_reaches_physical_memory() {
         ins(op::HALT, &[0]),
     ]);
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     vm.pc = K; // the same code, through the window
     assert_eq!(vm.run(&mut Host::default()), Ok(0));
     assert_eq!(get(&memory, 0x30008), 0x1234);
@@ -109,7 +114,7 @@ fn kernel_window_reaches_physical_memory() {
 #[test]
 fn addresses_with_high_bits_fault() {
     let mut memory = vec![0; 0x1000];
-    let vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     assert_eq!(vm.load(1 << 48, 1), Err(Trap::MemoryFault(1 << 48, Access::Read)));
     assert_eq!(vm.load(K + 0x1000, 1), Err(Trap::MemoryFault(K + 0x1000, Access::Read)));
     assert_eq!(vm.load(K + 0xffc, 8), Err(Trap::MemoryFault(K + 0x1000, Access::Read)));
@@ -120,7 +125,7 @@ fn page_tables_translate_and_protect() {
     let mut memory = vec![0; 0x40000];
     let table = map(&mut memory, 0x7000_0000_0000, 0x30000, page::USER | page::WRITE);
     map(&mut memory, 0x5000, 0x31000, page::USER);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     vm.control[control::PAGE_TABLE] = table;
     vm.ring = USER_RING;
     vm.store(0x7000_0000_0010, 8, 99).unwrap();
@@ -170,7 +175,7 @@ fn user_machine(user: &[u8], extra: &[Vec<u8>]) -> (Vec<u8>, u64) {
 #[test]
 fn privileged_instructions_trap_in_user_mode() {
     let (mut memory, block) = user_machine(&ins(op::HALT, &[0]), &[]);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     vm.pc = K;
     assert_eq!(vm.run(&mut Host::default()), Ok(cause::PRIVILEGED));
     assert_eq!(vm.ring, KERNEL_RING);
@@ -183,7 +188,7 @@ fn privileged_instructions_trap_in_user_mode() {
 fn memory_faults_report_address_and_access() {
     let user = program(&[ins(op::LIT, &[1, 0x9000]), ins(op::STORE8, &[1, 3, 1])]);
     let (mut memory, _) = user_machine(&user, &[]);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     vm.pc = K;
     assert_eq!(vm.run(&mut Host::default()), Ok(cause::MEMORY));
     assert_eq!(vm.control[control::FAULT_ADDRESS], 0x9003);
@@ -194,7 +199,7 @@ fn memory_faults_report_address_and_access() {
 fn syscall_saves_the_next_instruction() {
     let user = program(&[ins(op::LIT, &[9, 77]), ins(op::SYSCALL, &[])]);
     let (mut memory, block) = user_machine(&user, &[]);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     vm.pc = K;
     assert_eq!(vm.run(&mut Host::default()), Ok(cause::SYSCALL));
     assert_eq!(get(&memory, block - K + context::PC), 0x1000 + user.len() as u64);
@@ -206,7 +211,7 @@ fn the_timer_interrupts_a_user_loop() {
     let user = program(&[ins(op::JMP, &[0x1000])]);
     let timer = program(&[ins(op::LIT, &[8, 50 * DETERMINISTIC_STEP]), ins(op::TIMER_SET, &[8]), ins(op::IRQ_ENABLE, &[])]);
     let (mut memory, _) = user_machine(&user, &[timer]);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     vm.pc = K;
     let mut host = Host::default();
     assert_eq!(vm.run(&mut host), Ok(cause::INTERRUPT + TIMER_IRQ));
@@ -223,7 +228,7 @@ fn the_timer_interrupts_a_user_loop() {
 #[test]
 fn yield_enters_the_timer_handler() {
     let (mut memory, _) = user_machine(&ins(op::YIELD, &[]), &[]);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     vm.pc = K;
     assert_eq!(vm.run(&mut Host::default()), Ok(cause::INTERRUPT + TIMER_IRQ));
 }
@@ -248,7 +253,7 @@ fn map_page_needs_every_table_level() {
         ins(op::HALT, &[0]),
     ]);
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     assert_eq!(vm.run(&mut Host::default()), Ok(0));
     assert_eq!(vm.registers[10] & ZERO, ZERO);
     assert_eq!(vm.registers[11] & ZERO, 0);
@@ -272,7 +277,7 @@ fn frames_come_from_the_bitmap() {
         ins(op::HALT, &[0]),
     ]);
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     assert_eq!(vm.run(&mut Host::default()), Ok(0));
     assert_eq!(vm.registers[3], 11 * PAGE_SIZE);
     assert_eq!(vm.flags & ZERO, 0); // the second found no free frame below 12
@@ -291,7 +296,7 @@ fn context_blocks_save_and_restore_everything() {
     ]);
     memory[..code.len()].copy_from_slice(&code);
     memory[0x500..0x500 + 3].copy_from_slice(&ins(op::HALT, &[7]));
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     assert_eq!(vm.run(&mut Host::default()), Ok(42));
     assert_eq!(vm.control[control::CONTEXT], 0x1800);
 }
@@ -310,7 +315,7 @@ fn load_module_decodes_text() {
         ins(op::HALT, &[0]),
     ]);
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     assert_eq!(vm.run(&mut Host::default()), Ok(0));
     assert_eq!((vm.registers[1], vm.flags & ZERO), (3, ZERO));
     assert_eq!(memory[0x1800..0x1803], [5, 80, 0]);
@@ -321,14 +326,14 @@ fn wait_irq_without_a_timer_stops() {
     let mut memory = vec![0; 0x100];
     let code = ins(op::WAIT_IRQ, &[]);
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     assert_eq!(vm.run(&mut Host::default()), Err(Trap::Deadlock));
 }
 
 #[test]
 fn boot_lists_modules() {
     let mut memory = vec![0; 0x10000];
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     let text: std::string::String = [60u8].iter().flat_map(|&g| invis_isa::group_chars(g)).collect();
     let modules = [Module { name: b"/bin/x", text: b"abc" }, Module { name: b"", text: b"de" }];
     vm.boot(&text, &modules).unwrap();
@@ -356,7 +361,7 @@ fn idle_input_wakes_wait_irq() {
     code.extend(ins(op::IN, &[3, 2]));
     code.extend(ins(op::HALT, &[1]));
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     let mut host = Host { typed: b"x".to_vec(), ..Host::default() };
     assert_eq!(vm.run(&mut host), Ok(1 << CONSOLE_IRQ));
     assert_eq!(vm.registers[3], b'x'.into());
@@ -385,7 +390,7 @@ fn disk_blocks_move_and_interrupt() {
         ins(op::HALT, &[0]),
     ]);
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     let mut host = Host { disk: vec![[0; BLOCK_SIZE]; 2], ..Host::default() };
     assert_eq!(vm.run(&mut host), Ok(0));
     assert_eq!(host.disk[1][0], 7);
@@ -408,7 +413,7 @@ fn disks_refuse_blocks_they_lack() {
         ins(op::HALT, &[4]),
     ]);
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     let mut host = Host { disk: vec![[0; BLOCK_SIZE]; 2], ..Host::default() };
     assert_eq!(vm.run(&mut host).map(|flags| flags & ZERO), Ok(0));
 }
@@ -452,10 +457,151 @@ fn frames_move_between_memory_and_the_card() {
         ins(op::HALT, &[0]),
     ]);
     memory[..code.len()].copy_from_slice(&code);
-    let mut vm = Vm::new(&mut memory);
+    let mut vm = Vm::new(&mut memory, cache());
     let mut card = Card(vec![vec![1, 2, 3, 4, 5]], vec![]);
     vm.run(&mut card).unwrap();
     assert_eq!(card.1, [1, 2, 3, 4, 0]);
     let zero = |flags: u64| flags & 1;
     assert_eq!([10, 11, 12, 13].map(|r| zero(vm.registers[r])), [1, 1, 0, 0]);
+}
+
+#[test]
+fn changed_code_is_decoded_again() {
+    let mut memory = vec![0; 0x2000];
+    // A loop whose second round runs what the first wrote: LIT r1, 7 becomes LIT r1, 8.
+    let body = |n| ins(op::LIT, &[1, n]);
+    let start = [ins(op::LIT, &[2, 2]), ins(op::LIT, &[3, 8]), ins(op::CLEAR, &[4])].concat();
+    let at = start.len() as u64;
+    let digit = at + body(7).iter().rposition(|&group| group == 7).unwrap() as u64;
+    let code = [
+        start,
+        body(7),
+        ins(op::ADD, &[4, 4, 1]),
+        ins(op::LIT, &[5, digit]),
+        ins(op::STORE8, &[5, 0, 3]),
+        ins(op::LOOP, &[2, at]),
+        ins(op::HALT, &[4]),
+    ]
+    .concat();
+    memory[..code.len()].copy_from_slice(&code);
+    assert_eq!(Vm::new(&mut memory, cache()).run(&mut Host::default()), Ok(15));
+}
+
+#[test]
+fn changed_page_tables_count_at_once() {
+    let mut memory = vec![0; 0x40000];
+    let table = map(&mut memory, 0x5000, 0x20000, page::WRITE);
+    let mut vm = Vm::new(&mut memory, cache());
+    vm.set_page_table(table);
+    vm.store(0x5000, 8, 1).unwrap();
+    // The kernel writes the entry with a plain store, through its window.
+    let entry = vm.leaf_entry(table, 0x5000).unwrap().unwrap();
+    let old = vm.load(K + entry, 8).unwrap();
+    vm.store(K + entry, 8, old & !page::FRAME | 0x21000).unwrap();
+    assert_eq!(vm.load(0x5000, 8), Ok(0));
+    vm.store(K + entry, 8, 0).unwrap();
+    assert_eq!(vm.load(0x5000, 8), Err(Trap::MemoryFault(0x5000, Access::Read)));
+}
+
+/// A machine with a screen of 4 x 3 pixels, and a program's page at 0x5000 for a picture.
+struct Display([u32; 12]);
+
+impl Devices for Display {
+    fn read(&mut self, _: u64) -> Option<u64> {
+        None
+    }
+    fn write(&mut self, _: u64, _: u64) -> Option<()> {
+        None
+    }
+    fn screen(&mut self) -> Option<Screen<'_>> {
+        Some(Screen { pixels: &mut self.0, width: 4, height: 3 })
+    }
+}
+
+/// Runs commands that lie at 0x4000, and returns the control registers about them if one failed.
+fn draw(vm: &mut Vm, display: &mut Display, commands: &[[i64; 16]]) -> Result<(), [u64; 3]> {
+    for (i, field) in commands.as_flattened().iter().enumerate() {
+        vm.store(0x4000 + 8 * i as u64, 8, *field as u64).unwrap();
+    }
+    let worked = vm.draw(0x4000, 128 * commands.len() as u64, display);
+    let [address, access, done] =
+        [control::FAULT_ADDRESS, control::FAULT_ACCESS, control::DRAWN].map(|n| vm.control[n]);
+    worked.then_some(()).ok_or([address, access, done])
+}
+
+#[test]
+fn the_display_draws() {
+    let mut memory = vec![0; 0x40000];
+    let table = map(&mut memory, 0x4000, 0x20000, page::USER | page::WRITE);
+    map(&mut memory, 0x5000, 0x21000, page::USER | page::WRITE);
+    map(&mut memory, 0x6000, 0x22000, page::USER);
+    let mut vm = Vm::new(&mut memory, cache());
+    vm.set_page_table(table);
+    let vm = &mut vm;
+    let mut display = Display([0; 12]);
+    let d = &mut display;
+
+    // Filling, with a part outside the screen.
+    assert_eq!(draw(vm, d, &[[1, 0, 0, 0, 2, -1, 9, 2, 0, 0, 0, 0, 0, 0xc80a14, 255, 0]]), Ok(()));
+    assert_eq!(d.0, [0, 0, 0xc80a14, 0xc80a14, 0, 0, 0, 0, 0, 0, 0, 0]);
+    // Half of one colour and half of another: 100 * 127/255 = 49.8, 200 * 128/255 = 100.4.
+    d.0.fill(0x646464);
+    assert_eq!(draw(vm, d, &[[1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0xc80064, 128, 0]]), Ok(()));
+    assert_eq!(d.0[..2], [0x963264, 0x646464]);
+
+    // A picture of 2 x 2 repeats, also to the left of its start.
+    for (i, pixel) in [1, 2, 3, 0x8000_0004u32].into_iter().enumerate() {
+        vm.store(0x5000 + 4 * i as u64, 4, pixel.into()).unwrap();
+    }
+    assert_eq!(draw(vm, d, &[[2, 0, 0, 0, 0, 0, 4, 3, 0x5000, 2, 2, -1, 0, 0, 255, 0]]), Ok(()));
+    assert_eq!(d.0, [2, 1, 2, 1, 0x8000_0004, 3, 0x8000_0004, 3, 2, 1, 2, 1]);
+    // With its own transparency: only the last pixel shows.
+    d.0.fill(0);
+    assert_eq!(draw(vm, d, &[[3, 0, 0, 0, 0, 0, 2, 2, 0x5000, 2, 2, 0, 0, 0, 255, 0]]), Ok(()));
+    assert_eq!(d.0[..6], [0, 0, 0, 0, 0, 0x8000_0002]);
+    // A shape in a colour: bytes 1, 0, 0, 0, 2...
+    vm.store(0x5000, 4, 0xff00_80ff).unwrap();
+    d.0.fill(0);
+    assert_eq!(draw(vm, d, &[[4, 0, 0, 0, 0, 0, 4, 1, 0x5000, 4, 1, 0, 0, 0xff, 255, 0]]), Ok(()));
+    assert_eq!(d.0[..5], [0xff, 0x80, 0, 0xff, 0]);
+
+    // A picture moves over itself, down and up.
+    for (from, to) in [(0, 1), (1, 0)] {
+        for i in 0..12 {
+            vm.store(0x5000 + 4 * i, 4, i).unwrap();
+        }
+        let copy = [2, 0x5000, 4, 3, 0, to, 4, 2, 0x5000, 4, 3, 0, from, 0, 255, 0];
+        assert_eq!(draw(vm, d, &[copy]), Ok(()));
+        let rows = [0, 1, 2].map(|row| vm.load(0x5000 + 16 * row, 4).unwrap());
+        assert_eq!(rows, if to == 1 { [0, 0, 4] } else { [4, 8, 8] });
+    }
+
+    // What can't be done is not begun, and what came before it is done.
+    d.0.fill(0);
+    let fill = [1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 7, 255, 0];
+    let into = |at| [1, at, 1024, 2, 0, 0, 1024, 2, 0, 0, 0, 0, 0, 7, 255, 0];
+    assert_eq!(draw(vm, d, &[fill, into(0x6000)]), Err([0x6000, 1, 128]));
+    assert_eq!(d.0[0], 7);
+    assert_eq!(draw(vm, d, &[into(0x8000)]), Err([0x8000, 1, 0]));
+    vm.store(0x5000, 4, 5).unwrap();
+    assert_eq!(draw(vm, d, &[[1, 0x5000, 1024, 3, 0, 0, 1, 3, 0, 0, 0, 0, 0, 7, 255, 0]]), Err([0x6000, 1, 0]));
+    assert_eq!(vm.load(0x5000, 4), Ok(5));
+    let read = [2, 0, 0, 0, 0, 0, 4, 1, 0x7ffc, 4, 1, 0, 0, 0, 255, 0];
+    assert_eq!(draw(vm, d, &[read]), Err([0x7ffc, 0, 0]));
+    let kernel = [2, 0, 0, 0, 0, 0, 4, 1, K as i64, 4, 1, 0, 0, 0, 255, 0];
+    assert_eq!(draw(vm, d, &[kernel]), Err([K, 0, 0]));
+    for wrong in [
+        [9, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 7, 255, 0],
+        [1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 7, 256, 0],
+        [1, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 7, 255, 1],
+        [1, 0, 0, 0, 0, 0, -1, 1, 0, 0, 0, 0, 0, 7, 255, 0],
+        [1, 0, 0, 0, i64::MAX, 0, 1, 1, 0, 0, 0, 0, 0, 7, 255, 0],
+        [1, 0x5000, 0, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0, 7, 255, 0],
+        [2, 0, 0, 0, 0, 0, 1, 1, 0x5000, 4097, 1, 0, 0, 0, 255, 0],
+        [4, 0, 0, 0, 0, 0, 1, 1, 0, 4, 1, 0, 0, 0, 255, 0],
+    ] {
+        assert_eq!(draw(vm, d, &[wrong]), Err([0, 3, 0]), "{wrong:?}");
+    }
+    assert!(!vm.draw(0x4000, 100, d));
+    assert_eq!(vm.ring, KERNEL_RING);
 }

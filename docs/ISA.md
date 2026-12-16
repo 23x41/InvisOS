@@ -28,7 +28,7 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
   The VM locks it, so that no second one can use it at the same time.
 - `--stop-after-writes N` is for tests: the VM stops dead once N blocks have been written,
   as if the power failed, with exit status 75.
-- Memory is 16 MiB. The stack starts at the top and grows down, 8 bytes per push.
+- Memory is 64 MiB. The stack starts at the top and grows down, 8 bytes per push.
 - Loads and stores are little-endian and need no alignment. In memory, program text is
   still groups, so read a string byte as `high * 27 + low`.
 - `HALT` ends the VM with the register's value as its exit status (255 if larger).
@@ -43,6 +43,9 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
   to do. Without it, input comes as it arrives. `--trace FILE` writes a line, with the
   time, each time a user program enters the kernel and each time one starts or resumes.
   Two deterministic runs of the same files and input give the same trace.
+- `--screen WIDTHxHEIGHT` gives the machine a display that nobody sees. With `--deterministic`, `--script FILE` types, moves
+  the pointer and takes pictures of the screen at fixed times; `crates/invis-vm/src/script.rs` lists what a script can
+  say. The pictures go into `--pictures DIRECTORY`.
 - At a terminal the VM turns off the terminal's own line editing, echo and Ctrl-C, so
   that every key reaches the console; it puts them back at the end. Ctrl-] stops the VM.
 
@@ -76,8 +79,9 @@ An entry holds a physical frame address in bits 12-47 and these bits:
 | 9-11 | The kernel's own; the VM keeps them and ignores them |
 
 Upper levels need only the present bit; permissions are checked on the last level. A
-present page can always be read. The VM caches no translations, so the `FLUSH_TLB` opcodes
-do nothing yet, but a kernel must still use them after changing a mapping.
+present page can always be read. The VM remembers translations, and decoded instructions too, but
+forgets each as soon as the memory it came from changes. So the `FLUSH_TLB` opcodes do nothing, but
+a kernel must still use them after changing a mapping.
 
 ## Traps and interrupts
 
@@ -107,7 +111,7 @@ back to a program with `CONTEXT_RESTORE`.
 | 5 | No such device register |
 | 6 | Not implemented |
 | 7 | `SYSCALL` |
-| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired. Interrupt 1 is console input, interrupt 2 a disk that is done, and interrupt 3 the network card |
+| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired. Interrupt 1 is console input, interrupt 2 a disk that is done, interrupt 3 the network card, and interrupt 4 the pointer |
 
 ## Control registers
 
@@ -119,10 +123,11 @@ For `GET_CONTROL` and `SET_CONTROL`. Any other number is an illegal instruction.
 | 1 | The kernel's stack pointer after a trap or interrupt |
 | 2 | The cause of the last entry into the kernel |
 | 3 | The address of the last memory fault |
-| 4 | Its access: 0 read, 1 write, 2 execute |
+| 4 | Its access: 0 read, 1 write, 2 execute; 3 for a drawing command that makes no sense |
 | 5 | Physical address of the current page table; 0 = none. `SET_PAGE_TABLE` sets it |
 | 6 | Pending interrupts, one bit each. `INTERRUPT_ACK` clears one |
 | 7 | The disks: 0 nothing done yet, 1 busy, 2 the last transfer is done, 3 it failed |
+| 8 | How many bytes of the last list of drawing commands were done |
 
 ## Context blocks
 
@@ -177,6 +182,45 @@ Device register 4 turns the card on and off; it is off at first and after a rest
 lost. While it is on and a frame waits, interrupt 3 is pending. Device register 5 gives the
 length of the frame that is next.
 
+## The display and the pointer
+
+The display shows the console's text, or, after a 1 was written to device register 7, what programs draw; it is black at first.
+A pixel is 4 bytes: blue, green, red, and a fourth that says how solid it is, where that counts.
+
+`DMA_SETUP 3, address, length` runs a list of drawing commands. The address is one of the *user program*, and so are
+those in the commands: the display reaches all of them through the current page table with the rights of user
+mode, so a program can only draw from and to its own memory. A command is 128 bytes, sixteen fields of 8 bytes:
+
+| Offset | Field |
+| --- | --- |
+| 0 | What to do |
+| 8, 16, 24 | The picture that changes: its address, width and height. Address 0 is the screen, whose size the display knows |
+| 32, 40, 48, 56 | Where in it: from the left, from the top, width, height. What lies outside the picture is left out |
+| 64, 72, 80 | The picture to take from, in the same way |
+| 88, 96 | Where in that one to begin, from the left and the top. It repeats in all directions |
+| 104 | A colour, as a pixel |
+| 112 | The strength, 0-255 |
+| 120 | 0 |
+
+| What | Each pixel is mixed with | By the amount |
+| --- | --- | --- |
+| 1 | The colour | The strength |
+| 2 | The other picture's pixel | The strength |
+| 3 | The other picture's pixel, with 255 as its fourth byte | Its fourth byte times the strength |
+| 4 | The colour. The other picture is a *shape*, one byte for each pixel, and isn't the screen | The shape's byte times the strength |
+
+To mix is (old × (255 − amount) + new × amount) / 255 for each of the four bytes, and an amount of two factors
+is their product / 255, all rounded to the nearest. Rows are done from the top, or from the bottom if
+a picture is drawn over itself and what is taken lies above. Pictures are at most 4096 pixels wide and high.
+
+The zero flag is set if all was done. If not, nothing of the command at fault was drawn, control register 8 says how many
+bytes came before it, and registers 3 and 4 say what was wrong, as for a memory fault. So the kernel can put a
+page there and go on.
+
+The **pointer** is a mouse. While it has something to say, interrupt 4 is pending, and each reading of device register 8 gives
+one message: the buttons that are down in bits 0-2 (left, right, middle), bit 8 always 1, then how far it went to the right
+(bits 16-31) and down (bits 32-47), and the steps of its wheel, down above 0 (bits 48-55), all with a sign.
+
 ## Boot
 
 The loader places each boot module's bytes, unchanged, at a page boundary after the
@@ -205,12 +249,15 @@ times larger its letters are. The other three IDE disks are InvisOS's disks 0, 1
 | `0x20_0000` | The stack, down from `0x30_0000` |
 | `0x30_0000` | What the screen shows, then its lines |
 | `0x40_0000` | The text of the kernel |
-| `0x100_0000` | The machine's 16 MiB |
+| `0x100_0000` | The machine's 64 MiB |
+| `0x500_0000` | What the virtual machine remembers to be fast: translations and decoded instructions |
 
 | Part | Hardware |
 | --- | --- |
 | Console output | VirtualBox's display, with the letters of the PC's font, 8 × 16 pixels; without that display, the text screen, 80 × 25. It knows the escape sequences `A B C D H J K m`, and keeps the lines that scroll off; characters without a width stay invisible, and others that aren't ASCII show as `?`. The first serial port, if there is one, gets a copy |
 | Console input | A PS/2 keyboard with a US layout. It gives the bytes a terminal would. The wheel of a PS/2 mouse, and Shift with Page Up or Down, look back at older lines; InvisOS doesn't see that. A program that turned on `ESC [ ? 2004 h`, as `conjure` does, gets arrow and page keys instead |
+| The display | The same one, in the same size. Without VirtualBox's display there is none |
+| The pointer | The PS/2 mouse, while a program draws |
 | Disks | IDE. A write is flushed before its interrupt |
 | Clock | The processor's cycle counter, measured against the PC's timer at the start |
 | Device register 2 | The battery clock, which must hold UTC |
@@ -288,6 +335,8 @@ For `IN` and `OUT`. Any other register traps.
 | 4 | The network card's address as a number, 0 if there is no card | 1 turns the card on, 0 off |
 | 5 | Length of the next frame that waits, 0 if none | – |
 | 6 | The console's rows times 65536, plus its columns; 0 if unknown, as in deterministic mode | – |
+| 7 | The screen's height times 65536, plus its width, in pixels; 0 if there is none | 1 shows what is drawn, 0 the console's text |
+| 8 | What the pointer did next, 0 if nothing | – |
 | 16 + N | Number of blocks on disk N, 0-3; 0 if there is no such disk | – |
 
 Interrupt 1 is raised while the console status is not 0, and stays pending until

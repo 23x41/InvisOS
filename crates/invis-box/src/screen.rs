@@ -43,6 +43,7 @@ unsafe extern "C" {
 struct Graphics {
     pixels: *mut u32,
     width: usize,
+    height: usize,
     font: *const u8,
     scale: usize,
 }
@@ -57,6 +58,8 @@ enum State {
 
 pub struct Screen {
     graphics: Option<Graphics>,
+    /// A program draws: the text stays in memory.
+    pub drawing: bool,
     columns: usize,
     rows: usize,
     /// Lines in the ring, the one at the top of the screen, and how many above it are known.
@@ -106,9 +109,14 @@ impl Graphics {
         Some(Graphics {
             pixels: pixels as *mut u32,
             width,
+            height,
             font: (usize::from(segment) * 16 + usize::from(offset)) as *const u8,
             scale: usize::from(scale).clamp(1, 4),
         })
+    }
+
+    fn pixels(&mut self) -> &mut [u32] {
+        unsafe { core::slice::from_raw_parts_mut(self.pixels, self.width * self.height) }
     }
 
     fn draw(&self, column: usize, row: usize, cell: u16) {
@@ -138,8 +146,7 @@ impl Screen {
         }
         let graphics = Graphics::start();
         let (columns, rows) = match &graphics {
-            Some(Graphics { width, scale, .. }) => {
-                let height = usize::from(unsafe { screen_size[1] }).clamp(400, HEIGHT_MOST);
+            Some(Graphics { width, height, scale, .. }) => {
                 (width / (LETTER_WIDTH * scale), height / (LETTER_HEIGHT * scale))
             }
             None => {
@@ -150,6 +157,7 @@ impl Screen {
         };
         let mut screen = Screen {
             graphics,
+            drawing: false,
             columns,
             rows,
             lines: LINES_CELLS / columns,
@@ -180,6 +188,23 @@ impl Screen {
         (self.rows << 16 | self.columns) as u64
     }
 
+    /// The pixels and the width and height, if this display has any.
+    pub fn picture(&mut self) -> Option<(&mut [u32], usize, usize)> {
+        let graphics = self.graphics.as_mut()?;
+        let (width, height) = (graphics.width, graphics.height);
+        Some((graphics.pixels(), width, height))
+    }
+
+    /// Gives the display to a program that draws, all black, or brings back the text.
+    pub fn draw(&mut self, drawing: bool) {
+        let Some(graphics) = &mut self.graphics else { return };
+        graphics.pixels().fill(0);
+        self.drawing = drawing;
+        // Nothing of the text is there now, so all of it is drawn at the next flush.
+        unsafe { core::slice::from_raw_parts_mut(SHOWN, SHOWN_CELLS) }.fill(0);
+        self.flush();
+    }
+
     /// The cell at `place`, counted along the rows from the top left, `back` lines ago.
     fn cell(&mut self, place: usize, back: usize) -> &mut u16 {
         let line = (self.top + self.lines - back + place / self.columns) % self.lines;
@@ -193,6 +218,9 @@ impl Screen {
 
     /// Brings the hardware up to date.
     pub fn flush(&mut self) {
+        if self.drawing {
+            return;
+        }
         let cursor = if self.back == 0 { self.here() } else { usize::MAX };
         for place in 0..self.columns * self.rows {
             let mut cell = *self.cell(place, self.back);

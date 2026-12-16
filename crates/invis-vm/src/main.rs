@@ -2,10 +2,13 @@
 //! Further files are boot modules: their text is placed in memory for the kernel,
 //! under the name before `=` if there is one.
 
+mod script;
+
 use invis_vm::{
-    BLOCK_SIZE, CONSOLE_IRQ, Devices, Event, FRAME_SIZE, MEMORY_SIZE, Module, NETWORK_IRQ, Trap,
-    Vm, cause, device,
+    BLOCK_SIZE, CONSOLE_IRQ, Cache, Devices, Event, FRAME_SIZE, MEMORY_SIZE, Module, NETWORK_IRQ,
+    POINTER_IRQ, Screen, Trap, Vm, cause, device, pointer,
 };
+use script::{Action, Script};
 use std::collections::VecDeque;
 use std::io::{self, BufWriter, IsTerminal, Read, Write};
 use std::os::unix::{fs::FileExt, net::{UnixListener, UnixStream}};
@@ -22,7 +25,9 @@ const TRAPPED: u8 = 70;
 const CUT_OFF: i32 = 75;
 
 const USAGE: &str = "usage: invis-vm [--deterministic] [--trace FILE] [--disk IMAGE]...
-                [--net SOCKET] [--stop-after-writes N] PROGRAM.i [[NAME=]MODULE...]";
+                [--net SOCKET] [--stop-after-writes N]
+                [--screen WIDTHxHEIGHT] [--script FILE] [--pictures DIRECTORY]
+                PROGRAM.i [[NAME=]MODULE...]";
 
 /// Typing this (Ctrl-]) at a terminal stops the VM, since Ctrl-C goes to InvisOS.
 const STOP_KEY: u8 = 0x1d;
@@ -83,6 +88,8 @@ struct Console {
     deterministic: bool,
     /// Deterministic mode: whether input may be offered now.
     offering: bool,
+    /// Bytes that a script has typed. They come before all others.
+    typed: VecDeque<u8>,
 }
 
 impl Console {
@@ -112,6 +119,7 @@ impl Console {
             ended: false,
             deterministic,
             offering: false,
+            typed: VecDeque::new(),
         };
         (console, frames)
     }
@@ -152,6 +160,9 @@ impl Console {
     }
 
     fn status(&mut self) -> u64 {
+        if !self.typed.is_empty() {
+            return device::BYTE;
+        }
         if self.ended || (self.deterministic && !self.offering) {
             return device::NOTHING;
         }
@@ -163,6 +174,9 @@ impl Console {
     }
 
     fn read(&mut self) -> u64 {
+        if let Some(byte) = self.typed.pop_front() {
+            return byte.into();
+        }
         if self.ended {
             return u64::MAX;
         }
@@ -282,7 +296,70 @@ impl Disk {
 /// What the real-time clock says in deterministic mode: 2026-01-01, 00:00 UTC.
 const FIXED_TIME: u64 = 1_767_225_600;
 
+/// A screen that nobody sees, for tests: a script takes pictures of it.
+struct Display {
+    pixels: Vec<u32>,
+    width: usize,
+    height: usize,
+    script: Script,
+    pictures: String,
+    buttons: u8,
+    /// What the pointer did that the kernel doesn't know yet.
+    pointer: VecDeque<u64>,
+}
+
+impl Display {
+    fn new(size: &str) -> Option<Self> {
+        let (width, height) = size.split_once('x')?;
+        let (width, height) = (width.parse().ok()?, height.parse().ok()?);
+        let sizes = 1..=4096;
+        (sizes.contains(&width) && sizes.contains(&height)).then(|| Display {
+            pixels: vec![0; width * height],
+            width,
+            height,
+            script: Script::new(),
+            pictures: ".".into(),
+            buttons: 0,
+            pointer: VecDeque::new(),
+        })
+    }
+
+    /// Does what the script says until this time.
+    fn act(&mut self, time: u64, console: &mut Console) {
+        while self.script.front().is_some_and(|next| next.0 <= time) {
+            let message = match self.script.pop_front().unwrap().1 {
+                Action::Type(bytes) => {
+                    console.typed.extend(bytes);
+                    continue;
+                }
+                Action::Picture(name) => {
+                    let path = format!("{}/{name}.ppm", self.pictures);
+                    if let Err(e) = fs::write(&path, self.picture()) {
+                        eprintln!("invis-vm: {path}: {e}");
+                    }
+                    continue;
+                }
+                Action::Move(x, y) => pointer(self.buttons, x, y, 0),
+                Action::Button(button, down) => {
+                    self.buttons = self.buttons & !(1 << button) | u8::from(down) << button;
+                    pointer(self.buttons, 0, 0, 0)
+                }
+                Action::Wheel(steps) => pointer(self.buttons, 0, 0, steps),
+            };
+            self.pointer.push_back(message);
+        }
+    }
+
+    /// The screen as a PPM file.
+    fn picture(&self) -> Vec<u8> {
+        let mut file = format!("P6\n{} {}\n255\n", self.width, self.height).into_bytes();
+        file.extend(self.pixels.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]));
+        file
+    }
+}
+
 struct Host {
+    display: Option<Display>,
     disks: Vec<Disk>,
     /// Deterministic mode: the state of the random numbers.
     random: Option<u64>,
@@ -380,6 +457,12 @@ impl Devices for Host {
             device::RANDOM => self.random(),
             device::CONSOLE_SIZE if self.random.is_none() => Some(terminal_size()),
             device::CONSOLE_SIZE => Some(0),
+            device::SCREEN => {
+                Some(self.display.as_ref().map_or(0, |d| (d.height << 16 | d.width) as u64))
+            }
+            device::POINTER => {
+                Some(self.display.as_mut().and_then(|d| d.pointer.pop_front()).unwrap_or(0))
+            }
             device::NET_ADDRESS => Some(self.cable.as_ref().map_or(0, |cable| cable.address)),
             device::NET_LENGTH => {
                 self.frames_wait();
@@ -400,6 +483,7 @@ impl Devices for Host {
                 self.console.frames.clear();
                 Some(())
             }
+            device::SCREEN => self.display.as_mut().map(|d| d.pixels.fill(0)),
             _ => None,
         }
     }
@@ -408,10 +492,24 @@ impl Devices for Host {
         self.started.elapsed().as_nanos() as u64
     }
 
-    fn interrupts(&mut self) -> u64 {
+    fn interrupts(&mut self, time: u64) -> u64 {
+        let mut moved = false;
+        if let Some(display) = &mut self.display {
+            display.act(time, &mut self.console);
+            moved = !display.pointer.is_empty();
+        }
         let typed = u64::from(self.console.status() != device::NOTHING) << CONSOLE_IRQ;
         let arrived = self.frames_wait();
-        typed | u64::from(arrived) << NETWORK_IRQ
+        typed | u64::from(arrived) << NETWORK_IRQ | u64::from(moved) << POINTER_IRQ
+    }
+
+    fn next_event(&mut self) -> Option<u64> {
+        self.display.as_ref()?.script.front().map(|next| next.0)
+    }
+
+    fn screen(&mut self) -> Option<Screen<'_>> {
+        let Display { pixels, width, height, .. } = self.display.as_mut()?;
+        Some(Screen { pixels, width: *width, height: *height })
     }
 
     fn idle(&mut self, until: Option<u64>) -> bool {
@@ -478,6 +576,7 @@ fn run(args: &[String]) -> Result<u8, String> {
     let mut args = args.iter().map(String::as_str);
     let (mut deterministic, mut trace, mut files) = (false, None, Vec::new());
     let (mut disks, mut writes_left, mut net) = (Vec::new(), None, None);
+    let (mut display, mut script, mut pictures) = (None, None, None);
     while let Some(arg) = args.next() {
         match arg {
             "--deterministic" => deterministic = true,
@@ -490,6 +589,9 @@ fn run(args: &[String]) -> Result<u8, String> {
                 disks.push(Disk::open(args.next().ok_or(USAGE)?)?);
             }
             "--net" => net = Some(args.next().ok_or(USAGE)?),
+            "--screen" => display = Some(args.next().and_then(Display::new).ok_or(USAGE)?),
+            "--script" => script = Some(args.next().ok_or(USAGE)?),
+            "--pictures" => pictures = Some(args.next().ok_or(USAGE)?),
             "--stop-after-writes" => {
                 writes_left = Some(args.next().and_then(|n| n.parse().ok()).ok_or(USAGE)?);
             }
@@ -499,6 +601,16 @@ fn run(args: &[String]) -> Result<u8, String> {
     }
     if deterministic && net.is_some() {
         return Err("a network is never deterministic: --net and --deterministic exclude each other".into());
+    }
+    if script.is_some() && !(deterministic && display.is_some()) {
+        return Err("--script needs --deterministic and --screen".into());
+    }
+    if let Some(display) = &mut display {
+        if let Some(path) = script {
+            let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            display.script = script::read(&text).map_err(|e| format!("{path}: {e}"))?;
+        }
+        display.pictures = pictures.unwrap_or(".").into();
     }
     let [path, module_paths @ ..] = files.as_slice() else {
         return Err(USAGE.into());
@@ -513,7 +625,9 @@ fn run(args: &[String]) -> Result<u8, String> {
         texts.iter().map(|(name, text)| Module { name: name.as_bytes(), text }).collect();
 
     let mut memory = vec![0; MEMORY_SIZE];
-    let mut vm = Vm::new(&mut memory);
+    // SAFETY: all zero bytes is a valid cache. It is too large for the stack.
+    let mut cache = unsafe { Box::<Cache>::new_zeroed().assume_init() };
+    let mut vm = Vm::new(&mut memory, &mut cache);
     vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}"))?;
     vm.deterministic = deterministic;
     if io::stdin().is_terminal() {
@@ -521,6 +635,7 @@ fn run(args: &[String]) -> Result<u8, String> {
     }
     let (console, frames) = Console::new(deterministic);
     let mut host = Host {
+        display,
         disks,
         random: deterministic.then_some(0),
         writes_left,

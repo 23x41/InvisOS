@@ -86,7 +86,7 @@ name in the superblock should change too.
 
 Give it a free device register number, add it to the table in `docs/ISA.md`, and handle it in
 `read` and `write` of the `Devices` trait, both in `invis-vm/src/main.rs` and in the debugger's
-`Console`. If it raises an interrupt, report that in `interrupts`. The core doesn't change.
+`Console`, and in `invis-box/src/main.rs`. If it raises an interrupt, report that in `interrupts`. The core doesn't change.
 
 ## Working with invisible files safely
 
