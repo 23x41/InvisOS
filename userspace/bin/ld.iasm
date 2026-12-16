@@ -99,7 +99,7 @@ input:
     JMP input_next
 input_module:
     LOAD64 r1, r10, 0
-    CALL load_module
+    CALL read_module
 input_next:
     ADDI r10, r10, 8
     CMP r10, r11
@@ -217,8 +217,8 @@ address_bad:
 
 ; ---- Modules ----
 
-; load_module(r1 = path): reads it and checks every list in it.
-load_module:
+; read_module(r1 = path): reads it and checks every list in it.
+read_module:
     PUSH r10
     PUSH r11
     PUSH r12

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3750 frames free
+[kernel] 3749 frames free
 [kernel] disk 0 is the root file system
 $ rebuild -r /tmp
 bin/asm
@@ -41,11 +41,13 @@ sbin/init
 sbin/install
 sbin/login
 sbin/mkfs
+sbin/mknod
+sbin/module
 sbin/setup
 $ /test/same /tmp/bin /bin
 32 files are the same
 $ /test/same /tmp/sbin /sbin
-8 files are the same
+10 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
 /tmp/bin/cat /tmp/bin/cp differ: byte 45
 $ rebuild asm ld sh init
@@ -54,18 +56,18 @@ bin/ld
 bin/sh
 sbin/init
 $ ls -l /bin/sh /sbin/init
--r-xr-xr-x 1 0 0 114636 /bin/sh
--r-xr-xr-x 1 0 0 107388 /sbin/init
+-r-xr-xr-x 1 0 0 114888 /bin/sh
+-r-xr-xr-x 1 0 0 109788 /sbin/init
 $ exit
-[kernel] every process has ended; 3750 frames free
+[kernel] every process has ended; 3749 frames free
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3750 frames free
+[kernel] 3749 frames free
 [kernel] disk 0 is the root file system
 $ rebuild su cmp
 bin/cmp
 bin/su
 $ ls -l /bin/su
--r-sr-xr-x 1 0 0 192576 /bin/su
+-r-sr-xr-x 1 0 0 192828 /bin/su
 $ echo .include "/src/userspace/lib/lib.inc" > /tmp/hello.iasm
 $ cat /tmp/hello.iasm
 .include "/src/userspace/lib/lib.inc"
@@ -124,4 +126,4 @@ hello.i
 hello.iasm
 sbin
 $ exit
-[kernel] every process has ended; 3750 frames free
+[kernel] every process has ended; 3749 frames free

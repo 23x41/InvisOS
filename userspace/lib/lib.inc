@@ -23,5 +23,6 @@
     .extern start_shell, check_descriptors, password_line, password_check
     .extern read_file, load_groups, save_groups, encode_number, read_number, checksum, opcodes
     .extern setsid, nice, thread_create, thread_exit, alarm, shmget, shmat, shmdt, times
+    .extern load_module, unload_module, list_modules
     .extern send, receive, log, wait_word, wake_word, realtime
     .extern thread_start, thread_wait, lock_take, lock_free, exec_command

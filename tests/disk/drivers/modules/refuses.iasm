@@ -1,0 +1,15 @@
+; A module that registers a device and then finds out that it can't work: both must go. Its
+; error is ENXIO.
+
+    .include "../../../../kernel/kernel.inc"
+    .global module_start
+    .extern device_register
+
+module_start:
+    LIT r1, 41
+    LEA r2, module_start
+    CLEAR r3
+    CLEAR r4
+    CALL device_register
+    LIT r0, -ENXIO
+    RET

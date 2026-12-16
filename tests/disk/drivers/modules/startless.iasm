@@ -1,0 +1,7 @@
+; A module without a module_start.
+
+    .global module_stop
+
+module_stop:
+    CLEAR r0
+    RET

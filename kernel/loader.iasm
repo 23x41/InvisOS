@@ -2,7 +2,7 @@
 ; them) and builds an address space with its code. Image format: docs/ISA.md.
 
     .include "kernel.inc"
-    .global load_image, read_number
+    .global load_image, read_number, open_container
     .extern space_new, space_map, space_free, frame_alloc, frame_unref
 
 ; read_number(r1 = address of a number's groups) -> r0 = its value, r1 = the address
@@ -28,9 +28,59 @@ number_bad:
 number_done:
     RET
 
+; open_container(r1 = groups, r2 = how many, r3 = kind: 1 for an image, 2 for an object)
+; -> r1 = its body, r2 = the end. Zero flag set if the header and the checksum are right;
+; otherwise r0 = -ENOEXEC.
+open_container:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r3
+    ADD r11, r1, r2
+    LOAD8 r3, r1, 0             ; header: group 0, then the kind
+    TEST r3, r3
+    JNZ container_bad
+    LOAD8 r3, r1, 1
+    CMP r3, r10
+    JNZ container_bad
+    ADDI r1, r1, 2
+    CALL read_number
+    JNZ container_bad
+    MOV r12, r0                 ; groups in the body
+    CALL read_number
+    JNZ container_bad
+    ADD r3, r1, r12
+    CMP r3, r11
+    JNZ container_bad
+    LIT r4, 0xcbf2_9ce4_8422_2325   ; 64-bit FNV-1a over the kind, then the body
+    LIT r5, 0x100_0000_01b3
+    XOR r4, r4, r10
+    MUL r4, r4, r5
+    MOV r6, r1
+sum_loop:
+    CMP r6, r11
+    JZ sum_done
+    LOAD8 r3, r6, 0
+    XOR r4, r4, r3
+    MUL r4, r4, r5
+    INC r6
+    JMP sum_loop
+sum_done:
+    MOV r2, r11
+    CMP r4, r0
+    JZ container_return
+container_bad:
+    LIT r0, -ENOEXEC
+    CMPI r0, 0
+container_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+
 ; load_image(r1 = groups, r2 = how many) -> r0 = page table of a new address space
-; holding the program, r1 = its entry point. The zero flag is set on success and
-; clear if the image is damaged, does not fit in user space, or memory ran out.
+; holding the program, r1 = its entry point. The zero flag is set on success; otherwise
+; r0 = -ENOEXEC: the image is damaged, does not fit in user space, or memory ran out.
 load_image:
     PUSH r10
     PUSH r11
@@ -44,44 +94,11 @@ load_image:
     PUSH r19
     PUSH r20
     PUSH r21
-    MOV r10, r1
-    ADD r11, r1, r2             ; end of the groups
-    LOAD8 r3, r10, 0            ; header: group 0, then 1 for an image
-    TEST r3, r3
-    JNZ image_bad
-    LOAD8 r3, r10, 1
-    CMPI r3, 1
-    JNZ image_bad
-    ADDI r1, r10, 2
-    CALL read_number
-    JNZ image_bad
-    MOV r13, r0                 ; groups in the body
-    CALL read_number
-    JNZ image_bad
-    MOV r14, r0                 ; checksum
-    MOV r12, r1                 ; the body
-    ADD r3, r12, r13
-    CMP r3, r11
-    JNZ image_bad
-
-    LIT r4, 0xcbf2_9ce4_8422_2325   ; 64-bit FNV-1a over the kind, then the body
-    LIT r5, 0x100_0000_01b3
     LIT r3, 1
-    XOR r4, r4, r3
-    MUL r4, r4, r5
-    MOV r6, r12
-sum_loop:
-    CMP r6, r11
-    JZ sum_done
-    LOAD8 r3, r6, 0
-    XOR r4, r4, r3
-    MUL r4, r4, r5
-    INC r6
-    JMP sum_loop
-sum_done:
-    CMP r4, r14
+    CALL open_container
     JNZ image_bad
-
+    MOV r12, r1                 ; the body
+    MOV r11, r2                 ; its end
     MOV r1, r12
     CALL read_number
     JNZ image_bad
@@ -152,8 +169,8 @@ image_bad_space:
     MOV r1, r19
     CALL space_free
 image_bad:
-    CLEAR r0
-    INC r0                      ; clears the zero flag
+    LIT r0, -ENOEXEC
+    CMPI r0, 0                  ; clears the zero flag
 image_return:
     POP r21
     POP r20

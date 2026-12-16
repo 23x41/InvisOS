@@ -105,6 +105,20 @@ remove_half:
     CALL unlink
     DEC r11
     JNZ remove_half
+    LEA r1, module_path         ; the drivers that /etc/modules names
+    LIT r2, TEXT
+    CALL decode
+    LEA r1, boot_word
+    LEA r2, option_word
+    CALL decode
+    LIT r1, TEXT
+    LEA r2, fsck_argv
+    STORE64 r2, 0, r1
+    LEA r3, option_word
+    STORE64 r2, 8, r3
+    CLEAR r3
+    STORE64 r2, 16, r3
+    CALL run_program            ; it says what goes wrong
     LEA r1, root_name
     LIT r2, TEXT
     CALL decode
@@ -170,6 +184,8 @@ me:      .string "init"
 sh_path: .string "/bin/sh"
 sh_name: .string "sh"
 root_path:   .string "/"
+module_path: .string "/sbin/module"
+boot_word:   .string "boot"
 fsck_path:   .string "/sbin/fsck"
 fsck_option: .string "-r"
 disk_path:   .string "/dev/disk0"

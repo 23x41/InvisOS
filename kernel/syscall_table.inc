@@ -13,8 +13,9 @@
     .extern sys_umask, sys_brk, sys_mmap, sys_munmap, sys_mprotect, sys_shmget
     .extern sys_shmat, sys_shmdt, sys_clock, sys_sleep, sys_time, sys_settime
     .extern sys_times, sys_getuid, sys_geteuid, sys_getgid, sys_getegid, sys_setuid
-    .extern sys_setgid, sys_getgroups, sys_setgroups, sys_kernel_info, sys_reboot, sys_send
-    .extern sys_receive, sys_log, sys_wait_word, sys_wake_word, sys_realtime
+    .extern sys_setgid, sys_getgroups, sys_setgroups, sys_kernel_info, sys_load_module, sys_unload_module
+    .extern sys_reboot, sys_send, sys_receive, sys_log, sys_wait_word, sys_wake_word
+    .extern sys_realtime, sys_list_modules
 
 syscall_dispatch:
     CMPI r9, SYS_EXIT
@@ -157,6 +158,10 @@ syscall_dispatch:
     JZ sys_setgroups
     CMPI r9, SYS_KERNEL_INFO
     JZ sys_kernel_info
+    CMPI r9, SYS_LOAD_MODULE
+    JZ sys_load_module
+    CMPI r9, SYS_UNLOAD_MODULE
+    JZ sys_unload_module
     CMPI r9, SYS_REBOOT
     JZ sys_reboot
     CMPI r9, SYS_SEND
@@ -171,4 +176,6 @@ syscall_dispatch:
     JZ sys_wake_word
     CMPI r9, SYS_REALTIME
     JZ sys_realtime
+    CMPI r9, SYS_LIST_MODULES
+    JZ sys_list_modules
     JMP sys_none

@@ -12,7 +12,7 @@
     .global fd_file, file_open, file_unref
     .global sys_read, sys_write, sys_close, sys_dup, sys_dup2, sys_pipe, sys_ioctl
     .extern slab_init, slab_alloc, slab_free, buddy_alloc, buddy_free, copy_in
-    .extern copy_out, wakeup, signal_send, syscall_return, console_read
+    .extern device_ioctl, copy_out, wakeup, signal_send, syscall_return, console_read
     .extern console_write, console_ioctl, file_read, file_write, inode_put, inode_ref, fs_lock
     .extern fs_unlock
 
@@ -65,6 +65,8 @@ file_unref:
     LOAD64 r2, r10, FILE_KIND
     CMPI r2, KIND_INODE
     JZ unref_inode
+    CMPI r2, KIND_DEVICE
+    JZ unref_device
     LIT r3, PIPE_READERS        ; a pipe end closes
     CMPI r2, KIND_PIPE_READ
     JZ unref_end
@@ -96,6 +98,11 @@ unref_done:
     POP r11
     POP r10
     RET
+unref_device:
+    LOAD64 r2, r11, DEVICE_OPENS
+    DEC r2
+    STORE64 r11, DEVICE_OPENS, r2
+    JMP unref_free_file
 unref_inode:
     CALL fs_lock
     MOV r1, r11
@@ -127,6 +134,12 @@ open_add:
     CALL fd_add
     POP r1
     JNZ open_no_descriptor
+    CMPI r11, KIND_DEVICE
+    JNZ open_flags
+    LOAD64 r2, r12, DEVICE_OPENS
+    INC r2
+    STORE64 r12, DEVICE_OPENS, r2
+open_flags:
     LIT r2, O_CLOEXEC
     TEST r13, r2
     JZ open_done
@@ -502,18 +515,21 @@ pipe_no_memory:
     LIT r0, -ENOMEM
     JMP syscall_return
 
-; ioctl(fd, request, argument): only the console has requests.
+; ioctl(fd, request, argument): only the console and devices of modules have requests.
 sys_ioctl:
     MOV r11, r2
     MOV r12, r3
     CALL fd_file
     JNZ syscall_return
-    LOAD64 r1, r0, FILE_KIND
+    LOAD64 r3, r0, FILE_KIND
+    LOAD64 r14, r0, FILE_OBJECT
     LIT r0, -ENOTTY
-    CMPI r1, KIND_CONSOLE
-    JNZ syscall_return
     MOV r1, r11
     MOV r2, r12
+    CMPI r3, KIND_DEVICE
+    JZ device_ioctl
+    CMPI r3, KIND_CONSOLE
+    JNZ syscall_return
     CALL console_ioctl
     JMP syscall_return
 

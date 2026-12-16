@@ -8,7 +8,8 @@ file looks empty.
 > invisible kernel boots from a disk to an invisible shell, with files, pipes, signals and
 > the usual small utilities. Phase 4 has begun: there are users, with passwords and file
 > permissions, InvisOS can rebuild its own programs from source with its own assembler
-> and linker, and programs can use threads, shared memory and mailboxes. There is no networking or compiler yet.
+> and linker, programs can use threads, shared memory and mailboxes, and drivers
+> can be loaded while the system runs. There is no networking or compiler yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -180,7 +181,8 @@ target/debug/invis-vm tests/acceptance/hello.i
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | Kernel source |
-| `drivers/` | Device drivers: the console and the disk |
+| `drivers/` | Device drivers linked into the kernel: the console and the disk |
+| `modules/` | Drivers that InvisOS loads while it runs |
 | `userspace/` | Init, the shell, utilities and their library |
 | `include/` | `syscalls.inc`, generated from `syscalls.yaml`, and the file system's layout |
 | `tests/golden/` | Assembler input with its exact expected output |

@@ -1,0 +1,76 @@
+; The kernel's functions that modules may use: a name, then code that gives the address.
+; Only add to the end. What they do is described where they are defined.
+
+    .include "kernel.inc"
+    .global exports
+    .extern print, print_decimal, print_hex, put_char, copy_in
+    .extern copy_out, copy_string_in, sleep, wakeup, buddy_alloc
+    .extern buddy_free, buddy_order, slab_init, slab_alloc, slab_free
+    .extern frame_alloc, frame_unref, now, signal_send, find_process
+    .extern device_register
+
+exports:
+    .string "print"
+    LEA r0, print
+    RET
+    .string "print_decimal"
+    LEA r0, print_decimal
+    RET
+    .string "print_hex"
+    LEA r0, print_hex
+    RET
+    .string "put_char"
+    LEA r0, put_char
+    RET
+    .string "copy_in"
+    LEA r0, copy_in
+    RET
+    .string "copy_out"
+    LEA r0, copy_out
+    RET
+    .string "copy_string_in"
+    LEA r0, copy_string_in
+    RET
+    .string "sleep"
+    LEA r0, sleep
+    RET
+    .string "wakeup"
+    LEA r0, wakeup
+    RET
+    .string "buddy_alloc"
+    LEA r0, buddy_alloc
+    RET
+    .string "buddy_free"
+    LEA r0, buddy_free
+    RET
+    .string "buddy_order"
+    LEA r0, buddy_order
+    RET
+    .string "slab_init"
+    LEA r0, slab_init
+    RET
+    .string "slab_alloc"
+    LEA r0, slab_alloc
+    RET
+    .string "slab_free"
+    LEA r0, slab_free
+    RET
+    .string "frame_alloc"
+    LEA r0, frame_alloc
+    RET
+    .string "frame_unref"
+    LEA r0, frame_unref
+    RET
+    .string "now"
+    LEA r0, now
+    RET
+    .string "signal_send"
+    LEA r0, signal_send
+    RET
+    .string "find_process"
+    LEA r0, find_process
+    RET
+    .string "device_register"
+    LEA r0, device_register
+    RET
+    .string ""

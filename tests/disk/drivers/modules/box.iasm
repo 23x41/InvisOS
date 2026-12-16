@@ -1,0 +1,102 @@
+; A module for the test: device 40 is a box for up to 64 bytes. A reader waits until there is
+; something in it, a writer until it is empty. Its ioctl 1 gives the number of bytes and 2
+; empties it. The module refuses to go while something is in it.
+
+    .include "../../../../kernel/kernel.inc"
+    .global module_start, module_stop
+    .extern device_register, copy_in, copy_out, wakeup, print
+
+.equ ROOM, 64
+count: .zero 8
+bytes: .zero 64
+
+module_start:
+    LEA r1, hello
+    CALL print
+    LIT r1, 40
+    LEA r2, box_read
+    LEA r3, box_write
+    LEA r4, box_ioctl
+    JMP device_register
+
+module_stop:
+    LEA r1, count
+    LOAD64 r1, r1, 0
+    LIT r0, -EBUSY
+    TEST r1, r1
+    JNZ stop_return
+    LEA r1, goodbye
+    CALL print
+    CLEAR r0
+stop_return:
+    RET
+
+box_read:
+    PUSH r10
+    LEA r9, count
+    LOAD64 r10, r9, 0
+    TEST r10, r10
+    JNZ read_now
+    MOV r1, r9
+    LIT r0, WOULD_BLOCK
+    JMP box_return
+read_now:
+    LIT r0, -EINVAL             ; all at once
+    CMP r3, r10
+    JC box_return
+    LEA r3, bytes
+    MOV r4, r10
+    CALL copy_out
+    JNZ box_return
+box_empty:
+    LEA r1, count
+    CLEAR r2
+    STORE64 r1, 0, r2
+    CALL wakeup
+    MOV r0, r10
+box_return:
+    POP r10
+    RET
+
+box_write:
+    PUSH r10
+    LEA r9, count
+    LOAD64 r10, r9, 0
+    TEST r10, r10
+    JZ write_now
+    MOV r1, r9
+    LIT r0, WOULD_BLOCK
+    JMP box_return
+write_now:
+    MOV r10, r3
+    CMPI r10, ROOM
+    JBE write_fits
+    LIT r10, ROOM
+write_fits:
+    MOV r3, r2
+    LEA r2, bytes
+    MOV r4, r10
+    CALL copy_in
+    JNZ box_return
+    LEA r1, count
+    STORE64 r1, 0, r10
+    CALL wakeup
+    MOV r0, r10
+    JMP box_return
+
+box_ioctl:
+    LEA r9, count
+    LOAD64 r0, r9, 0
+    CMPI r1, 1
+    JZ ioctl_return
+    CMPI r1, 2
+    LIT r0, -ENOTTY
+    JNZ ioctl_return
+    PUSH r10
+    CLEAR r10
+    JMP box_empty
+ioctl_return:
+    RET
+
+hello:   .string "[box] hello\n"
+goodbye: .string "[box] goodbye\n"

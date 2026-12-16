@@ -26,7 +26,7 @@ version: 1
 # Calls whose phase is this or lower are built, and so are those in `early`; the rest
 # fail with ENOSYS. When the whole phase is built, raise `built` and empty `early`.
 built: 3
-early: [setsid, nice, thread_create, thread_exit, alarm, shmget, shmat, shmdt, times, send, receive, log, wait_word, wake_word, realtime, chmod, chown, umask, time, settime, getuid, geteuid, getgid, getegid, setuid, setgid, getgroups, setgroups, reboot]
+early: [load_module, unload_module, list_modules, setsid, nice, thread_create, thread_exit, alarm, shmget, shmat, shmdt, times, send, receive, log, wait_word, wake_word, realtime, chmod, chown, umask, time, settime, getuid, geteuid, getgid, getegid, setuid, setgid, getgroups, setgroups, reboot]
 
 groups:
   - { id: process, first: 1,  last: 19, title: Processes }
@@ -36,6 +36,7 @@ groups:
   - { id: user,    first: 62, last: 69, title: Users }
   - { id: invisos, first: 70, last: 79, title: InvisOS }
   - { id: network, first: 80, last: 89, title: Networking }
+  - { id: modules, first: 90, last: 99, title: Kernel modules }
 
 calls:
   # Processes
@@ -119,7 +120,7 @@ calls:
 
   # InvisOS
   - { number: 70, name: kernel_info, group: invisos, args: [buffer, length], phase: 2, summary: "Write the kernel's name and version as text; returns its length" }
-  - { number: 71, name: load_module, group: invisos, args: [path], phase: 4, summary: "Load a kernel module" }
+  - { number: 71, name: load_module, group: invisos, args: [path], phase: 4, summary: "Load a kernel module from an object file; its name is that of the file, without .i" }
   - { number: 72, name: unload_module, group: invisos, args: [name], phase: 4, summary: "Unload a kernel module" }
   - { number: 73, name: reboot, group: invisos, args: [how], phase: 4, summary: "Stop or restart the machine" }
   - { number: 74, name: send, group: invisos, args: [pid, buffer, length], phase: 4, summary: "Put a message in a process's mailbox; waits while that is full" }
@@ -140,6 +141,9 @@ calls:
   - { number: 87, name: shutdown, group: network, args: [fd, how], phase: 4, summary: "Close one direction of a connection" }
   - { number: 88, name: getsockopt, group: network, args: [fd, level, name, value, length], phase: 4, summary: "Read a socket option" }
   - { number: 89, name: setsockopt, group: network, args: [fd, level, name, value, length], phase: 4, summary: "Set a socket option" }
+
+  # Kernel modules, with 71 and 72
+  - { number: 90, name: list_modules, group: modules, args: [buffer, length], phase: 4, summary: "The kernel modules, a MODULE_ENTRY each; returns the bytes stored" }
 
 # Error numbers, as minus r0. The same as Linux.
 errors:
@@ -201,7 +205,7 @@ constants:
   - title: "A file's mode: its type, three special bits, and nine permission bits for the owner, the group and others"
     values: { MODE_TYPE: 0xf000, MODE_FILE: 0x8000, MODE_DIRECTORY: 0x4000, MODE_LINK: 0xa000, MODE_CHARACTER: 0x2000, MODE_BLOCK: 0x6000, MODE_PERMISSIONS: 0x1ff, MODE_EXECUTE: 0x49, MODE_CHANGEABLE: 0xfff, MODE_SET_USER: 0x800, MODE_SET_GROUP: 0x400, MODE_STICKY: 0x200 }
   - title: "Device numbers, for mknod. DEVICE_DISK + N is disk N"
-    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_RANDOM: 3, DEVICE_DISK: 16 }
+    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_RANDOM: 3, DEVICE_ZERO: 4, DEVICE_DISK: 16 }
   - title: "What stat fills in: offsets of 8-byte fields"
     values: { STAT_INODE: 0, STAT_MODE: 8, STAT_LINKS: 16, STAT_USER: 24, STAT_GROUP: 32, STAT_SIZE: 40, STAT_TIME: 48, STAT_BLOCKS: 56, STAT_DEVICE: 64, STAT_BYTES: 72 }
   - title: "fcntl commands"
@@ -214,6 +218,8 @@ constants:
     values: { WAIT_NO_HANG: 1 }
   - title: "What receive stores: the sender's id and effective user, then the text. Most bytes of text, and of a log line"
     values: { MESSAGE_SENDER: 0, MESSAGE_USER: 8, MESSAGE_TEXT: 16, MESSAGE_MOST: 1024, LOG_MOST: 256 }
+  - title: "What list_modules stores for each module: the bytes its code takes, and its name, which ends in 0"
+    values: { MODULE_BYTES: 0, MODULE_NAME: 8, MODULE_NAME_ROOM: 32, MODULE_ENTRY: 40 }
   - title: "Console requests for ioctl"
     values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3, SET_ECHO: 4, INPUT_ENDED: 5 }
   - title: "How reboot stops the machine"

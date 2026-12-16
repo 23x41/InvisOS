@@ -16,7 +16,7 @@
     .extern inode_store, inode_blocks, directory_find, directory_add, directory_remove
     .extern directory_empty, directory_start, directory_set, check_entry, file_system_mount
     .extern file_system_unmount, file_open, fd_file, block_read, block_new, block_write
-    .extern boot_lookup, boot_name, boot_module, disk_size, disk_mounted, inodes_reload
+    .extern device_find, device_read, device_write, boot_lookup, boot_name, boot_module, disk_size, disk_mounted, inodes_reload
     .extern allowed, may_remove, owns, is_root, masked, drop_special
 
 .equ RANDOM_MOST, 4096
@@ -216,6 +216,11 @@ kind_random:
     LIT r1, KIND_RANDOM
     JMP kind_found
 kind_disk:
+    CALL device_find
+    JNZ kind_not_device
+    LIT r1, KIND_DEVICE
+    JMP kind_found
+kind_not_device:
     ADDI r2, r1, -DEVICE_DISK
     PUSH r2
     MOV r1, r2
@@ -382,6 +387,8 @@ file_read:
     JZ read_boot
     CMPI r1, KIND_RANDOM
     JZ read_random
+    CMPI r1, KIND_DEVICE
+    JZ device_read
     CLEAR r0
     CMPI r1, KIND_NULL
     JZ syscall_return
@@ -476,6 +483,8 @@ file_write:
     LIT r19, 1
     CMPI r3, KIND_DISK
     JZ whole_disk
+    CMPI r3, KIND_DEVICE
+    JZ device_write
     CMPI r3, KIND_NULL
     JNZ syscall_return          ; r0 is still -EBADF
     MOV r0, r12

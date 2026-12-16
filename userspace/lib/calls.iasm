@@ -10,8 +10,8 @@
     .global chown, truncate, fsync, ioctl, mknod, mount, umount, fcntl
     .global umask, brk, mmap, munmap, mprotect, shmget, shmat, shmdt
     .global clock, sleep, time, settime, times, getuid, geteuid, getgid
-    .global getegid, setuid, setgid, getgroups, setgroups, kernel_info, reboot, send
-    .global receive, log, wait_word, wake_word, realtime
+    .global getegid, setuid, setgid, getgroups, setgroups, kernel_info, load_module, unload_module
+    .global reboot, send, receive, log, wait_word, wake_word, realtime, list_modules
     .include "../../include/syscalls.inc"
 
 ; exit(status): End the calling process; its parent's wait gets the status
@@ -434,6 +434,18 @@ kernel_info:
     SYSCALL
     RET
 
+; load_module(path): Load a kernel module from an object file; its name is that of the file, without .i
+load_module:
+    LIT r0, SYS_LOAD_MODULE
+    SYSCALL
+    RET
+
+; unload_module(name): Unload a kernel module
+unload_module:
+    LIT r0, SYS_UNLOAD_MODULE
+    SYSCALL
+    RET
+
 ; reboot(how): Stop or restart the machine
 reboot:
     LIT r0, SYS_REBOOT
@@ -473,5 +485,11 @@ wake_word:
 ; realtime(pid, priority): Give a process (0 = the caller) a real-time priority 1-4, or 0 for none; returns the old one
 realtime:
     LIT r0, SYS_REALTIME
+    SYSCALL
+    RET
+
+; list_modules(buffer, length): The kernel modules, a MODULE_ENTRY each; returns the bytes stored
+list_modules:
+    LIT r0, SYS_LIST_MODULES
     SYSCALL
     RET

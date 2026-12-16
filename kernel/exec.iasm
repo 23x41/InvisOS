@@ -5,7 +5,7 @@
 
     .include "kernel.inc"
     .global exec_register, start_program, init_start, sys_exec
-    .global boot_name, boot_lookup, boot_module
+    .global boot_name, boot_lookup, boot_module, use_groups, file_use
     .extern buddy_alloc, buddy_free, buddy_order, load_image, space_free, new_process
     .extern files_console, copy_in, copy_out, copy_string_in, resume, syscall_return
     .extern decode_string, disk_size, process_start, fs_lock, fs_unlock, print
@@ -79,11 +79,19 @@ find_done:
 ; holding the program, r1 = its entry point. Zero flag set on success; otherwise
 ; r0 = -ENOEXEC or -ENOMEM.
 load_text:
+    LEA r3, load_image
+
+; use_groups(r1 = text, r2 = length, r3 = function) -> what the function returns in r0, r1
+; and the zero flag: it gets the groups of the text, r1 = where and r2 = how many, which
+; go away after it. If that fails, the zero flag is clear and r0 = -ENOEXEC or -ENOMEM.
+use_groups:
     PUSH r10
     PUSH r11
     PUSH r12
     PUSH r13
     PUSH r14
+    PUSH r15
+    MOV r15, r3
     MOV r10, r1
     MOV r11, r2
     LIT r1, 12                  ; a group takes 12 bytes of text
@@ -101,15 +109,14 @@ load_text:
     JNZ text_bad
     MOV r1, r13
     MOV r2, r14
-    CALL load_image
+    CALLR r15
     MOV r10, r0
     MOV r11, r1
-    GETFLAGS r14                ; keep the flags from load_image
+    GETFLAGS r14                ; keep its flags
     MOV r1, r13
     MOV r2, r12
     CALL buddy_free
     SETFLAGS r14
-    JNZ text_not_program
     MOV r0, r10
     MOV r1, r11
     JMP text_return
@@ -117,7 +124,6 @@ text_bad:
     MOV r1, r13
     MOV r2, r12
     CALL buddy_free
-text_not_program:
 text_too_big:
     LIT r0, -ENOEXEC
     CMPI r0, 0
@@ -126,6 +132,7 @@ text_no_memory:
     LIT r0, -ENOMEM
     CMPI r0, 0
 text_return:
+    POP r15
     POP r14
     POP r13
     POP r12
@@ -510,11 +517,23 @@ path_bytes:   .zero 16
 ; holding that program, r1 = its entry point. Zero flag set on success, otherwise r0 =
 ; an error.
 program_load:
+    LEA r2, load_text
+    LIT r3, MAY_EXECUTE
+
+; file_use(r1 = path, a kernel address, r2 = function, r3 = the permission that it takes)
+; -> what the function returns in r0, r1 and the zero flag: it gets the text of that file
+; in memory, r1 = where and r2 = its length, which goes away after it. If the file can't
+; be read, the zero flag is clear and r0 = an error.
+file_use:
     PUSH r10
     PUSH r11
     PUSH r12
     PUSH r13
     PUSH r14
+    PUSH r15
+    PUSH r16
+    MOV r15, r2
+    MOV r16, r3
     MOV r10, r1
     CALL fs_lock
     MOV r1, r10
@@ -534,7 +553,7 @@ program_load:
     STORE64 r9, PROC_NEW_GROUP, r1
     LOAD64 r1, r10, 16
     LOAD64 r2, r10, 24
-    CALL load_text
+    CALLR r15
     JMP program_return
 program_walk:
     MOV r1, r10
@@ -545,7 +564,7 @@ program_walk:
     MOV r1, r10
     CALL program_owner
     MOV r1, r10
-    LIT r2, MAY_EXECUTE
+    MOV r2, r16
     CALL allowed
     LIT r11, -EACCES
     JNZ program_put
@@ -588,7 +607,7 @@ program_read:
     CALL fs_unlock
     MOV r1, r14
     MOV r2, r12
-    CALL load_text
+    CALLR r15
     MOV r10, r0
     MOV r11, r1
     GETFLAGS r12
@@ -599,6 +618,8 @@ program_read:
     MOV r0, r10
     MOV r1, r11
 program_return:
+    POP r16
+    POP r15
     POP r14
     POP r13
     POP r12

@@ -21,7 +21,7 @@ read a program's pages from its file, instead of all at once.
 ## System calls (Phase 4)
 
 Every call has its number already ([System calls](#syscalls)). Those not built yet fail with
-`ENOSYS`: modules and networking.
+`ENOSYS`: networking.
 
 ## Files (Phase 4)
 
@@ -29,9 +29,8 @@ Journaling is optional: InvisFS is safe without it, because of the order in whic
 
 ## Drivers (Phase 4)
 
-Drivers become kernel modules in the invisible language, loaded while the kernel runs: the
-console, and later a network stub and a simple TCP/IP stack. The disk driver stays linked into
-the kernel, because modules are loaded from the disk (question 9).
+[Loadable modules](#modules) are built. The first real one will be a network stub, followed by a
+simple TCP/IP stack.
 
 ## Everything invisible (Phase 5)
 

@@ -1,0 +1,185 @@
+; module [load FILE... | unload NAME... | boot]: kernel modules. Alone, it lists them and the
+; bytes each takes. A FILE without a / is looked for in /lib/modules. "module boot", which
+; init runs, loads those that /etc/modules names, one on a line; # starts a comment.
+
+    .include "../lib/lib.inc"
+    .global main
+
+.equ PATH, 0x100_0000
+.equ WORD, 0x100_0200
+.equ LIST, 0x100_1000
+.equ LIST_ROOM, 4096
+.equ TEXT, 0x101_0000           ; /etc/modules
+.equ TEXT_ROOM, 4095
+
+main:
+    MOV r11, r2
+    CMPI r1, 1
+    JZ list
+    CLEAR r13                   ; the status
+    LOAD64 r10, r11, 8
+    ADDI r11, r11, 16
+    LEA r1, boot_word
+    CALL is_word
+    JZ boot
+    LOAD64 r1, r11, 0
+    TEST r1, r1
+    JZ usage
+    LEA r12, load
+    LEA r1, load_word
+    CALL is_word
+    JZ each
+    LEA r12, unload
+    LEA r1, unload_word
+    CALL is_word
+    JNZ usage
+each:
+    LOAD64 r1, r11, 0
+    TEST r1, r1
+    JZ done
+    CALLR r12
+    ADDI r11, r11, 8
+    JMP each
+done:
+    MOV r0, r13
+    RET
+
+; is_word(r1 = a .string) -> zero flag set if it is r10.
+is_word:
+    LIT r2, WORD
+    CALL decode
+    LIT r1, WORD
+    MOV r2, r10
+    JMP strcmp
+
+; load(r1 = name or path), unload(r1 = name): if it fails, says so and r13 becomes 1.
+load:
+    PUSH r10
+    MOV r10, r1
+    MOV r2, r1
+find_slash:
+    LOAD8 r3, r2, 0
+    CMPI r3, '/'
+    JZ load_path
+    INC r2
+    TEST r3, r3
+    JNZ find_slash
+    LEA r1, directory
+    LIT r2, WORD
+    CALL decode
+    LIT r1, WORD
+    MOV r2, r10
+    LIT r3, PATH
+    CALL join_path
+    LIT r1, PATH
+load_path:
+    CALL load_module
+    JMP report
+unload:
+    PUSH r10
+    MOV r10, r1
+    CALL unload_module
+report:
+    TEST r0, r0
+    JZ report_return
+    LIT r13, 1
+    NEG r3, r0
+    LEA r1, me
+    MOV r2, r10
+    CALL error
+report_return:
+    POP r10
+    RET
+
+boot:
+    LEA r1, boot_path
+    LIT r2, PATH
+    CALL decode
+    LIT r1, PATH
+    LIT r2, O_READ
+    CALL open
+    CMPI r0, -ENOENT
+    JZ done                     ; none
+    TEST r0, r0
+    JL boot_failed
+    MOV r1, r0
+    LIT r2, TEXT
+    LIT r3, TEXT_ROOM
+    CALL read                   ; the memory after it is 0
+    TEST r0, r0
+    JL boot_failed
+    LIT r11, TEXT
+boot_line:
+    MOV r1, r11                 ; this line
+    CLEAR r3
+    CLEAR r14                   ; 1 after the end
+boot_byte:
+    LOAD8 r2, r11, 0
+    TEST r2, r2
+    JZ boot_last
+    INC r11
+    CMPI r2, '\n'
+    JNZ boot_byte
+    STORE8 r11, -1, r3
+    JMP boot_one
+boot_last:
+    LIT r14, 1
+boot_one:
+    LOAD8 r2, r1, 0
+    TEST r2, r2
+    JZ boot_next
+    CMPI r2, '#'
+    JZ boot_next
+    CALL load
+boot_next:
+    TEST r14, r14
+    JZ boot_line
+    JMP done
+boot_failed:
+    NEG r3, r0
+    LEA r1, me
+    LIT r2, PATH
+    CALL error
+    LIT r0, 1
+    RET
+
+list:
+    LIT r1, LIST
+    LIT r2, LIST_ROOM
+    CALL list_modules
+    LIT r10, LIST
+    ADD r11, r10, r0
+list_next:
+    CMP r10, r11
+    JZ list_done
+    LIT r1, STDOUT
+    ADDI r2, r10, MODULE_NAME
+    CALL put_cstr
+    LIT r1, STDOUT
+    LIT r2, ' '
+    CALL put_char
+    LIT r1, STDOUT
+    LOAD64 r2, r10, MODULE_BYTES
+    CALL put_number
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    ADDI r10, r10, MODULE_ENTRY
+    JMP list_next
+list_done:
+    CLEAR r0
+    RET
+usage:
+    LIT r1, STDERR
+    LEA r2, usage_text
+    CALL put_string
+    LIT r0, 2
+    RET
+
+me:          .string "module"
+load_word:   .string "load"
+unload_word: .string "unload"
+boot_word:   .string "boot"
+directory:   .string "/lib/modules"
+boot_path:   .string "/etc/modules"
+usage_text:  .string "usage: module [load FILE... | unload NAME... | boot]\n"

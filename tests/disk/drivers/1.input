@@ -1,0 +1,39 @@
+rootpass
+rootpass
+ann
+annpass
+annpass
+root
+rootpass
+module
+cat /dev/zero
+module load zero
+module
+head -n 1 /dev/zero | wc
+module load zero
+cat /bin/ls > /dev/zero
+module load /test/modules/box
+module
+mknod /dev/box 40
+/test/box /dev/box
+module unload box zero
+module
+cat /dev/box
+module load /test/modules/unknown /test/modules/startless /test/modules/refuses
+module load /test/modules/box.i /bin/ls /test/none /etc
+module load /test/modules/box /test/modules/taken
+module
+mknod /dev/refused 41
+cat /dev/refused
+module unload box taken
+asm /src/modules/zero.iasm -o /tmp/mine.i
+cmp /tmp/mine.i /lib/modules/zero
+module load /tmp/mine.i
+module
+module unload mine
+echo # loaded at boot > /etc/modules
+echo zero >> /etc/modules
+echo missing >> /etc/modules
+module load
+module
+halt -r

@@ -76,9 +76,10 @@ it. These files in the directory are optional:
 | File | Meaning |
 | --- | --- |
 | `PROGRAM.iasm` | Linked with the library and installed as `/test/PROGRAM` |
+| `modules/NAME.iasm` | A kernel module, installed unlinked as `/test/modules/NAME` |
 | `blocks` | The size of disk 0 in blocks; 2048 if there is no such file |
 | `accounts` | Boot to the first-boot questions and `login`. Without it there is a root shell at once |
-| `sources` | The source of the programs is on the disk too, in `/src` |
+| `sources` | The source of the programs and modules is on the disk too, in `/src` |
 | `everywhere` | Also stop the first session after every possible number of disk writes. What the file holds is typed at the next boot, and must lead to `echo alive` |
 
 After each boot, `scripts/check_disk.py` checks the disk. It is written apart from the kernel and
@@ -97,6 +98,7 @@ runs twice, and must leave two identical disks.
 | `accounts` | Logging in and out, `su`, `passwd`, `adduser`, restarting, and what is refused |
 | `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
 | `rebuild` | InvisOS makes all its programs again, the same as the Rust tools; what `asm` and `ld` say about mistakes |
+| `drivers` | Loading and unloading kernel modules, at boot too; a device whose users wait; modules that must be refused |
 | `together` | Four processes use the disk at once |
 | `threads` | Threads use files at once, close them under each other, and end in the middle |
 

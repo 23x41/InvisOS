@@ -1,0 +1,12 @@
+; A module that wants the number of the box's device.
+
+    .include "../../../../kernel/kernel.inc"
+    .global module_start
+    .extern device_register
+
+module_start:
+    LIT r1, 40
+    LEA r2, module_start
+    CLEAR r3
+    CLEAR r4
+    JMP device_register

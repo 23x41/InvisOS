@@ -1,9 +1,9 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3750 frames free
+[kernel] 3749 frames free
 [kernel] disk 0 is the root file system
 $ /test/calls
 [kernel] process 6: memory fault at 0x8000000; killed
 [kernel] process 8: memory fault at 0x8000000; killed
 198 checks, 0 wrong
 $ exit
-[kernel] every process has ended; 3750 frames free
+[kernel] every process has ended; 3749 frames free

@@ -385,3 +385,8 @@ window, so the kernel, linked there, lands at physical address 0.
 2. global labels: name (string), address
 3. positions in the code of this module's own addresses, which the linker moves
 4. positions of addresses in other modules, each followed by the label's name (string)
+
+**Kernel modules** are object files that the kernel links itself when they are loaded
+(`kernel/modules.iasm`). It calls the global label `module_start`, and `module_stop`, if there
+is one, before the module goes. The labels that a module can name with `.extern` are those in
+`kernel/exports.iasm`.

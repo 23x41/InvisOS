@@ -44,6 +44,8 @@ leaked.
 | `paging.iasm` | Address spaces: page table levels, mapping, freeing, copy-on-write clones |
 | `usercopy.iasm` | Reading and writing a program's memory safely, and fixing page faults |
 | `loader.iasm` | Checks a program image and builds an address space for it |
+| `modules.iasm` | Loadable modules, and the devices they serve |
+| `exports.iasm` | The kernel functions that modules may use |
 | `exec.iasm` | Boot modules known by name, `exec`, a program's arguments, and starting init |
 | `process.iasm` | The process table, fork, and how a process ends |
 | `threads.iasm` | Threads, how a process with threads ends, and waiting for a word of memory |
@@ -353,8 +355,8 @@ loses `MODE_SET_USER`. New files belong to their maker, without the permissions 
 
 ## The drivers
 
-Both drivers are linked into the kernel. The console's can become a module in Phase 4 (question
-22); the disk's stays, since it is needed to load anything (question 9).
+The console and disk drivers are linked into the kernel, since they are needed before anything can
+be loaded (question 9). Others are [modules](#modules).
 
 **The console.** The VM
 raises interrupt 1 while input is waiting. The driver takes every byte at once and edits a
@@ -365,6 +367,33 @@ sequences.
 Ctrl-C sends `SIGINT` to the console's *foreground process group*, which the shell sets with
 `ioctl`. In *raw mode*, also set with `ioctl`, bytes go to the reader as they come. Echo can be
 turned off, which hides passwords. The shell puts all this back before each prompt.
+
+## Loadable modules {#modules}
+
+A module is kernel code that root adds while the system runs, and can remove again. It is one
+assembled source file, not linked: the object file already says which of its numbers are addresses, and
+which names it needs from elsewhere. `load_module` copies the code to a block of kernel memory, moves
+its addresses, and fills in the kernel functions from the list in `exports.iasm`. A damaged
+file, or one that needs a function the kernel doesn't have, is refused.
+
+This is the whole driver for `/dev/zero`:
+
+```iasm
+{{file:modules/zero.iasm}}
+```
+
+The kernel calls `module_start`, which returns 0 in `r0`, or minus an error and then the module is
+gone again. There `device_register` connects a device number, 4-15 or 32-255, with the functions
+for `read`, `write` and `ioctl`. `modules.iasm` describes what they get and return; they follow the
+kernel's calling convention. A function that has to wait returns `WOULD_BLOCK` and a channel,
+and is called again after a `wakeup` of that channel.
+
+A module can have a `module_stop`, which returns 0 if the module may go. `unload_module` fails
+with `EBUSY` if it returns anything else, and always while a program has one of the module's devices
+open. At most 16 modules are loaded, with 16 devices together.
+
+A module runs in kernel mode with all the kernel's power, so a mistake in one can stop the machine.
+It also uses the numbers in `kernel.inc`: assemble it again when those change.
 
 ## Limits for now
 

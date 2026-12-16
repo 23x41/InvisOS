@@ -132,7 +132,9 @@ A new disk has these directories. `install` makes them.
 | `/tmp` | Temporary files. Everyone can make them, and remove only their own |
 | `/etc` | The accounts |
 | `/mnt` | Nothing: a place to mount a second disk |
-| `/src` | The source of the programs and their library, laid out as in the repository |
+| `/lib/modules` | Kernel modules. So far there is one: `zero`, the driver of `/dev/zero` |
+| `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
+| `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
 To use a second disk, give the VM one of whole 4096-byte blocks, then, as root, make a file
 system and attach it:
@@ -158,6 +160,9 @@ $ umount /mnt
 | `/sbin/login` | Asks for a name and a password, and runs that user's shell |
 | `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
 | `/sbin/adduser NAME GROUP` | Puts an account in a group, and makes the group if needed |
+| `/sbin/module` | Lists the loaded kernel modules and the bytes each takes |
+| `/sbin/module load FILE...`, `/sbin/module unload NAME...` | Loads and unloads modules. A FILE without a `/` is looked for in `/lib/modules` |
+| `/sbin/mknod PATH NUMBER` | Makes a device node for the driver with that number |
 | `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
 | `/sbin/mkfs DEVICE` | Makes an empty file system. **Erases the disk** |
 | `/sbin/fsck [-r] DEVICE` | Checks a file system, and with `-r` repairs it. Status 0: no errors; 1: repaired; 4: errors left; 8: can't check it |
@@ -231,6 +236,10 @@ a stack of 256 KiB, and at most 48 can exist at once. Wait for each with
 aligned: between `lock_take` and `lock_free`, with its address in `r1`, no other thread has it.
 Functions that keep data in the library's own memory, such as `stat`'s helpers and
 `run_program`, are not for two threads at once. [Threads](#threads) says how the kernel sees them.
+
+To write a driver, see [Loadable modules](#modules). Put it in `modules/NAME.iasm`, and it becomes
+`/lib/modules/NAME`; or make one inside InvisOS with
+`asm /src/modules/zero.iasm -o /lib/modules/zero`.
 
 To add a program, put `NAME.iasm` in `userspace/bin`, run `make invis`, then `make run`.
 

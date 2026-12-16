@@ -89,6 +89,7 @@
 .equ SYS_SHUTDOWN, 87           ; (fd, how) phase 4
 .equ SYS_GETSOCKOPT, 88         ; (fd, level, name, value, length) phase 4
 .equ SYS_SETSOCKOPT, 89         ; (fd, level, name, value, length) phase 4
+.equ SYS_LIST_MODULES, 90       ; (buffer, length) phase 4
 
 ; Errors: a failing call returns minus one of these.
 .equ EPERM, 1                   ; Not allowed
@@ -173,6 +174,7 @@
 .equ DEVICE_CONSOLE, 1
 .equ DEVICE_NULL, 2
 .equ DEVICE_RANDOM, 3
+.equ DEVICE_ZERO, 4
 .equ DEVICE_DISK, 16
 
 ; What stat fills in: offsets of 8-byte fields
@@ -212,6 +214,12 @@
 .equ MESSAGE_TEXT, 16
 .equ MESSAGE_MOST, 0x400
 .equ LOG_MOST, 0x100
+
+; What list_modules stores for each module: the bytes its code takes, and its name, which ends in 0
+.equ MODULE_BYTES, 0
+.equ MODULE_NAME, 8
+.equ MODULE_NAME_ROOM, 32
+.equ MODULE_ENTRY, 40
 
 ; Console requests for ioctl
 .equ GET_FOREGROUND, 1

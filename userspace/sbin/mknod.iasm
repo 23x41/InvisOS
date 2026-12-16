@@ -1,0 +1,41 @@
+; mknod PATH NUMBER: makes a device node for the driver with that number, which everyone may
+; read and write. Only for root.
+
+    .include "../lib/lib.inc"
+    .global main
+
+main:
+    CMPI r1, 3
+    JNZ usage
+    LOAD64 r10, r2, 8
+    LOAD64 r1, r2, 16
+    CALL parse_number
+    JNZ usage
+    MOV r3, r0
+    MOV r1, r10
+    LIT r2, 0x21b6              ; MODE_CHARACTER; all may read and write
+    CALL mknod
+    TEST r0, r0
+    JNZ failed
+    MOV r1, r10                 ; whatever the umask is
+    LIT r2, 0x1b6
+    CALL chmod
+    TEST r0, r0
+    JNZ failed
+    RET
+failed:
+    NEG r3, r0
+    LEA r1, me
+    MOV r2, r10
+    CALL error
+    LIT r0, 1
+    RET
+usage:
+    LIT r1, STDERR
+    LEA r2, usage_text
+    CALL put_string
+    LIT r0, 2
+    RET
+
+me:         .string "mknod"
+usage_text: .string "usage: mknod PATH NUMBER\n"

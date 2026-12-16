@@ -62,7 +62,8 @@ instruction; the VM only needs the code that carries it out.
 | `docs/` | Plan, open questions, roadmap, instruction set reference |
 | `docs/manual/` | The chapters this manual is built from |
 | `kernel/` | The kernel's invisible source, and `kernel.inc` with its shared numbers |
-| `drivers/` | Kernel drivers: the console and the disk |
+| `drivers/` | Drivers linked into the kernel: the console and the disk |
+| `modules/` | Drivers that InvisOS loads while it runs |
 | `userspace/` | Init, the shell, the utilities and the library in `userspace/lib/` |
 | `tests/golden/` | Assembler input with exact expected output |
 | `tests/acceptance/` | Whole programs with expected output or trap |

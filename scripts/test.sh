@@ -36,7 +36,7 @@ while read -r source; do
     else
         fail "$invis changes when disassembled and reassembled"
     fi
-done < <(find kernel drivers userspace tests -name '*.iasm' | sort)
+done < <(find kernel drivers modules userspace tests -name '*.iasm' | sort)
 
 if python3 scripts/syscalls.py --check; then
     ok "the files made from syscalls.yaml are current"
@@ -174,6 +174,7 @@ done
 # shell at once, unless there is a file NAME/accounts. With a file NAME/everywhere, the
 # first session is also stopped after every number of disk writes (see stop_test.py),
 # and what the file holds is typed at the next boot; it must lead to "echo alive".
+# Kernel modules in NAME/modules/ are on the disk as /test/modules/FILE.
 # With a file NAME/sources the source of the programs is on the disk too, in /src.
 disk_session() { # directory, output, image
     rm -f "$3" "$3.second"
@@ -199,6 +200,9 @@ for dir in tests/disk/*/; do
         "$ld" --base "$user_base" "$program" --library userspace/lib/*.i -o "$image" ||
             fail "$program does not link"
         programs+=("/test/$(basename "$program" .i)=$image")
+    done
+    for module in "$dir"modules/*.i; do
+        [ ! -f "$module" ] || programs+=("/test/modules/$(basename "$module" .i)=$module")
     done
     if [ -f "$dir/sources" ]; then
         mapfile -t -O "${#programs[@]}" programs < <(./scripts/sources.sh)

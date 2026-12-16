@@ -66,7 +66,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 ## Phase 4: growth (ongoing)
 
 - [x] Settle Q10, Q27 and Q28 in `OPEN_QUESTIONS.md` with the owner; Q28 gives the order
-- [ ] Loadable kernel modules
+- [x] Loadable kernel modules: the disk test `drivers` (loading, unloading, at boot, a device
+      whose users wait, and modules that must be refused)
 - [ ] Network stub driver, then a simple TCP/IP stack
 - [x] Shared memory, mailboxes, threads: the session test `processes`, and the disk test
       `threads` (files used by several threads at once, and by threads that are ended)

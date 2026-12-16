@@ -7,8 +7,8 @@ one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second gro
 **Status: Phases 0-3 are done.** The tools and VM work, and an invisible kernel boots from
 a disk to an invisible shell: system calls, pipes, signals, InvisFS and file utilities.
 **Phase 4 is in progress** in the order of Q28: users and login, the assembler and
-linker that run inside InvisOS, and processes (threads, shared memory, mailboxes, the
-scheduler) are done; next are loadable kernel modules.
+linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
+scheduler) and loadable kernel modules are done; next is networking.
 
 ## Start here
 
@@ -74,6 +74,7 @@ scheduler) are done; next are loadable kernel modules.
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | The kernel; `kernel.inc` holds the numbers its modules share |
 | `drivers/` | Console and disk drivers, linked into the kernel |
+| `modules/` | Drivers loaded at run time: object files, installed as `/lib/modules/NAME` |
 | `userspace/` | `sbin/` (init, login, setup, mkfs, fsck and more), `bin/` programs and `lib/`, the library each links with |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
@@ -111,7 +112,7 @@ name order) and `tests/system/NAME.expected`; it runs twice and the traces must 
 A session test `tests/session/NAME.input` is typed at the shell, a line whenever the
 machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
 A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
-Optional: programs (installed as `/test/FILE`), `blocks` (disk size), `accounts` (boot to
+Optional: programs (installed as `/test/FILE`), `modules/` (kernel modules, as `/test/modules/FILE`), `blocks` (disk size), `accounts` (boot to
 `login`; otherwise the boot module `single` gives a root shell), `sources` (the programs'
 source is in `/src`) and `everywhere` (also stop
 the first boot after every disk write, then type this file). `NAME.expected` is all the output.

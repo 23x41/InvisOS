@@ -1,0 +1,176 @@
+; box FILE: checks the device of the module box, which FILE is a node for. Each check
+; compares a result with what it should be, and says so only if it is wrong.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ BUFFER, 0x200_0000
+.equ STATUS, 0x201_0000
+
+number: .zero 8
+
+main:
+    LOAD64 r12, r2, 8
+    MOV r1, r12
+    LIT r2, 3
+    CALL open
+    MOV r10, r0
+    LEA r1, word                ; 1-2: the count after a write
+    LIT r2, BUFFER
+    CALL decode
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 5
+    CALL write
+    LIT r1, 5
+    CALL check
+    MOV r1, r10
+    LIT r2, 1
+    CLEAR r3
+    CALL ioctl
+    LIT r1, 5
+    CALL check
+    MOV r1, r10                 ; 3: too little room
+    LIT r2, BUFFER
+    LIT r3, 4
+    CALL read
+    LIT r1, -EINVAL
+    CALL check
+    MOV r1, r10                 ; 4: bad address
+    LIT r2, 4
+    LIT r3, 64
+    CALL read
+    LIT r1, -EFAULT
+    CALL check
+    CALL fork                   ; 5-7: a writer waits until the box is empty
+    TEST r0, r0
+    JZ writer
+    MOV r11, r0
+    LIT r1, 1_000_000
+    CALL sleep
+    MOV r1, r10
+    LIT r2, 0x202_0000
+    LIT r3, 64
+    CALL read
+    LIT r1, 5
+    CALL check
+    MOV r1, r10                 ; and a reader until it is full
+    LIT r2, 0x202_0000
+    LIT r3, 64
+    CALL read
+    LIT r1, 64
+    CALL check
+    MOV r1, r11
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    LIT r1, STATUS
+    LOAD64 r0, r1, 0
+    CLEAR r1
+    CALL check
+    LEA r1, name                ; 8-10: the module can't go while the device is open,
+    LIT r2, BUFFER
+    CALL decode
+    LIT r1, BUFFER
+    CALL unload_module
+    LIT r1, -EBUSY
+    CALL check
+    MOV r1, r10                 ; 9: no such request
+    LIT r2, 9
+    CLEAR r3
+    CALL ioctl
+    LIT r1, -ENOTTY
+    CALL check
+    MOV r1, r10
+    CALL dup
+    MOV r11, r0
+    MOV r1, r10
+    CALL close
+    LIT r1, BUFFER              ; under any descriptor,
+    CALL unload_module
+    LIT r1, -EBUSY
+    CALL check
+    MOV r1, r11                 ; 11: or with something in the box,
+    LIT r2, BUFFER
+    LIT r3, 3
+    CALL write
+    MOV r1, r11
+    CALL close
+    LIT r1, BUFFER
+    CALL unload_module
+    LIT r1, -EBUSY
+    CALL check
+    MOV r1, r12                 ; 12: or by another user
+    LIT r2, 3
+    CALL open
+    MOV r1, r0
+    LIT r2, 2
+    CLEAR r3
+    CALL ioctl
+    CALL fork
+    TEST r0, r0
+    JZ other_user
+    MOV r1, r0
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    LIT r1, STATUS
+    LOAD64 r0, r1, 0
+    CLEAR r1
+    CALL check
+    LIT r1, STDOUT
+    LEA r2, number
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LIT r1, STDOUT
+    LEA r2, checks_text
+    CALL put_string
+    CLEAR r0
+    RET
+
+writer:
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 100                 ; only 64 fit
+    CALL write
+    LIT r1, 64
+    SUB r0, r0, r1
+    RET
+other_user:
+    LIT r1, 1000
+    CALL setuid
+    LIT r1, BUFFER
+    CALL unload_module
+    ADDI r0, r0, EPERM
+    JNZ other_return
+    MOV r1, r12
+    CALL load_module
+    ADDI r0, r0, EPERM
+other_return:
+    RET
+
+; check(r0 = result, r1 = what it should be)
+check:
+    LEA r2, number
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    CMP r0, r1
+    JZ check_good
+    LIT r1, STDOUT
+    LEA r2, check_text
+    CALL put_string
+    LIT r1, STDOUT
+    LEA r2, number
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+check_good:
+    RET
+
+word:        .string "hello"
+name:        .string "box"
+checks_text: .string " checks\n"
+check_text:  .string "wrong: check "

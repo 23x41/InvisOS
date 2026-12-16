@@ -173,6 +173,8 @@
 .equ KIND_RANDOM, 7                    ; reads random bytes
 .equ KIND_BOOT, 8                      ; a named boot module: its entry in boot_files
 .equ KIND_BOOT_DIRECTORY, 9            ; the list of them
+.equ KIND_DEVICE, 10                   ; a device that a module serves, see modules.iasm
+.equ DEVICE_OPENS, 40                  ; in such a device: how many open files it has
 
 ; Inodes in use: where one comes from, and a copy of what is on the disk
 .equ I_FS, 0                           ; its file system
