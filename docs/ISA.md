@@ -217,6 +217,9 @@ The zero flag is set if all was done. If not, nothing of the command at fault wa
 bytes came before it, and registers 3 and 4 say what was wrong, as for a memory fault. So the kernel can put a
 page there and go on.
 
+`DMA_SETUP 4` does the same without the screen: a command that names address 0 is wrong. So the kernel can let any program draw
+on its own pictures.
+
 The **pointer** is a mouse. While it has something to say, interrupt 4 is pending, and each reading of device register 8 gives
 one message: the buttons that are down in bits 0-2 (left, right, middle), bit 8 always 1, then how far it went to the right
 (bits 16-31) and down (bits 32-47), and the steps of its wheel, down above 0 (bits 48-55), all with a sign.

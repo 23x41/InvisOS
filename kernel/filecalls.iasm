@@ -366,6 +366,16 @@ open_kind_file:
     MOV r15, r0
     JMP finish
 open_screen:                    ; for one program at a time
+    CLEAR r2
+    LIT r3, O_READ
+    TEST r11, r3
+    JNZ open_whole_screen
+    LIT r2, 1                   ; only for writing: for pictures in memory, for anyone
+    MOV r3, r11
+    CALL file_open
+    MOV r15, r0
+    JMP finish
+open_whole_screen:
     CALL screen_ready
     JNZ fail
     MOV r3, r11

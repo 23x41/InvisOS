@@ -61,7 +61,7 @@ fn part(a: u32, b: u32) -> u32 {
 impl Vm<'_> {
     /// Runs the commands in `len` bytes at `at`. If one can't be done, it and those after it
     /// aren't, and the control registers say why.
-    pub(crate) fn draw(&mut self, at: u64, len: u64, devices: &mut impl Devices) -> bool {
+    pub(crate) fn draw(&mut self, at: u64, len: u64, on_screen: bool, devices: &mut impl Devices) -> bool {
         let ring = replace(&mut self.ring, USER_RING);
         let mut rows = [[0; MOST as usize]; 2];
         let mut done = 0;
@@ -72,7 +72,7 @@ impl Vm<'_> {
             if len - done < COMMAND as u64 {
                 break Err(Trap::IllegalInstruction);
             }
-            if let Err(why) = self.draw_one(at.wrapping_add(done), &mut rows, devices) {
+            if let Err(why) = self.draw_one(at.wrapping_add(done), &mut rows, on_screen, devices) {
                 break Err(why);
             }
             done += COMMAND as u64;
@@ -91,7 +91,13 @@ impl Vm<'_> {
     }
 
     /// Nothing is drawn before it is sure that all of it can be.
-    fn draw_one(&mut self, at: u64, rows: &mut [Row; 2], devices: &mut impl Devices) -> Result<(), Trap> {
+    fn draw_one(
+        &mut self,
+        at: u64,
+        rows: &mut [Row; 2],
+        on_screen: bool,
+        devices: &mut impl Devices,
+    ) -> Result<(), Trap> {
         let wrong = Trap::IllegalInstruction;
         let mut bytes = [0; COMMAND];
         self.load_bytes(at, &mut bytes)?;
@@ -102,7 +108,7 @@ impl Vm<'_> {
         let [what, to, to_width, to_height, x, y, width, height, from, from_width, from_height, from_x, from_y, colour, strength, rest] =
             fields;
         let (colour, strength) = (colour as u32, strength as u32);
-        let mut screen = devices.screen();
+        let mut screen = if on_screen { devices.screen() } else { None };
         let picture = |address, width, height| {
             let picture = match &screen {
                 Some(screen) if address == 0 => {

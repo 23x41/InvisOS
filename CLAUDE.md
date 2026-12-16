@@ -10,7 +10,7 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
 for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Next are parts 3 and 4 of
-`docs/GHOST.md` (Q32): the desktop `seance`, and old code to Veil; then HTTPS.
+`docs/GHOST.md` (Q32): the desktop `seance`, which is written but not yet accepted, and old code to Veil; then HTTPS.
 
 ## Start here
 
@@ -127,7 +127,8 @@ name order) and `tests/system/NAME.expected`; it runs twice and the traces must 
 A session test `tests/session/NAME.input` is typed at the shell, a line whenever the
 machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
 A screen test `tests/screen/NAME.script` types, points and takes pictures at fixed times; `NAME/` has its programs and the
-expected pictures (`scripts/picture.py --save` makes one; look at it first), and `NAME.expected` is the console's output.
+expected pictures (`scripts/picture.py --save` makes one; look at it first), and `NAME.expected` is the console's output. Lines `# disk` and `# accounts` in the script
+boot it from a disk and to the login. Use `seance calm`: without it the fog is in the picture.
 A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
 Optional: programs (installed as `/test/FILE`), `files/` (as they are, as `/test/files/FILE`), `modules/` (kernel modules, as `/test/modules/FILE`), `blocks` (disk size), `accounts` (boot to
 `login`; otherwise the boot module `single` gives a root shell), `sources` (the programs'

@@ -114,6 +114,8 @@ unref_socket:
     CALL socket_close
     JMP unref_free_file
 unref_screen:
+    TEST r11, r11
+    JNZ unref_free_file         ; only for pictures in memory
     CALL screen_stop
     JMP unref_free_file
 unref_terminal:

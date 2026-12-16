@@ -160,6 +160,8 @@ pub mod dma {
     pub const NET_RECEIVE: u64 = 2;
     /// The display runs the list of commands there, which is an address of the user program.
     pub const DRAW: u64 = 3;
+    /// The same, but none of the commands can read or change the screen.
+    pub const DRAW_PICTURES: u64 = 4;
 }
 
 /// Values of the disk control register.
@@ -1236,10 +1238,11 @@ impl<'m> Vm<'m> {
                 self.succeed(started);
             }
             op::DMA_SETUP => {
-                let worked = if r!(a) == dma::DRAW {
-                    self.draw(r!(b), r!(c), devices)
-                } else {
-                    self.network_transfer([r!(a), r!(b), r!(c)], devices)?
+                let worked = match r!(a) {
+                    device @ (dma::DRAW | dma::DRAW_PICTURES) => {
+                        self.draw(r!(b), r!(c), device == dma::DRAW, devices)
+                    }
+                    device => self.network_transfer([device, r!(b), r!(c)], devices)?,
                 };
                 self.succeed(worked);
             }

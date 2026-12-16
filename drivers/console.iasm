@@ -11,12 +11,13 @@
 ;   Ctrl-C       throws the line away and sends SIGINT to the foreground group
 ;   Ctrl-D       on an empty line, the next read returns 0; otherwise the line
 ;                can be read as it is
-;   ESC [ ...    escape sequences, such as the arrow keys, are dropped
+;   ESC [ ...    escape sequences, such as the arrow keys, are dropped, and so is ESC O with the
+;                byte after it, such as F1
 ;
 ; Typed characters are echoed. In raw mode (ioctl SET_RAW) bytes are passed on as
 ; they come, without echo or editing. While SET_ECHO is 0, as for a password, only the
 ; newline shows. When a raw reader is slow and the buffer is full, the rest waits in the
-; device, with the interrupt off, or with the program on the other side, until there is room.
+; device, with the interrupt off, until there is room; a program on the other side gets -EAGAIN.
 ; Output goes to the other side unchanged, so programs can use ANSI escape sequences for colour
 ; and cursor movement.
 ;
@@ -35,8 +36,8 @@
 .equ LINE_ROOM, 511             ; for characters: a newline always fits
 .equ CHUNK, 256
 
-; A terminal: a page, except for the console, which needs no ring. Who waits for input, or for
-; room for it, sleeps on its address, and who waits for output or room for that on the next.
+; A terminal: a page, except for the console, which needs no ring. Who waits for input sleeps on
+; its address, and who waits for output or room for that on the next.
 .equ T_LINE, 0                  ; LINE_SIZE bytes ready to read, then the line being edited
 .equ T_READY, 512
 .equ T_EDITING, 520
@@ -44,7 +45,7 @@
 .equ T_ENDED, 536               ; the input has ended for good
 .equ T_RAW, 544
 .equ T_QUIET, 552               ; 1 while typed characters are not echoed
-.equ T_ESCAPE, 560              ; 1 after ESC, 2 inside ESC [
+.equ T_ESCAPE, 560              ; 1 after ESC, 2 inside ESC [, 3 after ESC O
 .equ T_FOREGROUND, 568          ; the process group that gets Ctrl-C
 .equ T_HELD, 576                ; the console: 1 while the interrupt is off, as the buffer is full
 .equ T_RING, 584                ; 1: not the console, so output goes into the ring
@@ -157,10 +158,16 @@ cooked:
     JZ not_escape
     CMPI r2, 2
     JZ in_escape
-    CLEAR r2                    ; after ESC: [ starts a sequence
-    CMPI r1, '['
-    JNZ escape_store
+    CMPI r2, 3
+    CLEAR r2
+    JZ escape_store             ; after ESC O there is one more
+    CMPI r1, '['                ; after ESC: both start a sequence
+    JNZ escape_letter
     LIT r2, 2
+escape_letter:
+    CMPI r1, 'O'
+    JNZ escape_store
+    LIT r2, 3
 escape_store:
     STORE64 r10, T_ESCAPE, r2
     RET
@@ -356,9 +363,6 @@ read_shift:
     DEC r4
     JMP read_shift
 read_shifted:
-    LOAD64 r4, r10, T_RING
-    TEST r4, r4
-    JNZ read_wake
     LOAD64 r4, r10, T_HELD
     TEST r4, r4
     JZ read_room
@@ -367,10 +371,6 @@ read_shifted:
     LIT r1, CONSOLE_IRQ
     LEA r2, on_console
     SET_IRQ_HANDLER r1, r2
-    JMP read_room
-read_wake:                      ; or with who types
-    MOV r1, r10
-    CALL wakeup
 read_room:
     MOV r0, r12
 read_return:
@@ -655,8 +655,7 @@ type_next:
 type_full:
     TEST r13, r13
     JNZ type_done
-    LIT r0, WOULD_BLOCK
-    MOV r1, r10
+    LIT r0, -EAGAIN             ; typing never waits for the program
     JMP syscall_return
 type_done:
     CALL wake_shower            ; the echo

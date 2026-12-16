@@ -1,0 +1,44 @@
+# screen 640x480
+# Windows close in every way, and the desktop goes on: with F4 while a program writes without end, with
+# exit, with F4 for a window that a program made itself, and with the pointer.
+wait 100
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 1500
+type yes\n
+wait 700
+type \x1bOS
+wait 1500
+type \x1bOQ
+wait 1500
+type exit\n
+wait 1500
+type \x1bOQ
+wait 1500
+type /boot/bin/hour\n
+wait 3000
+picture hour
+type \x1bOS
+wait 1500
+type \x1bOS
+wait 1500
+picture empty
+type \x1bOQ
+wait 1500
+type echo still here\n
+wait 1500
+picture here
+move 278 -208
+wait 200
+press 1
+release 1
+wait 1500
+move -190 420
+wait 200
+picture closed
+move 20 0
+press 1
+release 1
+wait 1500
+type exit\n

@@ -80,6 +80,7 @@
 .equ NET_SEND, 1                       ; for DMA_SETUP
 .equ NET_RECEIVE, 2
 .equ DRAW, 3                            ; a list of drawing commands, at a user address
+.equ DRAW_PICTURES, 4                   ; the same, but the screen is out of reach
 .equ DISK_SIZE, 16                     ; DISK_SIZE + N: blocks on disk N, 0 if none
 .equ MAX_DISKS, 4
 

@@ -2,6 +2,9 @@
 ; what the program draws; when the last descriptor for it closes, also because the program
 ; ended, the console's text comes back.
 ;
+; Opened only for writing it isn't the screen, but the means to draw on pictures in memory, for any
+; number of programs; the display sees to it that their commands can't reach the screen.
+;
 ; Writing gives the display a list of drawing commands (docs/ISA.md), DRAW_BYTES each. It
 ; reads them, and everything they name, through the program's own page table, so there is
 ; nothing to check here: if it finds a page that isn't there, the kernel looks whether it
@@ -151,11 +154,16 @@ screen_write:
     JC write_begin
     MOV r12, r1
 write_begin:
+    LIT r15, DRAW
+    TEST r14, r14
+    JZ write_prepare
+    LIT r15, DRAW_PICTURES
+write_prepare:
     LOAD64 r14, r10, CTX_PAGE_TABLE
     SET_PAGE_TABLE r14
     CLEAR r13                   ; bytes so far
 write_rest:
-    LIT r1, DRAW
+    MOV r1, r15
     ADD r2, r11, r13
     SUB r3, r12, r13
     DMA_SETUP r1, r2, r3

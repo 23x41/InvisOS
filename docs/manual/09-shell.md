@@ -25,7 +25,7 @@ second disk, and `NAME=FILE` for a boot module, which appears as `/boot/NAME`.
 `/sbin/init` starts first, with the console as its input and output. It runs `fsck -r` on the
 root file system, which is silent if nothing is wrong. If there are no accounts yet, it runs
 `/sbin/setup`, which asks for them. Then it runs `/sbin/login`, and again each time someone logs
-out. Before that it ends every program that user left running, so that none can read what the
+out. On a machine with a screen it runs [the desktop's](#desktop) login instead. Before that it ends every program that user left running, so that none can read what the
 next one types.
 
 Root stops the machine with `halt`. In a scripted run, init ends at the end of the input; then no
@@ -58,7 +58,7 @@ The console driver edits a line until Enter, echoing as you type:
 | Ctrl-U | Rubs out the line |
 | Ctrl-C | Throws the line away and sends `SIGINT` to the program in the foreground |
 | Ctrl-D | On an empty line, the end of input; otherwise passes on what is typed so far |
-| Arrow keys and other escape sequences | Dropped |
+| Arrow keys, F1 to F4 and other escape sequences | Dropped |
 
 ## The shell
 
@@ -211,6 +211,9 @@ gateway, which passes on what goes to other networks, and the name server, as in
 | --- | --- |
 | `/sbin/init` | The first process: checks the disk and runs `login` |
 | `/sbin/setup` | Asks for the first accounts. init runs it on the first boot |
+| `seance [calm]` | [The desktop](#desktop) |
+| `crypt [DIRECTORY]` | Files, in a window of the desktop |
+| `hour` | A clock, in a window of the desktop |
 | `/sbin/login` | Asks for a name and a password, and runs that user's shell |
 | `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
 | `/sbin/adduser NAME GROUP` | Puts an account in a group, and makes the group if needed |
@@ -261,6 +264,35 @@ gateway, which passes on what goes to other networks, and the name server, as in
 | `nc HOST PORT`, `nc -l PORT` | Connects to a port, or waits for one connection; sends its input and writes what comes |
 | `get [http://]HOST[:PORT][/PATH] [FILE]` | Downloads from a web server, to FILE or its output. Can't do `https` |
 | `uname` | Names the kernel |
+
+## The desktop {#desktop}
+
+> The desktop is new and still being tried out.
+
+`seance` is the desktop, written in Veil. On a machine with a screen, as in VirtualBox, init starts it, and it asks for a name and a
+password. F1 there, or *text login*, gives the login of the console instead. With a screen, `seance` also starts from a shell.
+
+Windows are apparitions in drifting fog. The one in use is nearly solid, with a green outline. The others fade until only an outline and a
+title are left, and come back when the pointer nears them. Drag a window by its title, and close it with the `x`.
+
+The strip at the bottom starts a `shell`, `files` or the `hour`, hides the windows, switches to calm, leaves, and shows the time, in UTC.
+
+| Key | What it does |
+| --- | --- |
+| F1 | Hides every window, or brings them back |
+| F2 | Opens a shell |
+| F3 | Goes to the window farthest back |
+| F4 | Closes the window in use |
+
+Other keys go to the window in use. The wheel scrolls a terminal back.
+
+In the file window, files that end in `.i` or `.veil` are empty outlines until the pointer reveals their name and what is in them. A click opens
+a directory, or a `.veil` file in `conjure`.
+
+Calm mode has no fog, no fading and no tails. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`.
+
+A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
+`happening` waits for a key, the pointer or the end. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
 
 ## Writing a program {#writing}
 

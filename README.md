@@ -105,7 +105,7 @@ machine (VM):
 
 The VM is a 64-bit machine with 32 general-purpose registers, a 48-bit address space,
 4 KiB pages, kernel and user modes, a timer, a console, up to four disks and a network
-card. It has a screen that programs can draw on, and a mouse; a desktop is planned.
+card. It has a screen that programs can draw on, and a mouse, and a desktop that is new and still being tried out.
 
 Nobody can type invisible code by hand, so development goes through readable assembly:
 
@@ -208,7 +208,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
 | 2 | System calls, console, shell | 4 weeks | Done |
 | 3 | File system, disk driver, utilities | 6 weeks | Done |
-| 4 | Networking, modules, users, compiler | Ongoing | In progress: next is the desktop |
+| 4 | Networking, modules, users, compiler | Ongoing | In progress: the desktop is being tried out |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
 ### Phase 5: removing Rust
@@ -258,7 +258,7 @@ The screen has 1600 × 900 pixels. `INVISOS_SCREEN=1920x1080x2 make virtualbox` 
 large. To scroll with the mouse wheel, click in the window first; the right Ctrl key lets the mouse go again. Shift with
 Page Up and Page Down scrolls too.
 
-A desktop comes next: see [`docs/GHOST.md`](docs/GHOST.md).
+A desktop, `seance`, is being tried out: see [`docs/GHOST.md`](docs/GHOST.md).
 
 ## Contributing
 

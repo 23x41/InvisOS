@@ -523,7 +523,7 @@ fn draw(vm: &mut Vm, display: &mut Display, commands: &[[i64; 16]]) -> Result<()
     for (i, field) in commands.as_flattened().iter().enumerate() {
         vm.store(0x4000 + 8 * i as u64, 8, *field as u64).unwrap();
     }
-    let worked = vm.draw(0x4000, 128 * commands.len() as u64, display);
+    let worked = vm.draw(0x4000, 128 * commands.len() as u64, true, display);
     let [address, access, done] =
         [control::FAULT_ADDRESS, control::FAULT_ACCESS, control::DRAWN].map(|n| vm.control[n]);
     worked.then_some(()).ok_or([address, access, done])
@@ -602,6 +602,6 @@ fn the_display_draws() {
     ] {
         assert_eq!(draw(vm, d, &[wrong]), Err([0, 3, 0]), "{wrong:?}");
     }
-    assert!(!vm.draw(0x4000, 100, d));
+    assert!(!vm.draw(0x4000, 100, true, d));
     assert_eq!(vm.ring, KERNEL_RING);
 }

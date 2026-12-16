@@ -94,7 +94,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 - [x] A faster VM, a display device, a mouse, and a line editor for each terminal (`docs/GHOST.md` part 2): the screen test
       `draw` (pictures, pixel for pixel), the session test `terminals` (two shells at once, hanging up), and
       `scripts/virtualbox_test.py`, which must show the same pictures
-- [ ] The desktop, `seance`, in Veil (`docs/GHOST.md` part 3)
+- [ ] The desktop, `seance`, in Veil (`docs/GHOST.md` part 3): written, with the login, terminals, files and a clock; its acceptance
+      test and VirtualBox are left
 - [ ] The programs, the library, the drivers and the kernel in Veil (`docs/GHOST.md` part 4)
 - [ ] HTTPS in Veil (Q31): TLS 1.3 with certificate checks, used by `get`
 - [ ] Floating-point opcodes in the VM

@@ -12,7 +12,7 @@
     .global end_process, thread_end
     .global sys_thread_create, sys_thread_exit, sys_wait_word, sys_wake_word
     .extern new_process, process_at, process_exit, schedule, sleep, wakeup, runnable
-    .extern syscall_return, user_address, inherit_level, charge
+    .extern syscall_return, user_address, inherit_level, charge, space_entry
 
 ; thread_create(entry, stack, argument) -> the id of a new thread of the caller. It starts
 ; at entry with sp = stack and the argument in r1, and the caller's signal mask.
@@ -134,21 +134,51 @@ leader_last:
     CALL process_exit
     JMP schedule
 
-; word_at(r1 = user address) -> r0 = the kernel address of the 8 bytes there. Zero flag set
-; on success, otherwise r0 = an error. The page becomes the process's own first, if it is
-; one to copy on write, so that the address stays right.
+; word_at(r1 = user address) -> r0 = the kernel address of the 8 bytes there, r1 = what to
+; sleep on until they change. Zero flag set on success, otherwise r0 = an error.
+;
+; Shared memory has the same frames for all who use it, so its words are known by their
+; kernel address. Others are known by the address space and the user address: after a fork,
+; writing gives the process another frame while a thread of it sleeps. These numbers are no
+; addresses, and if two should be the same, someone only looks once too often.
 word_at:
     LIT r0, -EINVAL
     LIT r2, 7
     TEST r1, r2
-    JNZ word_done
+    JNZ word_return
+    PUSH r11
+    PUSH r12
+    MOV r11, r1
     MOV r2, r1
     LOAD64 r1, r10, CTX_PAGE_TABLE
     LIT r3, ACCESS_WRITE
     CALL user_address
-    JZ word_done
+    JNZ word_bad
+    MOV r12, r0
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    CLEAR r3
+    CALL space_entry
+    LOAD64 r2, r0, 0
+    MOV r1, r12
+    LIT r3, PTE_SHARED
+    TEST r2, r3
+    JNZ word_found
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LIT r2, 28                  ; user addresses are below 1 << 28
+    SHL r1, r1, r2
+    ADD r1, r1, r11
+word_found:
+    MOV r0, r12
+    CMP r0, r0
+    JMP word_done
+word_bad:
     LIT r0, -EFAULT
+    CMPI r0, 0
 word_done:
+    POP r12
+    POP r11
+word_return:
     RET
 
 ; wait_word(address, value): sleeps while the 8-byte word there has that value, until
@@ -157,8 +187,7 @@ sys_wait_word:
     MOV r11, r2
     CALL word_at
     JNZ syscall_return
-    MOV r1, r0
-    LOAD64 r2, r1, 0
+    LOAD64 r2, r0, 0
     CLEAR r0
     CMP r2, r11
     JNZ syscall_return
@@ -169,7 +198,6 @@ sys_wait_word:
 sys_wake_word:
     CALL word_at
     JNZ syscall_return
-    MOV r1, r0
     CALL wakeup
     CLEAR r0
     JMP syscall_return

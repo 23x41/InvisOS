@@ -228,6 +228,8 @@ impl Keyboard {
             0x01 => self.give(b"\x1b"),
             0x39 => self.give(if self.control { b"\0" } else { b" " }),
             0x37 if !extended => self.give(b"*"),
+            // F1 to F4
+            0x3b..=0x3e => self.give(&[0x1b, b'O', b'P' + key - 0x3b]),
             0x47..=0x53 => {
                 let key = usize::from(key - 0x47);
                 let shift = self.shift[0] || self.shift[1];

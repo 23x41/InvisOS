@@ -1,6 +1,8 @@
 ; /sbin/init, the first program (PLAN.md section 11). With a root file system it repairs
 ; that, has setup make the first accounts if there are none, and then runs login again
-; and again, until the input has ended for good; then the kernel stops the machine.
+; and again, until the input has ended for good; then the kernel stops the machine. On a machine with
+; a screen it runs the desktop's login instead, seance, and this one if that fails or someone
+; asks for it there.
 ;
 ; Without a root file system, or with a boot module named /boot/single, it starts a root
 ; shell instead, and ends when that does. Whoever can choose the boot modules can read
@@ -12,6 +14,7 @@
 
 .equ TEXT, 0x100_0100
 .equ LOGIN_ARGV, 0x100_0200
+.equ SEANCE_WORD, 0x100_0240
 
 shell_path: .zero 16
 shell_name: .zero 8
@@ -138,6 +141,26 @@ remove_half:
     TEST r0, r0
     JNZ done                    ; it has said why, or the input ended
 login:
+    LEA r1, screen_path         ; -ENXIO if there is no screen
+    LIT r2, TEXT
+    CALL decode
+    LIT r1, TEXT
+    LIT r2, 3                   ; O_READ and O_WRITE
+    CLEAR r3
+    CALL open
+    TEST r0, r0
+    JL text_login
+    MOV r1, r0
+    CALL close
+    LEA r1, login_word
+    LIT r2, SEANCE_WORD
+    CALL decode
+    LEA r1, seance_path
+    LIT r3, SEANCE_WORD
+    CALL run_with
+    TEST r0, r0
+    JZ session_over
+text_login:
     LEA r1, login_path
     CALL run_one
     TEST r0, r0
@@ -145,6 +168,7 @@ login:
     LIT r1, 0x7f00              ; it can't be run
     CMP r0, r1
     JZ no_login
+session_over:
     LIT r1, -1                  ; nothing of that user stays to read what the next one
     LIT r2, SIGKILL             ; types
     CALL kill
@@ -161,15 +185,21 @@ no_login:
     CALL error
     JMP done
 
-; run_one(r1 = path, a .string) -> r0 = its wait status, or minus an error.
+; run_one(r1 = path, a .string) -> r0 = its wait status, or minus an error. run_with gives it r3,
+; a string, as well.
 run_one:
+    CLEAR r3
+run_with:
+    PUSH r3
     LIT r2, TEXT
     CALL decode
     LIT r1, TEXT
     LIT r2, LOGIN_ARGV
     STORE64 r2, 0, r1
-    CLEAR r3
+    POP r3
     STORE64 r2, 8, r3
+    CLEAR r3
+    STORE64 r2, 16, r3
     JMP run_program
 
 child:
@@ -197,6 +227,9 @@ fsck_path:   .string "/sbin/fsck"
 fsck_option: .string "-r"
 disk_path:   .string "/dev/disk0"
 single_path: .string "/boot/single"
+screen_path: .string "/dev/screen"
+seance_path: .string "/bin/seance"
+login_word:  .string "login"
 passwd_path: .string "/etc/passwd"
 root_name:   .string "root"
 setup_path:  .string "/sbin/setup"

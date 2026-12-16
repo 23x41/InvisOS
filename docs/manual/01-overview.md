@@ -46,7 +46,8 @@ coming back after a break, and an AI agent starting a fresh session.
 | Kernel | Boots; preemptive scheduling with priorities, threads, shared memory, mailboxes, copy-on-write, demand paging, pipes and signals; ends faulty programs. See [The kernel](#kernel) |
 | System calls | {{syscalls-built}} of {{syscalls-listed}} built; the numbers are final. See [System calls](#syscalls) |
 | Terminals | Work: line editing, echo, Ctrl-C, raw mode, for the console and for terminals that programs make |
-| Display and mouse | Work: programs draw through `/dev/screen`. There is no desktop yet. See [The display and the pointer](#display) |
+| Display and mouse | Work: programs draw through `/dev/screen`. See [The display and the pointer](#display) |
+| Desktop | New, and still being tried out: login, terminals, files and a clock. See [The desktop](#desktop) |
 | Shell and utilities | Work: pipelines, redirection, `cd`, `$?`, and programs such as `ls`, `cp`, `mv` and `cat`. See [The shell and programs](#shell) |
 | Disk, file system | Work: files, directories, links, device nodes, mounting. A sudden stop does no harm. See [The file system](#filesystem) |
 | Users | Work: login, passwords, permissions, `su`. See [Users](#users) |

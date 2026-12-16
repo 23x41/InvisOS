@@ -237,7 +237,9 @@ done
 # Screen tests: booted as a session test, on a machine with a screen. NAME.script says what is
 # typed and what the pointer does, and when; NAME.expected is the console's output, and the
 # pictures that the script takes must be those in NAME/, pixel for pixel (scripts/picture.py).
-# A script can begin with "# screen WIDTHxHEIGHT"; otherwise it has 480 x 270 pixels.
+# A script can begin with "# screen WIDTHxHEIGHT"; otherwise it has 480 x 270 pixels. With a line
+# "# disk" it boots from a disk, to a root shell, or with "# accounts" as well to the login; files in
+# NAME/files/ are then /test/files/FILE.
 for script in tests/screen/*.script; do
     name=${script%.script}
     modules=()
@@ -253,10 +255,31 @@ for script in tests/screen/*.script; do
         modules+=("/test/$(basename "$program" .i)=$image")
     done
     size=$(sed -n '1s/^# screen //p' "$script")
+    disk=()
+    if grep -q '^# disk$' "$script"; then
+        extra=()
+        for program in "$name"/*.i; do
+            [ -f "$program" ] || continue
+            extra+=("/test/$(basename "$program" .i)=$tmp/screen-$(basename "$program")")
+        done
+        for file in "$name"/files/*; do
+            [ -f "$file" ] || continue
+            extra+=("/test/files/$(basename "$file")=$file")
+        done
+        rm -f "$tmp/screen-disk"
+        truncate -s 32M "$tmp/screen-disk"
+        ./scripts/install.sh "$tmp/screen-disk" "$tmp/kernel.i" "$tmp/root" "${extra[@]}" ||
+            fail "$script has no disk"
+        disk=(--disk "$tmp/screen-disk")
+        modules=(/single=/dev/null)
+        if grep -q '^# accounts$' "$script"; then
+            modules=()
+        fi
+    fi
     rm -rf "$tmp/pictures"
     mkdir "$tmp/pictures"
     status=0
-    timeout 120 "$vm" --deterministic --screen "${size:-480x270}" --script "$script" \
+    timeout 120 "$vm" --deterministic "${disk[@]}" --screen "${size:-480x270}" --script "$script" \
         --pictures "$tmp/pictures" "$tmp/kernel.i" "${modules[@]}" \
         </dev/null >"$tmp/out1" 2>"$tmp/err" || status=$?
     same=1

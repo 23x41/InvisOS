@@ -407,11 +407,13 @@ turned off, which hides passwords. The shell puts all this back before each prom
 **Other terminals.** Opening `/dev/terminal` makes a new terminal, with a line editor, raw mode, echo and foreground group of its
 own. The descriptor is its *other side*, where the console has a keyboard and a screen: what a program writes there is typed, and
 what it reads there is what other programs show. `ioctl` with `TERMINAL_PROGRAM` gives a descriptor of the side for
-programs, which works as the console does. Up to 3072 bytes wait to be shown; who writes more sleeps. When
+programs, which works as the console does. Up to 3072 bytes wait to be shown; who writes more sleeps. Typing never
+waits: what a program in raw mode has no room for isn't taken, with `EAGAIN` if that is all of it. When
 the other side closes, the foreground group gets `SIGHUP`, and the rest read the end. A terminal is one page of memory.
 The session test `terminals` uses two at once.
 
-**The screen.** `/dev/screen` is for one program at a time; another gets `EBUSY`. Writing gives
+**The screen.** `/dev/screen` is for one program at a time; another gets `EBUSY`. Opened only for writing it isn't the screen,
+but lets any program draw on pictures in its own memory. Writing gives
 [the display](#display) a list of drawing commands, at most 64 KiB at a time. If the display finds that a page is missing, the kernel
 does what it does for the program itself, such as making a cleared page, and lets it go on. Reading gives the messages of the
 pointer, 8 bytes each, and waits for the first; 64 can wait, and then the oldest are lost. When the last descriptor closes, also
