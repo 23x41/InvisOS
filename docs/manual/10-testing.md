@@ -87,7 +87,7 @@ takes 100 ns. A first line `# screen 1024x768` sets the size, which is 480 × 27
 `/test/FILE`, and the expected pictures are there too, as PNG files. `NAME.expected` is the console's output.
 
 With a line `# disk` the machine boots from a disk to a root shell, with `# accounts` as well to the login, and what is in `NAME/files/` is
-`/test/files/FILE`. `closing` closes the desktop's windows in every way. It uses `seance calm`, as fog would be in the pictures.
+`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, and `looking` does in the file window. They use `seance calm`, as fog would be in the pictures.
 
 `scripts/picture.py --save TAKEN.ppm EXPECTED.png` makes a picture the expected one. Look at it first. `scripts/virtualbox_test.py` runs
 the test `draw` in VirtualBox too, and its screen must show the same pixels.

@@ -1,0 +1,37 @@
+# screen 640x480
+# disk
+# The wheel moves through the file in conjure, and takes the cursor along only when it must. After conjure
+# it looks back at what the terminal showed before.
+wait 4000
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 2000
+type conjure /test/files/long.veil\n
+wait 3000
+wheel 2
+wait 1500
+picture down
+wheel 40
+wait 3000
+picture bottom
+wheel -1
+wait 1500
+picture up
+wheel -60
+wait 3000
+picture top
+type \x18
+wait 1500
+type ls -l /bin\n
+wait 4000
+wheel -3
+wait 1500
+picture back
+type exit\n
+wait 1500
+move 108 212
+press 1
+release 1
+wait 1500
+type exit\n

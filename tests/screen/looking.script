@@ -1,0 +1,50 @@
+# screen 1024x768
+# disk
+# The file window: the wheel moves the list, or what is in the file if the pointer is there, to its very end.
+# A click opens text that can be seen in conjure, which only shows it.
+wait 4000
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 2000
+type crypt /bin\n
+wait 4000
+move -250 0
+wait 500
+wheel 3
+wait 1500
+picture list
+type \x1bOS
+wait 1500
+type crypt /test/files\n
+wait 4000
+move 0 -200
+wait 500
+move 200 0
+wait 500
+wheel 5
+wait 1500
+picture inside
+wheel 100
+wheel 100
+wait 8000
+picture end
+wheel -1
+wait 1500
+picture before
+move -200 0
+press 1
+release 1
+wait 4000
+type xx\x17\x7f
+wheel 2
+wait 1500
+picture shown
+type \x18
+wait 1500
+picture after
+move 366 557
+press 1
+release 1
+wait 2500
+type exit\n

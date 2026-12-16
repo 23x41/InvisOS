@@ -245,7 +245,7 @@ gateway, which passes on what goes to other networks, and the name server, as in
 | `mount DEVICE DIRECTORY`, `umount DIRECTORY...` | Attaches and detaches the file system of a disk |
 | `cmp FILE1 FILE2` | Says where two files start to differ. Status 0: they are the same |
 | `manifest PROGRAM.veil -o PROGRAM.iasm` | The compiler for [Veil](#veil) |
-| `conjure FILE` | An editor for Veil: shows a hidden file in readable form and saves it hidden |
+| `conjure FILE` | An editor for Veil: shows a hidden file in readable form and saves it hidden. Other text, such as `.iasm`, it only shows |
 | `unveil FILE...` | Writes hidden files in readable form |
 | `veil FILE [NEW]` | Hides a readable file, in its place or in NEW |
 | `asm PROGRAM.iasm -o PROGRAM.i` | The assembler |
@@ -284,10 +284,11 @@ The strip at the bottom starts a `shell`, `files` or the `hour`, hides the windo
 | F3 | Goes to the window farthest back |
 | F4 | Closes the window in use |
 
-Other keys go to the window in use. The wheel scrolls a terminal back.
+Other keys go to the window in use. The wheel scrolls a terminal back, or moves through the file in `conjure`.
 
 In the file window, files that end in `.i` or `.veil` are empty outlines until the pointer reveals their name and what is in them. A click opens
-a directory, or a `.veil` file in `conjure`.
+a directory, or a `.veil` file or text that can be seen, such as `.iasm`, in `conjure`. The wheel moves the list, or, when the pointer is on the
+right, what is in the file.
 
 Calm mode has no fog, no fading and no tails. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`.
 
@@ -359,7 +360,8 @@ $ conjure /tmp/hello.veil
 ```
 
 The arrows, Home, End, Page Up and Page Down move, and Enter keeps the indentation, so type the
-four spaces only on the first line of a block. Pasted text stays as it is. Ctrl-W writes the file and Ctrl-X leaves. Type this:
+four spaces only on the first line of a block. Pasted text stays as it is. The wheel, or Ctrl with
+the up or down arrow, moves the view, and the cursor only to keep it on the screen. Ctrl-W writes the file and Ctrl-X leaves. Type this:
 
 ```text
 summon lib

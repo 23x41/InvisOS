@@ -181,7 +181,7 @@ ASCII code, so 2 to 95. As with opcodes, 0-79 take one group, and 80-95 take the
 group with the number minus 80. Small programs go between that and the form above:
 
 - `unveil FILE` shows it in readable form, and `veil FILE` hides it again.
-- `conjure FILE` opens it in an editor in readable form and saves it invisibly.
+- `conjure FILE` opens it in an editor in readable form and saves it invisibly. Text that can be seen it only shows, but not a `.veil` file, which should be hidden.
 - On Linux, `scripts/veil.py show FILE` and `scripts/veil.py hide READABLE FILE` do the same as the first two.
 
 So there is no visible source that is the "real" one, which also settles Q14 for code in Veil.
