@@ -1,0 +1,19 @@
+/test/words last word
+echo $?
+/test/fall 1
+echo $?
+/test/fall 2
+/test/fall 3
+/test/fall 4
+/test/fall 5
+/test/fall 6
+/test/fall 7
+/test/fall 8
+echo $?
+head -n 2 < /boot/none
+yes a b | head -n 3
+yes line | head
+yes line | head -n 3 | wc
+head -n x
+cmp
+exit

@@ -6,6 +6,7 @@
   userspace/lib/calls.iasm     a function for each call built so far, for programs
   userspace/lib/errors.iasm    what each error number means, for programs
   userspace/lib/opcodes.iasm   the opcode table, for InvisOS's own assembler
+  userspace/lib/calls.veil     the calls and numbers for programs in Veil, invisible like all Veil
 
 With --check, only report whether those files are current.
 """
@@ -14,7 +15,18 @@ from pathlib import Path
 
 import yaml
 
+import veil
+
 ROOT = Path(__file__).resolve().parent.parent
+# What the arguments of calls are in Veil, if not numbers: by name, or call and name. A call
+# that fills a buffer may fill a veiled one.
+TYPES = {"path": "many byte", "old": "many byte", "target": "many byte", "buffer": "many byte",
+         "argv": "many many byte", "envp": "many many byte", "fds": "many number",
+         "rename new": "many byte", "link new": "many byte", "unload_module name": "many byte", "mount device": "many byte",
+         "wait status": "many number", "getgroups buffer": "many number",
+         "setgroups buffer": "many number", "stat buffer": "Status", "fstat buffer": "Status",
+         "read buffer": "veiled many byte", "receive buffer": "veiled many byte",
+         "recvfrom buffer": "veiled many byte"}
 HEADER = "; Generated from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.\n"
 
 
@@ -142,13 +154,35 @@ def opcodes():
     return "".join(out)
 
 
+def veil_calls(data):
+    out = ["vvv Made from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.\n\n"]
+    for kind in "errors", "signals":
+        out += [f"carved {e['name']} {e['number']}\n" for e in data[kind]]
+    for group in data["constants"]:
+        out += [f"carved {name} {value}\n" for name, value in group["values"].items()]
+    out.append("\n")
+    for call in data["calls"]:
+        if not call["built"] or call["name"] == "times":  # a word of Veil
+            continue
+        args = []
+        for arg in call["args"]:
+            kind = TYPES.get(f"{call['name']} {arg}", TYPES.get(arg))
+            if arg == "length" and arg == call["args"][-1] and args and args[-1].startswith("buffer as "):
+                kind = "length"
+            name = "bits" if arg == "mask" else arg  # mask is a word of Veil
+            args.append(f"{name} as {kind}" if kind else name)
+        out.append(f"beyond {call['name']} {', '.join(args)}".rstrip() + "\n")
+    return veil.hide("".join(out))
+
+
 def main():
     data = load()
     files = {ROOT / "include/syscalls.inc": include(data),
              ROOT / "kernel/syscall_table.inc": table(data),
              ROOT / "userspace/lib/calls.iasm": wrappers(data),
              ROOT / "userspace/lib/errors.iasm": error_texts(data),
-             ROOT / "userspace/lib/opcodes.iasm": opcodes()}
+             ROOT / "userspace/lib/opcodes.iasm": opcodes(),
+             ROOT / "userspace/lib/calls.veil": veil_calls(data)}
     if sys.argv[1:] == ["--check"]:
         stale = [str(p.relative_to(ROOT)) for p, text in files.items()
                  if not p.exists() or p.read_text() != text]

@@ -18,7 +18,7 @@ indent_style = tab
 trim_trailing_whitespace = false
 
 # Invisible source: editors must not touch a byte.
-[*.i]
+[*.{i,veil}]
 charset = unset
 end_of_line = unset
 insert_final_newline = false

@@ -241,6 +241,10 @@ gateway, which passes on what goes to other networks, and the name server, as in
 | `pwd` | Writes the working directory |
 | `mount DEVICE DIRECTORY`, `umount DIRECTORY...` | Attaches and detaches the file system of a disk |
 | `cmp FILE1 FILE2` | Says where two files start to differ. Status 0: they are the same |
+| `manifest PROGRAM.veil -o PROGRAM.iasm` | The compiler for [Veil](#veil) |
+| `conjure FILE` | An editor for Veil: shows a hidden file in readable form and saves it hidden |
+| `unveil FILE...` | Writes hidden files in readable form |
+| `veil FILE [NEW]` | Hides a readable file, in its place or in NEW |
 | `asm PROGRAM.iasm -o PROGRAM.i` | The assembler |
 | `ld [--base ADDRESS] MODULE.i... [--library MODULE.i...] -o IMAGE.i` | The linker |
 | `rebuild [-r ROOT] [NAME...]` | Makes programs again from `/src` |
@@ -288,6 +292,10 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `password.iasm` | `password_check` and `password_line`: hashing |
 | `groups.iasm` | `read_file`, `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
 | `opcodes.iasm` | The opcode table, for `asm`. Generated from `opcodes.yaml` |
+| `veil.iasm` | What every program in Veil needs while it runs, `whisper`, and `number_in` |
+| `lib.veil` | The functions above as `beyond`, and shapes such as `Status`, for `summon lib` |
+| `calls.veil` | The system calls and their numbers for Veil. Also generated |
+| `hidden.veil` | `reveal` and `conceal`: reading and writing Veil files |
 
 Text from `.string` is stored as groups, two for each byte, so a program turns it into bytes
 with `decode` before passing it to the kernel; `put_string` does that itself.
@@ -303,7 +311,45 @@ To write a driver, see [Loadable modules](#modules). Put it in `modules/NAME.ias
 `/lib/modules/NAME`; or make one inside InvisOS with
 `asm /src/modules/zero.iasm -o /lib/modules/zero`.
 
-To add a program, put `NAME.iasm` in `userspace/bin`, run `make invis`, then `make run`.
+To add a program, put `NAME.iasm` or `NAME.veil` in `userspace/bin`, run `make invis`, then `make run`.
+
+## Writing in Veil {#writing-veil}
+
+Veil is easier than assembly, and its source is invisible. [The last appendix](#veil) has the whole language. Inside InvisOS,
+`conjure` edits it:
+
+```text
+$ conjure /tmp/hello.veil
+```
+
+The arrows, Home, End, Page Up and Page Down move, and Enter keeps the indentation. Ctrl-W writes the file and Ctrl-X leaves. Type this:
+
+```text
+summon lib
+
+ghost six n
+    > n times 6
+
+ghost main
+    whisper six 7
+    > 0
+```
+
+Then, once root has run `rebuild` so that the library's `.i` files are there:
+
+```text
+$ manifest /tmp/hello.veil -o /tmp/hello.iasm
+$ asm /tmp/hello.iasm -o /tmp/hello.i
+$ cd /src/userspace/lib
+$ ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i veil.i -o /tmp/hello
+$ /tmp/hello
+42
+```
+
+`cat` shows nothing of `/tmp/hello.veil`; `unveil` does. For a program in `/src/userspace/bin`, `rebuild NAME` does all the steps.
+On Linux, `scripts/veil.py show` and `hide` take the place of `conjure`, and `make invis` compiles.
+
+`wc`, `head`, `cmp`, `rebuild`, the three programs for hidden files and the compiler are written in Veil.
 
 ## Rebuilding InvisOS {#rebuild}
 
@@ -313,7 +359,7 @@ InvisOS can make its own programs. As root:
 $ rebuild
 ```
 
-This assembles the library and every program in `/src/userspace`, links them, and puts them in
+This compiles the programs in Veil, assembles those and everything else in `/src/userspace`, links the programs, and puts them in
 `/bin` and `/sbin`, where they replace the ones in use. `rebuild cat ls` makes only those two, and
 `rebuild -r /tmp` puts them in `/tmp/bin` and `/tmp/sbin` instead. Everything together takes about
 20 seconds. It stops at the first mistake, and each program is replaced only when its new file is
@@ -321,11 +367,11 @@ whole. If a program you need no longer works, `make run` can't tell, because the
 Linux system have not changed: delete `images/invisos.img.programs` and the next `make run` installs
 them all again.
 
-Every program comes out byte for byte the same as the Rust tools make it. The test
+Every program comes out byte for byte the same as on Linux, and the compiler is one of them. The test
 `tests/disk/rebuild/` checks that, and then rebuilds with the rebuilt tools. The kernel is not
 rebuilt, as it isn't on the disk: the VM loads it from `build/kernel.i`.
 
-There is no editor yet, but `cat > FILE`, ended by Ctrl-D, is enough for a small program:
+For assembly there is no editor, but `cat > FILE`, ended by Ctrl-D, is enough for a small program:
 
 ```text
 $ cat > /tmp/hello.iasm

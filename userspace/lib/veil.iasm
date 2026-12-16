@@ -1,0 +1,83 @@
+; What every program written in Veil needs while it runs (docs/LANGUAGE.md), and a few
+; functions that are easier to write here.
+
+    .include "sys.inc"
+    .global veil_texts, veil_clear, veil_index, veil_divide, number_in, whisper
+    .extern decode, exit, put_cstr, put_string, put_char, put_number, parse_number
+
+.equ END_OF_TEXTS, 79           ; no digit of a number
+
+; veil_texts(r1 = .strings and the group END_OF_TEXTS, r2 = where): puts each there as
+; bytes, with a 0 after it.
+veil_texts:
+    LOAD8 r3, r1, 0
+    CMPI r3, END_OF_TEXTS
+    JZ texts_done
+    CALL decode                 ; r1 = after the .string, r2 = its 0
+    INC r2
+    JMP veil_texts
+texts_done:
+    RET
+
+; veil_clear(r1 = where, r2 = how many bytes): makes them 0. Keeps r0.
+veil_clear:
+    ADD r2, r1, r2              ; the end
+    CLEAR r3
+clear_words:
+    ADDI r4, r1, 8
+    CMP r2, r4
+    JC clear_bytes
+    STORE64 r1, 0, r3
+    MOV r1, r4
+    JMP clear_words
+clear_bytes:
+    CMP r1, r2
+    JZ clear_done
+    STORE8 r1, 0, r3
+    INC r1
+    JMP clear_bytes
+clear_done:
+    RET
+
+; veil_index and veil_divide(r1 = line, r2 = file): where a check goes that fails. They say
+; what went wrong, and where, and end the program with status 70.
+veil_index:
+    LEA r10, index_text
+    JMP stopped
+veil_divide:
+    LEA r10, divide_text
+stopped:
+    MOV r11, r1
+    LIT r1, STDERR
+    CALL put_cstr
+    LIT r1, STDERR
+    LIT r2, ':'
+    CALL put_char
+    LIT r1, STDERR
+    MOV r2, r11
+    CALL put_number
+    LIT r1, STDERR
+    MOV r2, r10
+    CALL put_string
+    LIT r1, 70
+    CALL exit
+
+; number_in(r1 = string) -> r0 = the decimal number that it is, or -1.
+number_in:
+    CALL parse_number
+    JZ number_done
+    LIT r0, -1
+number_done:
+    RET
+
+; whisper(r1 = number): writes it on a line of its own.
+whisper:
+    MOV r2, r1
+    LIT r1, STDOUT
+    CALL put_number
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    JMP put_char
+
+index_text:  .string ": there is no such element\n"
+divide_text: .string ": this divides by 0\n"

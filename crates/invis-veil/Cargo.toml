@@ -1,0 +1,10 @@
+[package]
+name = "invis-veil"
+description = "Veil compiler: .veil to .iasm (docs/LANGUAGE.md). Goes when the one in Veil can replace it."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+invis-isa = { path = "../invis-isa" }

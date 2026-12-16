@@ -7,6 +7,8 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `check.sh` | `make check` | Looks for tools, validates opcodes, runs `cargo check` offline |
 | `check_opcodes.py` | `check.sh`, the hook | Checks fields, ranges, duplicates and operand kinds in `opcodes.yaml` |
 | `syscalls.py` | `make invis`, `check.sh`, `test.sh` | Checks `syscalls.yaml`, and writes the files made from it and the opcode table for `asm` |
+| `manifest.py` | `make invis`, `test.sh` | Boots InvisOS and lets its compiler turn programs in Veil into assembly |
+| `veil.py` | By hand, git | `show` prints a `.veil` file in readable form, `hide` makes one |
 | `userspace.sh` | `make userspace`, `test.sh` | Links each program with the library |
 | `boot.sh` | `make run` | Links everything, makes or updates the disk image, and boots InvisOS from it, with `passt` unless there is `--offline`; passes other arguments to the VM |
 | `install.sh` | `boot.sh`, `test.sh` | Boots InvisOS's own installer to put the programs on a disk image |
@@ -18,7 +20,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `stop_test.py` | `test.sh` | Stops a session after every number of disk writes and sees that it recovers |
 | `test.sh` | `make test`, the hook | All tests, including linking and booting the kernel. With `--files`, only those about files |
 | `check_invisible.py` | `test.sh` | Looks for characters where they don't belong |
-| `assemble.sh` | `make invis` | Regenerates the files made from `syscalls.yaml` and `opcodes.yaml`, then assembles every `.iasm` in `kernel`, `drivers`, `userspace` and `tests` |
+| `assemble.sh` | `make invis` | Regenerates the files made from `syscalls.yaml` and `opcodes.yaml`, then assembles every `.iasm` and compiles every program in Veil |
 | `build_manual.py` | `make manual`, `test.sh --check` | Builds this PDF, or checks that it is current |
 | `hooks/pre-commit` | git | Exports what is staged to a temporary directory and checks it there |
 
@@ -29,8 +31,8 @@ Other settings:
 | File | Purpose |
 | --- | --- |
 | `Cargo.toml`, `Cargo.lock` | The workspace. Version 0.0.0, Rust edition 2024, never published. Debug builds are optimised, because the tests run whole systems |
-| `.gitattributes` | Keeps git from altering `.i` files and the PDF |
-| `.editorconfig` | Keeps editors from altering `.i` files and `docs/PLAN.md` |
+| `.gitattributes` | Keeps git from altering `.i` and `.veil` files and the PDF |
+| `.editorconfig` | Keeps editors from altering `.i` and `.veil` files and `docs/PLAN.md` |
 | `.gitignore` | Leaves out `target/`, `build/` and generated images |
 
 `cargo fmt` and `cargo clippy` aren't part of the workflow, as they weren't installed on the

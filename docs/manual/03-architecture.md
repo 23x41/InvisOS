@@ -13,16 +13,17 @@ This is deliberate, because InvisOS must later boot without Linux underneath.
 
 {{figure:pipeline|The two ways to make a program: a single file, or modules joined by the linker.}}
 
-There are four kinds of file:
+There are five kinds of file:
 
 | File | What it is | Can the VM run it? |
 | --- | --- | --- |
 | `.iasm` | Readable assembly, the form people edit | No, assemble it first |
+| `.veil` | Source in [Veil](#veil), which is invisible but is text. The compiler turns it into `.iasm` | No |
 | Plain program, `.i` | Only instructions and data, starting at address 0 | Yes |
 | Object, `.i` | One module with lists of labels for the linker | No, link it first |
 | Image, `.i` | Linked modules, with a base, a start address and a checksum | Yes |
 
-The last three are all invisible text. The assembler makes an object if the source has a
+The last four are all invisible text. The assembler makes an object if the source has a
 `.global` or `.extern` line, and a plain program otherwise.
 
 ## The crates

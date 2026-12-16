@@ -1,5 +1,5 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 2471 frames free
+[kernel] 2165 frames free
 $ /test/processes
 threads
 ending
@@ -37,7 +37,7 @@ $ nice -n -7 nice
 $ nice -n 50 nice
 19
 $ time echo hello | wc
-took 24 ms
+took 25 ms
 ran  12 ms
 1 1 6
 $ time none
@@ -47,4 +47,4 @@ ran  5 ms
 $ nice -n x echo
 usage: nice [-n N] [COMMAND [ARGUMENT...]]
 $ exit
-[kernel] every process has ended; 2471 frames free
+[kernel] every process has ended; 2165 frames free

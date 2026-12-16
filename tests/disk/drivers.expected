@@ -1,5 +1,5 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3745 frames free
+[kernel] 3744 frames free
 [kernel] disk 0 is the root file system
 Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
 New password for root: 
@@ -70,13 +70,13 @@ usage: module [load FILE... | unload NAME... | boot]
 $ module
 $ halt -r
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3745 frames free
+[kernel] 3744 frames free
 [kernel] disk 0 is the root file system
 module: missing: no such file
 login: 
-[kernel] every process has ended; 3745 frames free
+[kernel] every process has ended; 3744 frames free
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3745 frames free
+[kernel] 3744 frames free
 [kernel] disk 0 is the root file system
 module: missing: no such file
 login: root
@@ -87,4 +87,4 @@ $ module unload zero
 $ module
 $ exit
 login: 
-[kernel] every process has ended; 3745 frames free
+[kernel] every process has ended; 3744 frames free

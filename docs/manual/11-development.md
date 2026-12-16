@@ -6,7 +6,7 @@
    decides when a phase starts.
 2. **The end goal is that all code is invisible.** Keep the Rust code small, simple and free of
    dependencies, since each line will be rewritten.
-3. **Never edit a `.i` file.** Change its `.iasm` and run `make invis`. Commit both.
+3. **Never edit a `.i` file.** Change its `.iasm` or `.veil` and run `make invis`. Commit both.
 4. **Opcodes are defined only in `opcodes.yaml`**, and existing ones never change.
 5. **Never put the raw characters in a readable file.** Write `<`, `v` and `>` or escapes.
 6. **Keep the VM's core free of any operating system.** Host code belongs in `main.rs`.
@@ -17,7 +17,7 @@
 
 ```sh
 # edit .iasm or Rust files
-make invis          # if any .iasm or opcode changed
+make invis          # if any .iasm, .veil or opcode changed
 make manual         # if anything in this manual changed
 make check
 make test
@@ -26,7 +26,7 @@ git add -A && git commit
 
 `make hooks`, once per clone, turns on the pre-commit hook. It checks what is *about to be
 committed*, not the files on your disk, so forgetting to `git add` the new `.i` is caught
-too. It stops the commit if `opcodes.yaml` is invalid, an `.i` doesn't match its `.iasm`, a
+too. It stops the commit if `opcodes.yaml` is invalid, an `.i` doesn't match its `.iasm` or `.veil`, a
 readable file holds invisible characters, or the manual is out of date.
 
 ## Adding an instruction
@@ -49,6 +49,18 @@ There are two of each: the Rust ones and [the ones inside InvisOS](#own-tools). 
 that `tests/disk/rebuild` still passes. A directive also needs an entry in the two tables of
 `userspace/bin/asm.iasm`, in the same place in both.
 
+## Changing Veil or a program in it
+
+```sh
+python3 scripts/veil.py show userspace/bin/wc.veil > /tmp/wc      # edit /tmp/wc, then
+python3 scripts/veil.py hide /tmp/wc userspace/bin/wc.veil
+make invis
+```
+
+After `make hooks`, `git diff` shows `.veil` files in readable form. A change of the language itself takes two steps: first teach
+the compiler the new thing without using it in `manifest.veil`, and run `make invis`; only then may the compiler use it.
+Add a case to `tests/session/veil/words.veil`, and each new mistake to `tests/disk/veil/`.
+
 ## Adding a system call
 
 1. In `syscalls.yaml`, find the call, or add it with a free number in its group. Set its
@@ -59,7 +71,8 @@ that `tests/disk/rebuild` still passes. A directive also needs an entry in the t
    `syscall_return`. To wait, return `WOULD_BLOCK` with the channel in `r1`.
    A call that uses the file system starts with `begin` and ends with `finish` in
    `filecalls.iasm`, which take and give back the lock.
-3. Run `make invis`. It regenerates the numbers, the dispatcher and the library's wrapper.
+3. Run `make invis`. It regenerates the numbers, the dispatcher and the library's wrapper, for Veil too.
+   An argument that isn't a number needs a line in `TYPES` in `scripts/syscalls.py`.
 4. Test it from a program in `tests/session/`, or in `tests/disk/` if it needs files.
 
 ## Changing the file system
@@ -114,7 +127,7 @@ a reminder when tool code changes and no chapter does. That reminder never stops
 | `does not match … (run make invis …)` | Run `make invis`. If the change surprises you, find out why first |
 | `manual: … is older than its sources` | Run `make manual` and commit the PDF |
 | `invisible character U+200B; write it as an escape` | A readable file holds a raw character at that line. Replace it |
-| `has no .iasm beside it` | Every `.i` in the repository needs its source |
+| `has no .iasm or .veil beside it` | Every `.i` in the repository needs its source |
 | `invisible characters are missing or extra` | The `.i` file is damaged. Regenerate it |
 | `this is an object file; link it …` | The source uses `.global` or `.extern`. Run `invis-ld` first |
 | `not an object file; …` | The linker got a plain program. Add a `.global` line |

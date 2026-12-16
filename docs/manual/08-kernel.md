@@ -319,8 +319,9 @@ data all end only the program at fault. A memory fault can also be one the kerne
 
 ## Programs
 
-`exec` follows the path to a file, which must have an execute permission, and reads all of it.
-Then it decodes the text with `LOAD_MODULE`, checks the image, and builds a new address space. It copies the arguments and environment
+`exec` follows the path to a file, which must have an execute permission. It reads
+and decodes the text 12 KiB at a time with `LOAD_MODULE`, so that only the decoded program, a twelfth of the size, has to
+be in one piece of memory. Then it checks the image, and builds a new address space. It copies the arguments and environment
 from the old program to the top of the new stack, then frees the old memory. The process
 keeps its id, working directory, open files and blocked signals, but not files marked
 `O_CLOEXEC`; handlers go back to the default, but ignored

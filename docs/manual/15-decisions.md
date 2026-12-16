@@ -18,6 +18,7 @@ Other choices with lasting effects:
 | The VM's core doesn't need an operating system | InvisOS should boot without Linux |
 | Floating point uses the general registers | No separate loads, stores or register set are needed |
 | Opcode 0 unassigned | Running into empty memory traps, and headers can be told from programs |
+| Veil's source is invisible, with its names and comments | Then no readable file is the real one (questions 14 and 30) |
 | `.iasm` and `.i` committed side by side | People can review the first; a test proves that the second matches |
 
 The rest of this chapter is `docs/OPEN_QUESTIONS.md`.

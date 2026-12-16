@@ -12,7 +12,7 @@
     .global sys_load_module, sys_unload_module, sys_list_modules
     .global device_register, device_find, device_read, device_write, device_ioctl
     .extern syscall_return, is_root, buddy_alloc, buddy_free, buddy_order, copy_string_in
-    .extern copy_out, file_use, use_groups, open_container, read_number, exports
+    .extern copy_out, file_use, open_container, read_number, exports
     .extern put_char, print
 
 .equ MODULES, 16
@@ -100,7 +100,7 @@ name_copied:
     LIT r0, -EEXIST
     JZ load_return
     MOV r1, r12
-    LEA r2, load_object_text
+    LEA r2, load_object
     LIT r3, MAY_READ
     CALL file_use
     JNZ load_return
@@ -144,10 +144,6 @@ load_return:
 load_failed:
     MOV r0, r1
     JMP syscall_return
-
-load_object_text:               ; (r1 = text, r2 = length), for file_use
-    LEA r3, load_object
-    JMP use_groups
 
 ; module_find(r1 = name) -> r0 = its entry. Zero flag set if it is loaded.
 module_find:

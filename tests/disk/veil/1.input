@@ -1,0 +1,80 @@
+unveil /src/userspace/bin/wc.veil | head -n 3
+unveil /src/userspace/bin/wc.veil > /tmp/wc
+veil /tmp/wc /tmp/wc.veil
+cmp /tmp/wc.veil /src/userspace/bin/wc.veil
+echo $?
+veil /tmp/wc
+cmp /tmp/wc /tmp/wc.veil
+echo $?
+echo seen > /tmp/seen.veil
+unveil /tmp/seen.veil /tmp/none.veil
+manifest /tmp/seen.veil -o /tmp/x
+conjure /tmp/seen.veil
+veil /bin/wc /tmp/x
+manifest
+veil
+unveil
+conjure
+unveil /test/files/chooses.veil
+unveil /test/files/compared.veil
+unveil /test/files/type.veil
+manifest /test/files/belongs.veil -o /tmp/x
+manifest /test/files/block.veil -o /tmp/x
+manifest /test/files/carved.veil -o /tmp/x
+manifest /test/files/cast.veil -o /tmp/x
+manifest /test/files/chooses.veil -o /tmp/x
+manifest /test/files/compared.veil -o /tmp/x
+manifest /test/files/decides.veil -o /tmp/x
+manifest /test/files/deep.veil -o /tmp/x
+manifest /test/files/divide.veil -o /tmp/x
+manifest /test/files/drift.veil -o /tmp/x
+manifest /test/files/element.veil -o /tmp/x
+manifest /test/files/escape.veil -o /tmp/x
+manifest /test/files/faded.veil -o /tmp/x
+manifest /test/files/few.veil -o /tmp/x
+manifest /test/files/field.veil -o /tmp/x
+manifest /test/files/given.veil -o /tmp/x
+manifest /test/files/group.veil -o /tmp/x
+manifest /test/files/indent.veil -o /tmp/x
+manifest /test/files/kept.veil -o /tmp/x
+manifest /test/files/length.veil -o /tmp/x
+manifest /test/files/loop.veil -o /tmp/x
+manifest /test/files/main.veil -o /tmp/x
+manifest /test/files/many.veil -o /tmp/x
+manifest /test/files/mark.veil -o /tmp/x
+manifest /test/files/name.veil -o /tmp/x
+manifest /test/files/nothing.veil -o /tmp/x
+manifest /test/files/outside.veil -o /tmp/x
+manifest /test/files/shape.veil -o /tmp/x
+manifest /test/files/shown.veil -o /tmp/x
+manifest /test/files/summon.veil -o /tmp/x
+manifest /test/files/text.veil -o /tmp/x
+manifest /test/files/twice.veil -o /tmp/x
+manifest /test/files/type.veil -o /tmp/x
+manifest /test/files/unknown.veil -o /tmp/x
+manifest /test/files/written.veil -o /tmp/x
+ls /tmp
+conjure /tmp/hello.veil
+summon lib
+
+ghost main
+    put_string STDOUT, carved "Made unseen\n"
+> 10
+[A[A[A[F
+    Qwhisper six 7[H[C[C[C[C[3~[F
+[6~[Fghost six n
+    > n times 6
+unveil /tmp/hello.veil
+rebuild wc
+manifest /tmp/hello.veil -o /tmp/hello.iasm
+asm /tmp/hello.iasm -o /tmp/hello.i
+cd /src/userspace/lib
+ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i veil.i -o /tmp/hello
+/tmp/hello
+conjure /tmp/hello.veil
+lost
+echo x > /tmp/odd
+cat /bin/asm >> /tmp/odd
+chmod 755 /tmp/odd
+/tmp/odd
+exit

@@ -335,6 +335,10 @@ invis-vm program.i
 Inside InvisOS, `asm program.iasm -o program.i` does the same, and `ld` is the linker
 (`userspace/bin/asm.iasm` and `ld.iasm`). Both pairs must write the same bytes.
 
+Programs can also be written in Veil (`docs/LANGUAGE.md`). `manifest program.veil -o program.iasm`, inside
+InvisOS, turns that into this assembly. `.veil` files hold the three characters too, but text instead
+of instructions; `LANGUAGE.md` has the encoding.
+
 Constants and included files leave no trace in the `.i` file, so the disassembler shows
 plain numbers.
 

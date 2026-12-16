@@ -85,6 +85,27 @@ They differ from the Rust tools in a few ways:
 - Both write `OUTPUT.new` and then rename it, so there is never half a file. A file that is replaced
   passes its permissions on. `ld` makes new files executable.
 
+## The compiler, `manifest` {#compiler}
+
+`userspace/bin/manifest.veil` turns Veil into assembly, and is written in Veil. There is no version of it on
+Linux, so `make invis` and `make test` boot InvisOS and let it do the work (`scripts/manifest.py`). The committed
+`manifest.i` compiles its own source. When that gives another compiler, `make invis` starts again with the new one,
+until nothing changes. If the committed one is ever broken, take an older `manifest.i` from git.
+
+It works in this order:
+
+1. **Reading.** `reveal` in `userspace/lib/hidden.veil` makes the groups characters again, and the summoned files are added.
+   All of it becomes one list of words. Indentation becomes words too: one where a block begins, one where it ends.
+2. **What is outside ghosts:** first the names of shapes and ghosts, then fields and what ghosts take and give, then
+   variables and arrays. That is why a ghost can be called above the place where it is written.
+3. **Ghosts**, each in one pass: those of the program, then the summoned ones that were used. An expression becomes a small tree
+   with a type at each part, which is where mistakes with veiled values are found, and then instructions.
+   Values that are known are calculated at once.
+4. **Texts** go at the end. A function of `userspace/lib/veil.iasm` unpacks them when the program starts.
+
+Variables are in `r10` to `r28` as long as there is room, so `invis-dbg` shows them directly. To see what a program becomes,
+run `manifest` inside InvisOS and read the `.iasm`, which names every ghost.
+
 ## The file formats
 
 {{figure:image|The layout shared by images and objects. Everything is in groups.}}

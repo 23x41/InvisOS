@@ -5,12 +5,15 @@
 
     .include "kernel.inc"
     .global exec_register, start_program, init_start, sys_exec
-    .global boot_name, boot_lookup, boot_module, use_groups, file_use
+    .global boot_name, boot_lookup, boot_module, file_use
     .extern buddy_alloc, buddy_free, buddy_order, load_image, space_free, new_process
     .extern files_console, copy_in, copy_out, copy_string_in, resume, syscall_return
     .extern decode_string, disk_size, process_start, fs_lock, fs_unlock, print
     .extern shared_sweep, file_system_mount, process_exit, schedule, path_walk, inode_put, inode_load
     .extern root, device_kind, files_close_exec, allowed, program_owner
+
+.equ PART_ORDER, 2              ; pages for part of a file's text
+.equ PART_BYTES, 0x3000         ; three blocks: whole groups, if there is nothing else
 
 boot_files: .zero 8192          ; MAX_FILES_BOOT entries of BOOT_FILE_SIZE bytes
 file_count: .zero 8
@@ -517,13 +520,14 @@ path_bytes:   .zero 16
 ; holding that program, r1 = its entry point. Zero flag set on success, otherwise r0 =
 ; an error.
 program_load:
-    LEA r2, load_text
+    LEA r2, load_image
     LIT r3, MAY_EXECUTE
 
 ; file_use(r1 = path, a kernel address, r2 = function, r3 = the permission that it takes)
-; -> what the function returns in r0, r1 and the zero flag: it gets the text of that file
-; in memory, r1 = where and r2 = its length, which goes away after it. If the file can't
-; be read, the zero flag is clear and r0 = an error.
+; -> what the function returns in r0, r1 and the zero flag: it gets the groups of that file,
+; r1 = where and r2 = how many, which go away after it. If the file can't be read, the zero
+; flag is clear and r0 = an error. Its text is read a few blocks at a time, because the pool
+; has no room for that of a large program.
 file_use:
     PUSH r10
     PUSH r11
@@ -532,6 +536,9 @@ file_use:
     PUSH r14
     PUSH r15
     PUSH r16
+    PUSH r17
+    PUSH r18
+    PUSH r19
     MOV r15, r2
     MOV r16, r3
     MOV r10, r1
@@ -553,7 +560,8 @@ file_use:
     STORE64 r9, PROC_NEW_GROUP, r1
     LOAD64 r1, r10, 16
     LOAD64 r2, r10, 24
-    CALLR r15
+    MOV r3, r15
+    CALL use_groups
     JMP program_return
 program_walk:
     MOV r1, r10
@@ -577,37 +585,64 @@ program_walk:
     LOAD64 r12, r10, I_SIZE
     TEST r12, r12
     JZ program_put
-    LIT r1, POOL_SIZE
-    CMP r12, r1
-    JA program_put
-    MOV r1, r12
+    LIT r1, 12                  ; a group takes 12 bytes of text
+    DIVU r1, r12, r1
+    INC r1
     CALL buddy_order
     MOV r13, r0
-    MOV r1, r0
+    CMPI r13, POOL_ORDER
+    JA program_put
+    MOV r1, r13
     CALL buddy_alloc
     LIT r11, -ENOMEM
     JNZ program_put
-    MOV r14, r0                 ; room for the text
-    CLEAR r11                   ; block
-program_block:
+    MOV r14, r0                 ; room for the groups
+    LIT r1, PART_ORDER
+    CALL buddy_alloc
+    JNZ program_free
+    MOV r16, r0                 ; room for part of the text
+    CLEAR r17                   ; block
+    MOV r18, r14                ; where the next groups go
+program_part:
     LIT r2, BLOCK_SHIFT
-    SHL r3, r11, r2
+    SHL r3, r17, r2
     CMP r3, r12
     JNC program_read
-    ADD r3, r3, r14
+    MOV r19, r16                ; where the next block goes
+program_block:
     MOV r1, r10
-    MOV r2, r11
+    MOV r2, r17
+    MOV r3, r19
     CALL inode_load
     JNZ program_damaged
-    INC r11
-    JMP program_block
+    INC r17
+    ADDI r19, r19, BLOCK_SIZE
+    LIT r2, BLOCK_SHIFT
+    SHL r3, r17, r2
+    SUB r3, r3, r12             ; how much of the last block is past the end
+    JGE program_last
+    SUB r4, r19, r16
+    CMPI r4, PART_BYTES
+    JNZ program_block
+    CLEAR r3
+program_last:
+    SUB r4, r19, r16
+    SUB r4, r4, r3
+    LOAD_MODULE r5, r18, r16, r4
+    JNZ program_odd
+    ADD r18, r18, r5
+    JMP program_part
 program_read:
+    MOV r1, r16
+    LIT r2, PART_ORDER
+    CALL buddy_free
     MOV r1, r10
     CALL inode_put
     CALL fs_unlock
     MOV r1, r14
-    MOV r2, r12
+    SUB r2, r18, r14
     CALLR r15
+program_used:
     MOV r10, r0
     MOV r11, r1
     GETFLAGS r12
@@ -618,6 +653,9 @@ program_read:
     MOV r0, r10
     MOV r1, r11
 program_return:
+    POP r19
+    POP r18
+    POP r17
     POP r16
     POP r15
     POP r14
@@ -626,8 +664,54 @@ program_return:
     POP r11
     POP r10
     RET
+program_odd:                    ; a group isn't whole, or goes on in the next part: there
+    MOV r1, r16                 ; are other characters, so decode all of the text at once
+    LIT r2, PART_ORDER
+    CALL buddy_free
+    MOV r1, r14
+    MOV r2, r13
+    CALL buddy_free
+    LIT r11, -ENOEXEC
+    LIT r1, POOL_SIZE
+    CMP r12, r1
+    JA program_put
+    MOV r1, r12
+    CALL buddy_order
+    MOV r13, r0
+    MOV r1, r0
+    CALL buddy_alloc
+    LIT r11, -ENOMEM
+    JNZ program_put
+    MOV r14, r0
+    CLEAR r17                   ; block
+whole_block:
+    LIT r2, BLOCK_SHIFT
+    SHL r3, r17, r2
+    CMP r3, r12
+    JNC whole_read
+    ADD r3, r3, r14
+    MOV r1, r10
+    MOV r2, r17
+    CALL inode_load
+    MOV r11, r0
+    JNZ program_free
+    INC r17
+    JMP whole_block
+whole_read:
+    MOV r1, r10
+    CALL inode_put
+    CALL fs_unlock
+    MOV r1, r14
+    MOV r2, r12
+    MOV r3, r15
+    CALL use_groups
+    JMP program_used
 program_damaged:
     MOV r11, r0
+    MOV r1, r16
+    LIT r2, PART_ORDER
+    CALL buddy_free
+program_free:
     MOV r1, r14
     MOV r2, r13
     CALL buddy_free

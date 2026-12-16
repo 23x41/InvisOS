@@ -1,0 +1,145 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 2150 frames free
+$ /test/words last word
+numbers
+19
+3840
+14
+20
+14
+2
+36
+100
+103
+155
+99
+800
+25
+100
+10198
+900
+99
+654321
+104142
+3628800
+270
+choices
+none
+one or five
+two or three
+two or three
+four
+one or five
+1
+0
+0
+1
+1
+0
+0
+1
+loops
+1
+3
+4
+4
+3
+0
+1
+532
+97
+98
+1
+1
+memory
+16
+4
+30
+5
+4294967295
+9
+22
+35
+9029
+7
+33
+44
+120
+99
+109
+name
+1
+1
+22
+35
+8
+llo
+108
+others
+quotes " \ and A
+carved
+counted
+cou
+0
+nowhere
+123
+18446744073709551615
+1
+0
+1
+secrets
+65
+0
+65
+0
+25
+5
+22
+last
+$ echo $?
+3
+$ /test/fall 1
+fall.veil:20: there is no such element
+$ echo $?
+70
+$ /test/fall 2
+fall.veil:22: there is no such element
+$ /test/fall 3
+fall.veil:12: there is no such element
+$ /test/fall 4
+fall.veil:26: there is no such element
+$ /test/fall 5
+fall.veil:28: this divides by 0
+$ /test/fall 6
+fall.veil:30: this divides by 0
+$ /test/fall 7
+fall.veil:32: there is no such element
+$ /test/fall 8
+0
+$ echo $?
+8
+$ head -n 2 < /boot/none
+sh: /boot/none: no such file
+$ yes a b | head -n 3
+a
+a
+a
+$ yes line | head
+line
+line
+line
+line
+line
+line
+line
+line
+line
+line
+$ yes line | head -n 3 | wc
+3 3 15
+$ head -n x
+usage: head [-n LINES]
+$ cmp
+usage: cmp FILE1 FILE2
+$ exit
+[kernel] every process has ended; 2150 frames free

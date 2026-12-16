@@ -52,7 +52,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Assembler and linker inside InvisOS | Work: `rebuild` makes every program again from `/src`. See [Rebuilding InvisOS](#rebuild) |
 | Loadable kernel modules | Work: `/dev/zero` is one. See [Loadable modules](#modules) |
 | Networking | Works, between machines on one computer and to the internet, which a machine finds by itself: TCP, UDP, ping, names and web downloads, without encryption. See [Networking](#networking) |
-| Compiler | Not built: Phase 4 |
+| Compiler | Works: programs in Veil, a language of our own whose source is invisible. It is written in Veil, and makes itself. See [Writing in Veil](#writing-veil) |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
 
 ## Why there is a virtual machine
@@ -72,7 +72,7 @@ will have to be written again.
 
 No. The encoding is public and the tools reveal it in one command. It is an esoteric
 language, not encryption. For day-to-day work, every invisible file (`.i`) has a readable
-assembly file (`.iasm`) beside it.
+assembly file (`.iasm`) beside it, or is made from a `.veil` file, which one command shows in readable form.
 
 ## Where the truth lives
 
@@ -85,6 +85,7 @@ This manual explains the project. If it ever disagrees with one of these, they w
 | `docs/ROADMAP.md` | Order of work and the test that ends each phase |
 | `opcodes.yaml` | Every opcode number, name and operand |
 | `syscalls.yaml` | Every system call, error and signal |
+| `docs/LANGUAGE.md` | Veil, the language of the compiler |
 | `docs/ISA.md` | Encoding, flags, devices, syntax and file formats |
 | `CLAUDE.md` | Rules for working in the repository |
 

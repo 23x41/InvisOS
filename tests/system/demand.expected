@@ -1,4 +1,4 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3743 frames free
+[kernel] 3742 frames free
 demand paging works
-[kernel] every process has ended; 3743 frames free
+[kernel] every process has ended; 3742 frames free

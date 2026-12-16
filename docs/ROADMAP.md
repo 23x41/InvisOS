@@ -82,7 +82,10 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 - [x] Automatic networking (Q31): online after `make run`, with an address from DHCP:
       `scripts/net_test.py` (with a DHCP server that ignores the first questions), and by hand
       `scripts/internet_test.py` (no settings, and a boot without `passt`)
-- [ ] The compiler for Veil (Q30, `docs/LANGUAGE.md`)
+- [x] The compiler for Veil (Q30, `docs/LANGUAGE.md`), written in Veil: the disk test `rebuild`
+      makes it again from its own source, byte for byte the same, and so `wc`, `head`, `cmp` and
+      `rebuild`, which are now in Veil; the session test `veil` tries the language, and the disk test `veil`
+      its mistakes, hiding, and the editor
 - [ ] HTTPS in Veil (Q31): TLS 1.3 with certificate checks, used by `get`
 - [x] Assembler that runs inside InvisOS (Q11), and a linker: the disk test `rebuild`
       makes every program again from `/src`, byte for byte the same as the Rust tools do
@@ -99,7 +102,7 @@ Stages are defined in `PLAN.md` section 15. Stage 1 is Phases 0-4.
 
 - [ ] Stage 2: assembler and linker, finishing those started in Phase 4 (the disassembler,
       and the kernel built inside InvisOS)
-- [ ] Stage 2: debugger, compiler and test runner
+- [ ] Stage 2: debugger and test runner (the compiler exists since Phase 4)
 - [ ] Stage 3: VM in the invisible language, running on the Rust VM
 - [ ] Stage 4: translator from invisible programs to x86-64 machine code
 - [ ] Stage 4: translated VM boots InvisOS without the Rust VM

@@ -1,0 +1,383 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3743 frames free
+[kernel] disk 0 is the root file system
+$ unveil /src/userspace/bin/wc.veil | head -n 3
+vvv wc: counts the lines, words and bytes of its input, and writes the three counts.
+
+summon lib
+$ unveil /src/userspace/bin/wc.veil > /tmp/wc
+$ veil /tmp/wc /tmp/wc.veil
+$ cmp /tmp/wc.veil /src/userspace/bin/wc.veil
+$ echo $?
+0
+$ veil /tmp/wc
+$ cmp /tmp/wc /tmp/wc.veil
+$ echo $?
+0
+$ echo seen > /tmp/seen.veil
+$ unveil /tmp/seen.veil /tmp/none.veil
+unveil: /tmp/seen.veil: it can be seen; hide it with veil
+unveil: /tmp/none.veil: no such file
+$ manifest /tmp/seen.veil -o /tmp/x
+manifest: /tmp/seen.veil: it can be seen; hide it with veil
+$ conjure /tmp/seen.veil
+conjure: /tmp/seen.veil: it can be seen; hide it with veil
+$ veil /bin/wc /tmp/x
+veil: /bin/wc: only plain characters can be hidden
+$ manifest
+usage: manifest PROGRAM.veil -o PROGRAM.iasm
+$ veil
+usage: veil FILE [NEW]
+$ unveil
+usage: unveil FILE...
+$ conjure
+usage: conjure FILE
+$ unveil /test/files/chooses.veil
+veiled key 4
+hollow plain 4
+ghost main
+    > plain v <key v 0>
+$ unveil /test/files/compared.veil
+veiled key 4
+ghost main
+    > key v 0 is 1
+$ unveil /test/files/type.veil
+shape One
+    a
+shape Two
+    b
+ghost take one as One
+    > 0
+ghost main
+    take empty Two
+$ manifest /test/files/belongs.veil -o /tmp/x
+manifest: /test/files/belongs.veil:4: < and > should show what this belongs to
+$ manifest /test/files/block.veil -o /tmp/x
+manifest: /test/files/block.veil:3: what belongs to the line above should be indented
+$ manifest /test/files/carved.veil -o /tmp/x
+manifest: /test/files/carved.veil:3: what is carved can't change
+$ manifest /test/files/cast.veil -o /tmp/x
+manifest: /test/files/cast.veil:3: this is veiled; only unveil can change that
+$ manifest /test/files/chooses.veil -o /tmp/x
+manifest: /test/files/chooses.veil:4: a veiled value can't choose an element
+$ manifest /test/files/compared.veil -o /tmp/x
+manifest: /test/files/compared.veil:3: a veiled value can't be compared
+$ manifest /test/files/decides.veil -o /tmp/x
+manifest: /test/files/decides.veil:3: a veiled value can't decide anything
+$ manifest /test/files/deep.veil -o /tmp/x
+manifest: /test/files/deep.veil:4: this is too much for one line; give a part a name
+$ manifest /test/files/divide.veil -o /tmp/x
+manifest: /test/files/divide.veil:2: this divides by 0
+$ manifest /test/files/drift.veil -o /tmp/x
+manifest: /test/files/drift.veil:2: this isn't an array
+$ manifest /test/files/element.veil -o /tmp/x
+manifest: /test/files/element.veil:3: there is no such element
+$ manifest /test/files/escape.veil -o /tmp/x
+manifest: /test/files/escape.veil:2: no such escape
+$ manifest /test/files/faded.veil -o /tmp/x
+manifest: /test/files/faded.veil:4: nothing is named x
+$ manifest /test/files/few.veil -o /tmp/x
+manifest: /test/files/few.veil:3: put_char needs 2 values
+$ manifest /test/files/field.veil -o /tmp/x
+manifest: /test/files/field.veil:5: Pair has no such field
+$ manifest /test/files/given.veil -o /tmp/x
+manifest: /test/files/given.veil:3: this would show a veiled value; unveil it if that is meant
+$ manifest /test/files/group.veil -o /tmp/x
+manifest: /test/files/group.veil:2: a > should end what < began
+$ manifest /test/files/indent.veil -o /tmp/x
+manifest: /test/files/indent.veil:3: the indentation fits no line above
+$ manifest /test/files/kept.veil -o /tmp/x
+manifest: /test/files/kept.veil:4: this would show a veiled value; unveil it if that is meant
+$ manifest /test/files/length.veil -o /tmp/x
+manifest: /test/files/length.veil:2: an array, or the length of one, can't change
+$ manifest /test/files/loop.veil -o /tmp/x
+manifest: /test/files/loop.veil:2: there is no loop here
+$ manifest /test/files/main.veil -o /tmp/x
+manifest: /test/files/main.veil: there is no ghost named main
+$ manifest /test/files/many.veil -o /tmp/x
+manifest: /test/files/many.veil:3: the line should end here
+$ manifest /test/files/mark.veil -o /tmp/x
+manifest: /test/files/mark.veil:2: no such mark in Veil
+$ manifest /test/files/name.veil -o /tmp/x
+manifest: /test/files/name.veil:2: nothing is named nothing
+$ manifest /test/files/nothing.veil -o /tmp/x
+manifest: /test/files/nothing.veil:3: this does nothing
+$ manifest /test/files/outside.veil -o /tmp/x
+manifest: /test/files/outside.veil:2: only <, and what makes things, goes outside a ghost
+$ manifest /test/files/shape.veil -o /tmp/x
+manifest: /test/files/shape.veil:2: a shape has fields below it
+$ manifest /test/files/shown.veil -o /tmp/x
+manifest: /test/files/shown.veil:4: this would show a veiled value; unveil it if that is meant
+$ manifest /test/files/summon.veil -o /tmp/x
+manifest: /test/files/summon.veil:1: there is no elsewhere.veil
+$ manifest /test/files/text.veil -o /tmp/x
+manifest: /test/files/text.veil:3: the text doesn't end
+$ manifest /test/files/twice.veil -o /tmp/x
+manifest: /test/files/twice.veil:3: there is a ghost with this name
+$ manifest /test/files/type.veil -o /tmp/x
+manifest: /test/files/type.veil:8: this is of another type
+$ manifest /test/files/unknown.veil -o /tmp/x
+manifest: /test/files/unknown.veil:1: nothing is named b
+$ manifest /test/files/written.veil -o /tmp/x
+manifest: /test/files/written.veil:4: this would show a veiled value; unveil it if that is meant
+$ ls /tmp
+seen.veil
+wc
+wc.veil
+$ conjure /tmp/hello.veil
+[2J[H[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 1. It is new. Ctrl-W writes, Ctrl-X leaves[K[1;1H[Hsummon lib[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 2, changed. Ctrl-W writes, Ctrl-X leaves[K[2;1H[Hsummon lib[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 3, changed. Ctrl-W writes, Ctrl-X leaves[K[3;1H[Hsummon lib[K
+[K
+ghost main[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 4, changed. Ctrl-W writes, Ctrl-X leaves[K[4;1H[Hsummon lib[K
+[K
+ghost main[K
+    put_string STDOUT, carved "Made unseen\n"[K
+    [K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 5, changed. Ctrl-W writes, Ctrl-X leaves[K[5;5H[Hsummon lib[K
+[K
+ghost main[K
+    put_string STDOUT, carved "Made unseen\n"[K
+    > 0[K
+    [K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 6, changed. Ctrl-W writes, Ctrl-X leaves[K[6;5H[Hsummon lib[K
+[K
+ghost main[K
+[K
+    put_string STDOUT, carved "Made unseen\n"[K
+    > 0[K
+    [K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 4, changed. Ctrl-W writes, Ctrl-X leaves[K[4;1H[Hsummon lib[K
+[K
+ghost main[K
+    whisper six 7[K
+    [K
+    put_string STDOUT, carved "Made unseen\n"[K
+    > 0[K
+    [K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 5, changed. Ctrl-W writes, Ctrl-X leaves[K[5;5H[Hsummon lib[K
+[K
+ghost main[K
+    whisper six 7[K
+    [K
+    put_string STDOUT, carved "Made unseen\n"[K
+    > 0[K
+ghost six n[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 9, changed. Ctrl-W writes, Ctrl-X leaves[K[9;1H[2J[H$ unveil /tmp/hello.veil
+summon lib
+
+ghost main
+    whisper six 7
+    
+    put_string STDOUT, carved "Made unseen\n"
+    > 0
+ghost six n
+    > n times 6$ rebuild wc
+bin/wc
+$ manifest /tmp/hello.veil -o /tmp/hello.iasm
+$ asm /tmp/hello.iasm -o /tmp/hello.i
+$ cd /src/userspace/lib
+$ ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i veil.i -o /tmp/hello
+$ /tmp/hello
+42
+Made unseen
+$ conjure /tmp/hello.veil
+[2J[Hsummon lib[K
+[K
+ghost main[K
+    whisper six 7[K
+    [K
+    put_string STDOUT, carved "Made unseen\n"[K
+    > 0[K
+ghost six n[K
+    > n times 6[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+/tmp/hello.veil, line 1. Ctrl-W writes, Ctrl-X leaves[K[1;1H[2J[H$ echo x > /tmp/odd
+$ cat /bin/asm >> /tmp/odd
+$ chmod 755 /tmp/odd
+$ /tmp/odd
+usage: asm PROGRAM.iasm -o PROGRAM.i
+$ exit
+[kernel] every process has ended; 3743 frames free

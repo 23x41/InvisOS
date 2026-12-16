@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Check that .i files hold only the three characters, and that every other
-text file holds no invisible characters at all. PDFs are not text."""
+"""Check that .i files hold only the three characters and have their source beside them,
+that .veil files hold Veil, and that every other text file holds no invisible characters at
+all. PDFs are not text."""
 import os
 import sys
 from pathlib import Path
+
+import veil
 
 SKIP = {".git", "target", "build", "images", "__pycache__"}
 ALPHABET = set(map(chr, (0x200B, 0x200C, 0x200D)))
@@ -13,9 +16,15 @@ HIDDEN = ALPHABET | set(map(chr, (0x2060, 0xFEFF, 0x180E)))
 
 def problems(path):
     data = path.read_bytes()
+    if path.suffix == ".veil":
+        try:
+            veil.show(data.decode("utf-8"))
+        except (UnicodeDecodeError, SystemExit):
+            yield "isn't Veil"
+        return
     if path.suffix == ".i":
-        if not path.with_suffix(".iasm").exists():
-            yield "has no .iasm beside it"
+        if not path.with_suffix(".iasm").exists() and not path.with_suffix(".veil").exists():
+            yield "has no .iasm or .veil beside it"
         try:
             if set(data.decode("utf-8")) - ALPHABET:
                 yield "contains characters outside the alphabet"

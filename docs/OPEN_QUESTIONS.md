@@ -230,7 +230,8 @@ Section 10 allows a subset of C or a custom systems language.
 **Recommend:** a subset of C.
 
 **Decided (2026-12-16):** a custom language, Veil, as `docs/LANGUAGE.md` describes it. Its source is
-invisible from the first day.
+invisible from the first day. For code in Veil that settles Q14 as well: the `.veil` file, with names and
+comments, is the only source, and `conjure` shows and saves it.
 
 ### Q31. What comes after the first network? (Phase 4)
 **Decided (2026-12-16):** three parts, in this order:

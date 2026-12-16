@@ -6,6 +6,7 @@ members = [
     "crates/invis-asm",
     "crates/invis-ld",
     "crates/invis-dbg",
+    "crates/invis-veil",
 ]
 
 [workspace.package]

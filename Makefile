@@ -30,6 +30,7 @@ manual:
 
 hooks:
 	git config core.hooksPath scripts/hooks
+	git config diff.veil.textconv 'python3 scripts/veil.py show'
 
 clean:
 	cargo clean

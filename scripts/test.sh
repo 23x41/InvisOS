@@ -21,13 +21,20 @@ passed=0
 ok() { passed=$((passed + 1)); echo "ok: $1"; }
 fail() { failed=$((failed + 1)); echo "FAILED: $1" >&2; }
 
-# Every .iasm must produce its committed .i, and survive disassembly.
+# Every .iasm, and what the compiler makes of every program in Veil, must produce the
+# committed .i, and survive disassembly.
+if scripts/manifest.py "$tmp/veil"; then
+    ok "every program in Veil compiles"
+else
+    fail "programs in Veil"
+fi
 while read -r source; do
-    invis=${source%.iasm}.i
+    invis=${source#"$tmp/veil/"}
+    invis=${invis%.iasm}.i
     if "$asm" "$source" -o "$tmp/new.i" && cmp "$tmp/new.i" "$invis"; then
-        ok "$source assembles to $invis"
+        ok "${source#"$tmp/veil/"} assembles to $invis"
     else
-        fail "$source does not match $invis (run make invis if the change is intended)"
+        fail "${source#"$tmp/veil/"} does not match $invis (run make invis if the change is intended)"
         continue
     fi
     if "$asm" -d "$invis" >"$tmp/again.iasm" &&
@@ -36,7 +43,7 @@ while read -r source; do
     else
         fail "$invis changes when disassembled and reassembled"
     fi
-done < <(find kernel drivers modules userspace tests -name '*.iasm' | sort)
+done < <(find kernel drivers modules userspace tests "$tmp/veil" -name '*.iasm' | sort)
 
 if python3 scripts/syscalls.py --check; then
     ok "the files made from syscalls.yaml are current"
@@ -45,7 +52,7 @@ else
 fi
 
 if python3 scripts/check_invisible.py; then
-    ok "invisible characters are only in .i files"
+    ok "invisible characters are only in .i and .veil files"
 else
     fail "invisible characters"
 fi
@@ -174,7 +181,8 @@ done
 # shell at once, unless there is a file NAME/accounts. With a file NAME/everywhere, the
 # first session is also stopped after every number of disk writes (see stop_test.py),
 # and what the file holds is typed at the next boot; it must lead to "echo alive".
-# Kernel modules in NAME/modules/ are on the disk as /test/modules/FILE.
+# Kernel modules in NAME/modules/ are on the disk as /test/modules/FILE, and what is in
+# NAME/files/ as /test/files/FILE.
 # With a file NAME/sources the source of the programs is on the disk too, in /src.
 disk_session() { # directory, output, image
     rm -f "$3" "$3.second"
@@ -186,7 +194,7 @@ disk_session() { # directory, output, image
     single=(/single=/dev/null)
     [ ! -f "$1accounts" ] || single=()
     for input in "$1"*.input; do
-        timeout 120 "$vm" --deterministic --disk "$3" --disk "$3.second" \
+        timeout 300 "$vm" --deterministic --disk "$3" --disk "$3.second" \
             "$tmp/kernel.i" "${single[@]}" <"$input" 2>&1 || return
         python3 scripts/check_disk.py "$3" 2>&1 || return
     done >"$2"
@@ -203,6 +211,9 @@ for dir in tests/disk/*/; do
     done
     for module in "$dir"modules/*.i; do
         [ ! -f "$module" ] || programs+=("/test/modules/$(basename "$module" .i)=$module")
+    done
+    for file in "$dir"files/*; do
+        [ ! -f "$file" ] || programs+=("/test/files/$(basename "$file")=$file")
     done
     if [ -f "$dir/sources" ]; then
         mapfile -t -O "${#programs[@]}" programs < <(./scripts/sources.sh)

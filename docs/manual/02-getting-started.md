@@ -123,7 +123,7 @@ runs them.
 | `make check` | Checks that tools are present, validates `opcodes.yaml`, compiles the workspace |
 | `make test` | Runs unit tests, golden files, acceptance programs, debugger sessions and the manual check |
 | `make build` | Builds the tools into `target/debug/` |
-| `make invis` | Regenerates every `.i` from its `.iasm` |
+| `make invis` | Regenerates every `.i` from its `.iasm` or `.veil` |
 | `make kernel` | Links the kernel into `build/kernel.i` |
 | `make userspace` | Links the programs into `build/root` |
 | `make run` | Boots InvisOS from its disk image to the shell, and makes the image if there is none |

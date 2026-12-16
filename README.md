@@ -9,7 +9,8 @@ file looks empty.
 > the usual small utilities. Phase 4 has begun: there are users, with passwords and file
 > permissions, InvisOS can rebuild its own programs from source with its own assembler
 > and linker, programs can use threads, shared memory and mailboxes, drivers can be
-> loaded while the system runs, and it is on the internet after `make run`. There is no compiler yet.
+> loaded while the system runs, and it is on the internet after `make run`. Programs can be
+> written in Veil, a language of its own whose source is invisible too, with a compiler written in Veil.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -132,7 +133,7 @@ make check
 | --- | --- |
 | `make check` | Checks the tools, validates `opcodes.yaml` and checks that the crates compile |
 | `make test` | Runs the unit tests, golden-file tests, acceptance programs and the manual check |
-| `make invis` | Regenerates every `.i` file from its `.iasm` |
+| `make invis` | Regenerates every `.i` file from its `.iasm` or `.veil` |
 | `make kernel` | Links the kernel into `build/kernel.i` |
 | `make userspace` | Links the shell and utilities into `build/root` |
 | `make run` | Boots InvisOS to the shell, from a disk image it makes the first time. Ctrl-] stops it |
@@ -175,6 +176,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | [`CLAUDE.md`](CLAUDE.md) | Instructions and rules for AI coding agents |
 | [`opcodes.yaml`](opcodes.yaml) | The alphabet, opcode categories and opcode table |
 | [`syscalls.yaml`](syscalls.yaml) | System calls, errors and signals |
+| [`docs/LANGUAGE.md`](docs/LANGUAGE.md) | Veil, the language of the compiler |
 | [`docs/ISA.md`](docs/ISA.md) | Encoding, flags, devices, assembly syntax and file formats |
 | `crates/invis-isa` | Instruction set shared by the VM and assembler |
 | `crates/invis-vm` | Virtual machine |
@@ -204,7 +206,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
 | 2 | System calls, console, shell | 4 weeks | Done |
 | 3 | File system, disk driver, utilities | 6 weeks | Done |
-| 4 | Networking, modules, users, compiler | Ongoing | In progress: all but the compiler |
+| 4 | Networking, modules, users, compiler | Ongoing | In progress: next is HTTPS |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
 ### Phase 5: removing Rust
@@ -226,7 +228,9 @@ can run. It is generated from invisible source, never written by hand.
 
 Invisible files are easy to damage without noticing:
 
-- **Don't edit `.i` files by hand.** Change the `.iasm` file and assemble it again.
+- **Don't edit `.i` files by hand.** Change the `.iasm` or `.veil` file and run `make invis`.
+- **A `.veil` file is source, and invisible.** `scripts/veil.py show FILE` prints it in readable form, and
+  `scripts/veil.py hide READABLE FILE` puts it back.
 - **Don't copy and paste invisible code.** Many apps remove or change these characters.
 - **Don't run formatters on `.i` files.** The included `.editorconfig` and
   `.gitattributes` tell editors and git to leave them alone.
@@ -253,7 +257,8 @@ Not built yet, but planned in two steps:
 3. Define opcodes only in `opcodes.yaml`. The VM and assembler both derive from it.
 4. Keep the Rust code small and free of dependencies, because it will all be rewritten.
 5. Keep the VM's core separate from screen, keyboard, disk and clock code.
-6. Run `make hooks` once. The hook stops commits whose `.iasm` and `.i` files don't match.
+6. Run `make hooks` once. The hook stops commits whose `.iasm` or `.veil` and `.i` files don't match,
+   and `git diff` shows `.veil` files in readable form.
 7. With every major change, update the chapters in `docs/manual/` and run `make manual`. This
    needs the Python packages Markdown and WeasyPrint.
 8. Run `make check` and `make test` before committing.
@@ -270,7 +275,8 @@ Not at first. The VM interprets every instruction, and correctness comes before 
 
 **Why are some files readable?**
 Documentation, repository settings and the opcode table will stay readable. The Rust
-code is temporary. What happens to `.iasm` files in the end is open question 14.
+code is temporary. Programs in Veil have no readable
+source at all. What happens to `.iasm` files in the end is open question 14.
 
 **What license is it under?**
 MIT. See [`LICENSE`](LICENSE).

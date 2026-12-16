@@ -166,6 +166,12 @@ Time slice
 Trap
 :   The machine stopping an instruction because it can't or mustn't be carried out.
 
+Veil
+:   The project's own programming language, whose source is invisible. Its compiler is `manifest`.
+
+Veiled
+:   Of a value in Veil: secret, so that it can't be shown or decide anything by accident, and is wiped.
+
 Virtual machine (VM)
 :   The program that acts as the computer InvisOS runs on.
 

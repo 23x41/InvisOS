@@ -8,14 +8,15 @@
 | --- | --- | --- |
 | Unit tests | In the Rust files, `#[cfg(test)]` | `cargo test` passes |
 | Assembly matches | Every `.iasm` | It produces exactly the committed `.i` |
+| Veil matches | Every program in `.veil` | The compiler, running in InvisOS, and the assembler produce exactly the committed `.i`, that of the compiler too |
 | Round trip | Every `.i` | Disassembling and reassembling gives the same bytes |
-| Hidden characters | Every file | `.i` files hold only the three characters; readable files hold none |
+| Hidden characters | Every file | `.i` files hold only the three characters, `.veil` files hold Veil, and readable files hold none |
 | Acceptance programs | `tests/acceptance/` | Output, or trap message, is exactly as expected |
 | System tests | `tests/system/` | The kernel runs the programs with exactly the expected output, the same way twice |
 | Session tests | `tests/session/` | Typed at the shell, the keys give exactly the expected screen, the same way twice |
 | Disk tests | `tests/disk/` | The same for systems that boot several times from a disk; after each boot an independent checker finds no error on it |
 | Network test | `scripts/net_test.py` | Two machines, of which one gets its address from a DHCP server in the test, find each other, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
-| Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `errors.iasm` and `opcodes.iasm` in `userspace/lib/` | They match `syscalls.yaml` and `opcodes.yaml` |
+| Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `calls.veil`, `errors.iasm` and `opcodes.iasm` in `userspace/lib/` | They match `syscalls.yaml` and `opcodes.yaml` |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
 | Manual | `MANUAL/`, `docs/manual/` | The PDF was built from the current sources |
 
@@ -66,6 +67,7 @@ echo included, and the machine must end with status 0. Control characters work t
 3 for Ctrl-C and 4 for Ctrl-D. Programs the session needs go in `tests/session/NAME/`, are
 linked with the library, and can be run as `/test/FILE`.
 
+`veil/` has a program that goes through the words of the language, `words`, and one whose checks fail, `fall`.
 `signals/` has a program that checks signals, pipes and errors one by one. `processes/` has one with
 85 checks of threads, locks, shared memory, mailboxes, alarms, priorities and sessions. `tour` is the
 example session in [The shell and programs](#shell).
@@ -80,6 +82,7 @@ it. These files in the directory are optional:
 | File | Meaning |
 | --- | --- |
 | `PROGRAM.iasm` | Linked with the library and installed as `/test/PROGRAM` |
+| `files/FILE` | Installed as it is, as `/test/files/FILE` |
 | `modules/NAME.iasm` | A kernel module, installed unlinked as `/test/modules/NAME` |
 | `blocks` | The size of disk 0 in blocks; 2048 if there is no such file |
 | `accounts` | Boot to the first-boot questions and `login`. Without it there is a root shell at once |
@@ -102,6 +105,7 @@ runs twice, and must leave two identical disks.
 | `accounts` | Logging in and out, `su`, `passwd`, `adduser`, restarting, and what is refused |
 | `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
 | `rebuild` | InvisOS makes all its programs again, the same as the Rust tools; what `asm` and `ld` say about mistakes |
+| `veil` | What the compiler says about 35 mistakes; `veil` and `unveil`; a program typed in `conjure`, compiled and run |
 | `drivers` | Loading and unloading kernel modules, at boot too; a device whose users wait; modules that must be refused |
 | `together` | Four processes use the disk at once |
 | `threads` | Threads use files at once, close them under each other, and end in the middle |

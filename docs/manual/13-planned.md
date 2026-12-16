@@ -25,18 +25,14 @@ Journaling is optional: InvisFS is safe without it, because of the order in whic
 ## Drivers (Phase 4)
 
 [Loadable modules](#modules) and [the network](#network) are built, with a way to the internet.
-Most web sites need encryption: HTTPS, with TLS 1.3 and certificate checks, will be written in Veil (question 31).
-
-## The compiler (Phase 4)
-
-It will accept Veil, a language of our own (question 30). `docs/LANGUAGE.md` has its design.
+Most web sites need encryption: HTTPS, with TLS 1.3 and certificate checks, will be written in [Veil](#veil) (question 31).
 
 ## Everything invisible (Phase 5)
 
 | Stage | What happens |
 | --- | --- |
 | 1. Seed | The Rust VM and tools bring up InvisOS. These are Phases 0-4 |
-| 2. Tools | Assembler, linker, debugger, compiler and test runner are rewritten and run inside InvisOS. The first two exist already |
+| 2. Tools | Assembler, linker, debugger, compiler and test runner are rewritten and run inside InvisOS. The first two and the compiler exist already |
 | 3. VM | The VM is rewritten, and first runs on top of the Rust VM |
 | 4. Translator | An invisible program turns invisible programs into x86-64 machine code. Applied to the VM, it makes one that a processor runs directly |
 | 5. Rust retired | InvisOS rebuilds all of itself without Rust |

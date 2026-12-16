@@ -8,8 +8,8 @@ one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second gro
 a disk to an invisible shell: system calls, pipes, signals, InvisFS and file utilities.
 **Phase 4 is in progress** in the order of Q28: users and login, the assembler and
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
-scheduler), loadable kernel modules and networking (Q29), which is automatic (Q31), are done; next,
-in this order: the Veil compiler (Q30, `docs/LANGUAGE.md`), HTTPS in Veil.
+scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
+for Veil (Q30), written in Veil, are done; next: HTTPS in Veil.
 
 ## Start here
 
@@ -22,10 +22,11 @@ in this order: the Veil compiler (Q30, `docs/LANGUAGE.md`), HTTPS in Veil.
    only when its test passes.
 4. `docs/ISA.md`: encoding, modes, paging, traps, context blocks, boot, flags, devices,
    assembly syntax and file formats. Keep it up to date.
-5. `docs/manual/`: the chapters of `MANUAL/InvisOS_Manual.pdf`, which explains the whole
+5. `docs/LANGUAGE.md`: Veil, the language of the compiler. Keep it up to date.
+6. `docs/manual/`: the chapters of `MANUAL/InvisOS_Manual.pdf`, which explains the whole
    project. Chapters 3, 7, 8 (the kernel) and 9 (the shell and programs) are the quickest
    way to understand the code.
-6. Run `make check` and `make test`.
+7. Run `make check` and `make test`.
 
 ## Rules
 
@@ -34,7 +35,12 @@ in this order: the Veil compiler (Q30, `docs/LANGUAGE.md`), HTTPS in Veil.
   free of dependencies, because each one will be rewritten in the invisible language.
 - Kernel, drivers, userspace and acceptance tests are written in the invisible
   language. Development happens in visible `.iasm` assembly, which the assembler
-  turns into `.i`. Commit both, side by side.
+  turns into `.i`. Commit both, side by side. New programs are better written in Veil.
+- **Veil** (`.veil`) has no visible source. Read with `python3 scripts/veil.py show FILE`, write with
+  `python3 scripts/veil.py hide READABLE FILE.veil`, then `make invis`, which boots InvisOS and runs its
+  compiler, `userspace/bin/manifest.veil` (`scripts/manifest.py`). The committed `manifest.i` is what compiles the
+  next one, so never commit one that `make test` doesn't pass; before the compiler uses a new feature, it must have learned
+  it in an earlier `manifest.i`. `.veil` files in a `lib/` are only for `summon`.
 - Never edit a `.i` file by hand or open it in a formatter. Regenerate it.
 - Keep the VM's core (decode, execute, memory, traps) separate from the code that
   talks to the screen, keyboard, disk and clock. The core must not depend on a host
@@ -46,7 +52,7 @@ in this order: the Veil compiler (Q30, `docs/LANGUAGE.md`), HTTPS in Veil.
   source and write the same bytes (`tests/disk/rebuild`). Change both together.
 - `syscalls.yaml` is the only place system calls, errors and signals are defined.
   `scripts/syscalls.py` (run by `make invis`) generates `include/syscalls.inc`,
-  `kernel/syscall_table.inc`, `userspace/lib/calls.iasm` and `errors.iasm`, and from
+  `kernel/syscall_table.inc`, `userspace/lib/calls.iasm`, `calls.veil` and `errors.iasm`, and from
   `opcodes.yaml` `userspace/lib/opcodes.iasm`; never edit those. It also has the constants that calls use. Numbers
   never change. A call's `phase` says when it is built, `built` the last built phase, and
   `early` the calls of the next one that are built already.
@@ -59,7 +65,7 @@ in this order: the Veil compiler (Q30, `docs/LANGUAGE.md`), HTTPS in Veil.
   the PDF itself, and describe only what works as working.
 - In visible files, write the three characters as `<`, `v` and `>` or as `\u{200B}`
   escapes, never as the raw characters. Nobody can see them in review.
-- Read invisible bytes with `invis-dbg --reveal FILE`, or `xxd`.
+- Read invisible bytes with `invis-dbg --reveal FILE`, or `xxd`; Veil with `scripts/veil.py show`.
 
 ## Layout
 
@@ -97,7 +103,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 
 - `make check`: tools present, `opcodes.yaml` valid, workspace compiles
 - `make test`: unit tests, golden files and acceptance programs
-- `make invis`: regenerate every `.i` from its `.iasm`
+- `make invis`: regenerate every `.i` from its `.iasm` or `.veil`
 - `make kernel`: link the kernel into `build/kernel.i`
 - `make userspace`: link each program with the library into `build/root`
 - `make run`: boot InvisOS from `images/invisos.img` to `login`, installing it there if
@@ -116,7 +122,7 @@ name order) and `tests/system/NAME.expected`; it runs twice and the traces must 
 A session test `tests/session/NAME.input` is typed at the shell, a line whenever the
 machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
 A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
-Optional: programs (installed as `/test/FILE`), `modules/` (kernel modules, as `/test/modules/FILE`), `blocks` (disk size), `accounts` (boot to
+Optional: programs (installed as `/test/FILE`), `files/` (as they are, as `/test/files/FILE`), `modules/` (kernel modules, as `/test/modules/FILE`), `blocks` (disk size), `accounts` (boot to
 `login`; otherwise the boot module `single` gives a root shell), `sources` (the programs'
 source is in `/src`) and `everywhere` (also stop
 the first boot after every disk write, then type this file). `NAME.expected` is all the output.
