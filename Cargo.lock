@@ -29,13 +29,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "invis-veil"
-version = "0.0.0"
-dependencies = [
- "invis-isa",
-]
-
-[[package]]
 name = "invis-vm"
 version = "0.0.0"
 dependencies = [

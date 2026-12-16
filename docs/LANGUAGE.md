@@ -196,9 +196,9 @@ So there is no visible source that is the "real" one, which also settles Q14 for
   while it runs.
 - A program, with all it summons, can be 1 MiB long in readable form, and one file 340,000 characters.
 
-The first compiler is a small Rust crate, `crates/invis-veil`. The compiler in Veil makes the same bytes from every
-program, itself included, so the crate goes in the next commit. The compiler's own `manifest.i` is in the repository, and it
-is what makes the next one (`scripts/assemble.sh`).
+The first compiler was a small Rust crate, `invis-veil`. It is in the git history, in the commit "Add Veil, a language of our own".
+Since the compiler in Veil makes itself, byte for byte as the Rust one made it, that crate is gone. Like the source, the
+compiler's own `manifest.i` is in the repository, and it is what makes the next one (`scripts/assemble.sh`).
 
 **Done when:** the compiler, inside InvisOS, compiles itself to the same bytes, from source
 that is invisible, and some of today's programs, rewritten in Veil, pass their present tests.
