@@ -8,8 +8,7 @@ start:
     LIT r10, 5
 again:
     LIT r1, 'B'
-    LIT r0, SYS_PUTC
-    SYSCALL
+    CALL put_char
     LIT r1, 3000        ; about three time slices
     CALL spin
     DEC r10

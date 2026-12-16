@@ -20,9 +20,9 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 
 ## Running
 
-- `invis-vm PROGRAM.i [MODULE...]` loads a plain program at address 0, or a linked image
-  at its base, and starts it in kernel mode with no page table. Further files are boot
-  modules: see Boot below.
+- `invis-vm PROGRAM.i [[NAME=]MODULE...]` loads a plain program at address 0, or a linked
+  image at its base, and starts it in kernel mode with no page table. Further files are
+  boot modules, each with the name before `=` if there is one: see Boot below.
 - Memory is 16 MiB. The stack starts at the top and grows down, 8 bytes per push.
 - Loads and stores are little-endian and need no alignment. In memory, program text is
   still groups, so read a string byte as `high * 27 + low`.
@@ -32,9 +32,14 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 - Unassigned opcodes trap as illegal. Assigned ones the VM lacks so far trap as
   "not implemented yet": floating point, the disk opcodes, `DMA_SETUP` and `REBOOT`.
 - `--deterministic` makes every instruction take exactly 100 ns of machine time, so a run
-  depends only on its input. Without it the clock is the host's. `--trace FILE` writes a
-  line, with the time, each time a user program enters the kernel and each time one
-  starts or resumes. Two deterministic runs of the same files give the same trace.
+  depends only on its input. Without it the clock is the host's. In deterministic mode,
+  console input is offered a line at a time, and only while the machine waits in
+  `WAIT_IRQ` with no timer set: as if it were typed whenever the system has nothing else
+  to do. Without it, input comes as it arrives. `--trace FILE` writes a line, with the
+  time, each time a user program enters the kernel and each time one starts or resumes.
+  Two deterministic runs of the same files and input give the same trace.
+- At a terminal the VM turns off the terminal's own line editing, echo and Ctrl-C, so
+  that every key reaches the console; it puts them back at the end. Ctrl-] stops the VM.
 
 ## Modes and memory
 
@@ -97,7 +102,7 @@ back to a program with `CONTEXT_RESTORE`.
 | 5 | No such device register |
 | 6 | Not implemented |
 | 7 | `SYSCALL` |
-| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired |
+| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired. Interrupt 1 is console input |
 
 ## Control registers
 
@@ -135,35 +140,27 @@ A program's state while it isn't running: 336 bytes of 8-byte fields, at a kerne
 
 `CLOCK_READ` gives nanoseconds since the start. `TIMER_SET` makes interrupt 0 pending once,
 that many nanoseconds later; 0 turns it off. `WAIT_IRQ` waits until an interrupt is
-pending.
+pending: console input, or the timer.
 
 ## Boot
 
 The loader places each boot module's bytes, unchanged, at a page boundary after the
-program. Before them, at the next page boundary after the program, it writes this table and
-puts its physical address in `r1`. Each field is 8 bytes:
+program, followed by its name. Before them, at the next page boundary after the program, it
+writes this table and puts its physical address in `r1`. Each field is 8 bytes:
 
 | Offset | Field |
 | --- | --- |
 | 0 | Bytes of memory |
 | 8 | First physical address after everything loaded, page aligned |
 | 16 | Number of modules |
-| 24 | For each module: physical address, then length in bytes |
+| 24 | For each module, 32 bytes: physical address and length of its text, then of its name. A module without a name has length 0 |
 
-## Provisional system calls
+## System calls
 
-Phase 1 has only what its tests need (Q20). The number goes in `r0` and the argument in
-`r1`; the result comes back in `r0`, and every other register is kept. Phase 2 replaces
-these numbers with the table from Q12.
-
-| Number | Call |
-| --- | --- |
-| 1 | Exit with status `r1` |
-| 2 | Write the byte in `r1` to the console |
-| 3 | Fork: the parent gets the child's id, the child 0; -1 if it failed |
-| 4 | The caller's id |
-
-Anything else returns -1.
+`syscalls.yaml` lists every system call, error and signal (Q12), and `make invis` turns it
+into `include/syscalls.inc` for the kernel and programs. A program puts the number in `r0`
+and the arguments in `r1`-`r6`, then runs `SYSCALL`. The result comes back in `r0`: 0 or
+more on success, or minus a Unix errno value. Every other register is kept.
 
 ## Kernel opcodes
 
@@ -216,7 +213,12 @@ For `IN` and `OUT`. Any other register traps.
 
 | Register | Read | Write |
 | --- | --- | --- |
-| 0 | Next console byte, or all ones at the end of input | Write the low byte to the console |
+| 0 | Next console byte, waiting for one if need be; all ones at the end of input | Write the low byte to the console |
+| 1 | Console status: 0 nothing waiting, 1 a byte, 2 the end of input | – |
+
+Interrupt 1 is raised while the console status is not 0, and stays pending until
+`INTERRUPT_ACK`. Reading the end of input from register 0 takes it: the status goes back
+to 0, and register 0 gives all ones from then on.
 
 ## Assembly (`.iasm`)
 
@@ -234,7 +236,7 @@ negative or contain `_`.
 | `.num N` | A number |
 | `.group N, ...` | Raw groups, 0-80 |
 | `.zero N` | N groups of 0 |
-| `.equ NAME, N` | Nothing; NAME stands for N wherever a number or address may go, from here on |
+| `.equ NAME, N` | Nothing; NAME stands for N wherever a number or address may go, from here on. `-NAME` is minus N |
 | `.include "FILE"` | The lines of FILE, relative to this file. By convention FILE ends in `.inc` |
 
 ```sh
@@ -249,7 +251,7 @@ plain numbers.
 ## Debugging
 
 ```sh
-invis-dbg [--input FILE] program.i [MODULE...]   # FILE is what the program reads
+invis-dbg [--input FILE] program.i [[NAME=]MODULE...]   # FILE is what the program reads
 invis-dbg --reveal file.i          # every group as a number, symbols and escapes
 ```
 
@@ -264,7 +266,8 @@ invis-dbg --reveal file.i          # every group as a number, symbols and escape
 | `restart`, `h`, `q` | Start again, help, quit |
 
 ADDR can be a number, `pc`, `sp` or a register. Memory is shown as the kernel sees it now,
-so kernel addresses work. The debugger always runs in deterministic mode. Breakpoints are
+so kernel addresses work. The debugger always runs in deterministic mode, and all of the
+input file is waiting from the start. Breakpoints are
 kept outside the program, so they never change its memory. Labels are not stored in `.i` files, so
 the debugger shows addresses only. `--reveal` also works on damaged files and points
 out characters that do not belong.

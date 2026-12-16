@@ -1,0 +1,24 @@
+; Where every program starts. The kernel passes argc in r1, argv in r2 and envp in
+; r3; main gets them the same way.
+
+    .include "sys.inc"
+    .global start, signal
+    .extern main, exit, sigaction
+
+start:
+    CALL main
+    MOV r1, r0
+    CALL exit
+
+; signal(r1 = signal, r2 = SIG_DEFAULT, SIG_IGNORE or a handler) -> r0 = the old
+; one, or minus an error. A handler gets the signal number in r1 and returns with
+; RET; it must keep the stack as it found it.
+signal:
+    LEA r3, restore
+    JMP sigaction
+
+; Where a signal handler returns to: the kernel puts back what the handler
+; interrupted.
+restore:
+    LIT r0, SYS_SIGRETURN
+    SYSCALL

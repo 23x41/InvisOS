@@ -1,13 +1,20 @@
 ; Processes and the scheduler. A process is a context block (its first CTX_SIZE
 ; bytes, laid out by the VM) followed by the kernel's own fields, allocated from a
-; slab cache. The table holds a pointer per slot; every process in it can run.
+; slab cache. The table holds a pointer per slot.
+;
+; A process is RUNNABLE, SLEEPING on a channel (any address that names what it
+; waits for), or a ZOMBIE that has ended but whose parent has not waited for it.
+; A system call that must wait goes back to its SYSCALL instruction and sleeps;
+; when it is woken it runs the call again.
 
     .include "kernel.inc"
-    .global process_init, process_create, process_fork, process_exit, schedule
+    .global process_init, new_process, process_fork, process_exit, process_free
+    .global find_process, block, wakeup, schedule, resume, process_at
     .extern slab_init, slab_alloc, slab_free, space_clone, space_free, print
-    .extern print_decimal, frames_free
+    .extern print_decimal, frames_free, files_fork, files_close_all, signal_send
+    .extern deliver_signals, console_interrupt
 
-procs:      .zero 128           ; MAX_PROCS pointers; 0 = free slot
+procs:      .zero 256           ; MAX_PROCS pointers; 0 = free slot
 current:    .zero 8             ; slot of the process that ran last
 next_id:    .zero 8
 proc_cache: .zero 16
@@ -24,8 +31,18 @@ process_init:
     STORE64 r9, 0, r1
     RET
 
-; new_process() -> r0 = a cleared process with an id and a slot. The zero flag is
-; set on success and clear if the table is full or memory ran out.
+; process_at(r1 = slot) -> r0 = the process in it, or 0. Changes only r0 and r9.
+process_at:
+    LIT r9, 8
+    MUL r9, r1, r9
+    LEA r0, procs
+    ADD r9, r9, r0
+    LOAD64 r0, r9, 0
+    RET
+
+; new_process() -> r0 = a cleared, runnable process with an id, its own process
+; group and a slot. The zero flag is set on success and clear if the table is full
+; or memory ran out.
 new_process:
     PUSH r10
     PUSH r11
@@ -50,36 +67,47 @@ slot_found:
     LEA r9, next_id
     LOAD64 r1, r9, 0
     STORE64 r0, CTX_ID, r1
+    STORE64 r0, PROC_PGID, r1
     INC r1
     STORE64 r9, 0, r1
     LIT r1, DEFAULT_PRIORITY
     SET_PRIORITY r0, r1
+    LIT r1, RUNNABLE
+    STORE64 r0, PROC_STATE, r1
     CMP r0, r0                  ; success
 new_done:
     POP r11
     POP r10
     RET
 
-; process_create(r1 = page table, r2 = entry point) -> r0 = a new process that
-; starts at the entry point with its stack at USER_STACK_TOP. Zero flag set on
-; success.
-process_create:
+; find_process(r1 = id) -> r0 = the process with that id, not ended. Zero flag set
+; if there is one.
+find_process:
     PUSH r10
-    PUSH r11
     MOV r10, r1
-    MOV r11, r2
-    CALL new_process
-    JNZ create_done
-    LIT r3, USER_STACK_TOP
-    SPAWN r0, r11, r3, r10
-    CMP r0, r0
-create_done:
-    POP r11
+    CLEAR r2
+find_loop:
+    MOV r1, r2
+    CALL process_at
+    TEST r0, r0
+    JZ find_next
+    LOAD64 r3, r0, PROC_STATE
+    CMPI r3, ZOMBIE
+    JZ find_next
+    LOAD64 r3, r0, CTX_ID
+    CMP r3, r10
+    JZ find_done
+find_next:
+    INC r2
+    CMPI r2, MAX_PROCS
+    JNZ find_loop
+    INC r2                      ; clears the zero flag
+find_done:
     POP r10
     RET
 
 ; process_fork(r1 = process) -> r0 = a copy of it that shares its pages until one
-; of them writes. The copy's r0 is 0. Zero flag set on success.
+; of them writes, and its open files. The copy's r0 is 0. Zero flag set on success.
 process_fork:
     PUSH r10
     PUSH r11
@@ -90,7 +118,7 @@ process_fork:
     JNZ fork_failed
     CALL new_process
     JNZ fork_failed
-    CLEAR r3                    ; copy registers, stack, pc, flags and ring
+    CLEAR r3                    ; registers, stack, pc, flags and ring
 fork_copy:
     ADD r4, r10, r3
     LOAD64 r5, r4, 0
@@ -102,6 +130,30 @@ fork_copy:
     STORE64 r0, CTX_PAGE_TABLE, r11
     CLEAR r3
     STORE64 r0, CTX_R0, r3
+    STORE64 r0, PROC_PARENT, r10
+    LIT r3, PROC_PGID           ; group, mask and restorer
+fork_fields:
+    ADD r4, r10, r3
+    LOAD64 r5, r4, 0
+    ADD r4, r0, r3
+    STORE64 r4, 0, r5
+    ADDI r3, r3, 8
+    CMPI r3, PROC_BLOCKED
+    JNZ fork_fields
+    LIT r3, PROC_HANDLERS       ; every handler
+fork_handlers:
+    ADD r4, r10, r3
+    LOAD64 r5, r4, 0
+    ADD r4, r0, r3
+    STORE64 r4, 0, r5
+    ADDI r3, r3, 8
+    CMPI r3, PROC_FILES
+    JNZ fork_handlers
+    MOV r11, r0
+    MOV r1, r10
+    MOV r2, r11
+    CALL files_fork
+    MOV r0, r11
     CMP r0, r0                  ; success
     JMP fork_done
 fork_failed:
@@ -117,49 +169,185 @@ fork_done:
     POP r10
     RET
 
-; process_exit(r1 = process, r2 = exit status): ends it and frees everything it had.
-; If it is running, its page table must not be used again: call schedule next.
+; process_exit(r1 = process, r2 = status as wait reports it): ends the process that
+; is running. Its files and memory are given up and it becomes a zombie for its
+; parent to wait for; one without a parent is freed at once. Call schedule next.
 process_exit:
     PUSH r10
+    PUSH r11
     MOV r10, r1
     EXIT r10, r2
+    MOV r1, r10
+    CALL files_close_all
     CLEAR r1
     SET_PAGE_TABLE r1
     FLUSH_TLB_ALL
     LOAD64 r1, r10, CTX_PAGE_TABLE
     CALL space_free
-    LOAD64 r1, r10, PROC_SLOT
-    LIT r2, 8
-    MUL r1, r1, r2
-    LEA r2, procs
-    ADD r1, r1, r2
-    CLEAR r2
-    STORE64 r1, 0, r2
-    LEA r1, proc_cache
-    MOV r2, r10
-    CALL slab_free
+    CLEAR r1
+    STORE64 r10, CTX_PAGE_TABLE, r1
+    LIT r1, ZOMBIE
+    STORE64 r10, PROC_STATE, r1
+    CLEAR r11                   ; children lose their parent; zombies among them go
+orphan_loop:
+    MOV r1, r11
+    CALL process_at
+    TEST r0, r0
+    JZ orphan_next
+    LOAD64 r3, r0, PROC_PARENT
+    CMP r3, r10
+    JNZ orphan_next
+    CLEAR r3
+    STORE64 r0, PROC_PARENT, r3
+    LOAD64 r3, r0, PROC_STATE
+    CMPI r3, ZOMBIE
+    JNZ orphan_next
+    MOV r1, r0
+    CALL process_free
+orphan_next:
+    INC r11
+    CMPI r11, MAX_PROCS
+    JNZ orphan_loop
+    LOAD64 r11, r10, PROC_PARENT
+    TEST r11, r11
+    JNZ exit_tell_parent
+    MOV r1, r10
+    CALL process_free
+    JMP exit_done
+exit_tell_parent:
+    MOV r1, r11
+    LIT r2, SIGCHLD
+    CALL signal_send
+    MOV r1, r11
+    CALL wakeup
+exit_done:
+    POP r11
     POP r10
     RET
 
-; schedule(): runs the next process after the current one, round robin, for a
-; whole time slice. Does not return. When no process is left, stops the machine with status 0.
-schedule:
-    LEA r9, current
-    LOAD64 r1, r9, 0
-    LIT r3, MAX_PROCS
-    MOV r4, r3                  ; slots left to look at
-schedule_loop:
-    INC r1
-    MODU r1, r1, r3
-    LIT r5, 8
-    MUL r5, r1, r5
-    LEA r6, procs
-    ADD r5, r5, r6
-    LOAD64 r0, r5, 0
+; process_free(r1 = process that has ended): gives up its slot and memory.
+process_free:
+    LOAD64 r2, r1, PROC_SLOT
+    LIT r3, 8
+    MUL r2, r2, r3
+    LEA r3, procs
+    ADD r2, r2, r3
+    CLEAR r3
+    STORE64 r2, 0, r3
+    MOV r2, r1
+    LEA r1, proc_cache
+    JMP slab_free
+
+; block(r1 = channel): the running process sleeps on the channel and will run its
+; system call again when woken. Does not return.
+block:
+    GET_CONTROL r2, CR_CONTEXT
+    STORE64 r2, PROC_CHANNEL, r1
+    LIT r1, SLEEPING
+    STORE64 r2, PROC_STATE, r1
+    LIT r1, 1
+    STORE64 r2, PROC_BLOCKED, r1
+    LOAD64 r1, r2, CTX_PC
+    ADDI r1, r1, -SYSCALL_LENGTH
+    STORE64 r2, CTX_PC, r1
+    JMP schedule
+
+; wakeup(r1 = channel): every process sleeping on it can run again. Keeps r1.
+wakeup:
+    MOV r5, r1
+    CLEAR r2
+wakeup_loop:
+    MOV r1, r2
+    CALL process_at
     TEST r0, r0
-    JNZ schedule_run
-    DEC r4
+    JZ wakeup_next
+    LOAD64 r4, r0, PROC_STATE
+    CMPI r4, SLEEPING
+    JNZ wakeup_next
+    LOAD64 r4, r0, PROC_CHANNEL
+    CMP r4, r5
+    JNZ wakeup_next
+    LIT r4, RUNNABLE
+    STORE64 r0, PROC_STATE, r4
+wakeup_next:
+    INC r2
+    CMPI r2, MAX_PROCS
+    JNZ wakeup_loop
+    MOV r1, r5
+    RET
+
+; wake_sleepers() -> r0 = the earliest time a process in SYS_SLEEP still waits
+; for, or 0. Those whose time has come finish the call with 0 and can run.
+wake_sleepers:
+    CLOCK_READ r5
+    CLEAR r6                    ; earliest
+    CLEAR r2
+sleepers_loop:
+    MOV r1, r2
+    CALL process_at
+    TEST r0, r0
+    JZ sleepers_next
+    LOAD64 r4, r0, PROC_STATE
+    CMPI r4, SLEEPING
+    JNZ sleepers_next
+    LOAD64 r4, r0, PROC_WAKE
+    TEST r4, r4
+    JZ sleepers_next
+    CMP r5, r4
+    JNC sleepers_wake
+    TEST r6, r6                 ; still asleep: is it the earliest?
+    JZ sleepers_earliest
+    CMP r4, r6
+    JNC sleepers_next
+sleepers_earliest:
+    MOV r6, r4
+    JMP sleepers_next
+sleepers_wake:
+    CLEAR r4
+    STORE64 r0, PROC_WAKE, r4
+    STORE64 r0, PROC_BLOCKED, r4
+    STORE64 r0, CTX_R0, r4
+    LOAD64 r4, r0, CTX_PC
+    ADDI r4, r4, SYSCALL_LENGTH
+    STORE64 r0, CTX_PC, r4
+    LIT r4, RUNNABLE
+    STORE64 r0, PROC_STATE, r4
+sleepers_next:
+    INC r2
+    CMPI r2, MAX_PROCS
+    JNZ sleepers_loop
+    MOV r0, r6
+    RET
+
+; schedule(): runs the next runnable process after the current one, round robin,
+; for a whole time slice. When every process is asleep, waits for an interrupt.
+; When no process is left, stops the machine with status 0. Does not return.
+schedule:
+    GET_CONTROL r1, CR_KERNEL_STACK ; nothing on the stack is needed any more
+    SETSP r1
+    CALL wake_sleepers
+    MOV r12, r0                 ; the next wake-up, or 0
+    LEA r9, current
+    LOAD64 r11, r9, 0
+    LIT r13, MAX_PROCS          ; slots left to look at
+    CLEAR r14                   ; whether any process is left
+schedule_loop:
+    INC r11
+    LIT r3, MAX_PROCS
+    MODU r11, r11, r3
+    MOV r1, r11
+    CALL process_at
+    TEST r0, r0
+    JZ schedule_next
+    LIT r14, 1
+    LOAD64 r5, r0, PROC_STATE
+    CMPI r5, RUNNABLE
+    JZ schedule_run
+schedule_next:
+    DEC r13
     JNZ schedule_loop
+    TEST r14, r14
+    JNZ schedule_idle
     LEA r1, all_ended
     CALL print
     CALL frames_free
@@ -169,13 +357,47 @@ schedule_loop:
     CALL print
     CLEAR r0
     HALT r0
+
+; Every process is asleep: wait for input, or for the next one to wake.
+schedule_idle:
+    LIT r1, TIMER_IRQ
+    INTERRUPT_ACK r1
+    CLEAR r1                    ; no timer, unless one sleeps until a time
+    TEST r12, r12
+    JZ idle_wait
+    CLOCK_READ r2
+    SUB r1, r12, r2
+    TEST r1, r1
+    JNZ idle_wait
+    LIT r1, 1
+idle_wait:
+    TIMER_SET r1
+    WAIT_IRQ
+    GET_CONTROL r1, CR_PENDING
+    LIT r2, CONSOLE_IRQ_BIT
+    TEST r1, r2
+    JZ idle_timer
+    CALL console_interrupt
+idle_timer:
+    LIT r1, TIMER_IRQ
+    INTERRUPT_ACK r1
+    JMP schedule
+
 schedule_run:
-    STORE64 r9, 0, r1
+    LEA r9, current
+    STORE64 r9, 0, r11
+    MOV r10, r0
     LIT r1, TIMER_IRQ           ; a whole time slice, from now
     INTERRUPT_ACK r1
     LIT r1, TIME_SLICE
     TIMER_SET r1
-    CONTEXT_RESTORE r0
+    JMP resume
+
+; resume(r10 = process): delivers its signals, then runs it. Does not return.
+resume:
+    MOV r1, r10
+    CALL deliver_signals        ; returns only if it may run
+    CONTEXT_RESTORE r10
 
 all_ended:
     .string "[kernel] every process has ended; "

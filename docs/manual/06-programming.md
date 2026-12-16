@@ -128,13 +128,15 @@ at the label `start`.
 ## Programs for the kernel
 
 Programs that run under the kernel are linked with `--base 0x1_0000` and use system calls
-instead of `OUT` and `HALT`. [The kernel](#kernel) shows how, with an example.
+instead of `OUT` and `HALT`. A library takes care of the calls and of strings:
+[Writing a program](#writing) shows how, with an example.
 
 ## Debugging a program
 
 ```sh
 target/debug/invis-dbg program.i
-target/debug/invis-dbg build/kernel.i /tmp/a.i /tmp/b.i     # the kernel and its programs
+target/debug/invis-dbg --input keys.txt build/kernel.i /sbin/init=build/root/sbin/init.i \
+    /bin/sh=build/root/bin/sh.i                             # InvisOS, typing keys.txt
 ```
 
 {{section:docs/ISA.md#Debugging}}

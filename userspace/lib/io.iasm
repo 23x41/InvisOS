@@ -1,0 +1,170 @@
+; Output, and error messages.
+
+    .include "sys.inc"
+    .global write_all, put_cstr, put_string, put_char, put_number, error
+    .extern write, strlen, decode, format_number
+
+text: .zero 256
+
+; write_all(r1 = fd, r2 = buffer, r3 = length) -> r0 = length, or minus an error.
+write_all:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    CLEAR r13                   ; written
+write_loop:
+    CMP r13, r12
+    JZ write_done
+    MOV r1, r10
+    ADD r2, r11, r13
+    SUB r3, r12, r13
+    CALL write
+    TEST r0, r0
+    JL write_return
+    ADD r13, r13, r0
+    JMP write_loop
+write_done:
+    MOV r0, r12
+write_return:
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; put_cstr(r1 = fd, r2 = string)
+put_cstr:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    MOV r11, r2
+    MOV r1, r2
+    CALL strlen
+    MOV r1, r10
+    MOV r2, r11
+    MOV r3, r0
+    CALL write_all
+    POP r11
+    POP r10
+    RET
+
+; put_string(r1 = fd, r2 = a .string of up to 255 bytes)
+put_string:
+    PUSH r10
+    MOV r10, r1
+    MOV r1, r2
+    LEA r2, text
+    CALL decode
+    MOV r3, r0
+    MOV r1, r10
+    LEA r2, text
+    CALL write_all
+    POP r10
+    RET
+
+; put_char(r1 = fd, r2 = byte)
+put_char:
+    PUSH r2
+    GETSP r2
+    LIT r3, 1
+    CALL write_all
+    POP r2
+    RET
+
+; put_number(r1 = fd, r2 = number): in decimal.
+put_number:
+    PUSH r10
+    MOV r10, r1
+    MOV r1, r2
+    LEA r2, text
+    CALL format_number
+    MOV r3, r0
+    MOV r1, r10
+    LEA r2, text
+    CALL write_all
+    POP r10
+    RET
+
+; error(r1 = program's name as a .string, r2 = what it is about as a string, or
+; 0, r3 = errno): writes "name: about: what went wrong" and a newline to STDERR.
+error:
+    PUSH r10
+    PUSH r11
+    MOV r10, r2
+    MOV r11, r3
+    MOV r2, r1
+    LIT r1, STDERR
+    CALL put_string
+    TEST r10, r10
+    JZ error_text
+    LEA r2, colon
+    LIT r1, STDERR
+    CALL put_string
+    LIT r1, STDERR
+    MOV r2, r10
+    CALL put_cstr
+error_text:
+    LEA r2, colon
+    LIT r1, STDERR
+    CALL put_string
+    LEA r2, text_other
+    CMPI r11, ENOENT
+    JNZ text_1
+    LEA r2, text_noent
+text_1:
+    CMPI r11, ENOEXEC
+    JNZ text_2
+    LEA r2, text_noexec
+text_2:
+    CMPI r11, ENOSYS
+    JNZ text_3
+    LEA r2, text_nosys
+text_3:
+    CMPI r11, EBADF
+    JNZ text_4
+    LEA r2, text_badf
+text_4:
+    CMPI r11, ESRCH
+    JNZ text_5
+    LEA r2, text_srch
+text_5:
+    CMPI r11, EINVAL
+    JNZ text_6
+    LEA r2, text_inval
+text_6:
+    CMPI r11, ENOMEM
+    JNZ text_7
+    LEA r2, text_nomem
+text_7:
+    CMPI r11, E2BIG
+    JNZ text_8
+    LEA r2, text_2big
+text_8:
+    CMPI r11, EPIPE
+    JNZ text_put
+    LEA r2, text_pipe
+text_put:
+    LIT r1, STDERR
+    CALL put_string
+    LIT r1, STDERR
+    LIT r2, '\n'
+    CALL put_char
+    POP r11
+    POP r10
+    RET
+
+colon:       .string ": "
+text_other:  .string "it failed"
+text_noent:  .string "no such file"
+text_noexec: .string "not a program"
+text_nosys:  .string "not built yet"
+text_badf:   .string "bad file descriptor"
+text_srch:   .string "no such process"
+text_inval:  .string "invalid argument"
+text_nomem:  .string "out of memory"
+text_2big:   .string "too long"
+text_pipe:   .string "broken pipe"

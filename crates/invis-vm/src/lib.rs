@@ -86,6 +86,21 @@ pub mod cause {
 /// Interrupt numbers.
 pub const IRQ_COUNT: u64 = 16;
 pub const TIMER_IRQ: u64 = 0;
+/// Raised while the console has input waiting, or has just reached its end.
+pub const CONSOLE_IRQ: u64 = 1;
+
+/// Device registers, for IN and OUT.
+pub mod device {
+    /// Read: the next input byte, waiting for one if need be; all ones at the end
+    /// of input. Write: the low byte goes to the console.
+    pub const CONSOLE: u64 = 0;
+    /// Read only: what the console has for reading now.
+    pub const CONSOLE_STATUS: u64 = 1;
+    /// Console status values.
+    pub const NOTHING: u64 = 0;
+    pub const BYTE: u64 = 1;
+    pub const END: u64 = 2;
+}
 
 /// Boot information that [`Vm::boot`] writes for the kernel: byte offsets of
 /// 8-byte fields. Register r1 holds its physical address.
@@ -96,8 +111,10 @@ pub mod boot {
     pub const FREE: u64 = 8;
     /// How many modules follow.
     pub const MODULES: u64 = 16;
-    /// For each module: its physical address, then its length in bytes.
+    /// For each module, ENTRY_SIZE bytes: the physical address and length of its
+    /// text, then of its name. A module given without a name has length 0.
     pub const LIST: u64 = 24;
+    pub const ENTRY_SIZE: u64 = 32;
 }
 
 /// Longest instruction: two opcode groups and four 15-group numbers.
@@ -112,6 +129,13 @@ pub enum Access {
     Read = 0,
     Write = 1,
     Execute = 2,
+}
+
+/// A boot module: a file's text, and the name the kernel knows it by (may be empty).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Module<'a> {
+    pub name: &'a [u8],
+    pub text: &'a [u8],
 }
 
 /// Something worth a line in a trace.
@@ -133,8 +157,18 @@ pub trait Devices {
     fn now(&mut self) -> u64 {
         0
     }
-    /// Waits until `now` reaches `time`. Not used in deterministic mode.
-    fn sleep_until(&mut self, _time: u64) {}
+    /// Device interrupts that are raised now, one bit per interrupt number. They
+    /// stay pending until the kernel acknowledges them, and are raised again while
+    /// the device still wants attention.
+    fn interrupts(&mut self) -> u64 {
+        0
+    }
+    /// The machine has nothing to do until `until` (by `now`), or ever if `None`.
+    /// Returns true as soon as a device interrupt is raised. Without a real clock
+    /// it must not wait for time, only for input.
+    fn idle(&mut self, _until: Option<u64>) -> bool {
+        false
+    }
     /// A message from LOG.
     fn log(&mut self, _message: &[u8]) {}
     /// Something for a trace, at a time in nanoseconds.
@@ -261,27 +295,32 @@ impl<'m> Vm<'m> {
         self.time = 0;
     }
 
-    /// Clears memory, loads a program and places each module's bytes after it, then
-    /// writes the boot information and resets. r1 holds the boot information's
-    /// physical address.
-    pub fn boot(&mut self, program: &str, modules: &[&[u8]]) -> Result<(), LoadError> {
+    /// Clears memory, loads a program and places each module's text and name after
+    /// it, then writes the boot information and resets. r1 holds the boot
+    /// information's physical address.
+    pub fn boot(&mut self, program: &str, modules: &[Module]) -> Result<(), LoadError> {
         let align = |at: u64| at.div_ceil(PAGE_SIZE) * PAGE_SIZE;
         self.memory.fill(0);
         let loaded = invis_isa::load_program(program, self.memory)?;
         let info = align(loaded.end as u64);
-        let mut at = align(info + boot::LIST + 16 * modules.len() as u64);
-        let mut words = [(boot::MEMORY_SIZE, self.memory.len() as u64), (boot::MODULES, 0)];
-        words[1].1 = modules.len() as u64;
+        let mut at = align(info + boot::LIST + boot::ENTRY_SIZE * modules.len() as u64);
         for (i, module) in modules.iter().enumerate() {
-            let start = usize::try_from(at).map_err(|_| LoadError::TooLarge)?;
-            let room = self.memory.get_mut(start..start + module.len());
-            room.ok_or(LoadError::TooLarge)?.copy_from_slice(module);
-            let entry = info + boot::LIST + 16 * i as u64;
-            self.put_physical(entry, at)?;
-            self.put_physical(entry + 8, module.len() as u64)?;
-            at = align(at + module.len() as u64);
+            let entry = info + boot::LIST + boot::ENTRY_SIZE * i as u64;
+            for (j, bytes) in [module.text, module.name].into_iter().enumerate() {
+                let start = usize::try_from(at).map_err(|_| LoadError::TooLarge)?;
+                let room = self.memory.get_mut(start..start + bytes.len());
+                room.ok_or(LoadError::TooLarge)?.copy_from_slice(bytes);
+                self.put_physical(entry + 16 * j as u64, at)?;
+                self.put_physical(entry + 16 * j as u64 + 8, bytes.len() as u64)?;
+                at += bytes.len() as u64;
+            }
+            at = align(at);
         }
-        for (offset, value) in words.into_iter().chain([(boot::FREE, at)]) {
+        for (offset, value) in [
+            (boot::MEMORY_SIZE, self.memory.len() as u64),
+            (boot::FREE, at),
+            (boot::MODULES, modules.len() as u64),
+        ] {
             self.put_physical(info + offset, value)?;
         }
         self.reset(loaded.entry);
@@ -608,6 +647,7 @@ impl<'m> Vm<'m> {
                 self.control[control::PENDING] |= 1 << TIMER_IRQ;
             }
         }
+        self.control[control::PENDING] |= devices.interrupts();
         if self.ring != USER_RING || !self.interrupts_enabled {
             return Ok(false);
         }
@@ -891,13 +931,15 @@ impl<'m> Vm<'m> {
             op::IRQ_DISABLE => self.interrupts_enabled = false,
             op::WAIT_IRQ => {
                 if self.control[control::PENDING] == 0 {
-                    let at = self.timer.take().ok_or(Trap::Deadlock)?;
-                    if self.deterministic {
-                        self.time = self.time.max(at);
+                    if devices.idle(self.timer) {
+                        self.control[control::PENDING] |= devices.interrupts();
                     } else {
-                        devices.sleep_until(at);
+                        let at = self.timer.take().ok_or(Trap::Deadlock)?;
+                        if self.deterministic {
+                            self.time = self.time.max(at);
+                        }
+                        self.control[control::PENDING] |= 1 << TIMER_IRQ;
                     }
-                    self.control[control::PENDING] |= 1 << TIMER_IRQ;
                 }
             }
             op::CLOCK_READ => r!(a) = self.clock(devices),

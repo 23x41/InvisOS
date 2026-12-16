@@ -1,0 +1,10 @@
+echo hello from InvisOS
+uname
+echo one two three | wc
+yes again | head -n 2
+false
+echo $?
+nosuch
+echo $?
+sleep 1
+exit

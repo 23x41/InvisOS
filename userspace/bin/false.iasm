@@ -1,0 +1,8 @@
+; false: does nothing, and fails with status 1.
+
+    .include "../lib/lib.inc"
+    .global main
+
+main:
+    LIT r0, 1
+    RET

@@ -38,6 +38,12 @@ while read -r source; do
     fi
 done < <(find kernel drivers userspace tests -name '*.iasm' | sort)
 
+if python3 scripts/syscalls.py --check; then
+    ok "the files made from syscalls.yaml are current"
+else
+    fail "syscalls.yaml"
+fi
+
 if python3 scripts/check_invisible.py; then
     ok "invisible characters are only in .i files"
 else
@@ -97,7 +103,7 @@ done
 # System tests: the kernel boots with the programs in tests/system/NAME/ as boot
 # modules, in name order. NAME.expected holds the exact output, which must end
 # with status 0, and two deterministic runs must leave identical traces.
-if "$ld" --base "$kernel_base" kernel/*.i -o "$tmp/kernel.i"; then
+if "$ld" --base "$kernel_base" kernel/*.i drivers/*.i -o "$tmp/kernel.i"; then
     ok "the kernel links"
 else
     fail "the kernel does not link"
@@ -121,6 +127,41 @@ for dir in tests/system/*/; do
         fail "$dir: two deterministic runs differ"
     else
         ok "$dir runs, the same way twice"
+    fi
+done
+
+# Session tests: InvisOS boots with the kernel, the programs in userspace/ under
+# their paths, and any programs in tests/session/NAME/ as /test/FILE, linked with
+# the library. NAME.input is typed at its console; NAME.expected holds the exact
+# output, which must end with status 0. Two deterministic runs must leave
+# identical traces.
+./scripts/userspace.sh "$tmp/root"
+for input in tests/session/*.input; do
+    name=${input%.input}
+    modules=()
+    while read -r image; do
+        path=${image#"$tmp/root"}
+        modules+=("${path%.i}=$image")
+    done < <(find "$tmp/root" -name '*.i' | sort)
+    if [ -d "$name" ]; then
+        for program in "$name"/*.i; do
+            image=$tmp/test-$(basename "$program")
+            "$ld" --base "$user_base" "$program" userspace/lib/*.i -o "$image" ||
+                fail "$program does not link"
+            modules+=("/test/$(basename "$program" .i)=$image")
+        done
+    fi
+    status=0
+    for run in 1 2; do
+        timeout 60 "$vm" --deterministic --trace "$tmp/trace$run" "$tmp/kernel.i" "${modules[@]}" \
+            <"$input" >"$tmp/out$run" 2>"$tmp/err" || status=$?
+    done
+    if [ "$status" -ne 0 ] || ! cmp "$tmp/out1" "$name.expected"; then
+        fail "$input: status $status $(cat "$tmp/err")"
+    elif ! cmp -s "$tmp/trace1" "$tmp/trace2" || ! cmp -s "$tmp/out1" "$tmp/out2"; then
+        fail "$input: two deterministic runs differ"
+    else
+        ok "$input runs, the same way twice"
     fi
 done
 

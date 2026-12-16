@@ -56,15 +56,19 @@ instruction; the VM only needs the code that carries it out.
 | `CLAUDE.md` | Rules and starting points for AI agents |
 | `MANUAL/InvisOS_Manual.pdf` | This manual, generated |
 | `opcodes.yaml` | Alphabet, opcode categories and opcode table |
+| `syscalls.yaml` | System calls, errors and signals |
+| `include/` | `syscalls.inc`, generated from `syscalls.yaml` for the kernel and programs |
 | `crates/` | The Rust tools described above |
 | `docs/` | Plan, open questions, roadmap, instruction set reference |
 | `docs/manual/` | The chapters this manual is built from |
 | `kernel/` | The kernel's invisible source, and `kernel.inc` with its shared numbers |
-| `drivers/`, `userspace/` | Invisible-language source. Empty for now |
+| `drivers/` | Kernel drivers: the console |
+| `userspace/` | Init, the shell, the utilities and the library in `userspace/lib/` |
 | `tests/golden/` | Assembler input with exact expected output |
 | `tests/acceptance/` | Whole programs with expected output or trap |
 | `tests/system/` | User programs run under the kernel, with expected output |
+| `tests/session/` | Typed sessions at the shell, with expected output |
 | `tests/debugger/` | Debugger sessions with exact expected output |
 | `scripts/` | What the `make` commands and the commit hook run |
 | `images/` | Generated disk images, ignored by git |
-| `build/` | The linked kernel from `make kernel`, ignored by git |
+| `build/` | The linked kernel and programs, ignored by git |

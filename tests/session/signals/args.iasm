@@ -1,0 +1,55 @@
+; Writes its arguments and environment, one a line.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+main:
+    MOV r10, r1                 ; argc
+    MOV r11, r2                 ; argv
+    MOV r12, r3                 ; envp
+    LIT r1, STDOUT
+    LEA r2, t_argc
+    CALL put_string
+    LIT r1, STDOUT
+    MOV r2, r10
+    CALL put_number
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+arguments:
+    LOAD64 r13, r11, 0
+    TEST r13, r13
+    JZ environment
+    LIT r1, STDOUT
+    LEA r2, t_arg
+    CALL put_string
+    LIT r1, STDOUT
+    MOV r2, r13
+    CALL put_cstr
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    ADDI r11, r11, 8
+    JMP arguments
+environment:
+    LOAD64 r13, r12, 0
+    TEST r13, r13
+    JZ done
+    LIT r1, STDOUT
+    LEA r2, t_env
+    CALL put_string
+    LIT r1, STDOUT
+    MOV r2, r13
+    CALL put_cstr
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    ADDI r12, r12, 8
+    JMP environment
+done:
+    CLEAR r0
+    RET
+
+t_argc: .string "argc "
+t_arg:  .string "argv: "
+t_env:  .string "envp: "

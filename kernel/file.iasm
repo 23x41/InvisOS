@@ -1,0 +1,519 @@
+; Open files and pipes. A process has MAX_FILES descriptors, each 0 or a pointer
+; to an open file: the console, or one end of a pipe. Open files are shared after
+; fork and dup and counted; the last close frees them. There is one console file,
+; which is never freed.
+;
+; A pipe is a page used as a ring buffer. Readers and writers sleep on the pipe's
+; address when it is empty or full, and wake each other.
+
+    .include "kernel.inc"
+    .global files_init, files_console, files_fork, files_close_all
+    .global sys_read, sys_write, sys_close, sys_dup, sys_dup2, sys_pipe, sys_ioctl
+    .extern slab_init, slab_alloc, slab_free, buddy_alloc, buddy_free, copy_in
+    .extern copy_out, wakeup, signal_send, syscall_return, console_read
+    .extern console_write, console_ioctl
+
+console_file: .zero 24          ; KIND_CONSOLE, never freed
+file_cache:   .zero 16
+pipe_cache:   .zero 16
+
+files_init:
+    LEA r1, console_file
+    LIT r2, KIND_CONSOLE
+    STORE64 r1, FILE_KIND, r2
+    LEA r1, file_cache
+    LIT r2, FILE_SIZE
+    CALL slab_init
+    LEA r1, pipe_cache
+    LIT r2, PIPE_SIZE
+    JMP slab_init
+
+; files_console(r1 = process): descriptors 0, 1 and 2 are the console.
+files_console:
+    LEA r2, console_file
+    ADDI r1, r1, PROC_FILES
+    STORE64 r1, 0, r2
+    STORE64 r1, 8, r2
+    STORE64 r1, 16, r2
+    RET
+
+; file_ref(r1 = file): one more descriptor refers to it. Changes r9.
+file_ref:
+    LOAD64 r9, r1, FILE_REFS
+    INC r9
+    STORE64 r1, FILE_REFS, r9
+    RET
+
+; file_unref(r1 = file): one descriptor fewer; the last one closes it.
+file_unref:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    LOAD64 r2, r10, FILE_KIND
+    CMPI r2, KIND_CONSOLE
+    JZ unref_done
+    LOAD64 r2, r10, FILE_REFS
+    DEC r2
+    STORE64 r10, FILE_REFS, r2
+    JNZ unref_done
+    LOAD64 r11, r10, FILE_PIPE  ; a pipe end closes
+    LOAD64 r2, r10, FILE_KIND
+    LIT r3, PIPE_READERS
+    CMPI r2, KIND_PIPE_READ
+    JZ unref_end
+    LIT r3, PIPE_WRITERS
+unref_end:
+    ADD r3, r11, r3
+    LOAD64 r4, r3, 0
+    DEC r4
+    STORE64 r3, 0, r4
+    MOV r1, r11                 ; the other end may be waiting
+    CALL wakeup
+    LOAD64 r4, r11, PIPE_READERS
+    LOAD64 r5, r11, PIPE_WRITERS
+    OR r4, r4, r5
+    JNZ unref_free_file
+    LOAD64 r1, r11, PIPE_BUFFER ; both ends are closed
+    CLEAR r2
+    CALL buddy_free
+    LEA r1, pipe_cache
+    MOV r2, r11
+    CALL slab_free
+unref_free_file:
+    LEA r1, file_cache
+    MOV r2, r10
+    CALL slab_free
+unref_done:
+    POP r11
+    POP r10
+    RET
+
+; files_fork(r1 = parent, r2 = child): the child gets the same open files.
+files_fork:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    CLEAR r12
+fork_loop:
+    ADD r3, r10, r12
+    LOAD64 r1, r3, PROC_FILES
+    ADD r3, r11, r12
+    STORE64 r3, PROC_FILES, r1
+    TEST r1, r1
+    JZ fork_next
+    CALL file_ref
+fork_next:
+    ADDI r12, r12, 8
+    CMPI r12, FILES_BYTES
+    JNZ fork_loop
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; files_close_all(r1 = process)
+files_close_all:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    CLEAR r11
+close_all_loop:
+    MOV r1, r11
+    CALL fd_close
+    INC r11
+    CMPI r11, MAX_FILES
+    JNZ close_all_loop
+    POP r11
+    POP r10
+    RET
+
+; fd_close(r10 = process, r1 = descriptor) -> r0 = 0, or -EBADF.
+fd_close:
+    CMPI r1, MAX_FILES
+    JNC fd_bad
+    LIT r2, 8
+    MUL r2, r1, r2
+    ADD r2, r2, r10
+    LOAD64 r1, r2, PROC_FILES
+    TEST r1, r1
+    JZ fd_bad
+    CLEAR r3
+    STORE64 r2, PROC_FILES, r3
+    CALL file_unref
+    CLEAR r0
+    RET
+fd_bad:
+    LIT r0, -EBADF
+    RET
+
+; fd_file(r10 = process, r1 = descriptor) -> r0 = its open file. Zero flag set if
+; there is one; otherwise r0 = -EBADF.
+fd_file:
+    CMPI r1, MAX_FILES
+    JNC fd_file_bad
+    LIT r2, 8
+    MUL r2, r1, r2
+    ADD r2, r2, r10
+    LOAD64 r0, r2, PROC_FILES
+    TEST r0, r0
+    JZ fd_file_bad
+    CMP r0, r0
+    RET
+fd_file_bad:
+    LIT r0, -EBADF
+    CMPI r0, 0                  ; clears the zero flag
+    RET
+
+; fd_add(r10 = process, r1 = file) -> r0 = the lowest free descriptor, now
+; referring to the file, which gains a reference. Zero flag set on success;
+; otherwise r0 = -EMFILE.
+fd_add:
+    CLEAR r0
+fd_add_loop:
+    LIT r2, 8
+    MUL r2, r0, r2
+    ADD r2, r2, r10
+    LOAD64 r3, r2, PROC_FILES
+    TEST r3, r3
+    JZ fd_add_found
+    INC r0
+    CMPI r0, MAX_FILES
+    JNZ fd_add_loop
+    LIT r0, -EMFILE
+    CMPI r0, 0
+    RET
+fd_add_found:
+    STORE64 r2, PROC_FILES, r1
+    CALL file_ref
+    CMP r0, r0
+    RET
+
+; System calls. Each starts with r10 = the calling process and its arguments in
+; r1-r6, and ends at syscall_return with the result in r0.
+
+; read(fd, buffer, length)
+sys_read:
+    MOV r11, r2
+    MOV r12, r3
+    CALL fd_file
+    JNZ syscall_return
+    MOV r13, r0
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    MOV r3, r12
+    LOAD64 r4, r13, FILE_KIND
+    CMPI r4, KIND_CONSOLE
+    JZ read_console
+    CMPI r4, KIND_PIPE_READ
+    JNZ read_bad
+    LOAD64 r4, r13, FILE_PIPE
+    CALL pipe_read
+    JMP syscall_return
+read_console:
+    CALL console_read
+    JMP syscall_return
+read_bad:
+    LIT r0, -EBADF
+    JMP syscall_return
+
+; write(fd, buffer, length)
+sys_write:
+    MOV r11, r2
+    MOV r12, r3
+    CALL fd_file
+    JNZ syscall_return
+    MOV r13, r0
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    MOV r3, r12
+    LOAD64 r4, r13, FILE_KIND
+    CMPI r4, KIND_CONSOLE
+    JZ write_console
+    CMPI r4, KIND_PIPE_WRITE
+    JNZ read_bad
+    LOAD64 r4, r13, FILE_PIPE
+    LOAD64 r5, r4, PIPE_READERS
+    TEST r5, r5
+    JZ write_broken
+    CALL pipe_write
+    JMP syscall_return
+write_console:
+    CALL console_write
+    JMP syscall_return
+write_broken:                   ; nobody will ever read it
+    MOV r1, r10
+    LIT r2, SIGPIPE
+    CALL signal_send
+    LIT r0, -EPIPE
+    JMP syscall_return
+
+sys_close:
+    CALL fd_close
+    JMP syscall_return
+
+sys_dup:
+    CALL fd_file
+    JNZ syscall_return
+    MOV r1, r0
+    CALL fd_add
+    JMP syscall_return
+
+; dup2(fd, new) -> new
+sys_dup2:
+    MOV r11, r2
+    CALL fd_file
+    JNZ syscall_return
+    MOV r12, r0
+    LIT r0, -EBADF
+    CMPI r11, MAX_FILES
+    JNC syscall_return
+    LIT r2, 8
+    MUL r2, r11, r2
+    ADD r13, r2, r10
+    LOAD64 r1, r13, PROC_FILES
+    CMP r1, r12
+    JZ dup2_done                ; already the same file
+    MOV r1, r12
+    CALL file_ref
+    LOAD64 r1, r13, PROC_FILES
+    STORE64 r13, PROC_FILES, r12
+    TEST r1, r1
+    JZ dup2_done
+    CALL file_unref
+dup2_done:
+    MOV r0, r11
+    JMP syscall_return
+
+; pipe(fds): stores the read descriptor, then the write descriptor, as words.
+sys_pipe:
+    MOV r11, r1
+    LEA r1, pipe_cache
+    CALL slab_alloc
+    JNZ pipe_no_memory
+    MOV r12, r0                 ; the pipe
+    CLEAR r1
+    CALL buddy_alloc
+    JNZ pipe_free_pipe
+    STORE64 r12, PIPE_BUFFER, r0
+    LIT r1, 1
+    STORE64 r12, PIPE_READERS, r1
+    STORE64 r12, PIPE_WRITERS, r1
+    LEA r1, file_cache
+    CALL slab_alloc
+    JNZ pipe_free_buffer
+    MOV r13, r0                 ; the read end
+    LEA r1, file_cache
+    CALL slab_alloc
+    JNZ pipe_free_reader
+    MOV r14, r0                 ; the write end
+    LIT r1, KIND_PIPE_READ
+    STORE64 r13, FILE_KIND, r1
+    LIT r1, KIND_PIPE_WRITE
+    STORE64 r14, FILE_KIND, r1
+    STORE64 r13, FILE_PIPE, r12
+    STORE64 r14, FILE_PIPE, r12
+    MOV r1, r13
+    CALL fd_add
+    JNZ pipe_free_writer
+    MOV r15, r0
+    MOV r1, r14
+    CALL fd_add
+    JNZ pipe_close_reader
+    PUSH r0                     ; the two descriptors, for the program
+    PUSH r15
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    GETSP r3
+    LIT r4, 16
+    CALL copy_out
+    POP r15
+    POP r1
+    JZ pipe_done
+    PUSH r0                     ; a bad address: undo it all
+    CALL fd_close
+    MOV r1, r15
+    CALL fd_close
+    POP r0
+    JMP syscall_return
+pipe_done:
+    CLEAR r0
+    JMP syscall_return
+pipe_close_reader:              ; with no writer, closing the reader frees the pipe
+    CLEAR r1
+    STORE64 r12, PIPE_WRITERS, r1
+    MOV r1, r15
+    CALL fd_close
+    LEA r1, file_cache
+    MOV r2, r14
+    CALL slab_free
+    LIT r0, -EMFILE
+    JMP syscall_return
+pipe_free_writer:
+    LEA r1, file_cache
+    MOV r2, r14
+    CALL slab_free
+pipe_free_reader:
+    LEA r1, file_cache
+    MOV r2, r13
+    CALL slab_free
+pipe_free_buffer:
+    LOAD64 r1, r12, PIPE_BUFFER
+    CLEAR r2
+    CALL buddy_free
+pipe_free_pipe:
+    LEA r1, pipe_cache
+    MOV r2, r12
+    CALL slab_free
+pipe_no_memory:
+    LIT r0, -ENOMEM
+    JMP syscall_return
+
+; ioctl(fd, request, argument): only the console has requests.
+sys_ioctl:
+    MOV r11, r2
+    MOV r12, r3
+    CALL fd_file
+    JNZ syscall_return
+    LOAD64 r1, r0, FILE_KIND
+    LIT r0, -ENOTTY
+    CMPI r1, KIND_CONSOLE
+    JNZ syscall_return
+    MOV r1, r11
+    MOV r2, r12
+    CALL console_ioctl
+    JMP syscall_return
+
+; pipe_read(r1 = page table, r2 = user buffer, r3 = length, r4 = pipe) -> r0 =
+; bytes read, 0 at the end, or WOULD_BLOCK with r1 = the pipe.
+pipe_read:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    CLEAR r0
+    TEST r12, r12
+    JZ ring_return
+    LOAD64 r5, r13, PIPE_COUNT
+    TEST r5, r5
+    JNZ read_some
+    LOAD64 r5, r13, PIPE_WRITERS
+    TEST r5, r5
+    JZ ring_return              ; empty, and nobody can write: the end
+    LIT r0, WOULD_BLOCK
+    MOV r1, r13
+    JMP ring_return
+read_some:
+    CMP r12, r5
+    JC read_fits
+    MOV r12, r5                 ; no more than there is
+read_fits:
+    CLEAR r14                   ; done so far
+read_part:
+    CMP r14, r12
+    JZ read_finished
+    LOAD64 r5, r13, PIPE_START  ; up to the end of the ring, at most
+    LIT r6, PIPE_CAPACITY
+    SUB r6, r6, r5
+    SUB r4, r12, r14
+    CMP r4, r6
+    JC read_part_fits
+    MOV r4, r6
+read_part_fits:
+    PUSH r4
+    MOV r1, r10
+    ADD r2, r11, r14
+    LOAD64 r3, r13, PIPE_BUFFER
+    ADD r3, r3, r5
+    CALL copy_out
+    POP r4
+    JNZ ring_return             ; -EFAULT
+    ADD r14, r14, r4
+    LOAD64 r5, r13, PIPE_START
+    ADD r5, r5, r4
+    LIT r6, PIPE_CAPACITY
+    MODU r5, r5, r6
+    STORE64 r13, PIPE_START, r5
+    LOAD64 r5, r13, PIPE_COUNT
+    SUB r5, r5, r4
+    STORE64 r13, PIPE_COUNT, r5
+    JMP read_part
+read_finished:
+    MOV r1, r13                 ; writers may be waiting for room
+    CALL wakeup
+    MOV r0, r12
+ring_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; pipe_write(r1 = page table, r2 = user buffer, r3 = length, r4 = pipe) -> r0 =
+; bytes written, or WOULD_BLOCK with r1 = the pipe when it is full.
+pipe_write:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    CLEAR r0
+    TEST r12, r12
+    JZ ring_return
+    LOAD64 r5, r13, PIPE_COUNT
+    LIT r6, PIPE_CAPACITY
+    SUB r6, r6, r5              ; room
+    TEST r6, r6
+    JNZ write_some
+    LIT r0, WOULD_BLOCK
+    MOV r1, r13
+    JMP ring_return
+write_some:
+    CMP r12, r6
+    JC write_fits
+    MOV r12, r6
+write_fits:
+    CLEAR r14
+write_part:
+    CMP r14, r12
+    JZ write_finished
+    LOAD64 r5, r13, PIPE_START  ; the first free byte
+    LOAD64 r6, r13, PIPE_COUNT
+    ADD r5, r5, r6
+    LIT r6, PIPE_CAPACITY
+    MODU r5, r5, r6
+    SUB r6, r6, r5              ; up to the end of the ring, at most
+    SUB r4, r12, r14
+    CMP r4, r6
+    JC write_part_fits
+    MOV r4, r6
+write_part_fits:
+    PUSH r4
+    MOV r1, r10
+    LOAD64 r2, r13, PIPE_BUFFER
+    ADD r2, r2, r5
+    ADD r3, r11, r14
+    CALL copy_in
+    POP r4
+    JNZ ring_return
+    ADD r14, r14, r4
+    LOAD64 r5, r13, PIPE_COUNT
+    ADD r5, r5, r4
+    STORE64 r13, PIPE_COUNT, r5
+    JMP write_part
+write_finished:
+    MOV r1, r13                 ; readers may be waiting
+    CALL wakeup
+    MOV r0, r12
+    JMP ring_return

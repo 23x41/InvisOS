@@ -99,14 +99,22 @@ anything is written. All flag setting goes through `set_flags()`. The core tests
 `src/tests.rs`; they build small programs in place, without the assembler.
 
 Devices, the clock and tracing are behind the `Devices` trait: `read`, `write`, `now`,
-`sleep_until`, `log` and `event`. The machine doesn't know what is on the other side.
+`interrupts`, `idle`, `log` and `event`. The machine doesn't know what is on the other side.
+`interrupts` says which devices want attention, and `idle` waits while the kernel has nothing
+to do, until a device does or the timer runs out.
+
 `src/main.rs` is the Linux side: it reads the files, boots the VM, connects the console to the
-terminal, writes the trace, and turns the result into an exit status.
+terminal, writes the trace, and turns the result into an exit status. A thread reads the
+keyboard, so that the VM can ask whether a key is waiting without stopping. In deterministic
+mode, a line is offered only when the machine is idle with no timer set, so a scripted session
+always runs the same way. At a terminal it turns off the terminal's own editing, echo and
+Ctrl-C with `stty`, and puts them back at the end.
 
 | Exit status of `invis-vm` | Meaning |
 | --- | --- |
 | 0-255 | The program's own `HALT` status; larger values become 255 |
 | 70 | The program trapped |
+| 130 | Stopped with Ctrl-] |
 | 2 | The file couldn't be loaded, or the command was wrong |
 
 A program can also halt with 2 or 70; the message on standard error tells them apart.

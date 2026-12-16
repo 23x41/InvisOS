@@ -1,18 +1,133 @@
 //! Runs a .i program or linked image on Linux, with the terminal as the console.
-//! Further files are boot modules: their text is placed in memory for the kernel.
+//! Further files are boot modules: their text is placed in memory for the kernel,
+//! under the name before `=` if there is one.
 
-use invis_vm::{Devices, Event, MEMORY_SIZE, Trap, Vm, cause};
-use std::io::{self, BufWriter, Read, Write};
+use invis_vm::{CONSOLE_IRQ, Devices, Event, MEMORY_SIZE, Module, Trap, Vm, cause, device};
+use std::io::{self, BufWriter, IsTerminal, Read, Write};
+use std::process::{Command, ExitCode, Stdio};
+use std::sync::OnceLock;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
 use std::time::{Duration, Instant};
-use std::{env, fs, process::ExitCode};
+use std::{env, fs, thread};
 
 /// Exit status when the program traps.
 const TRAPPED: u8 = 70;
 
-const USAGE: &str = "usage: invis-vm [--deterministic] [--trace FILE] PROGRAM.i [MODULE...]";
+const USAGE: &str =
+    "usage: invis-vm [--deterministic] [--trace FILE] PROGRAM.i [[NAME=]MODULE...]";
+
+/// Typing this (Ctrl-]) at a terminal stops the VM, since Ctrl-C goes to InvisOS.
+const STOP_KEY: u8 = 0x1d;
+
+/// The terminal's settings before the VM changed them, to put back at the end.
+static TERMINAL: OnceLock<String> = OnceLock::new();
+
+/// Lets bytes through one at a time, without echo, and lets Ctrl-C through as a byte.
+fn terminal_raw() {
+    let stty = |args: &[&str]| {
+        Command::new("stty").args(args).stdin(Stdio::inherit()).stderr(Stdio::null()).output()
+    };
+    if let Ok(saved) = stty(&["-g"]) {
+        if saved.status.success() {
+            let _ = TERMINAL.set(String::from_utf8_lossy(&saved.stdout).trim().to_string());
+            let _ = stty(&["-icanon", "-echo", "-isig", "min", "1"]);
+        }
+    }
+}
+
+fn terminal_restore() {
+    if let Some(saved) = TERMINAL.get() {
+        let _ = Command::new("stty").arg(saved).stdin(Stdio::inherit()).status();
+    }
+}
+
+/// Console input. A thread reads standard input so that the VM can ask whether a
+/// byte is waiting without stopping. In deterministic mode input is offered a line
+/// at a time, and only when the machine is idle with no timer set: as if typed
+/// whenever the system has nothing left to do but wait for it. So a scripted
+/// session runs the same way every time.
+struct Console {
+    bytes: Receiver<u8>,
+    /// Some(Some(byte)) or Some(None) for the end of input, once seen.
+    peeked: Option<Option<u8>>,
+    /// The end of input has been read.
+    ended: bool,
+    deterministic: bool,
+    /// Deterministic mode: whether input may be offered now.
+    offering: bool,
+}
+
+impl Console {
+    fn new(deterministic: bool) -> Self {
+        let (send, bytes) = mpsc::channel();
+        let interactive = io::stdin().is_terminal();
+        thread::spawn(move || {
+            for byte in io::stdin().lock().bytes() {
+                match byte {
+                    Ok(STOP_KEY) if interactive => {
+                        terminal_restore();
+                        eprintln!("\ninvis-vm: stopped with Ctrl-]");
+                        std::process::exit(130);
+                    }
+                    Ok(byte) if send.send(byte).is_ok() => {}
+                    _ => break,
+                }
+            }
+        });
+        Console { bytes, peeked: None, ended: false, deterministic, offering: false }
+    }
+
+    /// Looks at the next input without taking it, waiting for it if `wait`.
+    fn peek(&mut self, wait: bool) -> Option<Option<u8>> {
+        if self.peeked.is_none() && !self.ended {
+            self.peeked = if wait {
+                Some(self.bytes.recv().ok())
+            } else {
+                match self.bytes.try_recv() {
+                    Ok(byte) => Some(Some(byte)),
+                    Err(TryRecvError::Empty) => None,
+                    Err(TryRecvError::Disconnected) => Some(None),
+                }
+            };
+        }
+        self.peeked
+    }
+
+    fn status(&mut self) -> u64 {
+        if self.ended || (self.deterministic && !self.offering) {
+            return device::NOTHING;
+        }
+        match self.peek(self.deterministic) {
+            Some(Some(_)) => device::BYTE,
+            Some(None) => device::END,
+            None => device::NOTHING,
+        }
+    }
+
+    fn read(&mut self) -> u64 {
+        if self.ended {
+            return u64::MAX;
+        }
+        let next = self.peek(true);
+        self.peeked = None;
+        match next.flatten() {
+            Some(byte) => {
+                // A line, Ctrl-C or Ctrl-D ends what is offered this time.
+                if matches!(byte, b'\n' | b'\r' | 3 | 4) {
+                    self.offering = false;
+                }
+                byte.into()
+            }
+            None => {
+                self.ended = true;
+                u64::MAX
+            }
+        }
+    }
+}
 
 struct Host {
-    input: io::StdinLock<'static>,
+    console: Console,
     output: io::StdoutLock<'static>,
     started: Instant,
     trace: Option<BufWriter<fs::File>>,
@@ -38,19 +153,18 @@ fn cause_name(cause: u64) -> String {
 
 impl Devices for Host {
     fn read(&mut self, register: u64) -> Option<u64> {
-        if register != 0 {
-            return None;
+        match register {
+            device::CONSOLE => {
+                self.output.flush().ok()?;
+                Some(self.console.read())
+            }
+            device::CONSOLE_STATUS => Some(self.console.status()),
+            _ => None,
         }
-        self.output.flush().ok()?;
-        let mut byte = [0];
-        Some(match self.input.read_exact(&mut byte) {
-            Ok(()) => byte[0].into(),
-            Err(_) => u64::MAX,
-        })
     }
 
     fn write(&mut self, register: u64, value: u64) -> Option<()> {
-        if register != 0 {
+        if register != device::CONSOLE {
             return None;
         }
         self.output.write_all(&[value as u8]).ok()
@@ -60,11 +174,35 @@ impl Devices for Host {
         self.started.elapsed().as_nanos() as u64
     }
 
-    fn sleep_until(&mut self, time: u64) {
+    fn interrupts(&mut self) -> u64 {
+        if self.console.status() == device::NOTHING { 0 } else { 1 << CONSOLE_IRQ }
+    }
+
+    fn idle(&mut self, until: Option<u64>) -> bool {
         let _ = self.output.flush();
-        if let Some(wait) = Duration::from_nanos(time).checked_sub(self.started.elapsed()) {
-            std::thread::sleep(wait);
+        let console = &mut self.console;
+        if console.deterministic {
+            console.offering = until.is_none();
+            return console.status() != device::NOTHING;
         }
+        if console.status() != device::NOTHING {
+            return true;
+        }
+        let wait = until.map(|at| Duration::from_nanos(at).saturating_sub(self.started.elapsed()));
+        if console.ended {
+            thread::sleep(wait.unwrap_or_default());
+            return false;
+        }
+        let next = match wait {
+            Some(wait) => console.bytes.recv_timeout(wait),
+            None => console.bytes.recv().map_err(|_| RecvTimeoutError::Disconnected),
+        };
+        match next {
+            Ok(byte) => console.peeked = Some(Some(byte)),
+            Err(RecvTimeoutError::Timeout) => return false,
+            Err(RecvTimeoutError::Disconnected) => console.peeked = Some(None),
+        }
+        true
     }
 
     fn log(&mut self, message: &[u8]) {
@@ -108,23 +246,29 @@ fn run(args: &[String]) -> Result<u8, String> {
         return Err(USAGE.into());
     };
     let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
-    let mut modules = Vec::new();
+    let mut texts = Vec::new();
     for module in module_paths {
-        modules.push(fs::read(module).map_err(|e| format!("{module}: {e}"))?);
+        let (name, file) = module.split_once('=').unwrap_or(("", module));
+        texts.push((name, fs::read(file).map_err(|e| format!("{file}: {e}"))?));
     }
-    let modules: Vec<&[u8]> = modules.iter().map(Vec::as_slice).collect();
+    let modules: Vec<Module> =
+        texts.iter().map(|(name, text)| Module { name: name.as_bytes(), text }).collect();
 
     let mut memory = vec![0; MEMORY_SIZE];
     let mut vm = Vm::new(&mut memory);
     vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}"))?;
     vm.deterministic = deterministic;
+    if io::stdin().is_terminal() {
+        terminal_raw();
+    }
     let mut host = Host {
-        input: io::stdin().lock(),
+        console: Console::new(deterministic),
         output: io::stdout().lock(),
         started: Instant::now(),
         trace,
     };
     let result = vm.run(&mut host);
+    terminal_restore();
     host.output.flush().map_err(|e| format!("console: {e}"))?;
     if let Some(trace) = &mut host.trace {
         trace.flush().map_err(|e| format!("trace: {e}"))?;

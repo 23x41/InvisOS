@@ -1,0 +1,181 @@
+# InvisOS system calls (Q12): the single source of truth for their numbers, and for
+# error and signal numbers. `scripts/syscalls.py` turns it into include/syscalls.inc,
+# which the kernel and programs include, and kernel/syscall_table.inc, the kernel's
+# dispatcher. `make invis` regenerates both; `make test` fails if they are stale.
+#
+# Calling a system call: number in r0, arguments in r1-r6, then SYSCALL. The result
+# comes back in r0: a value of 0 or more on success, or minus an errno value. Every
+# other register is kept. Strings are bytes ending in 0; a buffer is an address and
+# a length.
+#
+# Numbers are InvisOS's own, grouped by kind. Once given, a number never changes.
+# `phase` is the phase that builds the call; until then it fails with ENOSYS.
+# Errors and signals use the usual Unix numbers.
+#
+# Format of an entry in `calls`:
+#   number   unique, inside its group's range
+#   name     unique, lower case; the constant is SYS_ and the name in upper case
+#   group    an id from `groups`
+#   args     the arguments, in order
+#   phase    2-5
+#   summary  one line on what it does
+
+version: 1
+
+# Calls whose phase is this or lower are built; the rest fail with ENOSYS.
+built: 2
+
+groups:
+  - { id: process, first: 1,  last: 19, title: Processes }
+  - { id: file,    first: 20, last: 49, title: Files and devices }
+  - { id: memory,  first: 50, last: 56, title: Memory }
+  - { id: time,    first: 57, last: 61, title: Time }
+  - { id: user,    first: 62, last: 69, title: Users }
+  - { id: invisos, first: 70, last: 79, title: InvisOS }
+  - { id: network, first: 80, last: 89, title: Networking }
+
+calls:
+  # Processes
+  - { number: 1, name: exit, group: process, args: [status], phase: 2, summary: "End the calling process; its parent's wait gets the status" }
+  - { number: 2, name: fork, group: process, args: [], phase: 2, summary: "Copy the calling process; returns the child's id, and 0 in the child" }
+  - { number: 3, name: exec, group: process, args: [path, argv, envp], phase: 2, summary: "Run a program in place of the calling one; returns only on failure" }
+  - { number: 4, name: wait, group: process, args: [pid, status, options], phase: 2, summary: "Wait for a child (pid, or -1 for any) to end; returns its id" }
+  - { number: 5, name: getpid, group: process, args: [], phase: 2, summary: "The calling process's id" }
+  - { number: 6, name: getppid, group: process, args: [], phase: 2, summary: "The parent's id, or 0 if it has none" }
+  - { number: 7, name: kill, group: process, args: [pid, signal], phase: 2, summary: "Send a signal to a process, or to process group -pid" }
+  - { number: 8, name: sigaction, group: process, args: [signal, handler, restorer], phase: 2, summary: "Set what a signal does: 0 default, 1 ignore, or a handler; returns the old one" }
+  - { number: 9, name: sigreturn, group: process, args: [], phase: 2, summary: "Resume the program a signal handler interrupted" }
+  - { number: 10, name: sigprocmask, group: process, args: [how, set], phase: 2, summary: "Block (0), unblock (1) or set (2) signals; returns the old mask" }
+  - { number: 11, name: pause, group: process, args: [], phase: 2, summary: "Sleep until a signal is handled; returns -EINTR" }
+  - { number: 12, name: setpgid, group: process, args: [pid, pgid], phase: 2, summary: "Put a process (0 = the caller) in a process group (0 = its own id)" }
+  - { number: 13, name: getpgid, group: process, args: [pid], phase: 2, summary: "A process's group (0 = the caller)" }
+  - { number: 14, name: setsid, group: process, args: [], phase: 4, summary: "Start a new session, for logins" }
+  - { number: 15, name: yield, group: process, args: [], phase: 2, summary: "Let another process run" }
+  - { number: 16, name: nice, group: process, args: [change], phase: 4, summary: "Change the caller's priority" }
+  - { number: 17, name: thread_create, group: process, args: [entry, stack, argument], phase: 4, summary: "Start a thread in the caller's address space" }
+  - { number: 18, name: thread_exit, group: process, args: [status], phase: 4, summary: "End the calling thread" }
+  - { number: 19, name: alarm, group: process, args: [nanoseconds], phase: 4, summary: "Send SIGALRM to the caller after a time" }
+
+  # Files and devices
+  - { number: 20, name: read, group: file, args: [fd, buffer, length], phase: 2, summary: "Read up to length bytes; 0 means the end" }
+  - { number: 21, name: write, group: file, args: [fd, buffer, length], phase: 2, summary: "Write up to length bytes; returns how many" }
+  - { number: 22, name: open, group: file, args: [path, flags, mode], phase: 3, summary: "Open a file; returns a descriptor" }
+  - { number: 23, name: close, group: file, args: [fd], phase: 2, summary: "Close a descriptor" }
+  - { number: 24, name: dup, group: file, args: [fd], phase: 2, summary: "A new descriptor, the lowest free, for the same file" }
+  - { number: 25, name: dup2, group: file, args: [fd, new], phase: 2, summary: "Make descriptor new refer to fd's file, closing it first" }
+  - { number: 26, name: pipe, group: file, args: [fds], phase: 2, summary: "Make a pipe; stores its read and write descriptors as two 8-byte words" }
+  - { number: 27, name: seek, group: file, args: [fd, offset, whence], phase: 3, summary: "Move a file's position" }
+  - { number: 28, name: stat, group: file, args: [path, buffer], phase: 3, summary: "Information about a file" }
+  - { number: 29, name: fstat, group: file, args: [fd, buffer], phase: 3, summary: "Information about an open file" }
+  - { number: 30, name: mkdir, group: file, args: [path, mode], phase: 3, summary: "Make a directory" }
+  - { number: 31, name: rmdir, group: file, args: [path], phase: 3, summary: "Remove an empty directory" }
+  - { number: 32, name: unlink, group: file, args: [path], phase: 3, summary: "Remove a name for a file" }
+  - { number: 33, name: link, group: file, args: [old, new], phase: 3, summary: "Give a file another name" }
+  - { number: 34, name: symlink, group: file, args: [target, path], phase: 3, summary: "Make a symbolic link" }
+  - { number: 35, name: readlink, group: file, args: [path, buffer, length], phase: 3, summary: "Read a symbolic link" }
+  - { number: 36, name: rename, group: file, args: [old, new], phase: 3, summary: "Rename a file" }
+  - { number: 37, name: chdir, group: file, args: [path], phase: 3, summary: "Change the working directory" }
+  - { number: 38, name: getcwd, group: file, args: [buffer, length], phase: 3, summary: "The working directory" }
+  - { number: 39, name: getdents, group: file, args: [fd, buffer, length], phase: 3, summary: "Read directory entries" }
+  - { number: 40, name: chmod, group: file, args: [path, mode], phase: 4, summary: "Change a file's permissions" }
+  - { number: 41, name: chown, group: file, args: [path, user, group], phase: 4, summary: "Change a file's owner" }
+  - { number: 42, name: truncate, group: file, args: [path, length], phase: 3, summary: "Change a file's length" }
+  - { number: 43, name: fsync, group: file, args: [fd], phase: 3, summary: "Write a file's changes to disk" }
+  - { number: 44, name: ioctl, group: file, args: [fd, request, argument], phase: 2, summary: "Device control; for the console: 1 get and 2 set the foreground group, 3 raw mode on (1) or off (0)" }
+  - { number: 45, name: mknod, group: file, args: [path, mode, device], phase: 3, summary: "Make a device node" }
+  - { number: 46, name: mount, group: file, args: [device, path, type], phase: 3, summary: "Attach a file system" }
+  - { number: 47, name: umount, group: file, args: [path], phase: 3, summary: "Detach a file system" }
+  - { number: 48, name: fcntl, group: file, args: [fd, command, argument], phase: 3, summary: "Descriptor flags" }
+  - { number: 49, name: umask, group: file, args: [mask], phase: 4, summary: "Set the permissions new files leave out" }
+
+  # Memory
+  - { number: 50, name: brk, group: memory, args: [address], phase: 3, summary: "Move the end of the heap" }
+  - { number: 51, name: mmap, group: memory, args: [address, length, protection, flags, fd, offset], phase: 3, summary: "Map memory or a file" }
+  - { number: 52, name: munmap, group: memory, args: [address, length], phase: 3, summary: "Unmap memory" }
+  - { number: 53, name: mprotect, group: memory, args: [address, length, protection], phase: 3, summary: "Change memory permissions" }
+  - { number: 54, name: shmget, group: memory, args: [key, length], phase: 4, summary: "Make or find shared memory" }
+  - { number: 55, name: shmat, group: memory, args: [id, address], phase: 4, summary: "Map shared memory" }
+  - { number: 56, name: shmdt, group: memory, args: [address], phase: 4, summary: "Unmap shared memory" }
+
+  # Time
+  - { number: 57, name: clock, group: time, args: [], phase: 2, summary: "Nanoseconds since the machine started" }
+  - { number: 58, name: sleep, group: time, args: [nanoseconds], phase: 2, summary: "Sleep for a time; -EINTR if a signal is handled first" }
+  - { number: 59, name: time, group: time, args: [], phase: 4, summary: "Seconds since 1970, from the real-time clock" }
+  - { number: 60, name: settime, group: time, args: [seconds], phase: 4, summary: "Set the real-time clock" }
+  - { number: 61, name: times, group: time, args: [buffer], phase: 4, summary: "Time the caller and its children have used" }
+
+  # Users
+  - { number: 62, name: getuid, group: user, args: [], phase: 4, summary: "The real user id" }
+  - { number: 63, name: geteuid, group: user, args: [], phase: 4, summary: "The effective user id" }
+  - { number: 64, name: getgid, group: user, args: [], phase: 4, summary: "The real group id" }
+  - { number: 65, name: getegid, group: user, args: [], phase: 4, summary: "The effective group id" }
+  - { number: 66, name: setuid, group: user, args: [user], phase: 4, summary: "Set the user id" }
+  - { number: 67, name: setgid, group: user, args: [group], phase: 4, summary: "Set the group id" }
+  - { number: 68, name: getgroups, group: user, args: [buffer, count], phase: 4, summary: "The supplementary groups" }
+  - { number: 69, name: setgroups, group: user, args: [buffer, count], phase: 4, summary: "Set the supplementary groups" }
+
+  # InvisOS
+  - { number: 70, name: kernel_info, group: invisos, args: [buffer, length], phase: 2, summary: "Write the kernel's name and version as text; returns its length" }
+  - { number: 71, name: load_module, group: invisos, args: [path], phase: 4, summary: "Load a kernel module" }
+  - { number: 72, name: unload_module, group: invisos, args: [name], phase: 4, summary: "Unload a kernel module" }
+  - { number: 73, name: reboot, group: invisos, args: [how], phase: 4, summary: "Stop or restart the machine" }
+  - { number: 74, name: send, group: invisos, args: [pid, buffer, length], phase: 4, summary: "Put a message in a process's mailbox" }
+  - { number: 75, name: receive, group: invisos, args: [buffer, length], phase: 4, summary: "Take a message from the caller's mailbox" }
+  - { number: 76, name: log, group: invisos, args: [buffer, length], phase: 4, summary: "Write a line to the kernel log" }
+
+  # Networking
+  - { number: 80, name: socket, group: network, args: [domain, type, protocol], phase: 4, summary: "Make a socket" }
+  - { number: 81, name: bind, group: network, args: [fd, address, length], phase: 4, summary: "Give a socket an address" }
+  - { number: 82, name: listen, group: network, args: [fd, backlog], phase: 4, summary: "Accept connections on a socket" }
+  - { number: 83, name: accept, group: network, args: [fd, address, length], phase: 4, summary: "Take a connection" }
+  - { number: 84, name: connect, group: network, args: [fd, address, length], phase: 4, summary: "Connect a socket" }
+  - { number: 85, name: sendto, group: network, args: [fd, buffer, length, flags, address, address_length], phase: 4, summary: "Send data" }
+  - { number: 86, name: recvfrom, group: network, args: [fd, buffer, length, flags, address, address_length], phase: 4, summary: "Receive data" }
+  - { number: 87, name: shutdown, group: network, args: [fd, how], phase: 4, summary: "Close one direction of a connection" }
+  - { number: 88, name: getsockopt, group: network, args: [fd, level, name, value, length], phase: 4, summary: "Read a socket option" }
+  - { number: 89, name: setsockopt, group: network, args: [fd, level, name, value, length], phase: 4, summary: "Set a socket option" }
+
+# Error numbers, as minus r0. The same as Linux.
+errors:
+  - { number: 1, name: EPERM, summary: "Not allowed" }
+  - { number: 2, name: ENOENT, summary: "No such file" }
+  - { number: 3, name: ESRCH, summary: "No such process" }
+  - { number: 4, name: EINTR, summary: "Interrupted by a signal" }
+  - { number: 5, name: EIO, summary: "Input or output error" }
+  - { number: 7, name: E2BIG, summary: "Argument list too long" }
+  - { number: 8, name: ENOEXEC, summary: "Not a program" }
+  - { number: 9, name: EBADF, summary: "Bad file descriptor" }
+  - { number: 10, name: ECHILD, summary: "No child to wait for" }
+  - { number: 11, name: EAGAIN, summary: "Try again" }
+  - { number: 12, name: ENOMEM, summary: "Out of memory" }
+  - { number: 14, name: EFAULT, summary: "Bad address" }
+  - { number: 16, name: EBUSY, summary: "Busy" }
+  - { number: 17, name: EEXIST, summary: "Already exists" }
+  - { number: 20, name: ENOTDIR, summary: "Not a directory" }
+  - { number: 21, name: EISDIR, summary: "Is a directory" }
+  - { number: 22, name: EINVAL, summary: "Invalid argument" }
+  - { number: 24, name: EMFILE, summary: "Too many open files" }
+  - { number: 25, name: ENOTTY, summary: "Not a terminal" }
+  - { number: 28, name: ENOSPC, summary: "No space left" }
+  - { number: 29, name: ESPIPE, summary: "Cannot seek" }
+  - { number: 30, name: EROFS, summary: "Read-only file system" }
+  - { number: 32, name: EPIPE, summary: "Broken pipe" }
+  - { number: 34, name: ERANGE, summary: "Result too large" }
+  - { number: 36, name: ENAMETOOLONG, summary: "Name too long" }
+  - { number: 38, name: ENOSYS, summary: "Not implemented yet" }
+
+# Signals (Q23). `default` is what happens without a handler: end the process, or
+# ignore the signal. SIGKILL can't be handled, ignored or blocked.
+signals:
+  - { number: 1, name: SIGHUP, default: end, summary: "The terminal went away" }
+  - { number: 2, name: SIGINT, default: end, summary: "Ctrl-C" }
+  - { number: 3, name: SIGQUIT, default: end, summary: "Quit" }
+  - { number: 4, name: SIGILL, default: end, summary: "Illegal or privileged instruction" }
+  - { number: 5, name: SIGTRAP, default: end, summary: "Breakpoint" }
+  - { number: 8, name: SIGFPE, default: end, summary: "Division by zero" }
+  - { number: 9, name: SIGKILL, default: end, summary: "End now" }
+  - { number: 11, name: SIGSEGV, default: end, summary: "Memory fault" }
+  - { number: 13, name: SIGPIPE, default: end, summary: "Write to a pipe nobody reads" }
+  - { number: 14, name: SIGALRM, default: end, summary: "Alarm" }
+  - { number: 15, name: SIGTERM, default: end, summary: "Please end" }
+  - { number: 17, name: SIGCHLD, default: ignore, summary: "A child ended" }

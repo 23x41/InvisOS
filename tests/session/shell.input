@@ -1,0 +1,25 @@
+echo hello from InvisOS
+uname
+echo one two three | wc
+echo a b c | cat | cat | wc
+false
+echo $?
+true
+echo $?
+nosuch
+echo $?
+yes | head -n 3
+cat
+typed into cat
+echo $?
+sleep 1
+echo slept $?
+|
+echcho rubbed out
+garbageecho after Ctrl-U
+echo up[Aarrow
+echo after Ctrl-C at the prompt
+sh
+exit 7
+echo $?
+

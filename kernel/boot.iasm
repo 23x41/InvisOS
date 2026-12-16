@@ -5,9 +5,9 @@
 
     .include "kernel.inc"
     .global start
-    .extern print, print_decimal, frames_init, frames_reserve, buddy_init, buddy_order
-    .extern buddy_alloc, buddy_free, process_init, process_create, load_image
-    .extern space_free, traps_init, schedule, frames_free
+    .extern print, print_decimal, frames_init, frames_reserve, buddy_init, buddy_alloc
+    .extern buddy_free, process_init, files_init, exec_register, start_program
+    .extern start_init, traps_init, schedule, frames_free
 
 start:
     LIT r20, KERNEL_BASE
@@ -66,48 +66,43 @@ start:
     LEA r1, frames_text
     CALL print
 
-    ; Each module is a program: decode its text, check it and give it a process.
+    ; A named module is a program that exec can run by that name (Q21). One
+    ; without a name starts running at once, as the system tests' programs do.
+    ; Then /sbin/init starts, if there is one.
+    CALL files_init
+    CLEAR r1
+    CALL buddy_alloc            ; a page for arguments
+    JNZ too_small
+    MOV r21, r0
     LOAD64 r12, r10, BOOT_MODULES
     ADDI r13, r10, BOOT_LIST
     CLEAR r14                   ; modules done
 module_loop:
     CMP r14, r12
     JZ modules_done
-    LOAD64 r15, r13, 0
-    ADD r15, r15, r20           ; its text
-    LOAD64 r16, r13, 8          ; its length in bytes
-    LIT r1, 12                  ; a group takes 12 bytes of text
-    DIVU r1, r16, r1
-    INC r1
-    CALL buddy_order
-    MOV r17, r0
-    MOV r1, r17
-    CALL buddy_alloc
-    JNZ module_bad
-    MOV r18, r0                 ; room for its groups
-    LOAD_MODULE r19, r18, r15, r16
-    JNZ module_bad_buffer
-    MOV r1, r18
-    MOV r2, r19
-    CALL load_image
-    JNZ module_bad_buffer
-    MOV r21, r0                 ; page table
-    MOV r22, r1                 ; entry point
-    MOV r1, r18
-    MOV r2, r17
-    CALL buddy_free
-    MOV r1, r21
-    MOV r2, r22
-    CALL process_create
+    LOAD64 r1, r13, 16
+    ADD r1, r1, r20             ; its name
+    LOAD64 r2, r13, 24
+    LOAD64 r3, r13, 0
+    ADD r3, r3, r20             ; its text
+    LOAD64 r4, r13, 8
+    TEST r2, r2
+    JZ module_start
+    CALL exec_register
     JZ module_next
-    MOV r1, r21
-    CALL space_free
-    JMP module_bad
-module_bad_buffer:
-    MOV r1, r18
-    MOV r2, r17
-    CALL buddy_free
-module_bad:
+    LEA r1, too_many
+    CALL print
+    JMP module_next
+module_start:
+    CLEAR r5
+    STORE64 r21, ARGS_COUNT, r5
+    STORE64 r21, ARGS_ENV_COUNT, r5
+    STORE64 r21, ARGS_BYTES, r5
+    MOV r1, r3
+    MOV r2, r4
+    MOV r3, r21
+    CALL start_program
+    JZ module_next
     LEA r1, bad_module
     CALL print
     ADDI r1, r14, 1
@@ -116,10 +111,15 @@ module_bad:
     CALL print
 module_next:
     INC r14
-    ADDI r13, r13, 16
+    ADDI r13, r13, BOOT_ENTRY_SIZE
     JMP module_loop
 
 modules_done:
+    MOV r1, r21
+    CALL start_init
+    MOV r1, r21
+    CLEAR r2
+    CALL buddy_free
     IRQ_ENABLE
     JMP schedule
 
@@ -135,3 +135,4 @@ frames_text:    .string " frames free\n"
 bad_module:     .string "[kernel] module "
 bad_module_end: .string " is not a program; skipped\n"
 small:          .string "[kernel] not enough memory\n"
+too_many:       .string "[kernel] too many named modules; one skipped\n"

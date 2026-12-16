@@ -27,11 +27,25 @@ fn program(parts: &[Vec<u8>]) -> Vec<u8> {
 struct Host {
     output: Vec<u8>,
     events: Vec<(u64, Event)>,
+    /// Console input, offered once the machine has been idle.
+    typed: Vec<u8>,
+    offered: bool,
 }
 
 impl Devices for Host {
-    fn read(&mut self, _: u64) -> Option<u64> {
-        None
+    fn read(&mut self, register: u64) -> Option<u64> {
+        match register {
+            device::CONSOLE => Some(if self.typed.is_empty() { u64::MAX } else { self.typed.remove(0).into() }),
+            device::CONSOLE_STATUS => Some((self.offered && !self.typed.is_empty()).into()),
+            _ => None,
+        }
+    }
+    fn interrupts(&mut self) -> u64 {
+        ((self.offered && !self.typed.is_empty()) as u64) << CONSOLE_IRQ
+    }
+    fn idle(&mut self, _: Option<u64>) -> bool {
+        self.offered = true;
+        !self.typed.is_empty()
     }
     fn write(&mut self, register: u64, value: u64) -> Option<()> {
         (register == 0).then(|| self.output.push(value as u8))
@@ -306,14 +320,34 @@ fn boot_lists_modules() {
     let mut memory = vec![0; 0x10000];
     let mut vm = Vm::new(&mut memory);
     let text: std::string::String = [60u8].iter().flat_map(|&g| invis_isa::group_chars(g)).collect();
-    vm.boot(&text, &[b"abc", b"de"]).unwrap();
+    let modules = [Module { name: b"/bin/x", text: b"abc" }, Module { name: b"", text: b"de" }];
+    vm.boot(&text, &modules).unwrap();
     let info = vm.registers[1];
     assert_eq!(info, 0x1000);
     assert_eq!(get(&memory, info + boot::MEMORY_SIZE), 0x10000);
     assert_eq!(get(&memory, info + boot::MODULES), 2);
+    let second = info + boot::LIST + boot::ENTRY_SIZE;
     assert_eq!(get(&memory, info + boot::LIST), 0x2000);
     assert_eq!(get(&memory, info + boot::LIST + 8), 3);
-    assert_eq!(get(&memory, info + boot::LIST + 16), 0x3000);
+    assert_eq!(get(&memory, info + boot::LIST + 16), 0x2003);
+    assert_eq!(get(&memory, info + boot::LIST + 24), 6);
+    assert_eq!((get(&memory, second), get(&memory, second + 8)), (0x3000, 2));
+    assert_eq!(get(&memory, second + 24), 0);
     assert_eq!(get(&memory, info + boot::FREE), 0x4000);
-    assert_eq!(&memory[0x2000..0x2003], b"abc");
+    assert_eq!(&memory[0x2000..0x2009], b"abc/bin/x");
+}
+
+#[test]
+fn idle_input_wakes_wait_irq() {
+    let mut memory = vec![0; 0x100];
+    let mut code = ins(op::WAIT_IRQ, &[]);
+    code.extend(ins(op::GET_CONTROL, &[1, control::PENDING as u64]));
+    code.extend(ins(op::LIT, &[2, device::CONSOLE as u64]));
+    code.extend(ins(op::IN, &[3, 2]));
+    code.extend(ins(op::HALT, &[1]));
+    memory[..code.len()].copy_from_slice(&code);
+    let mut vm = Vm::new(&mut memory);
+    let mut host = Host { typed: b"x".to_vec(), ..Host::default() };
+    assert_eq!(vm.run(&mut host), Ok(1 << CONSOLE_IRQ));
+    assert_eq!(vm.registers[3], b'x'.into());
 }

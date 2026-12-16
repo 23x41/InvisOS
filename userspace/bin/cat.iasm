@@ -1,0 +1,39 @@
+; cat: copies its input to its output. Files come with the file system in Phase 3;
+; until then naming one is an error.
+
+    .include "../lib/lib.inc"
+    .global main
+
+buffer: .zero 512
+
+main:
+    CMPI r1, 1
+    JNZ files
+copy:
+    LIT r1, STDIN
+    LEA r2, buffer
+    LIT r3, 512
+    CALL read
+    TEST r0, r0
+    JZ done
+    JL failed
+    MOV r3, r0
+    LIT r1, STDOUT
+    LEA r2, buffer
+    CALL write_all
+    TEST r0, r0
+    JL failed
+    JMP copy
+done:
+    CLEAR r0
+    RET
+files:
+    LEA r1, me
+    LOAD64 r2, r2, 8
+    LIT r3, ENOSYS
+    CALL error
+failed:
+    LIT r0, 1
+    RET
+
+me: .string "cat"

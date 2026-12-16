@@ -1,0 +1,282 @@
+; Checks signals, wait, pipes, dup and errors from inside one program. Each check
+; writes a line; tests/session/signals.expected has them all.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+status: .zero 8
+fds:    .zero 16
+path:   .zero 16
+argv:   .zero 32
+arg0:   .zero 8
+arg1:   .zero 8
+arg2:   .zero 8
+envp:   .zero 16
+env0:   .zero 16
+
+; say(r1 = .string): writes it to the output.
+say:
+    MOV r2, r1
+    LIT r1, STDOUT
+    JMP put_string
+
+; say_number(r1 = .string, r2 = number): writes the text, the number and a newline.
+say_number:
+    PUSH r10
+    MOV r10, r2
+    CALL say
+    LIT r1, STDOUT
+    MOV r2, r10
+    CALL put_number
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    POP r10
+    RET
+
+on_term:
+    MOV r10, r1
+    LEA r1, t_handler
+    MOV r2, r10
+    CALL say_number
+    LIT r20, 0                  ; sigreturn must put the program's r20 back
+    RET
+
+on_segv:
+    LIT r1, 42
+    CALL exit
+
+main:
+    LIT r1, SIGTERM             ; a handler runs, and the program goes on
+    LEA r2, on_term
+    CALL signal
+    LIT r20, 1234
+    CALL getpid
+    MOV r1, r0
+    LIT r2, SIGTERM
+    CALL kill
+    LEA r1, t_back
+    MOV r2, r20
+    CALL say_number
+
+    CLEAR r1                    ; a blocked signal waits until it is unblocked
+    LIT r2, 0x8000
+    CALL sigprocmask
+    CALL getpid
+    MOV r1, r0
+    LIT r2, SIGTERM
+    CALL kill
+    LEA r1, t_blocked
+    CALL say
+    LIT r1, 1
+    LIT r2, 0x8000
+    CALL sigprocmask
+
+    LIT r1, SIGINT              ; an ignored one does nothing
+    LIT r2, SIG_IGNORE
+    CALL signal
+    CALL getpid
+    MOV r1, r0
+    LIT r2, SIGINT
+    CALL kill
+    LEA r1, t_ignored
+    CALL say
+
+    CALL fork                   ; pause ends with EINTR when a handler has run
+    TEST r0, r0
+    JNZ pause_parent
+    LIT r1, 10_000_000          ; 10 ms, so that the parent is in pause first
+    CALL sleep
+    CALL getppid
+    MOV r1, r0
+    LIT r2, SIGTERM
+    CALL kill
+    LIT r1, 3
+    CALL exit
+pause_parent:
+    MOV r21, r0
+    CALL pause
+    NEG r2, r0
+    LEA r1, t_pause
+    CALL say_number
+    MOV r1, r21
+    LEA r2, status
+    CLEAR r3
+    CALL wait
+    CMP r0, r21
+    JNZ failed
+    LEA r1, status
+    LOAD64 r2, r1, 0
+    LIT r1, 8
+    SHR r2, r2, r1
+    LEA r1, t_exited
+    CALL say_number
+
+    CALL fork                   ; a fault ends a child, and wait says which signal
+    TEST r0, r0
+    JNZ fault_parent
+    CLEAR r1
+    LOAD64 r1, r1, 8
+fault_parent:
+    MOV r1, r0
+    LEA r2, status
+    CLEAR r3
+    CALL wait
+    LEA r1, status
+    LOAD64 r2, r1, 0
+    LEA r1, t_killed
+    CALL say_number
+
+    CALL fork                   ; a SIGSEGV handler gets the fault
+    TEST r0, r0
+    JNZ segv_parent
+    LIT r1, SIGSEGV
+    LEA r2, on_segv
+    CALL signal
+    CLEAR r1
+    STORE64 r1, 8, r1
+segv_parent:
+    MOV r1, r0
+    LEA r2, status
+    CLEAR r3
+    CALL wait
+    LEA r1, status
+    LOAD64 r2, r1, 0
+    LIT r1, 8
+    SHR r2, r2, r1
+    LEA r1, t_segv
+    CALL say_number
+
+    LIT r1, SIGPIPE             ; a pipe nobody reads: EPIPE
+    LIT r2, SIG_IGNORE
+    CALL signal
+    LEA r1, fds
+    CALL pipe
+    LEA r10, fds
+    LOAD64 r1, r10, 0
+    CALL close
+    LOAD64 r1, r10, 8
+    LEA r2, t_back
+    LIT r3, 4
+    CALL write
+    NEG r2, r0
+    LEA r1, t_epipe
+    CALL say_number
+    LOAD64 r1, r10, 8
+    CALL close
+
+    LIT r1, STDOUT              ; dup gives the lowest free descriptor
+    CALL dup
+    MOV r11, r0
+    LEA r1, t_dup
+    MOV r2, r11
+    CALL say_number
+    MOV r1, r11
+    CALL close
+
+    LIT r1, -1                  ; errors
+    LEA r2, status
+    CLEAR r3
+    CALL wait
+    NEG r2, r0
+    LEA r1, t_echild
+    CALL say_number
+    LIT r1, 999
+    LIT r2, SIGTERM
+    CALL kill
+    NEG r2, r0
+    LEA r1, t_esrch
+    CALL say_number
+    LIT r1, 99
+    LIT r2, 0
+    LIT r0, 99
+    SYSCALL
+    NEG r2, r0
+    LEA r1, t_enosys
+    CALL say_number
+    LIT r1, 7
+    LEA r2, status
+    LIT r3, 1
+    CALL read
+    NEG r2, r0
+    LEA r1, t_ebadf
+    CALL say_number
+    LIT r1, STDOUT
+    LIT r2, 8
+    LIT r3, 1
+    CALL write                  ; a buffer at address 8 is not the program's
+    NEG r2, r0
+    LEA r1, t_efault
+    CALL say_number
+
+    CALL fork                   ; exec passes arguments and environment
+    TEST r0, r0
+    JNZ exec_parent
+    LEA r1, s_path
+    LEA r2, path
+    CALL decode
+    LEA r1, s_arg0
+    LEA r2, arg0
+    CALL decode
+    LEA r1, s_arg1
+    LEA r2, arg1
+    CALL decode
+    LEA r1, s_arg2
+    LEA r2, arg2
+    CALL decode
+    LEA r1, s_env0
+    LEA r2, env0
+    CALL decode
+    LEA r1, argv
+    LEA r2, arg0
+    STORE64 r1, 0, r2
+    LEA r2, arg1
+    STORE64 r1, 8, r2
+    LEA r2, arg2
+    STORE64 r1, 16, r2
+    LEA r1, envp
+    LEA r2, env0
+    STORE64 r1, 0, r2
+    LEA r1, path
+    LEA r2, argv
+    LEA r3, envp
+    CALL exec
+    LIT r1, 1
+    CALL exit
+exec_parent:
+    MOV r1, r0
+    LEA r2, status
+    CLEAR r3
+    CALL wait
+    LEA r1, t_done
+    CALL say
+    CLEAR r0
+    RET
+failed:
+    LEA r1, t_failed
+    CALL say
+    LIT r0, 1
+    RET
+
+t_handler: .string "handler got signal "
+t_back:    .string "back from the handler, r20 = "
+t_blocked: .string "blocked: nothing yet\n"
+t_ignored: .string "ignored SIGINT\n"
+t_pause:   .string "pause failed with errno "
+t_exited:  .string "child exited with status "
+t_killed:  .string "child ended by signal "
+t_segv:    .string "SIGSEGV handler exited with "
+t_epipe:   .string "write to a closed pipe: errno "
+t_dup:     .string "dup gave descriptor "
+t_echild:  .string "wait with no children: errno "
+t_esrch:   .string "kill of no process: errno "
+t_enosys:  .string "call 99: errno "
+t_ebadf:   .string "read from descriptor 7: errno "
+t_efault:  .string "write from address 8: errno "
+t_done:    .string "done\n"
+t_failed:  .string "FAILED\n"
+s_path:    .string "/test/args"
+s_arg0:    .string "args"
+s_arg1:    .string "x"
+s_arg2:    .string "yz"
+s_env0:    .string "HOME=/"

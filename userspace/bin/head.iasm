@@ -1,0 +1,69 @@
+; head [-n N]: copies the first N lines of its input (10 if not given), then ends.
+
+    .include "../lib/lib.inc"
+    .global main
+
+buffer: .zero 512
+dash_n: .zero 4
+
+main:
+    LIT r10, 10                 ; lines wanted
+    CMPI r1, 1
+    JZ copy
+    CMPI r1, 3
+    JNZ usage
+    MOV r11, r2
+    LEA r1, dash_n_text
+    LEA r2, dash_n
+    CALL decode
+    LOAD64 r1, r11, 8
+    LEA r2, dash_n
+    CALL strcmp
+    JNZ usage
+    LOAD64 r1, r11, 16
+    CALL parse_number
+    JNZ usage
+    MOV r10, r0
+copy:
+    TEST r10, r10
+    JZ done
+    LIT r1, STDIN
+    LEA r2, buffer
+    LIT r3, 512
+    CALL read
+    TEST r0, r0
+    JZ done
+    JL failed
+    LEA r11, buffer             ; up to the end of line N, at most
+    CLEAR r12
+scan:
+    CMP r12, r0
+    JZ write_out
+    ADD r1, r11, r12
+    LOAD8 r1, r1, 0
+    INC r12
+    CMPI r1, '\n'
+    JNZ scan
+    DEC r10
+    JNZ scan
+write_out:
+    LIT r1, STDOUT
+    MOV r2, r11
+    MOV r3, r12
+    CALL write_all
+    TEST r0, r0
+    JL failed
+    JMP copy
+done:
+    CLEAR r0
+    RET
+usage:
+    LIT r1, STDERR
+    LEA r2, usage_text
+    CALL put_string
+failed:
+    LIT r0, 1
+    RET
+
+dash_n_text: .string "-n"
+usage_text:  .string "usage: head [-n LINES]\n"

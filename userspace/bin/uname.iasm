@@ -1,0 +1,27 @@
+; uname: writes the kernel's name and version.
+
+    .include "../lib/lib.inc"
+    .global main
+
+info: .zero 64
+
+main:
+    LEA r1, info
+    LIT r2, 63
+    CALL kernel_info
+    TEST r0, r0
+    JL failed
+    LEA r1, info
+    ADD r1, r1, r0
+    LIT r2, '\n'
+    STORE8 r1, 0, r2
+    INC r0
+    MOV r3, r0
+    LIT r1, STDOUT
+    LEA r2, info
+    CALL write_all
+    CLEAR r0
+    RET
+failed:
+    LIT r0, 1
+    RET

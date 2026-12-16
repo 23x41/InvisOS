@@ -1,0 +1,383 @@
+; Console driver (Q22). Linked into the kernel until modules can be loaded in
+; Phase 4. The VM raises CONSOLE_IRQ while input is waiting; the driver takes it
+; all and edits a line, as a terminal does:
+;
+;   Enter        the line can be read, ending in a newline (CR counts as Enter)
+;   Backspace    rubs out the last character (DEL or Ctrl-H)
+;   Ctrl-U       rubs out the whole line
+;   Ctrl-C       throws the line away and sends SIGINT to the foreground group
+;   Ctrl-D       on an empty line, the next read returns 0; otherwise the line
+;                can be read as it is
+;   ESC [ ...    escape sequences, such as the arrow keys, are dropped
+;
+; Typed characters are echoed. In raw mode (ioctl SET_RAW) bytes are passed on as
+; they come, without echo or editing. Output goes to the terminal unchanged, so
+; programs can use ANSI escape sequences for colour and cursor movement.
+
+    .include "../kernel/kernel.inc"
+    .global console_interrupt, console_read, console_write, console_ioctl
+    .extern copy_in, copy_out, wakeup, signal_group, put_char
+
+.equ LINE_SIZE, 512
+.equ LINE_ROOM, 511             ; for characters: a newline always fits
+.equ CHUNK, 256
+
+line:       .zero 512           ; bytes ready to read, then the line being edited
+ready:      .zero 8
+editing:    .zero 8
+end_once:   .zero 8             ; Ctrl-D on an empty line: the next read gets 0
+ended:      .zero 8             ; the input has ended for good
+raw:        .zero 8
+escape:     .zero 8             ; 1 after ESC, 2 inside ESC [
+foreground: .zero 8             ; the process group that gets Ctrl-C
+scratch:    .zero 256
+
+; console_interrupt(): takes all waiting input and acknowledges the interrupt.
+console_interrupt:
+    LIT r1, CONSOLE_STATUS
+    IN r2, r1
+    CMPI r2, STATUS_BYTE
+    JZ interrupt_byte
+    CMPI r2, STATUS_END
+    JNZ interrupt_done
+    LIT r1, CONSOLE             ; take the end, so that it is not raised again
+    IN r1, r1
+    LEA r9, ended
+    LIT r1, 1
+    STORE64 r9, 0, r1
+    LEA r1, line
+    CALL wakeup
+    JMP console_interrupt
+interrupt_byte:
+    LIT r1, CONSOLE
+    IN r1, r1
+    CALL take_byte
+    JMP console_interrupt
+interrupt_done:
+    LIT r1, CONSOLE_IRQ
+    INTERRUPT_ACK r1
+    RET
+
+; echo(r1 = byte): writes it to the terminal. Changes r9.
+echo:
+    CLEAR r9
+    OUT r9, r1
+    RET
+
+; take_byte(r1 = byte typed)
+take_byte:
+    LIT r2, 255
+    AND r1, r1, r2
+    LEA r9, raw
+    LOAD64 r2, r9, 0
+    TEST r2, r2
+    JZ cooked
+    LEA r9, ready               ; raw: ready as it is
+    LOAD64 r3, r9, 0
+    CMPI r3, LINE_SIZE
+    JZ byte_done
+    LEA r4, line
+    ADD r4, r4, r3
+    STORE8 r4, 0, r1
+    INC r3
+    STORE64 r9, 0, r3
+    LEA r1, line
+    JMP wakeup
+
+cooked:
+    LEA r9, escape
+    LOAD64 r2, r9, 0
+    TEST r2, r2
+    JZ not_escape
+    CMPI r2, 2
+    JZ in_escape
+    CLEAR r2                    ; after ESC: [ starts a sequence
+    CMPI r1, '['
+    JNZ escape_store
+    LIT r2, 2
+escape_store:
+    STORE64 r9, 0, r2
+    RET
+in_escape:                      ; a byte from @ to ~ ends it
+    CMPI r1, 0x40
+    JC byte_done
+    CMPI r1, 0x7f
+    JNC byte_done
+    CLEAR r2
+    STORE64 r9, 0, r2
+    RET
+not_escape:
+    CMPI r1, 0x1b
+    JNZ not_esc
+    LIT r2, 1
+    STORE64 r9, 0, r2
+    RET
+not_esc:
+    CMPI r1, '\r'
+    JNZ not_cr
+    LIT r1, '\n'
+not_cr:
+    CMPI r1, '\n'
+    JZ enter
+    CMPI r1, 0x7f
+    JZ rub_out
+    CMPI r1, 8
+    JZ rub_out
+    CMPI r1, 0x15
+    JZ rub_line
+    CMPI r1, 3
+    JZ interrupt
+    CMPI r1, 4
+    JZ end_of_input
+    CMPI r1, '\t'
+    JZ printable
+    CMPI r1, ' '
+    JC byte_done                ; other control characters are dropped
+printable:
+    LEA r9, ready
+    LOAD64 r3, r9, 0
+    LEA r9, editing
+    LOAD64 r4, r9, 0
+    ADD r5, r3, r4
+    CMPI r5, LINE_ROOM
+    JNC byte_done               ; the line is full
+    LEA r6, line
+    ADD r6, r6, r5
+    STORE8 r6, 0, r1
+    INC r4
+    STORE64 r9, 0, r4
+    JMP echo
+
+enter:
+    LEA r9, ready
+    LOAD64 r3, r9, 0
+    LEA r8, editing
+    LOAD64 r4, r8, 0
+    ADD r5, r3, r4
+    LEA r6, line
+    ADD r6, r6, r5
+    STORE8 r6, 0, r1
+    INC r5
+    STORE64 r9, 0, r5           ; the whole line is ready
+    CLEAR r4
+    STORE64 r8, 0, r4
+    CALL echo
+    LEA r1, line
+    JMP wakeup
+
+rub_out:
+    LEA r9, editing
+    LOAD64 r4, r9, 0
+    TEST r4, r4
+    JZ byte_done
+    DEC r4
+    STORE64 r9, 0, r4
+    LIT r1, 8                   ; back, blank, back
+    CALL echo
+    LIT r1, ' '
+    CALL echo
+    LIT r1, 8
+    JMP echo
+
+rub_line:
+    LEA r9, editing
+    LOAD64 r4, r9, 0
+    TEST r4, r4
+    JZ byte_done
+    CALL rub_out
+    JMP rub_line
+
+interrupt:
+    LIT r1, '^'
+    CALL echo
+    LIT r1, 'C'
+    CALL echo
+    LIT r1, '\n'
+    CALL echo
+    LEA r9, editing
+    CLEAR r4
+    STORE64 r9, 0, r4
+    LEA r9, foreground
+    LOAD64 r1, r9, 0
+    TEST r1, r1
+    JZ byte_done
+    LIT r2, SIGINT
+    JMP signal_group
+
+end_of_input:
+    LEA r8, editing
+    LOAD64 r4, r8, 0
+    TEST r4, r4
+    JNZ end_line
+    LEA r9, end_once
+    LIT r4, 1
+    STORE64 r9, 0, r4
+    JMP end_wake
+end_line:                       ; the line so far can be read, without a newline
+    LEA r9, ready
+    LOAD64 r3, r9, 0
+    ADD r3, r3, r4
+    STORE64 r9, 0, r3
+    CLEAR r4
+    STORE64 r8, 0, r4
+end_wake:
+    LEA r1, line
+    JMP wakeup
+byte_done:
+    RET
+
+; console_read(r1 = page table, r2 = user buffer, r3 = length) -> r0 = bytes
+; read: up to the end of the first line, or 0 at the end of input; or WOULD_BLOCK
+; with r1 = the channel to sleep on.
+console_read:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    CLEAR r0
+    TEST r12, r12
+    JZ read_return
+    LEA r9, ready
+    LOAD64 r4, r9, 0
+    TEST r4, r4
+    JNZ read_some
+    LEA r9, end_once
+    LOAD64 r5, r9, 0
+    TEST r5, r5
+    JZ read_ended
+    STORE64 r9, 0, r0           ; this read is the end; later ones wait again
+    JMP read_return
+read_ended:
+    LEA r9, ended
+    LOAD64 r5, r9, 0
+    TEST r5, r5
+    JNZ read_return
+    LIT r0, WOULD_BLOCK
+    LEA r1, line
+    JMP read_return
+read_some:
+    LEA r9, raw
+    LOAD64 r5, r9, 0
+    TEST r5, r5
+    JNZ read_count
+    CLEAR r5                    ; cooked: no further than the first newline
+    LEA r6, line
+read_scan:
+    ADD r7, r6, r5
+    LOAD8 r7, r7, 0
+    INC r5
+    CMPI r7, '\n'
+    JZ read_line
+    CMP r5, r4
+    JNZ read_scan
+read_line:
+    MOV r4, r5
+read_count:
+    CMP r4, r12
+    JC read_copy
+    MOV r4, r12                 ; no more than the buffer holds
+read_copy:
+    MOV r12, r4
+    MOV r1, r10
+    MOV r2, r11
+    LEA r3, line
+    CALL copy_out
+    JNZ read_return             ; -EFAULT
+    LEA r9, ready               ; move what is left to the front
+    LOAD64 r4, r9, 0
+    SUB r4, r4, r12
+    STORE64 r9, 0, r4
+    LEA r9, editing
+    LOAD64 r5, r9, 0
+    ADD r4, r4, r5              ; bytes to move
+    LEA r6, line
+read_shift:
+    TEST r4, r4
+    JZ read_shifted
+    ADD r7, r6, r12
+    LOAD8 r7, r7, 0
+    STORE8 r6, 0, r7
+    INC r6
+    DEC r4
+    JMP read_shift
+read_shifted:
+    MOV r0, r12
+read_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; console_write(r1 = page table, r2 = user buffer, r3 = length) -> r0 = bytes
+; written, or -EFAULT if none could be.
+console_write:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    CLEAR r13                   ; done
+write_chunk:
+    SUB r4, r12, r13
+    JZ write_done
+    CMPI r4, CHUNK
+    JC write_copy
+    LIT r4, CHUNK
+write_copy:
+    PUSH r4
+    MOV r1, r10
+    LEA r2, scratch
+    ADD r3, r11, r13
+    CALL copy_in
+    POP r4
+    JNZ write_fault
+    LEA r5, scratch
+    ADD r13, r13, r4
+    CLEAR r9
+write_byte:
+    LOAD8 r1, r5, 0
+    OUT r9, r1
+    INC r5
+    DEC r4
+    JNZ write_byte
+    JMP write_chunk
+write_fault:
+    TEST r13, r13
+    JZ write_return             ; r0 is -EFAULT
+write_done:
+    MOV r0, r13
+write_return:
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; console_ioctl(r1 = request, r2 = argument) -> r0
+console_ioctl:
+    CMPI r1, GET_FOREGROUND
+    JNZ ioctl_set
+    LEA r9, foreground
+    LOAD64 r0, r9, 0
+    RET
+ioctl_set:
+    CMPI r1, SET_FOREGROUND
+    JNZ ioctl_raw
+    LEA r9, foreground
+    STORE64 r9, 0, r2
+    CLEAR r0
+    RET
+ioctl_raw:
+    CMPI r1, SET_RAW
+    JNZ ioctl_bad
+    LEA r9, raw
+    STORE64 r9, 0, r2
+    CLEAR r0
+    RET
+ioctl_bad:
+    LIT r0, -EINVAL
+    RET

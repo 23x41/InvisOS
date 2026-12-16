@@ -43,11 +43,21 @@ readable file holds invisible characters, or the manual is out of date.
 
 The assembler and disassembler need no changes.
 
+## Adding a system call
+
+1. In `syscalls.yaml`, find the call, or add it with a free number in its group. Set its
+   `phase` to the one being built, and raise `built` when that phase's calls are done.
+2. Write `sys_NAME` in the kernel module where it belongs, and make it `.global`. It starts
+   with the caller in `r10` and the arguments in `r1`-`r6`, and ends with a jump to
+   `syscall_return`. To wait, return `WOULD_BLOCK` with the channel in `r1`.
+3. Run `make invis`. It regenerates the numbers, the dispatcher and the library's wrapper.
+4. Test it from a program in `tests/session/`.
+
 ## Adding a device
 
 Give it a free device register number, add it to the table in `docs/ISA.md`, and handle it in
 `read` and `write` of the `Devices` trait, both in `invis-vm/src/main.rs` and in the debugger's
-`Console`. The core doesn't change.
+`Console`. If it raises an interrupt, report that in `interrupts`. The core doesn't change.
 
 ## Working with invisible files safely
 
@@ -70,11 +80,11 @@ programs, parts of `docs/ISA.md`, the roadmap, the decisions and the plan. The s
 
 | If you change | Then |
 | --- | --- |
-| `opcodes.yaml`, the roadmap, questions, plan or ISA document | Run `make manual` |
+| `opcodes.yaml`, `syscalls.yaml`, the roadmap, questions, plan or ISA document | Run `make manual` |
 | What a tool or the VM does | Update chapters 5-7, then run `make manual` |
-| The kernel | Update chapter 8, then run `make manual` |
-| Commands, scripts or tests | Update chapters 2, 9 and 11, then run `make manual` |
-| What works, such as finishing part of a phase | Update chapters 1, 8 and 12, then run `make manual` |
+| The kernel, a driver or a program | Update chapter 8 or 9, then run `make manual` |
+| Commands, scripts or tests | Update chapters 2, 10 and 12, then run `make manual` |
+| What works, such as finishing part of a phase | Update chapters 1, 8, 9 and 13, then run `make manual` |
 
 The PDF carries a fingerprint of its sources. `make test` and the commit hook fail if it
 doesn't match. A script can't tell whether the words are still *true*, so the hook also prints

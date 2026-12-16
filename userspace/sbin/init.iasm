@@ -1,0 +1,56 @@
+; /sbin/init, the first program (PLAN.md section 11): starts the shell and waits
+; for it. Phase 2 has no logins yet, and init ends when the shell does, so that a
+; scripted session ends too; then the kernel stops the machine.
+
+    .include "../lib/lib.inc"
+    .global main
+
+shell_path: .zero 16
+shell_name: .zero 8
+shell_argv: .zero 16            ; shell_name, then 0
+status:     .zero 8
+
+main:
+    LEA r1, sh_path
+    LEA r2, shell_path
+    CALL decode
+    LEA r1, sh_name
+    LEA r2, shell_name
+    CALL decode
+    LEA r1, shell_argv
+    LEA r2, shell_name
+    STORE64 r1, 0, r2
+    CALL fork
+    TEST r0, r0
+    JZ child
+    JL failed
+    MOV r10, r0                 ; the shell's id
+reap:                           ; until the shell has ended
+    LIT r1, -1
+    LEA r2, status
+    CLEAR r3
+    CALL wait
+    TEST r0, r0
+    JL done
+    CMP r0, r10
+    JNZ reap
+done:
+    CLEAR r0
+    RET
+
+child:
+    LEA r1, shell_path
+    LEA r2, shell_argv
+    CLEAR r3
+    CALL exec
+    NEG r3, r0
+    LEA r1, me
+    LEA r2, shell_path
+    CALL error
+failed:
+    LIT r0, 1
+    RET
+
+me:      .string "init"
+sh_path: .string "/bin/sh"
+sh_name: .string "sh"

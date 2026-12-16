@@ -92,3 +92,34 @@ decimal_print:
     DEC r3
     JNZ decimal_print
     RET
+
+; decode_string(r1 = a string as .string stores it, r2 = where its bytes go)
+; -> r0 = how many bytes.
+    .global decode_string
+decode_string:
+    CLEAR r0            ; length
+    LIT r5, 27
+decode_length:
+    LOAD8 r3, r1, 0
+    INC r1
+    CMPI r3, 80
+    JZ decode_bytes
+    MUL r0, r0, r5
+    ADD r0, r0, r3
+    JMP decode_length
+decode_bytes:
+    MOV r6, r0
+decode_next:
+    TEST r6, r6
+    JZ decode_done
+    LOAD8 r3, r1, 0
+    LOAD8 r4, r1, 1
+    MUL r3, r3, r5
+    ADD r3, r3, r4
+    STORE8 r2, 0, r3
+    ADDI r1, r1, 2
+    INC r2
+    DEC r6
+    JMP decode_next
+decode_done:
+    RET

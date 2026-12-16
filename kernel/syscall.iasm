@@ -1,0 +1,34 @@
+; System calls (Q12). The numbers come from syscalls.yaml, through the generated
+; include/syscalls.inc and syscall_table.inc. A program puts the number in r0 and
+; the arguments in r1-r6; the result comes back in r0, or minus an errno value.
+;
+; Each sys_NAME starts with r10 = the calling process and the arguments in r1-r6,
+; and ends with a jump to syscall_return, result in r0. A result of WOULD_BLOCK
+; with a channel in r1 makes the process sleep there and run the call again later.
+
+    .include "kernel.inc"
+    .global on_syscall, syscall_return, sys_none
+    .extern resume, block
+
+on_syscall:
+    GET_CONTROL r10, CR_CONTEXT
+    CLEAR r1
+    STORE64 r10, PROC_BLOCKED, r1
+    LOAD64 r9, r10, CTX_R0
+    LOAD64 r1, r10, CTX_R1
+    LOAD64 r2, r10, CTX_R2
+    LOAD64 r3, r10, CTX_R3
+    LOAD64 r4, r10, CTX_R4
+    LOAD64 r5, r10, CTX_R5
+    LOAD64 r6, r10, CTX_R6
+    .include "syscall_table.inc"
+
+syscall_return:
+    CMPI r0, WOULD_BLOCK
+    JZ block
+    STORE64 r10, CTX_R0, r0
+    JMP resume
+
+sys_none:
+    LIT r0, -ENOSYS
+    JMP syscall_return

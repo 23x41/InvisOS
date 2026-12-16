@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Check what is about to be committed, which may differ from the working files:
-# opcodes.yaml is valid, every .iasm produces its .i and survives a round trip,
-# no readable file hides invisible characters, and the manual is up to date.
+# opcodes.yaml is valid, the files made from syscalls.yaml are current, every .iasm
+# produces its .i and survives a round trip, no readable file hides invisible
+# characters, and the manual is up to date.
 # Turn on with `make hooks`.
 set -euo pipefail
 

@@ -10,6 +10,7 @@ A chapter can pull in text that lives elsewhere, so that no fact is copied by ha
   {{doc:PATH}}             a Markdown file without its title
   {{figure:NAME|CAPTION}}  docs/manual/figures/NAME.svg
   {{opcode-table}} {{free-codes}} {{assigned}} {{free}} {{running}} {{phase}}
+  {{syscall-table}} {{error-table}} {{signal-table}} {{syscalls-built}} {{syscalls-listed}}
 """
 import argparse
 import hashlib
@@ -69,6 +70,38 @@ def opcode_table():
     return "\n".join(out)
 
 
+def syscalls():
+    return yaml.safe_load(read("syscalls.yaml"))
+
+
+def syscall_table():
+    table, out = syscalls(), []
+    for group in table["groups"]:
+        out += [f"## {group['title']} ({group['first']}–{group['last']})", ""]
+        out += ["| Number | Call | Phase | Summary |", "| --- | --- | --- | --- |"]
+        for call in table["calls"]:
+            if call["group"] != group["id"]:
+                continue
+            built = "**built**" if call["phase"] <= table["built"] else str(call["phase"])
+            args = ", ".join(call["args"])
+            out.append(f"| {call['number']} | `{call['name']}`({args}) | {built} | {call['summary']} |")
+        out.append("")
+    return "\n".join(out)
+
+
+def error_table():
+    out = ["| Number | Name | Meaning |", "| --- | --- | --- |"]
+    out += [f"| {e['number']} | `{e['name']}` | {e['summary']} |" for e in syscalls()["errors"]]
+    return "\n".join(out)
+
+
+def signal_table():
+    out = ["| Number | Name | Without a handler | Meaning |", "| --- | --- | --- | --- |"]
+    out += [f"| {s['number']} | `{s['name']}` | {'ends the process' if s['default'] == 'end' else 'ignored'}"
+            f" | {s['summary']} |" for s in syscalls()["signals"]]
+    return "\n".join(out)
+
+
 def phase():
     """The first phase with an unticked box."""
     for part in read("docs/ROADMAP.md").split("\n## ")[1:]:
@@ -113,6 +146,11 @@ def expand_one(match):
         "free": lambda: len(free_codes()),
         "running": lambda: len(running()),
         "phase": phase,
+        "syscall-table": syscall_table,
+        "error-table": error_table,
+        "signal-table": signal_table,
+        "syscalls-built": lambda: sum(c["phase"] <= syscalls()["built"] for c in syscalls()["calls"]),
+        "syscalls-listed": lambda: len(syscalls()["calls"]),
     }
     return str(values[name]())
 

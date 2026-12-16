@@ -1,0 +1,284 @@
+; Reaching user memory from the kernel. A fault in kernel mode would stop the
+; machine (Q18), so the kernel never touches a user address directly: it walks the
+; process's page table and goes through its window. On the way it does what the
+; fault handler would: makes a zero-filled page on first touch, and gives a writer
+; its own copy of a copy-on-write page.
+
+    .include "kernel.inc"
+    .global fix_fault, user_address, copy_in, copy_out, copy_string_in
+    .extern space_entry, space_map, frame_alloc, frame_users, frame_unref
+
+; fix_fault(r1 = page table, r2 = user address, r3 = access): makes the access
+; possible if it is a first touch of a zero-filled page or a write to a
+; copy-on-write page. Zero flag set if it was fixed.
+fix_fault:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1                 ; table
+    LIT r4, PAGE_OFFSET
+    NOT r4, r4
+    AND r11, r2, r4             ; the page
+    MOV r12, r3                 ; access
+    LIT r4, KERNEL_BASE
+    CMP r11, r4
+    JNC fix_failed
+    MOV r1, r10
+    MOV r2, r11
+    CLEAR r3
+    CALL space_entry
+    JNZ fix_missing
+    LOAD64 r13, r0, 0
+    LIT r1, PTE_PRESENT
+    TEST r13, r1
+    JZ fix_missing
+    CMPI r12, ACCESS_WRITE
+    JNZ fix_failed
+    LIT r1, PTE_COW
+    TEST r13, r1
+    JZ fix_failed
+
+    LIT r1, FRAME_MASK          ; copy on write
+    AND r14, r13, r1            ; the shared frame
+    LIT r1, PTE_PERMISSIONS
+    AND r13, r13, r1
+    LIT r1, PTE_NOT_WRITE_OR_COW
+    AND r13, r13, r1
+    LIT r1, PTE_WRITE
+    OR r13, r13, r1             ; its own page, writable
+    MOV r1, r14
+    CALL frame_users
+    CMPI r0, 1
+    JNZ cow_copy
+    SET_PERMISSIONS r10, r11, r13   ; the last user keeps the frame
+    JMP fix_done
+cow_copy:
+    CALL frame_alloc
+    JNZ fix_failed
+    MOV r12, r0
+    LIT r1, KERNEL_BASE
+    ADD r2, r12, r1
+    ADD r3, r14, r1
+    COPY_PAGE r2, r3
+    MAP_PAGE r10, r11, r12, r13
+    MOV r1, r14
+    CALL frame_unref
+fix_done:
+    FLUSH_TLB r11
+    CMP r0, r0                  ; success
+    JMP fix_return
+
+fix_missing:
+    CMPI r12, ACCESS_EXECUTE
+    JZ fix_failed
+    LIT r1, USER_DEMAND_START
+    CMP r11, r1
+    JC fix_failed
+    LIT r1, USER_STACK_TOP
+    CMP r11, r1
+    JNC fix_failed
+    CALL frame_alloc
+    JNZ fix_failed
+    MOV r12, r0
+    MOV r1, r10
+    MOV r2, r11
+    MOV r3, r12
+    LIT r4, PTE_USER_DATA
+    CALL space_map
+    JZ fix_done
+    MOV r1, r12
+    CALL frame_unref
+fix_failed:
+    CLEAR r0
+    INC r0                      ; clears the zero flag
+fix_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; user_address(r1 = page table, r2 = user address, r3 = ACCESS_READ or ACCESS_WRITE)
+; -> r0 = the kernel address of that byte. Zero flag set if the program may make
+; that access there.
+user_address:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    LIT r13, 2                  ; tries: a fix, then the access
+address_try:
+    LIT r4, KERNEL_BASE
+    CMP r11, r4
+    JNC address_bad
+    MOV r1, r10
+    MOV r2, r11
+    CLEAR r3
+    CALL space_entry
+    JNZ address_fix
+    LOAD64 r4, r0, 0
+    LIT r5, PTE_PRESENT
+    TEST r4, r5
+    JZ address_fix
+    LIT r5, PTE_USER
+    TEST r4, r5
+    JZ address_bad
+    CMPI r12, ACCESS_WRITE
+    JNZ address_found
+    LIT r5, PTE_WRITE
+    TEST r4, r5
+    JZ address_fix
+address_found:
+    LIT r5, FRAME_MASK
+    AND r0, r4, r5
+    LIT r5, PAGE_OFFSET
+    AND r5, r11, r5
+    ADD r0, r0, r5
+    LIT r5, KERNEL_BASE
+    ADD r0, r0, r5
+    CMP r0, r0                  ; success
+    JMP address_return
+address_fix:
+    DEC r13
+    JZ address_bad
+    MOV r1, r10
+    MOV r2, r11
+    MOV r3, r12
+    CALL fix_fault
+    JZ address_try
+address_bad:
+    CLEAR r0
+    INC r0                      ; clears the zero flag
+address_return:
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; copy_in(r1 = page table, r2 = kernel address, r3 = user address, r4 = bytes)
+; -> r0 = 0, or -EFAULT. Zero flag set on success.
+copy_in:
+    CLEAR r5                    ; reading the user's side
+    JMP copy
+
+; copy_out(r1 = page table, r2 = user address, r3 = kernel address, r4 = bytes)
+; -> r0 = 0, or -EFAULT. Zero flag set on success.
+copy_out:
+    XCHG r2, r3
+    LIT r5, ACCESS_WRITE
+
+; copy(r1 = table, r2 = kernel address, r3 = user address, r4 = bytes, r5 = access):
+; copies from user to kernel for ACCESS_READ, the other way for ACCESS_WRITE.
+copy:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    MOV r14, r5
+copy_page:
+    TEST r13, r13
+    JZ copy_done
+    MOV r1, r10
+    MOV r2, r12
+    MOV r3, r14
+    CALL user_address
+    JNZ copy_fault
+    LIT r6, PAGE_OFFSET         ; bytes left in this page
+    AND r6, r12, r6
+    LIT r7, PAGE_SIZE
+    SUB r6, r7, r6
+    CMP r13, r6
+    JNC copy_chunk
+    MOV r6, r13
+copy_chunk:
+    SUB r13, r13, r6
+    ADD r12, r12, r6
+copy_byte:
+    TEST r14, r14
+    JNZ copy_byte_out
+    LOAD8 r7, r0, 0
+    STORE8 r11, 0, r7
+    JMP copy_byte_next
+copy_byte_out:
+    LOAD8 r7, r11, 0
+    STORE8 r0, 0, r7
+copy_byte_next:
+    INC r0
+    INC r11
+    DEC r6
+    JNZ copy_byte
+    JMP copy_page
+copy_done:
+    CLEAR r0
+    CMP r0, r0                  ; success
+    JMP copy_return
+copy_fault:
+    LIT r0, -EFAULT
+    CMPI r0, 0                  ; clears the zero flag
+copy_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; copy_string_in(r1 = page table, r2 = kernel address, r3 = user string, r4 = room)
+; -> r0 = its length without the final 0, which is copied too. Zero flag set on
+; success; on failure r0 = -EFAULT, or -E2BIG if it does not fit in room.
+copy_string_in:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    CLEAR r14                   ; length
+string_byte:
+    CMP r14, r13
+    JZ string_long
+    MOV r1, r10
+    ADD r2, r12, r14
+    LIT r3, ACCESS_READ
+    CALL user_address
+    JNZ string_fault
+    LOAD8 r1, r0, 0
+    ADD r2, r11, r14
+    STORE8 r2, 0, r1
+    TEST r1, r1
+    JZ string_done
+    INC r14
+    JMP string_byte
+string_done:
+    MOV r0, r14
+    CMP r0, r0                  ; success
+    JMP string_return
+string_long:
+    LIT r0, -E2BIG
+    CMPI r0, 0                  ; clears the zero flag
+    JMP string_return
+string_fault:
+    LIT r0, -EFAULT
+    CMPI r0, 0
+string_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET

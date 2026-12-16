@@ -1,12 +1,12 @@
 //! InvisOS debugger. `--reveal` shows the invisible characters of any file.
 
 use invis_isa::{ALPHABET, GROUP_LENGTH, LAST_GROUP, SYMBOLS};
-use invis_vm::{Devices, KERNEL_RING, MEMORY_SIZE, Trap, Vm};
+use invis_vm::{CONSOLE_IRQ, Devices, KERNEL_RING, MEMORY_SIZE, Module, Trap, Vm, device};
 use std::collections::BTreeSet;
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::{env, fs, process::ExitCode};
 
-const USAGE: &str = "usage: invis-dbg [--input FILE] PROGRAM.i [MODULE...]
+const USAGE: &str = "usage: invis-dbg [--input FILE] PROGRAM.i [[NAME=]MODULE...]
        invis-dbg --reveal FILE";
 
 const HELP: &str = "s [N]          step one instruction, or N
@@ -29,18 +29,40 @@ struct Console<W> {
     mid_line: bool,
 }
 
+impl<W> Console<W> {
+    /// All the input is there from the start, then its end, then nothing.
+    fn status(&self) -> u64 {
+        match self.read.cmp(&self.input.len()) {
+            std::cmp::Ordering::Less => device::BYTE,
+            std::cmp::Ordering::Equal => device::END,
+            std::cmp::Ordering::Greater => device::NOTHING,
+        }
+    }
+}
+
 impl<W: Write> Devices for Console<W> {
     fn read(&mut self, register: u64) -> Option<u64> {
-        if register != 0 {
-            return None;
+        match register {
+            device::CONSOLE => {
+                let byte = self.input.get(self.read);
+                self.read = (self.read + 1).min(self.input.len() + 1);
+                Some(byte.map_or(u64::MAX, |&b| b.into()))
+            }
+            device::CONSOLE_STATUS => Some(self.status()),
+            _ => None,
         }
-        let byte = self.input.get(self.read);
-        self.read += 1;
-        Some(byte.map_or(u64::MAX, |&b| b.into()))
+    }
+
+    fn interrupts(&mut self) -> u64 {
+        if self.status() == device::NOTHING { 0 } else { 1 << CONSOLE_IRQ }
+    }
+
+    fn idle(&mut self, _until: Option<u64>) -> bool {
+        self.status() != device::NOTHING
     }
 
     fn write(&mut self, register: u64, value: u64) -> Option<()> {
-        if register != 0 {
+        if register != device::CONSOLE {
             return None;
         }
         self.mid_line = value as u8 != b'\n';
@@ -65,7 +87,7 @@ fn symbols(group: u8) -> String {
 
 struct Debugger<'a, W> {
     text: &'a str,
-    modules: &'a [&'a [u8]],
+    modules: &'a [Module<'a>],
     vm: Vm<'a>,
     console: Console<W>,
     breakpoints: BTreeSet<u64>,
@@ -247,7 +269,7 @@ impl<W: Write> Debugger<'_, W> {
     }
 }
 
-fn debug(path: &str, modules: &[&[u8]], input: Vec<u8>) -> Result<(), String> {
+fn debug(path: &str, modules: &[Module], input: Vec<u8>) -> Result<(), String> {
     let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let mut memory = vec![0; MEMORY_SIZE];
     let console = Console { out: io::stdout().lock(), input, read: 0, mid_line: false };
@@ -313,10 +335,12 @@ fn reveal(text: &str) -> String {
 fn start(path: &str, modules: &[&str], input: Vec<u8>) -> Result<(), String> {
     let mut texts = Vec::new();
     for module in modules {
-        texts.push(fs::read(module).map_err(|e| format!("{module}: {e}"))?);
+        let (name, file) = module.split_once('=').unwrap_or(("", module));
+        texts.push((name, fs::read(file).map_err(|e| format!("{file}: {e}"))?));
     }
-    let texts: Vec<&[u8]> = texts.iter().map(Vec::as_slice).collect();
-    debug(path, &texts, input)
+    let modules: Vec<Module> =
+        texts.iter().map(|(name, text)| Module { name: name.as_bytes(), text }).collect();
+    debug(path, &modules, input)
 }
 
 fn main() -> ExitCode {

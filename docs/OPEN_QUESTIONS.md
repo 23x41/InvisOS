@@ -99,7 +99,12 @@ Section 14 requires it, but the assembler is a host program.
 ### Q12. What are the ~80 system calls? (Phase 2)
 Section 7 names about 20.
 **Recommend:** put numbers, arguments and errors in a `syscalls.yaml`, handled the
-same way as `opcodes.yaml`, starting with the named calls.
+same way as `opcodes.yaml`, starting with the named calls. InvisOS numbers them itself,
+grouped by kind (process, file, memory, time, signals, InvisOS), and lists all of them
+now. Calls not built yet fail with `ENOSYS`. A call returns its result in `r0`, or minus a
+Unix errno value on failure.
+
+**Decided (2026-12-16):** as recommended.
 
 ### Q13. Where exactly does the kernel half start? (Phase 1)
 The plan gives a 48-bit space with the kernel in the top half, but does not say
@@ -151,6 +156,28 @@ marked as provisional in `docs/ISA.md`. Phase 2 replaces their numbers with the 
 from Q12.
 
 **Decided (2026-12-15):** as recommended.
+
+### Q21. Where does `exec` find programs before there is a file system? (Phase 2)
+`/sbin/init` and the shell need `exec`, but the file system is Phase 3.
+**Recommend:** named boot modules. `invis-vm kernel.i /sbin/init=init.i /bin/sh=sh.i ...`
+gives each module a path; the kernel keeps them as a read-only list that `exec` searches.
+Phase 3 puts them on the real file system instead.
+
+**Decided (2026-12-16):** as recommended.
+
+### Q22. How does the Phase 2 console driver fit in? (Phase 2)
+Section 9 loads drivers dynamically, but loading modules is Phase 4.
+**Recommend:** the driver's source lives in `drivers/` and is linked into the kernel until
+Phase 4. The VM raises a console interrupt (IRQ 1) when input is waiting, so a process
+reading the console sleeps instead of spinning. Ctrl-C sends `SIGINT`.
+
+**Decided (2026-12-16):** as recommended.
+
+### Q23. How much of Unix signals does Phase 2 build? (Phase 2)
+**Recommend:** programs can install handlers. The kernel builds a frame on the user stack
+and `sigreturn` resumes the program. About ten signals, with Unix default actions.
+
+**Decided (2026-12-16):** as recommended.
 
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the

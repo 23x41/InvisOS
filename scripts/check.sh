@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Check that the tools are present, opcodes.yaml is valid and the workspace compiles.
+# Check that the tools are present, opcodes.yaml and syscalls.yaml are valid, and the
+# workspace compiles.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,5 +17,6 @@ python3 -c 'import yaml' || { echo "python: PyYAML MISSING" >&2; missing=1; }
 [ "$missing" -eq 0 ] || exit 1
 
 python3 scripts/check_opcodes.py
+python3 scripts/syscalls.py --check
 cargo check --workspace --locked --offline
 echo "check: all passed"

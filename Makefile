@@ -1,4 +1,4 @@
-.PHONY: check build test invis kernel manual hooks clean
+.PHONY: check build test invis kernel userspace run manual hooks clean
 
 check:
 	./scripts/check.sh
@@ -15,7 +15,15 @@ invis:
 # The kernel image, from the committed .i files.
 kernel: build
 	mkdir -p build
-	target/debug/invis-ld --base 0x8000_0000_0000 kernel/*.i -o build/kernel.i
+	target/debug/invis-ld --base 0x8000_0000_0000 kernel/*.i drivers/*.i -o build/kernel.i
+
+# The programs, linked into build/root with the paths they get when InvisOS boots.
+userspace: build
+	./scripts/userspace.sh
+
+# Boots InvisOS to the shell. Ctrl-] stops the VM.
+run:
+	./scripts/boot.sh
 
 manual:
 	python3 scripts/build_manual.py

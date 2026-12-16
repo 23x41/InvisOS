@@ -4,23 +4,24 @@ An operating system written in a language whose source is only three zero-width
 Unicode characters, running on a custom VM. Four characters make
 one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second group.
 
-**Status: Phases 0 and 1 are done.** The tools and VM work, and an invisible kernel
-runs several user programs with paging, preemption, copy-on-write and demand paging.
-Next: Phase 2, when the owner says to start; it needs Q12 settled first.
+**Status: Phases 0-2 are done.** The tools and VM work, and an invisible kernel boots to
+an invisible shell: system calls, pipes, signals, a console driver and utilities.
+Next: Phase 3, when the owner says to start; it needs Q9 settled first.
 
 ## Start here
 
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q8, Q11, Q13 and Q16-Q20 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q8, Q11-Q13 and Q16-Q23 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
 4. `docs/ISA.md`: encoding, modes, paging, traps, context blocks, boot, flags, devices,
    assembly syntax and file formats. Keep it up to date.
 5. `docs/manual/`: the chapters of `MANUAL/InvisOS_Manual.pdf`, which explains the whole
-   project. Chapters 3, 7 and 8 (the kernel) are the quickest way to understand the code.
+   project. Chapters 3, 7, 8 (the kernel) and 9 (the shell and programs) are the quickest
+   way to understand the code.
 6. Run `make check` and `make test`.
 
 ## Rules
@@ -37,9 +38,13 @@ Next: Phase 2, when the owner says to start; it needs Q12 settled first.
   operating system (`no_std`), so that InvisOS can later boot without Linux.
 - `opcodes.yaml` is the only place opcodes are defined. The assembler and VM must
   both derive from it; never copy the table by hand.
+- `syscalls.yaml` is the only place system calls, errors and signals are defined.
+  `scripts/syscalls.py` (run by `make invis`) generates `include/syscalls.inc`,
+  `kernel/syscall_table.inc` and `userspace/lib/calls.iasm`; never edit those. Numbers
+  never change. A call's `phase` says when it is built, and `built` the last built phase.
 - **Keep the manual current.** Every major change (behaviour, commands, formats, layout,
   decisions, phase progress) updates the affected chapters in `docs/manual/` in the same
-  commit, followed by `make manual`. Chapter 10 says which chapter covers what. Never edit
+  commit, followed by `make manual`. Chapter 11 says which chapter covers what. Never edit
   the PDF itself, and describe only what works as working.
 - In visible files, write the three characters as `<`, `v` and `>` or as `\u{200B}`
   escapes, never as the raw characters. Nobody can see them in review.
@@ -50,20 +55,24 @@ Next: Phase 2, when the owner says to start; it needs Q12 settled first.
 | Path | Contents |
 | --- | --- |
 | `opcodes.yaml` | Alphabet, category ranges, opcode table (final; only add to it) |
+| `syscalls.yaml` | System calls, errors and signals (numbers final; only add) |
+| `include/` | Generated `syscalls.inc`, for the kernel and programs |
 | `crates/invis-isa` | Opcode table generated from `opcodes.yaml`, encoding (`no_std`) |
 | `crates/invis-vm` | Virtual machine: `lib.rs` is the `no_std` core, `main.rs` the Linux host |
 | `crates/invis-asm` | Assembler |
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | The kernel; `kernel.inc` holds the numbers its modules share |
-| `drivers/`, `userspace/` | Invisible-language source, empty until Phase 2 |
+| `drivers/` | Drivers, linked into the kernel until Phase 4 |
+| `userspace/` | `sbin/init`, `bin/` programs and `lib/`, the library each links with |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
 | `tests/system/` | User programs booted under the kernel, with expected output |
+| `tests/session/` | Keys typed at the booted shell, with the expected screen |
 | `docs/manual/` | Manual chapters, figures and style (Markdown) |
 | `MANUAL/` | The generated manual, committed |
 | `images/` | Generated disk images (ignored by git) |
-| `build/` | `make kernel` output (ignored by git) |
+| `build/` | `make kernel` and `make userspace` output (ignored by git) |
 | `scripts/` | Check, test and assemble scripts |
 
 The `.iasm` and `.i` extensions were chosen during setup; the plan names none.
@@ -75,6 +84,8 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make test`: unit tests, golden files and acceptance programs
 - `make invis`: regenerate every `.i` from its `.iasm`
 - `make kernel`: link the kernel into `build/kernel.i`
+- `make userspace`: link each program with the library into `build/root`
+- `make run`: boot InvisOS to the shell; Ctrl-] stops the VM
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates
@@ -85,6 +96,8 @@ or `NAME.trap` (expected trap message) beside it.
 A directory `NAME/` of modules is linked first, with any files `NAME/link` lists.
 A system test `tests/system/NAME/` holds user programs (linked at `0x1_0000`, booted in
 name order) and `tests/system/NAME.expected`; it runs twice and the traces must match.
+A session test `tests/session/NAME.input` is typed at the shell, a line whenever the
+machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
 Shared assembly goes in `.inc` files, never `.iasm`, so it isn't assembled on its own.
 
 ## Environment

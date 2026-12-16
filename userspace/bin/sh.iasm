@@ -1,0 +1,447 @@
+; /bin/sh, the shell. It reads a line, splits it into words at blanks and into
+; commands at |, and runs the commands at once, each one's output going into the
+; next one's input. A command without a / is looked for in /bin. Each pipeline gets
+; its own process group, which is the console's foreground group while it runs,
+; so Ctrl-C reaches it and not the shell.
+;
+;   $?        a word that is exactly $? becomes the last pipeline's status: the
+;             exit status of its last command, or 128 + the signal that ended it
+;   exit [N]  ends the shell, with status N or $?
+;
+; At the end of input the shell says exit and ends with status $?.
+
+    .include "../lib/lib.inc"
+    .global main
+
+.equ LINE_ROOM, 255
+.equ MAX_COMMANDS, 8
+.equ MAX_ARGS, 16
+.equ ARGV_BYTES, 136            ; (MAX_ARGS + 1) words per command
+.equ NAME_ROOM, 250             ; for a command name after /bin/
+
+line:        .zero 256
+argvs:       .zero 1088         ; MAX_COMMANDS argv arrays
+pids:        .zero 64
+fds:         .zero 16           ; from pipe: read end, write end
+path:        .zero 264
+status_text: .zero 24           ; what $? becomes
+last:        .zero 8            ; $? as a number
+status:      .zero 8
+self:        .zero 8            ; the shell's process group
+exit_word:   .zero 8
+dollar:      .zero 8
+bin:         .zero 8
+
+main:
+    LEA r1, exit_text
+    LEA r2, exit_word
+    CALL decode
+    LEA r1, dollar_text
+    LEA r2, dollar
+    CALL decode
+    LEA r1, bin_text
+    LEA r2, bin
+    CALL decode
+    CLEAR r1
+    LEA r2, status_text
+    CALL format_number
+    CLEAR r1                    ; a group of its own, in the foreground
+    CLEAR r2
+    CALL setpgid
+    CALL getpid
+    LEA r1, self
+    STORE64 r1, 0, r0
+    MOV r3, r0
+    LIT r1, STDIN
+    LIT r2, SET_FOREGROUND
+    CALL ioctl
+    LIT r1, SIGINT
+    LIT r2, SIG_IGNORE
+    CALL signal
+
+prompt:
+    LIT r1, STDOUT
+    LEA r2, prompt_text
+    CALL put_string
+    LIT r1, STDIN
+    LEA r2, line
+    LIT r3, LINE_ROOM
+    CALL read
+    TEST r0, r0
+    JZ end_of_input
+    JL end_of_input
+    LEA r1, line                ; end the line with a 0 instead of a newline
+    ADD r1, r1, r0
+    CLEAR r2
+    STORE8 r1, 0, r2
+    LOAD8 r2, r1, -1
+    CMPI r2, '\n'
+    JNZ parse_line
+    CLEAR r2
+    STORE8 r1, -1, r2
+parse_line:
+    CALL parse
+    TEST r0, r0
+    JZ prompt
+    JL syntax_error
+    MOV r20, r0                 ; commands
+    CMPI r20, 1
+    JNZ run
+    LEA r1, argvs               ; exit, alone, is done by the shell itself
+    LOAD64 r1, r1, 0
+    LEA r2, exit_word
+    CALL strcmp
+    JNZ run
+    LEA r1, argvs
+    LOAD64 r1, r1, 8
+    LEA r2, last
+    LOAD64 r0, r2, 0
+    TEST r1, r1
+    JZ exit_now
+    CALL parse_number
+exit_now:
+    RET
+
+syntax_error:
+    LIT r1, STDERR
+    LEA r2, syntax_text
+    CALL put_string
+    LIT r1, 2
+    CALL set_status
+    JMP prompt
+
+end_of_input:
+    LIT r1, STDOUT
+    LEA r2, exit_text_line
+    CALL put_string
+    LEA r1, last
+    LOAD64 r0, r1, 0
+    RET
+
+; Runs the r20 commands parsed into argvs, then waits for them.
+run:
+    CLEAR r21                   ; command
+    LIT r22, -1                 ; read end of the pipe from the one before
+    CLEAR r23                   ; the pipeline's process group
+run_loop:
+    CMP r21, r20
+    JZ run_wait
+    ADDI r1, r21, 1
+    CMP r1, r20
+    JZ run_fork                 ; the last one writes to the shell's output
+    LEA r1, fds
+    CALL pipe
+    TEST r0, r0
+    JL run_failed
+run_fork:
+    CALL fork
+    TEST r0, r0
+    JZ run_child
+    JL run_failed_closing
+    MOV r24, r0
+    TEST r23, r23
+    JNZ run_group
+    MOV r23, r24                ; the first command's id names the group
+run_group:
+    MOV r1, r24
+    MOV r2, r23
+    CALL setpgid
+    LIT r1, 8
+    MUL r1, r21, r1
+    LEA r2, pids
+    ADD r1, r1, r2
+    STORE64 r1, 0, r24
+    TEST r22, r22
+    JL run_no_input
+    MOV r1, r22
+    CALL close
+run_no_input:
+    LIT r22, -1
+    ADDI r1, r21, 1
+    CMP r1, r20
+    JZ run_next
+    LEA r1, fds
+    LOAD64 r22, r1, 0
+    LOAD64 r1, r1, 8
+    CALL close
+run_next:
+    INC r21
+    JMP run_loop
+
+run_failed_closing:             ; fork failed: close the pipe made for it
+    MOV r24, r0
+    ADDI r1, r21, 1
+    CMP r1, r20
+    JZ run_failed_report
+    LEA r1, fds
+    LOAD64 r1, r1, 0
+    CALL close
+    LEA r1, fds
+    LOAD64 r1, r1, 8
+    CALL close
+run_failed_report:
+    MOV r0, r24
+run_failed:
+    NEG r3, r0
+    LEA r1, me
+    CLEAR r2
+    CALL error
+    TEST r22, r22
+    JL run_failed_wait
+    MOV r1, r22
+    CALL close
+run_failed_wait:
+    MOV r20, r21                ; wait for those already started
+    TEST r20, r20
+    JNZ run_wait
+    LIT r1, 1
+    CALL set_status
+    JMP prompt
+
+run_child:
+    CLEAR r1
+    MOV r2, r23
+    CALL setpgid
+    LIT r1, SIGINT
+    LIT r2, SIG_DEFAULT
+    CALL signal
+    TEST r22, r22
+    JL child_output
+    MOV r1, r22
+    CLEAR r2
+    CALL dup2
+    MOV r1, r22
+    CALL close
+child_output:
+    ADDI r1, r21, 1
+    CMP r1, r20
+    JZ child_exec
+    LEA r10, fds
+    LOAD64 r1, r10, 8
+    LIT r2, STDOUT
+    CALL dup2
+    LOAD64 r1, r10, 8
+    CALL close
+    LOAD64 r1, r10, 0
+    CALL close
+child_exec:
+    LIT r1, ARGV_BYTES
+    MUL r10, r21, r1
+    LEA r1, argvs
+    ADD r10, r10, r1            ; argv
+    LOAD64 r11, r10, 0          ; the command's name
+    MOV r1, r11
+    CALL find_path
+    LEA r1, path
+    MOV r2, r10
+    CLEAR r3
+    CALL exec
+    NEG r12, r0                 ; exec came back: it failed
+    LEA r1, me
+    MOV r2, r11
+    MOV r3, r12
+    CALL error
+    LIT r1, 126
+    CMPI r12, ENOENT
+    JNZ child_exit
+    LIT r1, 127
+child_exit:
+    CALL exit
+
+run_wait:
+    LIT r1, STDIN               ; Ctrl-C now goes to the pipeline
+    LIT r2, SET_FOREGROUND
+    MOV r3, r23
+    CALL ioctl
+    CLEAR r21
+wait_loop:
+    CMP r21, r20
+    JZ wait_done
+    LIT r1, 8
+    MUL r1, r21, r1
+    LEA r2, pids
+    ADD r1, r1, r2
+    LOAD64 r1, r1, 0
+    LEA r2, status
+    CLEAR r3
+    CALL wait
+    INC r21
+    JMP wait_loop
+wait_done:
+    LIT r1, STDIN
+    LIT r2, SET_FOREGROUND
+    LEA r3, self
+    LOAD64 r3, r3, 0
+    CALL ioctl
+    LEA r1, status              ; the last command's status, as $? shows it
+    LOAD64 r1, r1, 0
+    LIT r2, 0x7f
+    AND r2, r1, r2
+    JZ wait_exited
+    ADDI r1, r2, 128            ; ended by a signal
+    JMP wait_status
+wait_exited:
+    LIT r2, 8
+    SHR r1, r1, r2
+    LIT r2, 255
+    AND r1, r1, r2
+wait_status:
+    CALL set_status
+    JMP prompt
+
+; set_status(r1 = status): what $? becomes.
+set_status:
+    LEA r2, last
+    STORE64 r2, 0, r1
+    LEA r2, status_text
+    JMP format_number
+
+; find_path(r1 = command name): puts the path to run in path: the name itself if
+; it has a /, otherwise /bin/ and the name.
+find_path:
+    PUSH r10
+    MOV r10, r1
+    LEA r2, path
+    MOV r3, r1
+look_for_slash:
+    LOAD8 r4, r3, 0
+    TEST r4, r4
+    JZ use_bin
+    INC r3
+    CMPI r4, '/'
+    JNZ look_for_slash
+    JMP copy_name               ; as it is
+use_bin:
+    LEA r3, bin
+copy_bin:
+    LOAD8 r4, r3, 0
+    TEST r4, r4
+    JZ copy_name
+    STORE8 r2, 0, r4
+    INC r2
+    INC r3
+    JMP copy_bin
+copy_name:
+    LIT r5, NAME_ROOM
+copy_name_byte:
+    LOAD8 r4, r10, 0
+    STORE8 r2, 0, r4
+    TEST r4, r4
+    JZ path_done
+    INC r2
+    INC r10
+    DEC r5
+    JNZ copy_name_byte
+    CLEAR r4                    ; too long: cut, and exec will not find it
+    STORE8 r2, 0, r4
+path_done:
+    POP r10
+    RET
+
+; parse() -> r0 = how many commands are in the line, 0 if it is empty, or -1 for
+; a syntax error. Each command's words go in its argv array in argvs, ending in 0;
+; the line itself is cut into the words.
+parse:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    LEA r10, line               ; where we are
+    CLEAR r11                   ; command
+    CLEAR r12                   ; its words so far
+    LEA r13, argvs              ; where its next word goes
+parse_skip:
+    LOAD8 r1, r10, 0
+    CMPI r1, ' '
+    JZ parse_blank
+    CMPI r1, '\t'
+    JZ parse_blank
+    TEST r1, r1
+    JZ parse_end
+    CMPI r1, '|'
+    JZ parse_pipe
+    CMPI r12, MAX_ARGS
+    JZ parse_error
+    MOV r14, r10                ; a word starts
+parse_word:
+    INC r10
+    LOAD8 r1, r10, 0
+    CMPI r1, ' '
+    JZ word_end
+    CMPI r1, '\t'
+    JZ word_end
+    CMPI r1, '|'
+    JZ word_end
+    TEST r1, r1
+    JNZ parse_word
+word_end:
+    MOV r15, r1                 ; what ended it
+    CLEAR r2
+    STORE8 r10, 0, r2
+    MOV r1, r14
+    LEA r2, dollar
+    CALL strcmp
+    JNZ word_store
+    LEA r14, status_text
+word_store:
+    STORE64 r13, 0, r14
+    ADDI r13, r13, 8
+    INC r12
+    CMPI r15, '|'
+    JZ parse_pipe
+    TEST r15, r15
+    JZ parse_end
+parse_blank:
+    INC r10
+    JMP parse_skip
+parse_pipe:
+    INC r10
+    TEST r12, r12
+    JZ parse_error              ; nothing before the |
+    CALL end_command
+    CMPI r11, MAX_COMMANDS
+    JZ parse_error
+    JMP parse_skip
+parse_end:
+    TEST r12, r12
+    JNZ parse_last
+    CLEAR r0
+    TEST r11, r11
+    JZ parse_return             ; an empty line
+    JMP parse_error             ; nothing after the last |
+parse_last:
+    CALL end_command
+    MOV r0, r11
+    JMP parse_return
+parse_error:
+    LIT r0, -1
+parse_return:
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; end_command(): ends the argv array of command r11 and moves on to the next.
+end_command:
+    CLEAR r1
+    STORE64 r13, 0, r1
+    INC r11
+    LIT r1, ARGV_BYTES
+    MUL r13, r11, r1
+    LEA r1, argvs
+    ADD r13, r13, r1
+    CLEAR r12
+    RET
+
+me:             .string "sh"
+prompt_text:    .string "$ "
+exit_text:      .string "exit"
+exit_text_line: .string "exit\n"
+dollar_text:    .string "$?"
+bin_text:       .string "/bin/"
+syntax_text:    .string "sh: syntax error\n"

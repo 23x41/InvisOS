@@ -1,0 +1,35 @@
+; echo [WORD...]: writes its words with a blank between them, and a newline.
+
+    .include "../lib/lib.inc"
+    .global main
+
+main:
+    MOV r10, r1                 ; words left, with the name
+    ADDI r11, r2, 8             ; the first word
+    DEC r10
+next:
+    TEST r10, r10
+    JZ done
+    LIT r1, STDOUT
+    LOAD64 r2, r11, 0
+    CALL put_cstr
+    TEST r0, r0
+    JL failed
+    ADDI r11, r11, 8
+    DEC r10
+    JZ done
+    LIT r1, STDOUT
+    LIT r2, ' '
+    CALL put_char
+    JMP next
+done:
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    TEST r0, r0
+    JL failed
+    CLEAR r0
+    RET
+failed:
+    LIT r0, 1
+    RET

@@ -1,0 +1,369 @@
+; Signals (Q23). A signal is pending while its bit is set in the context block's
+; signal word (the SIGNAL opcode sets it). Before a process runs, deliver_signals
+; handles every pending signal it doesn't block: it ignores the signal, ends the
+; process, or makes the process run its handler.
+;
+; Running a handler: the kernel saves the program's registers, sp, pc, flags and
+; blocked signals in a frame on the user stack, under a return address to the
+; process's restorer, and starts the handler with the signal number in r1. The
+; restorer calls SYS_SIGRETURN, which puts everything back from the frame.
+
+    .include "kernel.inc"
+    .global signal_send, signal_group, deliver_signals, kill_process
+    .global sys_kill, sys_sigaction, sys_sigreturn, sys_sigprocmask
+    .extern find_process, process_at, process_exit, schedule, resume, syscall_return
+    .extern copy_in, copy_out, print, print_decimal, print_hex
+
+saved: .zero 288                ; a frame read back by sigreturn
+
+; signal_send(r1 = process, r2 = signal): makes the signal pending. A sleeping
+; process that does not block it is woken so that it can be delivered.
+signal_send:
+    LOAD64 r3, r1, PROC_STATE
+    CMPI r3, ZOMBIE
+    JZ send_done
+    SIGNAL r1, r2
+    CMPI r3, SLEEPING
+    JNZ send_done
+    LOAD64 r4, r1, PROC_MASK
+    LIT r5, 1
+    SHL r5, r5, r2
+    TEST r4, r5
+    JNZ send_done
+    LIT r3, RUNNABLE
+    STORE64 r1, PROC_STATE, r3
+send_done:
+    RET
+
+; signal_group(r1 = process group, r2 = signal) -> r0 = how many processes got it.
+signal_group:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    MOV r11, r2
+    CLEAR r12                   ; slot
+    CLEAR r13                   ; count
+group_loop:
+    MOV r1, r12
+    CALL process_at
+    TEST r0, r0
+    JZ group_next
+    LOAD64 r3, r0, PROC_STATE
+    CMPI r3, ZOMBIE
+    JZ group_next
+    LOAD64 r3, r0, PROC_PGID
+    CMP r3, r10
+    JNZ group_next
+    INC r13
+    TEST r11, r11               ; signal 0 only counts
+    JZ group_next
+    MOV r1, r0
+    MOV r2, r11
+    CALL signal_send
+group_next:
+    INC r12
+    CMPI r12, MAX_PROCS
+    JNZ group_loop
+    MOV r0, r13
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; deliver_signals(r1 = process about to run): returns when it may run. If a signal
+; ends it, goes on to schedule instead.
+deliver_signals:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+deliver_loop:
+    LOAD64 r2, r10, CTX_SIGNALS
+    LOAD64 r3, r10, PROC_MASK
+    NOT r3, r3
+    AND r2, r2, r3
+    JZ deliver_done             ; AND sets the zero flag
+    CTZ r11, r2                 ; the lowest pending signal
+    LIT r4, 1
+    SHL r4, r4, r11
+    LOAD64 r2, r10, CTX_SIGNALS
+    NOT r5, r4
+    AND r2, r2, r5
+    STORE64 r10, CTX_SIGNALS, r2
+    LIT r5, 8
+    MUL r5, r11, r5
+    ADD r5, r5, r10
+    LOAD64 r12, r5, PROC_HANDLERS
+    CMPI r12, SIG_IGNORE
+    JZ deliver_loop
+    TEST r12, r12
+    JNZ deliver_handler
+    LIT r5, SIGNALS_IGNORED
+    TEST r5, r4
+    JNZ deliver_loop
+    MOV r1, r10                 ; the default: the process ends
+    MOV r2, r11
+    JMP kill_process
+
+deliver_handler:
+    LOAD64 r1, r10, PROC_BLOCKED
+    TEST r1, r1
+    JZ frame_build
+    CLEAR r1                    ; a call that was waiting fails with EINTR
+    STORE64 r10, PROC_BLOCKED, r1
+    STORE64 r10, PROC_WAKE, r1
+    LIT r1, -EINTR
+    STORE64 r10, CTX_R0, r1
+    LOAD64 r1, r10, CTX_PC
+    ADDI r1, r1, SYSCALL_LENGTH
+    STORE64 r10, CTX_PC, r1
+frame_build:
+    LOAD64 r13, r10, CTX_SP
+    ADDI r13, r13, -SIGNAL_FRAME
+    LIT r1, -16
+    AND r13, r13, r1            ; the frame
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    ADDI r2, r13, 8
+    MOV r3, r10
+    LIT r4, CTX_SAVED
+    CALL copy_out
+    JNZ frame_failed
+    LOAD64 r1, r10, PROC_RESTORER
+    PUSH r1
+    GETSP r3
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r13
+    LIT r4, 8
+    CALL copy_out
+    POP r1
+    JNZ frame_failed
+    LOAD64 r1, r10, PROC_MASK
+    PUSH r1
+    GETSP r3
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    ADDI r2, r13, 288
+    LIT r4, 8
+    CALL copy_out
+    POP r1
+    JNZ frame_failed
+    STORE64 r10, CTX_SP, r13
+    STORE64 r10, CTX_PC, r12
+    STORE64 r10, CTX_R1, r11
+    LOAD64 r1, r10, PROC_MASK   ; the signal waits until the handler is done
+    LIT r2, 1
+    SHL r2, r2, r11
+    OR r1, r1, r2
+    STORE64 r10, PROC_MASK, r1
+    CLEAR r1
+    STORE64 r10, PROC_FAULT, r1
+deliver_done:
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+frame_failed:                   ; no room on the stack for the frame
+    MOV r1, r10
+    LIT r2, SIGSEGV
+    JMP kill_process
+
+; kill_process(r1 = process, r2 = signal): ends the running process because of a
+; signal, saying why if it was a fault, then schedules. Does not return.
+kill_process:
+    MOV r10, r1
+    MOV r11, r2
+    LOAD64 r12, r10, PROC_FAULT
+    TEST r12, r12
+    JZ kill_quietly
+    ADDI r12, r12, -1           ; the cause
+    LEA r1, killed_process
+    CALL print
+    LOAD64 r1, r10, CTX_ID
+    CALL print_decimal
+    LEA r1, reason_trap
+    CMPI r12, CAUSE_ILLEGAL
+    JNZ reason_1
+    LEA r1, reason_illegal
+reason_1:
+    CMPI r12, CAUSE_DIVIDE
+    JNZ reason_2
+    LEA r1, reason_divide
+reason_2:
+    CMPI r12, CAUSE_BREAKPOINT
+    JNZ reason_3
+    LEA r1, reason_breakpoint
+reason_3:
+    CMPI r12, CAUSE_MEMORY
+    JNZ reason_4
+    LEA r1, reason_memory
+reason_4:
+    CMPI r12, CAUSE_PRIVILEGED
+    JNZ reason_5
+    LEA r1, reason_privileged
+reason_5:
+    CMPI r12, CAUSE_UNIMPLEMENTED
+    JNZ reason_done
+    LEA r1, reason_unimplemented
+reason_done:
+    CALL print
+    CMPI r12, CAUSE_MEMORY
+    JNZ kill_end
+    LOAD64 r1, r10, PROC_FAULT_ADDRESS
+    CALL print_hex
+kill_end:
+    LEA r1, killed_end
+    CALL print
+kill_quietly:
+    MOV r1, r10
+    MOV r2, r11                 ; wait reports the signal
+    CALL process_exit
+    JMP schedule
+
+killed_process:     .string "[kernel] process "
+reason_trap:        .string ": trap"
+reason_illegal:     .string ": illegal instruction"
+reason_divide:      .string ": division by zero"
+reason_breakpoint:  .string ": breakpoint"
+reason_memory:      .string ": memory fault at "
+reason_privileged:  .string ": privileged instruction"
+reason_unimplemented: .string ": instruction not implemented"
+killed_end:         .string "; killed\n"
+
+; check_signal(r1 = signal) -> zero flag set if it is a signal InvisOS has.
+; Changes r8 and r9.
+check_signal:
+    CMPI r1, 64
+    JNC check_bad
+    LIT r8, SIGNALS_KNOWN
+    SHR r8, r8, r1
+    LIT r9, 1
+    AND r8, r8, r9
+    CMPI r8, 1
+    RET
+check_bad:
+    CMPI r1, 0                  ; not zero: clears the zero flag
+    RET
+
+; System calls. Each starts with r10 = the calling process and its arguments in
+; r1-r6, and ends at syscall_return with the result in r0.
+
+; kill(pid, signal): pid > 0 is one process, 0 the caller's group, < 0 group -pid.
+; Signal 0 only checks that the process exists.
+sys_kill:
+    MOV r11, r1
+    MOV r12, r2
+    TEST r12, r12
+    JZ kill_checked
+    MOV r1, r12
+    CALL check_signal
+    JNZ kill_invalid
+kill_checked:
+    TEST r11, r11
+    JZ kill_own_group
+    JL kill_group
+    MOV r1, r11
+    CALL find_process
+    JNZ kill_none
+    TEST r12, r12
+    JZ kill_ok
+    MOV r1, r0
+    MOV r2, r12
+    CALL signal_send
+kill_ok:
+    CLEAR r0
+    JMP syscall_return
+kill_own_group:
+    LOAD64 r11, r10, PROC_PGID
+    NEG r11, r11
+kill_group:
+    NEG r1, r11
+    MOV r2, r12
+    CALL signal_group
+    TEST r0, r0
+    JNZ kill_ok
+kill_none:
+    LIT r0, -ESRCH
+    JMP syscall_return
+kill_invalid:
+    LIT r0, -EINVAL
+    JMP syscall_return
+
+; sigaction(signal, handler, restorer) -> the old handler. A restorer of 0 keeps
+; the one set before.
+sys_sigaction:
+    MOV r11, r2
+    MOV r12, r3
+    CALL check_signal
+    JNZ kill_invalid
+    CMPI r1, SIGKILL
+    JZ kill_invalid
+    LIT r2, 8
+    MUL r2, r1, r2
+    ADD r2, r2, r10
+    LOAD64 r0, r2, PROC_HANDLERS
+    STORE64 r2, PROC_HANDLERS, r11
+    TEST r12, r12
+    JZ syscall_return
+    STORE64 r10, PROC_RESTORER, r12
+    JMP syscall_return
+
+; sigreturn(): puts back what the frame at sp saved when the handler started.
+sys_sigreturn:
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LEA r2, saved
+    LOAD64 r3, r10, CTX_SP
+    LIT r4, 288
+    CALL copy_in
+    JNZ sigreturn_bad
+    LEA r1, saved
+    CLEAR r2
+sigreturn_copy:
+    ADD r3, r1, r2
+    LOAD64 r4, r3, 0
+    ADD r3, r10, r2
+    STORE64 r3, 0, r4
+    ADDI r2, r2, 8
+    CMPI r2, CTX_SAVED
+    JNZ sigreturn_copy
+    LOAD64 r4, r10, CTX_FLAGS
+    LIT r3, FLAG_BITS
+    AND r4, r4, r3
+    STORE64 r10, CTX_FLAGS, r4
+    LOAD64 r4, r1, CTX_SAVED
+    LIT r3, UNBLOCKABLE
+    NOT r3, r3
+    AND r4, r4, r3
+    STORE64 r10, PROC_MASK, r4
+    JMP resume
+sigreturn_bad:
+    MOV r1, r10
+    LIT r2, SIGSEGV
+    JMP kill_process
+
+; sigprocmask(how, set) -> the old mask. how: 0 block, 1 unblock, 2 set.
+sys_sigprocmask:
+    LOAD64 r0, r10, PROC_MASK
+    CMPI r1, 0
+    JNZ mask_unblock
+    OR r3, r0, r2
+    JMP mask_store
+mask_unblock:
+    CMPI r1, 1
+    JNZ mask_set
+    NOT r3, r2
+    AND r3, r0, r3
+    JMP mask_store
+mask_set:
+    CMPI r1, 2
+    JNZ kill_invalid
+    MOV r3, r2
+mask_store:
+    LIT r4, UNBLOCKABLE
+    NOT r4, r4
+    AND r3, r3, r4
+    STORE64 r10, PROC_MASK, r3
+    JMP syscall_return

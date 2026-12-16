@@ -2,8 +2,8 @@
 
 > **Nothing in this chapter is built yet.** It summarises `docs/PLAN.md` as changed by its
 > sections 15 and 16 and by the decisions made so far. Details will change when each phase
-> begins. Opcode numbers are the exception: those are final. What Phase 1 built is in
-> [The kernel](#kernel).
+> begins. Opcode and system call numbers are the exception: those are final. What Phases 1
+> and 2 built is in [The kernel](#kernel) and [The shell and programs](#shell).
 
 ## The division of work
 
@@ -13,29 +13,19 @@ small hardware steps, and every decision is made by the kernel.** `SPAWN`, for e
 fills in a block of memory describing a program. Choosing what runs, and when, is kernel code.
 Phase 1 followed this rule; [The machine](#machine) says what each opcode does.
 
-## Processes (Phases 2-4)
+## Processes (Phase 4)
 
-- A process will also have open files and signal handlers. Threads are processes that share an
-  address space, made with `CREATE_THREAD`.
-- Processes wait for each other, and signals are delivered, from Phase 2.
+- Threads are processes that share an address space, made with `CREATE_THREAD`.
 - The round-robin scheduler becomes a multilevel feedback queue, which favours programs that
   use little time, with optional real-time priorities.
-- Processes communicate through pipes, then shared memory and mailboxes.
+- Besides pipes, processes communicate through shared memory and mailboxes.
 - With a disk (Phase 3), demand paging can also read a program's pages from its file.
 
-## System calls (Phase 2)
+## System calls (Phases 3-4)
 
-A program puts a call number and arguments in registers and runs `SYSCALL`, as the provisional
-calls of Phase 1 already do. About 80 calls in the style of POSIX are planned:
-
-| Group | Calls named in the plan |
-| --- | --- |
-| Processes | fork, exec, wait, exit, kill |
-| Files | open, read, write, close, stat, mkdir, unlink, chdir |
-| Memory | brk, mmap, munmap, mprotect |
-| Other | time, signals, get_kernel_info, load_module |
-
-Errors use Unix errno values. The exact numbers are still open (question 12).
+Every call has its number already ([System calls](#syscalls)). Those not built yet fail with
+`ENOSYS`: the file calls come with the file system in Phase 3, and users, threads, shared
+memory, modules and networking in Phase 4.
 
 ## Files (Phase 3)
 
@@ -43,17 +33,18 @@ InvisFS is a hierarchical file system on a virtual disk. It has a superblock, a 
 directories, files stored as *extents* (runs of neighbouring blocks), symlinks and device
 nodes. Journaling is optional and comes later.
 
-## Drivers (Phases 2-4)
+## Drivers (Phases 3-4)
 
-Drivers are kernel modules in the invisible language: disk, console with ANSI escapes, timer and
-interrupt controller, and later a network stub and a simple TCP/IP stack. The disk driver can't
-be loaded from the disk it drives, so how that starts is still open (question 9).
+Drivers are kernel modules in the invisible language: disk, timer and interrupt controller, and
+later a network stub and a simple TCP/IP stack. The console driver is built, but linked into
+the kernel until modules can be loaded in Phase 4 (question 22). The disk driver can't be
+loaded from the disk it drives, so how that starts is still open (question 9).
 
 ## Starting up
 
-Today the VM's loader puts the kernel and its programs in memory, and the kernel runs them
-(Phase 1). Later the kernel will mount the root file system and start `/sbin/init`, which
-starts a login shell.
+Today the VM's loader puts the kernel and its programs in memory, and the kernel starts
+`/sbin/init` from them (Phase 2). From Phase 3 the kernel mounts the root file system and
+finds `/sbin/init` there, and from Phase 4 init starts a login shell.
 
 ## Everything invisible (Phase 5)
 

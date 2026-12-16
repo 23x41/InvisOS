@@ -1,0 +1,3 @@
+/test/sigtest
+echo $?
+/test/args one "two"

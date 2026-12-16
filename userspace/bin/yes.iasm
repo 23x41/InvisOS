@@ -1,0 +1,29 @@
+; yes [WORD]: writes WORD (y if not given) and a newline, again and again, until
+; writing fails. Piped into a command that stops reading, it ends with SIGPIPE.
+
+    .include "../lib/lib.inc"
+    .global main
+
+y: .zero 2
+
+main:
+    LEA r10, y
+    LIT r3, 'y'
+    STORE8 r10, 0, r3
+    CMPI r1, 1
+    JZ again
+    LOAD64 r10, r2, 8
+again:
+    LIT r1, STDOUT
+    MOV r2, r10
+    CALL put_cstr
+    TEST r0, r0
+    JL failed
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    TEST r0, r0
+    JGE again
+failed:
+    LIT r0, 1
+    RET

@@ -1,0 +1,462 @@
+; Programs. Until there is a file system, the programs exec can run are the named
+; boot modules (Q21): the kernel keeps each name with the module's text, which
+; stays where the VM's loader put it. Running one decodes the text, checks the
+; image and builds a new address space, with the arguments on top of its stack.
+
+    .include "kernel.inc"
+    .global exec_register, start_program, start_init, sys_exec
+    .extern buddy_alloc, buddy_free, buddy_order, load_image, space_free, new_process
+    .extern files_console, copy_in, copy_out, copy_string_in, resume, syscall_return
+    .extern decode_string
+
+boot_files: .zero 1024          ; MAX_FILES_BOOT entries of BOOT_FILE_SIZE bytes
+file_count: .zero 8
+
+; exec_register(r1 = name, r2 = name length, r3 = text, r4 = text length), all
+; kernel addresses: exec can now run the module by that name. Zero flag set on
+; success; clear if there are too many.
+exec_register:
+    LEA r9, file_count
+    LOAD64 r5, r9, 0
+    CMPI r5, MAX_FILES_BOOT
+    JZ register_full
+    LIT r6, BOOT_FILE_SIZE
+    MUL r6, r5, r6
+    LEA r7, boot_files
+    ADD r6, r6, r7
+    STORE64 r6, 0, r1
+    STORE64 r6, 8, r2
+    STORE64 r6, 16, r3
+    STORE64 r6, 24, r4
+    INC r5
+    STORE64 r9, 0, r5
+    CMP r5, r5
+    RET
+register_full:
+    CMPI r5, 0                  ; clears the zero flag
+    RET
+
+; find_file(r1 = path, r2 = length) -> r0 = its entry in boot_files. Zero flag set
+; if there is one.
+find_file:
+    LEA r9, file_count
+    LOAD64 r3, r9, 0            ; entries left
+    LEA r0, boot_files
+find_entry:
+    TEST r3, r3
+    JZ find_none
+    LOAD64 r4, r0, 8
+    CMP r4, r2
+    JNZ find_next
+    LOAD64 r5, r0, 0            ; same length: compare the bytes
+    CLEAR r6
+find_byte:
+    CMP r6, r2
+    JZ find_done
+    ADD r7, r5, r6
+    LOAD8 r7, r7, 0
+    ADD r8, r1, r6
+    LOAD8 r8, r8, 0
+    CMP r7, r8
+    JNZ find_next
+    INC r6
+    JMP find_byte
+find_next:
+    ADDI r0, r0, BOOT_FILE_SIZE
+    DEC r3
+    JMP find_entry
+find_none:
+    CMPI r0, 0                  ; clears the zero flag
+    RET
+find_done:
+    CMP r0, r0
+    RET
+
+; load_text(r1 = text, r2 = length) -> r0 = page table of a new address space
+; holding the program, r1 = its entry point. Zero flag set on success; otherwise
+; r0 = -ENOEXEC or -ENOMEM.
+load_text:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    MOV r11, r2
+    LIT r1, 12                  ; a group takes 12 bytes of text
+    DIVU r1, r11, r1
+    INC r1
+    CALL buddy_order
+    MOV r12, r0
+    CMPI r12, POOL_ORDER
+    JA text_too_big
+    MOV r1, r12
+    CALL buddy_alloc
+    JNZ text_no_memory
+    MOV r13, r0                 ; room for its groups
+    LOAD_MODULE r14, r13, r10, r11
+    JNZ text_bad
+    MOV r1, r13
+    MOV r2, r14
+    CALL load_image
+    MOV r10, r0
+    MOV r11, r1
+    GETFLAGS r14                ; keep the flags from load_image
+    MOV r1, r13
+    MOV r2, r12
+    CALL buddy_free
+    SETFLAGS r14
+    JNZ text_not_program
+    MOV r0, r10
+    MOV r1, r11
+    JMP text_return
+text_bad:
+    MOV r1, r13
+    MOV r2, r12
+    CALL buddy_free
+text_not_program:
+text_too_big:
+    LIT r0, -ENOEXEC
+    CMPI r0, 0
+    JMP text_return
+text_no_memory:
+    LIT r0, -ENOMEM
+    CMPI r0, 0
+text_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; build_stack(r1 = page table, r2 = arguments page) -> r0 = the stack pointer,
+; where argv starts, r1 = envp, r2 = argc. Zero flag set on success; otherwise
+; r0 = -ENOMEM. The strings go at the top of the stack, the two arrays of pointers
+; to them under them.
+build_stack:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    MOV r10, r1
+    MOV r11, r2
+    LOAD64 r3, r11, ARGS_BYTES
+    LIT r12, USER_STACK_TOP
+    SUB r12, r12, r3            ; where the strings go
+    LOAD64 r4, r11, ARGS_COUNT
+    LOAD64 r5, r11, ARGS_ENV_COUNT
+    ADD r6, r4, r5
+    ADDI r6, r6, 2
+    LIT r7, 8
+    MUL r14, r6, r7             ; bytes of pointers
+    SUB r13, r12, r14
+    LIT r7, -16
+    AND r13, r13, r7            ; the stack pointer
+    ADDI r6, r11, ARGS_POINTERS ; next pointer to fill in
+    ADDI r7, r11, ARGS_STRINGS  ; next string
+    MOV r8, r12                 ; its user address
+    MOV r15, r4                 ; argv strings left
+    CLEAR r9                    ; 0: argv, 1: envp
+pointers_list:
+    TEST r15, r15
+    JZ pointers_end
+    STORE64 r6, 0, r8
+    ADDI r6, r6, 8
+pointers_skip:                  ; past the string and its 0
+    LOAD8 r1, r7, 0
+    INC r7
+    INC r8
+    TEST r1, r1
+    JNZ pointers_skip
+    DEC r15
+    JMP pointers_list
+pointers_end:
+    CLEAR r1
+    STORE64 r6, 0, r1
+    ADDI r6, r6, 8
+    TEST r9, r9
+    JNZ pointers_done
+    LIT r9, 1
+    MOV r15, r5
+    JMP pointers_list
+pointers_done:
+    LOAD64 r4, r11, ARGS_BYTES
+    TEST r4, r4
+    JZ copy_pointers
+    MOV r1, r10
+    MOV r2, r12
+    ADDI r3, r11, ARGS_STRINGS
+    CALL copy_out
+    JNZ stack_failed
+copy_pointers:
+    MOV r1, r10
+    MOV r2, r13
+    ADDI r3, r11, ARGS_POINTERS
+    MOV r4, r14
+    CALL copy_out
+    JNZ stack_failed
+    MOV r0, r13
+    LOAD64 r2, r11, ARGS_COUNT
+    ADDI r1, r2, 1
+    LIT r3, 8
+    MUL r1, r1, r3
+    ADD r1, r1, r13
+    CMP r0, r0
+    JMP stack_return
+stack_failed:
+    LIT r0, -ENOMEM
+    CMPI r0, 0
+stack_return:
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; start_program(r1 = text, r2 = length, r3 = arguments page) -> r0 = a new process
+; running the program, with the console as descriptors 0-2 and no parent. Zero
+; flag set on success.
+start_program:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r3
+    CALL load_text
+    JNZ start_return
+    MOV r11, r0                 ; page table
+    MOV r12, r1                 ; entry point
+    MOV r1, r11
+    MOV r2, r10
+    CALL build_stack
+    JNZ start_free
+    MOV r13, r0                 ; sp
+    MOV r14, r1                 ; envp
+    MOV r10, r2                 ; argc
+    CALL new_process
+    JNZ start_free
+    SPAWN r0, r12, r13, r11
+    STORE64 r0, CTX_R1, r10
+    STORE64 r0, CTX_R2, r13
+    STORE64 r0, CTX_R3, r14
+    MOV r10, r0
+    MOV r1, r0
+    CALL files_console
+    MOV r0, r10
+    CMP r0, r0
+    JMP start_return
+start_free:
+    MOV r1, r11
+    CALL space_free
+    CLEAR r0
+    INC r0                      ; clears the zero flag
+start_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; start_init(r1 = arguments page): runs /sbin/init, if there is a module by that
+; name, with argv ["/sbin/init"]. Zero flag set if it started.
+start_init:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    LEA r1, init_path
+    ADDI r2, r10, ARGS_STRINGS
+    CALL decode_string
+    MOV r11, r0                 ; its length
+    ADDI r1, r10, ARGS_STRINGS
+    MOV r2, r11
+    CALL find_file
+    JNZ init_return
+    ADDI r1, r10, ARGS_STRINGS  ; the path is also argv[0]
+    ADD r1, r1, r11
+    CLEAR r2
+    STORE8 r1, 0, r2
+    STORE64 r10, ARGS_ENV_COUNT, r2
+    LIT r2, 1
+    STORE64 r10, ARGS_COUNT, r2
+    ADDI r2, r11, 1
+    STORE64 r10, ARGS_BYTES, r2
+    LOAD64 r1, r0, 16
+    LOAD64 r2, r0, 24
+    MOV r3, r10
+    CALL start_program
+init_return:
+    POP r11
+    POP r10
+    RET
+
+init_path: .string "/sbin/init"
+
+; gather(r1 = page table, r2 = arguments page, r3 = user array of strings or 0,
+; r4 = ARGS_COUNT or ARGS_ENV_COUNT) -> r0 = 0, or -E2BIG or -EFAULT. Adds the
+; strings to the page and counts them.
+gather:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    ADD r13, r11, r4            ; the count to add to
+    CLEAR r0
+    TEST r12, r12
+    JZ gather_return
+gather_next:
+    PUSH r0                     ; room for the pointer
+    MOV r1, r10
+    GETSP r2
+    MOV r3, r12
+    LIT r4, 8
+    CALL copy_in
+    POP r14                     ; the string, or 0 at the end
+    JNZ gather_return
+    CLEAR r0
+    TEST r14, r14
+    JZ gather_return
+    LOAD64 r1, r11, ARGS_COUNT
+    LOAD64 r2, r11, ARGS_ENV_COUNT
+    ADD r1, r1, r2
+    LIT r0, -E2BIG
+    CMPI r1, ARGS_MAX_COUNT
+    JZ gather_return
+    LOAD64 r5, r11, ARGS_BYTES
+    MOV r1, r10
+    ADDI r2, r11, ARGS_STRINGS
+    ADD r2, r2, r5
+    MOV r3, r14
+    LIT r4, ARGS_MAX_BYTES
+    SUB r4, r4, r5
+    CALL copy_string_in
+    JNZ gather_return
+    LOAD64 r5, r11, ARGS_BYTES
+    ADD r5, r5, r0
+    INC r5
+    STORE64 r11, ARGS_BYTES, r5
+    LOAD64 r5, r13, 0
+    INC r5
+    STORE64 r13, 0, r5
+    ADDI r12, r12, 8
+    JMP gather_next
+gather_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; exec(path, argv, envp): r10 = the calling process. On success the process runs
+; the new program from its start, keeping its id, open files and pending signals;
+; handlers go back to the default, and ignored signals stay ignored.
+sys_exec:
+    MOV r11, r1
+    MOV r12, r2
+    MOV r13, r3
+    CLEAR r1
+    CALL buddy_alloc
+    LIT r15, -ENOMEM
+    JNZ exec_failed_early
+    MOV r14, r0                 ; the arguments page
+    CLEAR r1
+    STORE64 r14, ARGS_COUNT, r1
+    STORE64 r14, ARGS_ENV_COUNT, r1
+    STORE64 r14, ARGS_BYTES, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    ADDI r2, r14, ARGS_PATH
+    MOV r3, r11
+    LIT r4, PATH_MAX
+    CALL copy_string_in
+    MOV r15, r0
+    JZ exec_find
+    CMPI r15, -E2BIG
+    JNZ exec_failed
+    LIT r15, -ENAMETOOLONG
+    JMP exec_failed
+exec_find:
+    ADDI r1, r14, ARGS_PATH
+    MOV r2, r15
+    CALL find_file
+    LIT r15, -ENOENT
+    JNZ exec_failed
+    MOV r16, r0                 ; the boot file
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r14
+    MOV r3, r12
+    LIT r4, ARGS_COUNT
+    CALL gather
+    MOV r15, r0
+    TEST r15, r15
+    JNZ exec_failed
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r14
+    MOV r3, r13
+    LIT r4, ARGS_ENV_COUNT
+    CALL gather
+    MOV r15, r0
+    TEST r15, r15
+    JNZ exec_failed
+    LOAD64 r1, r16, 16
+    LOAD64 r2, r16, 24
+    CALL load_text
+    MOV r15, r0
+    JNZ exec_failed
+    MOV r17, r0                 ; the new page table
+    MOV r18, r1                 ; entry point
+    MOV r1, r17
+    MOV r2, r14
+    CALL build_stack
+    MOV r15, r0
+    JZ exec_commit
+    MOV r1, r17
+    CALL space_free
+    JMP exec_failed
+exec_commit:
+    MOV r19, r0                 ; sp and argv
+    MOV r20, r1                 ; envp
+    MOV r21, r2                 ; argc
+    SET_PAGE_TABLE r17          ; nothing of the old program is needed any more
+    FLUSH_TLB_ALL
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    CALL space_free
+    LOAD64 r22, r10, CTX_SIGNALS
+    SPAWN r10, r18, r19, r17
+    STORE64 r10, CTX_SIGNALS, r22
+    STORE64 r10, CTX_R1, r21
+    STORE64 r10, CTX_R2, r19
+    STORE64 r10, CTX_R3, r20
+    LIT r1, PROC_HANDLERS
+exec_handlers:
+    ADD r2, r10, r1
+    LOAD64 r3, r2, 0
+    CMPI r3, SIG_IGNORE
+    JZ exec_handler_kept
+    CLEAR r3
+    STORE64 r2, 0, r3
+exec_handler_kept:
+    ADDI r1, r1, 8
+    CMPI r1, PROC_FILES
+    JNZ exec_handlers
+    MOV r1, r14
+    CLEAR r2
+    CALL buddy_free
+    JMP resume
+exec_failed:
+    MOV r1, r14
+    CLEAR r2
+    CALL buddy_free
+exec_failed_early:
+    MOV r0, r15
+    JMP syscall_return

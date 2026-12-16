@@ -5,8 +5,8 @@ see. Its source code uses only three zero-width Unicode characters, so every sou
 file looks empty.
 
 > **Status: early development.** The assembler, linker, debugger and VM work, and an
-> invisible kernel runs several programs at once, each in its own memory (Phase 1).
-> There are no files or shell yet.
+> invisible kernel boots to an invisible shell with pipes, signals and a few utilities
+> (Phase 2). There is no file system yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -130,15 +130,27 @@ make check
 | `make test` | Runs the unit tests, golden-file tests, acceptance programs and the manual check |
 | `make invis` | Regenerates every `.i` file from its `.iasm` |
 | `make kernel` | Links the kernel into `build/kernel.i` |
+| `make userspace` | Links the shell and utilities into `build/root` |
+| `make run` | Boots InvisOS to the shell. Ctrl-] stops it |
 | `make manual` | Rebuilds the manual PDF from `docs/manual/` |
 | `make hooks` | Turns on the pre-commit hook, once per clone |
 | `make build` | Builds the crates |
 | `make clean` | Removes build output |
 
-To run the invisible Hello World:
+To boot InvisOS and try its shell:
 
 ```sh
-make build
+make run
+```
+
+```text
+$ echo one two three | wc
+1 3 14
+```
+
+To run the invisible Hello World, without the kernel:
+
+```sh
 target/debug/invis-vm tests/acceptance/hello.i
 ```
 
@@ -152,6 +164,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) | Undecided design points, with recommendations |
 | [`CLAUDE.md`](CLAUDE.md) | Instructions and rules for AI coding agents |
 | [`opcodes.yaml`](opcodes.yaml) | The alphabet, opcode categories and opcode table |
+| [`syscalls.yaml`](syscalls.yaml) | System calls, errors and signals |
 | [`docs/ISA.md`](docs/ISA.md) | Encoding, flags, devices, assembly syntax and file formats |
 | `crates/invis-isa` | Instruction set shared by the VM and assembler |
 | `crates/invis-vm` | Virtual machine |
@@ -159,12 +172,14 @@ target/debug/invis-vm tests/acceptance/hello.i
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | Kernel source |
-| `drivers/` | Device drivers (empty until Phase 2) |
-| `userspace/` | Init, shell and utilities (empty until Phase 2) |
+| `drivers/` | Device drivers: the console |
+| `userspace/` | Init, the shell, utilities and their library |
+| `include/` | `syscalls.inc`, generated from `syscalls.yaml` |
 | `tests/golden/` | Assembler input with its exact expected output |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/acceptance/` | Test programs for each phase |
 | `tests/system/` | User programs run under the kernel |
+| `tests/session/` | Typed shell sessions with their expected screens |
 | `images/` | Generated disk images, not stored in git |
 | `scripts/` | Scripts behind the `make` commands |
 
@@ -175,12 +190,12 @@ target/debug/invis-vm tests/acceptance/hello.i
 | Setup | Repository, documents and stubs | – | Done |
 | 0 | Opcode table, VM, assembler, Hello World | 2 weeks | Done |
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
-| 2 | System calls, console, shell | 4 weeks | Next |
-| 3 | File system, disk driver, utilities | 6 weeks | Not started |
+| 2 | System calls, console, shell | 4 weeks | Done |
+| 3 | File system, disk driver, utilities | 6 weeks | Next |
 | 4 | Networking, modules, users, compiler | Ongoing | Not started |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-Phase 2 needs question 12, the system call table, to be settled first.
+Phase 3 needs question 9, how the disk driver loads, to be settled first.
 
 ### Phase 5: removing Rust
 

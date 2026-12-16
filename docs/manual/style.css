@@ -61,5 +61,8 @@ nav a::after { content: leader(" . ") target-counter(attr(href), page); font-wei
 #opcodes ~ table th:nth-child(2) { width: 12%; }
 #opcodes ~ table th:nth-child(3) { width: 29%; }
 #opcodes ~ table th:nth-child(4) { width: 5%; }
+/* The rules above reach every later chapter, so undo them after the opcodes. */
+#syscalls ~ table { table-layout: auto; }
+#syscalls ~ table th:nth-child(n) { width: auto; }
 dt { font-weight: bold; break-after: avoid; }
 dd { margin: 0 0 1.8mm 6mm; }

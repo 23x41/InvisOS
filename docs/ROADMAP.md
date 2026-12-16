@@ -37,14 +37,16 @@ and the trace comparison that every system test makes.
 
 ## Phase 2: system calls, console and shell (4 weeks)
 
-- [ ] System call layer and errno values
-- [ ] fork, exec, wait, exit, kill, and signals
-- [ ] Console driver with ANSI escapes
-- [ ] Pipes
-- [ ] `/sbin/init` and a shell
+- [x] Settle Q12 and Q21-Q23 in `OPEN_QUESTIONS.md` with the owner
+- [x] System call layer and errno values
+- [x] fork, exec, wait, exit, kill, and signals
+- [x] Console driver with ANSI escapes
+- [x] Pipes
+- [x] `/sbin/init` and a shell
 
 **Done when:** a scripted console session boots to the shell, runs a command,
 pipes one command into another, and reports a failing command's exit status.
+These are the session tests `tour` and `shell`; `signals` covers signals and errors.
 
 ## Phase 3: file system (6 weeks)
 

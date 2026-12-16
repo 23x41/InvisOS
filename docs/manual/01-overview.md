@@ -9,10 +9,10 @@ roughly comparable to early Minix, with processes, virtual memory, a file system
 networking and a multi-user shell. In the end **all** of its code will be invisible,
 including the assembler, linker, debugger, compiler and the virtual machine that runs it.
 
-> **Where the project is today.** Phases 0 and 1 are done: the language, the tools, a
-> virtual machine with page tables, user mode and a timer, and an invisible kernel that
-> runs several programs at once, each in its own memory. **There are no files, shell or
-> real system calls yet.** Chapter 12 describes those as plans.
+> **Where the project is today.** Phases 0 to 2 are done: the language, the tools, a
+> virtual machine, and an invisible kernel that boots to an invisible shell with pipes,
+> signals and a handful of utilities. **There is no disk or file system yet.** Chapter 13
+> describes those as plans.
 
 ## Who this manual is for
 
@@ -25,6 +25,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Build it and run a program | [Getting started](#getting-started) |
 | Write invisible programs | [The language](#language), [The machine](#machine) and [Writing programs](#programming) |
 | Understand the kernel | [The kernel](#kernel) |
+| Use the shell, or write a program for InvisOS | [The shell and programs](#shell) |
 | Change the tools | [Inside the tools](#tools), [Testing](#testing) and [Development guide](#development) |
 | Know what comes next | [The planned system](#planned) and [Roadmap](#roadmap) |
 | Know why something is the way it is | [Decisions and open questions](#decisions) |
@@ -39,9 +40,11 @@ coming back after a break, and an AI agent starting a fresh session.
 | Linker | Works, at any base address |
 | Virtual machine | Runs {{running}} of the {{assigned}} opcodes, with page tables, kernel and user modes, traps, a timer and a deterministic mode |
 | Debugger | Works: stepping, breakpoints, registers, memory, listing, reveal |
-| Kernel | Phase 1: boots, loads programs, preemptive scheduling, copy-on-write, demand paging, ends faulty programs. See [The kernel](#kernel) |
-| System calls | Four provisional ones; the real table comes in Phase 2 |
-| Disk, file system, shell, drivers, userspace | Not built: Phases 2 and 3 |
+| Kernel | Boots, schedules preemptively, copy-on-write, demand paging, pipes, signals, and ends faulty programs. See [The kernel](#kernel) |
+| System calls | {{syscalls-built}} of {{syscalls-listed}} built; the numbers are final. See [System calls](#syscalls) |
+| Console driver | Works: line editing, echo, Ctrl-C, raw mode |
+| Shell and utilities | Work: pipelines, `$?`, and programs such as `echo`, `cat`, `wc` and `kill`. See [The shell and programs](#shell) |
+| Disk, file system | Not built: Phase 3 |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
 
 ## Why there is a virtual machine
@@ -73,8 +76,9 @@ This manual explains the project. If it ever disagrees with one of these, they w
 | `docs/OPEN_QUESTIONS.md` | Gaps in the plan and how each was settled |
 | `docs/ROADMAP.md` | Order of work and the test that ends each phase |
 | `opcodes.yaml` | Every opcode number, name and operand |
+| `syscalls.yaml` | Every system call, error and signal |
 | `docs/ISA.md` | Encoding, flags, devices, syntax and file formats |
 | `CLAUDE.md` | Rules for working in the repository |
 
-The opcode tables, example programs, roadmap, decisions and plan in this manual are copied
-from those files automatically whenever it is built.
+The opcode and system call tables, example programs, roadmap, decisions and plan in this
+manual are copied from those files automatically whenever it is built.

@@ -1,0 +1,36 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3832 frames free
+$ /test/sigtest
+handler got signal 15
+back from the handler, r20 = 1234
+blocked: nothing yet
+handler got signal 15
+ignored SIGINT
+handler got signal 15
+pause failed with errno 4
+child exited with status 3
+[kernel] process 5: memory fault at 0x8; killed
+child ended by signal 11
+SIGSEGV handler exited with 42
+write to a closed pipe: errno 32
+dup gave descriptor 3
+wait with no children: errno 10
+kill of no process: errno 3
+call 99: errno 38
+read from descriptor 7: errno 9
+write from address 8: errno 14
+argc 3
+argv: args
+argv: x
+argv: yz
+envp: HOME=/
+done
+$ echo $?
+0
+$ /test/args one "two"
+argc 3
+argv: /test/args
+argv: one
+argv: "two"
+$ exit
+[kernel] every process has ended; 3832 frames free

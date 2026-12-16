@@ -1,0 +1,50 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3854 frames free
+$ echo hello from InvisOS
+hello from InvisOS
+$ uname
+InvisOS 0.2, Phase 2
+$ echo one two three | wc
+1 3 14
+$ echo a b c | cat | cat | wc
+1 3 6
+$ false
+$ echo $?
+1
+$ true
+$ echo $?
+0
+$ nosuch
+sh: nosuch: no such file
+$ echo $?
+127
+$ yes | head -n 3
+y
+y
+y
+$ cat
+typed into cat
+typed into cat
+^C
+$ echo $?
+130
+$ sleep 1
+$ echo slept $?
+slept 0
+$ |
+sh: syntax error
+$ ech  cho rubbed out
+rubbed out
+$ garbage       echo after Ctrl-U
+after Ctrl-U
+$ echo uparrow
+uparrow
+$ ^C
+echo after Ctrl-C at the prompt
+after Ctrl-C at the prompt
+$ sh
+$ exit 7
+$ echo $?
+7
+$ exit
+[kernel] every process has ended; 3854 frames free

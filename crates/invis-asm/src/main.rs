@@ -173,8 +173,11 @@ impl Assembler {
         encode_number(value, min_digits, |g| self.groups.push(g));
     }
 
-    /// A number, or the name of one from .equ.
+    /// A number, or the name of one from .equ, which may have a minus sign.
     fn value(&self, text: &str) -> Result<u64, String> {
+        if let Some(name) = text.strip_prefix('-').filter(|name| is_label(name)) {
+            return self.value(name).map(u64::wrapping_neg);
+        }
         match self.constants.get(text) {
             Some(&value) => Ok(value),
             None if is_label(text) => Err(format!("unknown constant {text}")),
@@ -468,6 +471,7 @@ mod tests {
         let named = assemble(".equ SIZE, 0x1c\n.equ SAME, SIZE\nLIT r0, SAME\nJMP SIZE\n.num SIZE");
         let plain = assemble("LIT r0, 28\nJMP 28\n.num 28");
         assert_eq!(named, plain);
+        assert_eq!(assemble(".equ E, 4\nLIT r0, -E"), assemble("LIT r0, -4"));
     }
 
     #[test]

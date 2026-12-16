@@ -1,0 +1,193 @@
+; System calls about processes and time. Each starts with r10 = the calling
+; process and its arguments in r1-r6, and ends at syscall_return with the result
+; in r0 (see syscall.iasm).
+
+    .include "kernel.inc"
+    .global sys_exit, sys_fork, sys_wait, sys_getpid, sys_getppid, sys_setpgid
+    .global sys_getpgid, sys_yield, sys_pause, sys_clock, sys_sleep, sys_kernel_info
+    .extern syscall_return, schedule, process_fork, process_exit, process_free
+    .extern process_at, find_process, copy_out, decode_string
+
+; exit(status): wait reports the status shifted left 8 bits, as on Unix.
+sys_exit:
+    LIT r2, 255
+    AND r2, r1, r2
+    LIT r3, 8
+    SHL r2, r2, r3
+    MOV r1, r10
+    CALL process_exit
+    JMP schedule
+
+sys_fork:
+    MOV r1, r10
+    CALL process_fork
+    JNZ fork_failed
+    LOAD64 r0, r0, CTX_ID       ; the parent gets the child's id
+    JMP syscall_return
+fork_failed:
+    LIT r0, -ENOMEM
+    JMP syscall_return
+
+; wait(pid, status, options): pid -1 means any child. Stores the status word at
+; the address given, unless it is 0. With WAIT_NO_HANG returns 0 if no child has
+; ended yet.
+sys_wait:
+    MOV r11, r1
+    MOV r12, r2
+    MOV r13, r3
+    CLEAR r14                   ; slot
+    CLEAR r15                   ; whether a matching child exists
+wait_loop:
+    MOV r1, r14
+    CALL process_at
+    TEST r0, r0
+    JZ wait_next
+    LOAD64 r1, r0, PROC_PARENT
+    CMP r1, r10
+    JNZ wait_next
+    CMPI r11, -1
+    JZ wait_match
+    LOAD64 r1, r0, CTX_ID
+    CMP r1, r11
+    JNZ wait_next
+wait_match:
+    LIT r15, 1
+    LOAD64 r1, r0, PROC_STATE
+    CMPI r1, ZOMBIE
+    JZ wait_found
+wait_next:
+    INC r14
+    CMPI r14, MAX_PROCS
+    JNZ wait_loop
+    LIT r0, -ECHILD
+    TEST r15, r15
+    JZ syscall_return
+    CLEAR r0
+    LIT r1, WAIT_NO_HANG
+    TEST r13, r1
+    JNZ syscall_return
+    LIT r0, WOULD_BLOCK
+    MOV r1, r10                 ; children wake their parent when they end
+    JMP syscall_return
+wait_found:
+    MOV r14, r0
+    TEST r12, r12
+    JZ wait_reap
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r12
+    ADDI r3, r14, CTX_STATUS
+    LIT r4, 8
+    CALL copy_out
+    JNZ syscall_return          ; -EFAULT; the child stays to be waited for
+wait_reap:
+    LOAD64 r11, r14, CTX_ID
+    MOV r1, r14
+    CALL process_free
+    MOV r0, r11
+    JMP syscall_return
+
+sys_getpid:
+    LOAD64 r0, r10, CTX_ID
+    JMP syscall_return
+
+sys_getppid:
+    LOAD64 r1, r10, PROC_PARENT
+    CLEAR r0
+    TEST r1, r1
+    JZ syscall_return
+    LOAD64 r0, r1, CTX_ID
+    JMP syscall_return
+
+; setpgid(pid, pgid): the caller or one of its children joins a group; 0 means the
+; caller, and a pgid of 0 means the process's own id.
+sys_setpgid:
+    MOV r11, r10
+    MOV r12, r2
+    TEST r1, r1
+    JZ setpgid_found
+    CALL find_process
+    JNZ setpgid_none
+    MOV r11, r0
+    CMP r11, r10
+    JZ setpgid_found
+    LOAD64 r1, r11, PROC_PARENT
+    CMP r1, r10
+    JNZ setpgid_none
+setpgid_found:
+    TEST r12, r12
+    JNZ setpgid_set
+    LOAD64 r12, r11, CTX_ID
+setpgid_set:
+    STORE64 r11, PROC_PGID, r12
+    CLEAR r0
+    JMP syscall_return
+setpgid_none:
+    LIT r0, -ESRCH
+    JMP syscall_return
+
+sys_getpgid:
+    MOV r11, r10
+    TEST r1, r1
+    JZ getpgid_found
+    CALL find_process
+    JNZ setpgid_none
+    MOV r11, r0
+getpgid_found:
+    LOAD64 r0, r11, PROC_PGID
+    JMP syscall_return
+
+sys_yield:
+    CLEAR r0
+    STORE64 r10, CTX_R0, r0
+    JMP schedule
+
+; pause(): sleeps until a handled signal ends it with -EINTR.
+sys_pause:
+    LIT r0, WOULD_BLOCK
+    LIT r1, PAUSE_CHANNEL
+    JMP syscall_return
+
+sys_clock:
+    CLOCK_READ r0
+    JMP syscall_return
+
+; sleep(nanoseconds): the scheduler wakes the process when the time has come, and
+; finishes the call with 0.
+sys_sleep:
+    CLEAR r0
+    TEST r1, r1
+    JZ syscall_return
+    LOAD64 r2, r10, PROC_WAKE
+    TEST r2, r2
+    JNZ sleep_wait              ; run again after an ignored signal: same time
+    CLOCK_READ r2
+    ADD r2, r2, r1
+    STORE64 r10, PROC_WAKE, r2
+sleep_wait:
+    LIT r0, WOULD_BLOCK
+    LIT r1, SLEEP_CHANNEL
+    JMP syscall_return
+
+; kernel_info(buffer, length) -> the length of the text, which is cut to fit.
+sys_kernel_info:
+    MOV r11, r1
+    MOV r12, r2
+    LEA r1, info
+    LEA r2, info_bytes
+    CALL decode_string
+    MOV r13, r0
+    MOV r4, r13
+    CMP r4, r12
+    JC info_copy
+    MOV r4, r12
+info_copy:
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    LEA r3, info_bytes
+    CALL copy_out
+    JNZ syscall_return
+    MOV r0, r13
+    JMP syscall_return
+
+info:       .string "InvisOS 0.2, Phase 2"
+info_bytes: .zero 32
