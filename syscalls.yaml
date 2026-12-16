@@ -243,7 +243,7 @@ constants:
     values: { DONT_WAIT: 1, SHUT_READ: 0, SHUT_WRITE: 1, SHUT_BOTH: 2 }
   - title: "Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), which alone can be set"
     values: { OPTION_ERROR: 1, OPTION_LOCAL: 2, OPTION_REMOTE: 3, OPTION_TIMEOUT: 4 }
-  - title: "ioctl of any socket: address, mask and gateway, 8 bytes each, and for GET_NETWORK the network card's address, its first byte lowest"
-    values: { GET_NETWORK: 16, SET_NETWORK: 17, NETWORK_ADDRESS: 0, NETWORK_MASK: 8, NETWORK_GATEWAY: 16, NETWORK_CARD: 24, NETWORK_BYTES: 32 }
+  - title: "ioctl of any socket: address, mask, gateway, the network card's address with its first byte lowest, which SET_NETWORK ignores, and the name server, 8 bytes each"
+    values: { GET_NETWORK: 16, SET_NETWORK: 17, NETWORK_ADDRESS: 0, NETWORK_MASK: 8, NETWORK_GATEWAY: 16, NETWORK_CARD: 24, NETWORK_NAMES: 32, NETWORK_BYTES: 40 }
   - title: "How reboot stops the machine"
     values: { STOP_MACHINE: 0, RESTART_MACHINE: 1 }

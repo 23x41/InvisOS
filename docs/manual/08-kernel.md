@@ -381,6 +381,11 @@ something happens to its socket, like a `read` of a pipe.
 A socket whose program is done stays until the other side has everything. Only root can take a
 port below 1024, or set the machine's address.
 
+The address comes from a program, `net`, which asks for it with DHCP: datagrams to everyone, at
+`255.255.255.255`. While the machine has no address the kernel lets those go out, from address 0, and takes every
+datagram that comes in, because the answer may go to the address that is being given. The kernel
+also keeps the name server's address for programs, and doesn't use it itself.
+
 ## The drivers
 
 The console and disk drivers are linked into the kernel, since they are needed before anything can

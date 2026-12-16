@@ -1,5 +1,5 @@
 ; card, the driver of the virtual network card. There is one if the VM was started with
-; --net. Load it with "module load card".
+; --net, which scripts/boot.sh does. "module boot" loads it.
 
     .include "../kernel/kernel.inc"
     .global module_start, module_stop

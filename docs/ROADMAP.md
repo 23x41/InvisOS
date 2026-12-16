@@ -79,7 +79,11 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
       (sleepers wake on time while others compute, `nice`, and real time)
 - [x] Users and login (Q10): the disk tests `users` (who may do what), `accounts` (login,
       `su`, `passwd`, `adduser`) and `setup` (the first boot, stopped after every write)
-- [ ] Compiler for a C subset or custom language
+- [x] Automatic networking (Q31): online after `make run`, with an address from DHCP:
+      `scripts/net_test.py` (with a DHCP server that ignores the first questions), and by hand
+      `scripts/internet_test.py` (no settings, and a boot without `passt`)
+- [ ] The compiler for Veil (Q30, `docs/LANGUAGE.md`)
+- [ ] HTTPS in Veil (Q31): TLS 1.3 with certificate checks, used by `get`
 - [x] Assembler that runs inside InvisOS (Q11), and a linker: the disk test `rebuild`
       makes every program again from `/src`, byte for byte the same as the Rust tools do
 - [ ] VirtualBox, option 1: an image where a minimal Linux starts the VM full screen.

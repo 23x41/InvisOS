@@ -8,11 +8,11 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `check_opcodes.py` | `check.sh`, the hook | Checks fields, ranges, duplicates and operand kinds in `opcodes.yaml` |
 | `syscalls.py` | `make invis`, `check.sh`, `test.sh` | Checks `syscalls.yaml`, and writes the files made from it and the opcode table for `asm` |
 | `userspace.sh` | `make userspace`, `test.sh` | Links each program with the library |
-| `boot.sh` | `make run` | Links everything, makes or updates the disk image, and boots InvisOS from it; passes other arguments to the VM |
+| `boot.sh` | `make run` | Links everything, makes or updates the disk image, and boots InvisOS from it, with `passt` unless there is `--offline`; passes other arguments to the VM |
 | `install.sh` | `boot.sh`, `test.sh` | Boots InvisOS's own installer to put the programs on a disk image |
 | `net_test.py` | `test.sh` | Joins two machines with a bad cable and checks that they can talk |
-| `passt.sh` | `boot.sh --internet` | Starts `passt`, which joins a machine to the internet |
-| `internet_test.py` | By hand | Pings, looks up a name and downloads a file through `passt` |
+| `passt.sh` | `boot.sh` | Starts `passt`, which joins a machine to the internet |
+| `internet_test.py` | By hand | Boots as `make run` does, then pings, looks up a name and downloads a file; also boots without `passt` |
 | `sources.sh` | `boot.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
 | `check_disk.py` | `test.sh`, or by hand | Checks the file system in a disk image. `--list` shows its files |
 | `stop_test.py` | `test.sh` | Stops a session after every number of disk writes and sees that it recovers |

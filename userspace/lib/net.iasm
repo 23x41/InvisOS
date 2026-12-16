@@ -3,7 +3,7 @@
     .include "sys.inc"
     .global parse_host, put_host, resolve, find_host, dial, network_file, next_word
     .extern open, read, close, socket, connect, sendto, recvfrom, setsockopt, put_number
-    .extern put_char, put_cstr, put_string, error, exit, strcmp, decode, getpid
+    .extern put_char, put_cstr, put_string, error, exit, strcmp, decode, getpid, ioctl
 
 .equ FILE, 0x705_2000           ; the library's own memory: /etc/network,
 .equ FILE_ROOM, 1023
@@ -12,6 +12,7 @@
 .equ PLACE, 0x705_2800          ; an address for a socket
 .equ PATIENCE, 0x705_2810
 .equ PATH, 0x705_2820
+.equ SETTINGS, 0x705_2840       ; NETWORK_BYTES
 .equ TRIES, 3
 
 ; parse_host(r1 = string such as 10.0.0.1) -> r0 = the address, r1 = after it. Zero flag set if
@@ -157,13 +158,23 @@ resolve_name:
     CALL strcmp
     LIT r0, 0x7f00_0001
     JZ resolve_return
-    CALL network_file
-    JNZ resolve_unknown
-    MOV r1, r0
-    CALL next_word
-    CALL next_word
-    CALL parse_host
-    JNZ resolve_unknown         ; no name server
+    LIT r1, NETWORK
+    LIT r2, SOCKET_DATAGRAM
+    CLEAR r3
+    CALL socket
+    TEST r0, r0
+    JL resolve_return
+    MOV r11, r0
+    MOV r1, r11
+    LIT r2, GET_NETWORK
+    LIT r3, SETTINGS
+    CALL ioctl
+    TEST r0, r0
+    JL resolve_close
+    LIT r1, SETTINGS
+    LOAD64 r0, r1, NETWORK_NAMES
+    TEST r0, r0
+    JZ resolve_unknown          ; no name server
     LIT r1, PLACE
     STORE32 r1, ADDRESS_HOST, r0
     LIT r2, 53
@@ -210,13 +221,6 @@ resolve_parts:
     ADDI r2, r2, 5
     LIT r1, PACKET
     SUB r12, r2, r1             ; its length
-    LIT r1, NETWORK
-    LIT r2, SOCKET_DATAGRAM
-    CLEAR r3
-    CALL socket
-    TEST r0, r0
-    JL resolve_return
-    MOV r11, r0
     MOV r1, r11
     LIT r2, PLACE
     LIT r3, ADDRESS_BYTES
@@ -274,8 +278,7 @@ resolve_return:
     RET
 resolve_unknown:
     LIT r0, -ENOENT
-    CMPI r0, 0
-    JMP resolve_return
+    JMP resolve_close
 
 ; read_answer(r0 = its length) -> r0 = the first address in it, or -ENOENT.
 read_answer:

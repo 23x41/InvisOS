@@ -1,6 +1,7 @@
 ; module [load FILE... | unload NAME... | boot]: kernel modules. Alone, it lists them and the
 ; bytes each takes. A FILE without a / is looked for in /lib/modules. "module boot", which
-; init runs, loads those that /etc/modules names, one on a line; # starts a comment.
+; init runs, loads card if there is a network card, and then those that /etc/modules names, one
+; on a line; # starts a comment.
 
     .include "../lib/lib.inc"
     .global main
@@ -17,6 +18,7 @@ main:
     CMPI r1, 1
     JZ list
     CLEAR r13                   ; the status
+    CLEAR r15                   ; an error that load doesn't mention
     LOAD64 r10, r11, 8
     ADDI r11, r11, 16
     LEA r1, boot_word
@@ -75,12 +77,27 @@ find_slash:
 load_path:
     CALL load_module
     JMP report
+load_card:                      ; also silent if there is no card, or no driver
+    PUSH r10
+    LIT r10, PATH
+    LEA r1, card_path
+    MOV r2, r10
+    CALL decode
+    MOV r1, r10
+    CALL load_module
+    CMPI r0, -ENXIO
+    JZ report_return
+    CMPI r0, -ENOENT
+    JZ report_return
+    JMP report
 unload:
     PUSH r10
     MOV r10, r1
     CALL unload_module
 report:
     TEST r0, r0
+    JZ report_return
+    CMP r0, r15
     JZ report_return
     LIT r13, 1
     NEG r3, r0
@@ -92,6 +109,8 @@ report_return:
     RET
 
 boot:
+    LIT r15, -EEXIST            ; loaded already, which is fine
+    CALL load_card
     LEA r1, boot_path
     LIT r2, PATH
     CALL decode
@@ -182,4 +201,5 @@ unload_word: .string "unload"
 boot_word:   .string "boot"
 directory:   .string "/lib/modules"
 boot_path:   .string "/etc/modules"
+card_path:   .string "/lib/modules/card"
 usage_text:  .string "usage: module [load FILE... | unload NAME... | boot]\n"

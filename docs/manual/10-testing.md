@@ -14,7 +14,7 @@
 | System tests | `tests/system/` | The kernel runs the programs with exactly the expected output, the same way twice |
 | Session tests | `tests/session/` | Typed at the shell, the keys give exactly the expected screen, the same way twice |
 | Disk tests | `tests/disk/` | The same for systems that boot several times from a disk; after each boot an independent checker finds no error on it |
-| Network test | `scripts/net_test.py` | Two machines find each other, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
+| Network test | `scripts/net_test.py` | Two machines, of which one gets its address from a DHCP server in the test, find each other, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
 | Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `errors.iasm` and `opcodes.iasm` in `userspace/lib/` | They match `syscalls.yaml` and `opcodes.yaml` |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
 | Manual | `MANUAL/`, `docs/manual/` | The PDF was built from the current sources |
@@ -27,7 +27,7 @@ the check's number in `r31`. It exits with 0, or with the number of the first ch
 failed, so a failure with status 37 means: look for `; 37` in the source.
 
 `scripts/internet_test.py` is not part of `make test`, since it needs `passt` and a connection. Run it
-by hand after changing the network.
+by hand after changing the network or `boot.sh`: it boots the way `make run` does, with and without `passt`.
 
 ## Adding an acceptance program
 

@@ -105,7 +105,7 @@ remove_half:
     CALL unlink
     DEC r11
     JNZ remove_half
-    LEA r1, module_path         ; the drivers that /etc/modules names
+    LEA r1, module_path         ; the card's driver and those that /etc/modules names
     LIT r2, TEXT
     CALL decode
     LEA r1, boot_word
@@ -119,7 +119,7 @@ remove_half:
     CLEAR r3
     STORE64 r2, 16, r3
     CALL run_program            ; it says what goes wrong
-    LEA r1, net_path            ; and the address in /etc/network
+    LEA r1, net_path            ; and an address
     LIT r2, TEXT
     CALL decode
     LIT r1, TEXT

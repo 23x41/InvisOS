@@ -51,7 +51,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Users | Work: login, passwords, permissions, `su`. See [Users](#users) |
 | Assembler and linker inside InvisOS | Work: `rebuild` makes every program again from `/src`. See [Rebuilding InvisOS](#rebuild) |
 | Loadable kernel modules | Work: `/dev/zero` is one. See [Loadable modules](#modules) |
-| Networking | Works, between machines on one computer and to the internet: TCP, UDP, ping, names and web downloads, without encryption. See [Networking](#networking) |
+| Networking | Works, between machines on one computer and to the internet, which a machine finds by itself: TCP, UDP, ping, names and web downloads, without encryption. See [Networking](#networking) |
 | Compiler | Not built: Phase 4 |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
 

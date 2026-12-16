@@ -22,6 +22,7 @@ address:      .zero 8           ; 0: not set
 mask:         .zero 8
 gateway:      .zero 8
 card_address: .zero 8
+names:        .zero 8           ; the name server, which only programs use
 
 next_tick:    .zero 8           ; when sockets_tick must run, or 0
 ip_number:    .zero 8
@@ -271,7 +272,8 @@ body_add:
 ; ---- Sending ----
 
 ; ip_source(r1 = target address) -> r0 = this machine's address for talking to it. Zero flag
-; set on success, otherwise r0 = -ENETUNREACH. Keeps r1.
+; set on success, otherwise r0 = -ENETUNREACH. Keeps r1. Without an address it is 0, and good
+; only for a question to everyone: that is how DHCP asks for one.
 ip_source:
     CALL is_loopback
     JNZ source_card
@@ -285,14 +287,17 @@ source_good:
     CMP r0, r0
     RET
 source_card:
-    LEA r9, address
-    LOAD64 r0, r9, 0
-    TEST r0, r0
-    JZ source_none
     LEA r9, card_send
     LOAD64 r2, r9, 0
     TEST r2, r2
+    JZ source_none
+    LEA r9, address
+    LOAD64 r0, r9, 0
+    TEST r0, r0
     JNZ source_good
+    LIT r2, 0xffff_ffff
+    CMP r1, r2
+    JZ source_good
 source_none:
     LIT r0, -ENETUNREACH
     CMPI r0, 0
@@ -448,11 +453,11 @@ route:
     LEA r9, settings
     LOAD64 r2, r9, 0            ; address
     LOAD64 r3, r9, 8            ; mask
-    TEST r2, r2
-    JZ route_none
     LIT r4, 0xffff_ffff
     CMP r1, r4
     JZ route_everyone
+    TEST r2, r2
+    JZ route_none
     XOR r5, r1, r2
     TEST r5, r3
     JNZ route_far
@@ -671,10 +676,15 @@ loop_input:                     ; the same for a packet from this machine
     CALL swap32
     CALL is_loopback
     JZ input_ours
+    LEA r9, address
+    LOAD64 r2, r9, 0
+    TEST r2, r2
+    JZ input_everyone           ; DHCP may answer to the address that it gives
     CALL route
     JNZ input_return
     TEST r1, r1
     JNZ input_return            ; for someone else
+input_everyone:
     LOAD8 r1, r10, IP_PROTOCOL  ; for everyone: only datagrams
     CMPI r1, PROTOCOL_UDP
     JNZ input_return
@@ -896,10 +906,18 @@ net_ioctl:
     JNZ network_return
     CALL is_root
     JNZ network_return
+    PUSH r2
     MOV r3, r2
     LOAD64 r1, r10, CTX_PAGE_TABLE
     LEA r2, settings
-    LIT r4, 24                  ; not the card's address
+    LIT r4, NETWORK_CARD        ; not the card's address
+    CALL copy_in
+    POP r3
+    JNZ network_return
+    ADDI r3, r3, NETWORK_NAMES
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LEA r2, names
+    LIT r4, 8
     CALL copy_in
     JNZ network_return
     LEA r9, settings            ; addresses of 4 bytes
@@ -918,5 +936,5 @@ network_return:
 network_get:
     LOAD64 r1, r10, CTX_PAGE_TABLE
     LEA r3, settings
-    LIT r4, 32
+    LIT r4, NETWORK_BYTES
     JMP copy_out

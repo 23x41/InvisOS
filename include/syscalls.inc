@@ -264,14 +264,15 @@
 .equ OPTION_REMOTE, 3
 .equ OPTION_TIMEOUT, 4
 
-; ioctl of any socket: address, mask and gateway, 8 bytes each, and for GET_NETWORK the network card's address, its first byte lowest
+; ioctl of any socket: address, mask, gateway, the network card's address with its first byte lowest, which SET_NETWORK ignores, and the name server, 8 bytes each
 .equ GET_NETWORK, 16
 .equ SET_NETWORK, 17
 .equ NETWORK_ADDRESS, 0
 .equ NETWORK_MASK, 8
 .equ NETWORK_GATEWAY, 16
 .equ NETWORK_CARD, 24
-.equ NETWORK_BYTES, 32
+.equ NETWORK_NAMES, 32
+.equ NETWORK_BYTES, 40
 
 ; How reboot stops the machine
 .equ STOP_MACHINE, 0

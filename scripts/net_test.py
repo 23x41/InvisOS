@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Boots two InvisOS machines and joins their network cards with a cable that checks every
-frame, answers as a name server at 10.0.0.9, and loses, repeats and swaps frames.
+frame, answers as a name server at 10.0.0.9, and loses, repeats and swaps frames. There is a
+DHCP server too, which gives the second machine its address; the first has files that say it.
 
 Usage: net_test.py VM KERNEL DISK
 
@@ -94,6 +95,46 @@ def name_server(frame):
     return packet(card, NAME_SERVER, frame[26:30], 17, udp + answer)
 
 
+class AddressServer:
+    """A DHCP server for the second machine. It doesn't hear the first message of each kind, so
+    that the machine must ask again, and it sends its offer to the new address, as passt does, but
+    the confirmation to everyone."""
+    ADDRESS, EVERYONE = NAMES[b"two.test"], b"\xff" * 4
+
+    def __init__(self):
+        self.heard, self.errors = [], []
+
+    def answer(self, side, frame):
+        """Its answer to a frame, or None; the second value says whether the frame was for it."""
+        if frame[12:14] != b"\x08\x00" or frame[23] != 17 or frame[34:38] != b"\0\x44\0\x43":
+            return None, False
+        body, card = frame[42:], frame[6:12]
+        options, at = {}, 240
+        while body[at] != 255:
+            options[body[at]] = body[at + 2:at + 2 + body[at + 1]]
+            at += 2 + body[at + 1]
+        kind = options[53][0]
+        wanted = {53: options[53], 55: b"\1\3\6"}
+        if kind == 3:
+            wanted |= {50: self.ADDRESS, 54: NAME_SERVER}
+        if (frame[:6] != b"\xff" * 6 or frame[26:34] != bytes(4) + self.EVERYONE or len(body) != 300
+                or body[:4] != b"\1\1\6\0" or body[8:28] != bytes(20) or body[28:44] != card + bytes(10)
+                or body[236:240] != b"\x63\x82\x53\x63" or kind not in (1, 3) or options != wanted):
+            self.errors.append(f"bad DHCP question: {frame.hex()}")
+        if side == 0:
+            return None, True  # no addresses for the first machine
+        self.heard.append(kind)
+        if self.heard.count(kind) == 1:
+            return None, True
+        given = (b"\x35\1" + (b"\2" if kind == 1 else b"\5") + b"\x36\4" + NAME_SERVER + b"\0\1\4\xff\xff\xff\0"
+                 + b"\x33\4" + b"\xff" * 4 + b"\3\4" + bytes([10, 0, 0, 1]) + b"\6\x08" + NAME_SERVER + bytes(4) + b"\xff")
+        answer = b"\2" + body[1:16] + self.ADDRESS + body[20:240] + given
+        udp = struct.pack(">HHHH", 67, 68, 8 + len(answer), 0) + answer
+        if kind == 1:
+            return packet(card, NAME_SERVER, self.ADDRESS, 17, udp), True
+        return packet(b"\xff" * 6, NAME_SERVER, self.EVERYONE, 17, udp), True
+
+
 class Cable:
     def __init__(self, paths):
         self.ends = []
@@ -109,6 +150,7 @@ class Cable:
         self.random = random.Random(1)
         self.bad = 0.0  # how often something happens to a frame
         self.errors, self.frames, self.harmed = [], 0, 0
+        self.addresses = AddressServer()
         self.locks = [threading.Lock(), threading.Lock()]
         for side in (0, 1):
             threading.Thread(target=self.carry, args=(side,), daemon=True).start()
@@ -135,9 +177,11 @@ class Cable:
                 wrong = frame_error(frame)
                 if wrong:
                     self.errors.append(f"machine {side + 1} sent a bad frame: {wrong}: {frame.hex()}")
-                answer = name_server(frame)
+                answer, taken = self.addresses.answer(side, frame)
+                answer = answer or name_server(frame)
                 if answer:
                     self.give(side, answer)
+                if answer or taken:
                     continue
                 frames = [frame]
                 if self.random.random() < self.bad:
@@ -162,9 +206,9 @@ class Cable:
 
 
 class Machine:
-    def __init__(self, vm, disk, *options):
-        self.process = subprocess.Popen([vm, "--disk", disk, *options], stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    def __init__(self, *command, env=None):
+        self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, env=env)
         self.output, self.text = queue.Queue(), ""
         threading.Thread(target=self.listen, daemon=True).start()
 
@@ -229,26 +273,42 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         paths = [f"{directory}/{n}" for n in (1, 2)]
         disks = [f"{directory}/disk{n}" for n in (1, 2)]
-        settings = ["10.0.0.1/24 10.0.0.2 10.0.0.9", "10.0.0.2/24"]
+        settings = ["10.0.0.1/24 10.0.0.2 10.0.0.9", None]
         machines = []
         try:
             for path, setting in zip(disks, settings):  # what the next boot finds
                 shutil.copy(disk, path)
-                machines = [Machine(vm, path, kernel, "/single=/dev/null")]
+                machines = [Machine(vm, "--disk", path, kernel, "/single=/dev/null")]
                 machines[0].wait(r"(?m)^\$ ")
                 expect("net without card", machines[0].run("net"), "no network card\n")
                 expect("module without card", machines[0].run("module load card"), "no such device")
+                expect("no card to ask", machines[0].run("net auto"), "no such device")
+                expect("boot without card", machines[0].run("module boot"), r"^module boot\n$")
+                expect("boot without card", machines[0].run("net boot"), r"^net boot\n$")
                 machines[0].run("mkdir /etc")
                 machines[0].run("mkdir /tmp")
-                machines[0].run("echo card >/etc/modules")
-                machines[0].run(f"echo {setting} >/etc/network")
+                if setting:
+                    machines[0].run("echo card >/etc/modules")
+                    machines[0].run(f"echo {setting} >/etc/network")
                 machines[0].end()
-            one, two = machines = [Machine(vm, d, "--net", p, kernel) for d, p in zip(disks, paths)]
+            one, two = machines = [Machine(vm, "--disk", d, "--net", p, kernel) for d, p in zip(disks, paths)]
             cable = Cable(paths)
             for machine in machines:
                 machine.sign_in()
-            expect("net", one.run("net"), r"network card, address 10\.0\.0\.1/24, gateway 10\.0\.0\.2\n")
-            expect("net", two.run("net"), r"network card, address 10\.0\.0\.2/24\n")
+            expect("net", one.run("net"), r"network card, address 10\.0\.0\.1/24, gateway 10\.0\.0\.2, name server 10\.0\.0\.9\n")
+            expect("net", two.run("net"),
+                   r"network card, address 10\.0\.0\.2/24, gateway 10\.0\.0\.1, name server 10\.0\.0\.9\n")
+            expect("nobody gives an address", one.run("net auto"), "net: no DHCP server answered\n")
+            expect("the old address", one.run("net"), r"address 10\.0\.0\.1/24, gateway 10\.0\.0\.2, name server")
+            two.run("net 10.0.0.77/8")
+            expect("net set", two.run("net"), r"network card, address 10\.0\.0\.77/8\n")
+            expect("no name server", two.run("lookup two.test"), "no such host")
+            expect("net auto", two.run("net auto"), r"address 10\.0\.0\.2/24, gateway 10\.0\.0\.1, name server")
+            expect("lookup there", two.run("lookup two.test"), r"10\.0\.0\.2\n")
+            two.run("su ann")
+            expect("only root", two.run("net auto"), "net: permission denied\n")
+            two.type("exit")
+            two.wait(r"(?m)^\$ ")
             expect("ping", one.run("ping -n 2 10.0.0.2"), "2 of 2 answered")
             expect("ping back", two.run("ping -n 1 10.0.0.1"), "1 of 1 answered")
             expect("nobody there", one.run("ping -n 1 10.0.0.77"), "0 of 1 answered")
@@ -290,7 +350,7 @@ def main():
                 expect("unload", machine.status("module unload card"), "^0$")
                 if machine.end():
                     failures.append(f"net: the VM ended with {machine.process.returncode}")
-            failures += cable.errors[:5]
+            failures += (cable.errors + cable.addresses.errors)[:5]
             if os.environ.get("NET_VERBOSE"):
                 print(f"{cable.frames} frames, {cable.harmed} harmed")
         except TimeoutError as error:

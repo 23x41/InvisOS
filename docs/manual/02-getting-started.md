@@ -108,7 +108,8 @@ $ cat note | wc
 $ exit
 ```
 
-The file is still there the next time.
+The file is still there the next time. If the program `passt` is installed, InvisOS is on the internet too: try
+`get http://example.com/`, and see [Networking](#networking).
 
 `exit` or Ctrl-D ends the shell, and you can log in again. Ctrl-] stops the VM at any time,
 which is safe; root can also type `halt`.

@@ -25,11 +25,11 @@ Journaling is optional: InvisFS is safe without it, because of the order in whic
 ## Drivers (Phase 4)
 
 [Loadable modules](#modules) and [the network](#network) are built, with a way to the internet.
-Encryption, which most web sites need, is not planned so far.
+Most web sites need encryption: HTTPS, with TLS 1.3 and certificate checks, will be written in Veil (question 31).
 
 ## The compiler (Phase 4)
 
-It will accept a language of our own (question 30), which is still to be designed.
+It will accept Veil, a language of our own (question 30). `docs/LANGUAGE.md` has its design.
 
 ## Everything invisible (Phase 5)
 

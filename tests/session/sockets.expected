@@ -1,5 +1,5 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 2482 frames free
+[kernel] 2475 frames free
 $ /test/sockets
 pings
 datagrams
@@ -15,4 +15,4 @@ a lot
 closing
 89 checks, 0 wrong
 $ exit
-[kernel] every process has ended; 2482 frames free
+[kernel] every process has ended; 2475 frames free

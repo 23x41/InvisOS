@@ -134,7 +134,7 @@ A new disk has these directories. `install` makes them.
 | `/mnt` | Nothing: a place to mount a second disk |
 | `/lib/modules` | Kernel modules. There are two: `zero`, the driver of `/dev/zero`, and `card`, that of the network card |
 | `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
-| `/etc/network` | The machine's address, its gateway and its name server: see [Networking](#networking). You make it yourself |
+| `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
 | `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
 To use a second disk, give the VM one of whole 4096-byte blocks, then, as root, make a file
@@ -154,6 +154,30 @@ $ umount /mnt
 
 ## Networking {#networking}
 
+`make run` starts a machine that is online. At each boot init loads the driver if there is a network card, and
+asks the network for an address, a gateway and a name server, with DHCP. So this works at once:
+
+```text
+$ net
+network card, address 10.0.2.15/24, gateway 10.0.2.2, name server 10.0.2.3
+$ ping -n 1 1.1.1.1
+$ lookup example.com
+$ get http://example.com/
+```
+
+It needs `passt`, a program for Linux that passes on what the machine sends (question 29). Install it once; on
+Debian or Kali: `sudo apt install passt`. Without it, or with `scripts/boot.sh --offline`, the machine starts without a
+network card. Without a connection it starts normally too, but nothing answers.
+
+Pages at `https` addresses don't work yet, and nothing is encrypted. InvisOS can open connections to other
+machines, but none can connect to it, and it can't reach services that listen only on your own computer.
+`10.0.2.2` doesn't answer pings. The name server is the one that your computer uses, so its address differs.
+
+If no DHCP server answers within two seconds, `net` says so and the boot goes on. `net auto` asks again. An address
+is kept until the machine stops: InvisOS doesn't renew it, which `passt` never asks for.
+
+### A cable between two machines
+
 Two machines can be joined by a cable, which is a socket file on the host. Each needs its own disk image:
 
 ```sh
@@ -161,16 +185,16 @@ scripts/boot.sh --net /tmp/cable
 INVISOS_DISK=images/two.img scripts/boot.sh --net /tmp/cable
 ```
 
-On each, root names the driver and an address, different on the two, and restarts. The 24 says that the
-first 24 bits, `10.0.0`, are the same on the whole network:
+Nobody gives out addresses there. On each, root chooses one, different on the two, and restarts. The 24 says
+that the first 24 bits, `10.0.0`, are the same on the whole network:
 
 ```text
-$ echo card > /etc/modules
 $ echo 10.0.0.1/24 > /etc/network
 $ halt -r
 ```
 
-Or, until the machine stops: `module load card` and `net 10.0.0.1/24`. Then, with `10.0.0.2` on the other:
+Or, until the machine stops: `net 10.0.0.1/24`. A machine with `/etc/network` never asks for an address, so remove
+the file before you use that disk with `make run` again. Then, with `10.0.0.2` on the other:
 
 ```text
 $ ping -n 1 10.0.0.2
@@ -179,29 +203,7 @@ $ nc -l 2000 > /tmp/file
 
 and there `nc 10.0.0.1 2000 < /bin/sh` sends a file. `/etc/network` can have two more words: the
 gateway, which passes on what goes to other networks, and the name server, as in
-`10.0.0.1/24 10.0.0.2 10.0.0.2`. Names are asked for there; only `localhost` is known without. Nothing is
-encrypted.
-
-### The internet
-
-`passt`, a program for Linux, can be at the other end of the cable and pass everything on (question 29).
-Install it once (on Debian or Kali: `sudo apt install passt`), then:
-
-```sh
-scripts/boot.sh --internet
-```
-
-The machine is then `10.0.2.15`, with the gateway `10.0.2.2` and the name server `10.0.2.3`. So, as root, once:
-
-```text
-$ echo card > /etc/modules
-$ echo 10.0.2.15/24 10.0.2.2 10.0.2.3 > /etc/network
-$ halt -r
-```
-
-From then on, `ping 1.1.1.1`, `lookup example.com` and `get http://example.com/` work. Pages at `https`
-addresses don't. InvisOS can open connections to other machines, but none can connect to it, and it
-can't reach services that listen only on your own computer. `10.0.2.2` doesn't answer pings.
+`10.0.0.1/24 10.0.0.2 10.0.0.2`. Names are asked for there; only `localhost` is known without.
 
 ## The programs
 
@@ -213,10 +215,11 @@ can't reach services that listen only on your own computer. `10.0.2.2` doesn't a
 | `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
 | `/sbin/adduser NAME GROUP` | Puts an account in a group, and makes the group if needed |
 | `/sbin/module` | Lists the loaded kernel modules and the bytes each takes |
-| `/sbin/module load FILE...`, `/sbin/module unload NAME...` | Loads and unloads modules. A FILE without a `/` is looked for in `/lib/modules` |
+| `/sbin/module load FILE...`, `/sbin/module unload NAME...` | Loads and unloads modules. A FILE without a `/` is looked for in `/lib/modules`. `module boot`, which init runs, loads `card` if there is a network card, and what `/etc/modules` names |
 | `/sbin/mknod PATH NUMBER` | Makes a device node for the driver with that number |
-| `/sbin/net` | Shows the network card, address and gateway |
-| `/sbin/net ADDRESS/BITS [GATEWAY]` | Sets them, until the machine stops. Only for root. `net boot`, which init runs, takes them from `/etc/network` |
+| `/sbin/net` | Shows the network card, address, gateway and name server |
+| `/sbin/net ADDRESS/BITS [GATEWAY [NAMES]]` | Sets them, until the machine stops. Only for root |
+| `/sbin/net auto` | Asks the network for them. Only for root. `net boot`, which init runs, takes them from `/etc/network` if it exists, and otherwise does this |
 | `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
 | `/sbin/mkfs DEVICE` | Makes an empty file system. **Erases the disk** |
 | `/sbin/fsck [-r] DEVICE` | Checks a file system, and with `-r` repairs it. Status 0: no errors; 1: repaired; 4: errors left; 8: can't check it |

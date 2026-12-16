@@ -1,4 +1,4 @@
-; lookup NAME: asks the name server in /etc/network for a machine's address.
+; lookup NAME: asks the name server for a machine's address.
 
     .include "../lib/lib.inc"
     .global main

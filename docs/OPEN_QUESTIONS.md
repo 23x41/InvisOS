@@ -229,8 +229,16 @@ network, with DNS and a small download program.
 Section 10 allows a subset of C or a custom systems language.
 **Recommend:** a subset of C.
 
-**Decided (2026-12-16):** a custom language. Its design must be settled before the compiler
-is built.
+**Decided (2026-12-16):** a custom language, Veil, as `docs/LANGUAGE.md` describes it. Its source is
+invisible from the first day.
+
+### Q31. What comes after the first network? (Phase 4)
+**Decided (2026-12-16):** three parts, in this order:
+
+1. **Automatic networking.** `make run` is online without a flag or files to write, and starts normally
+   without `passt` or a connection.
+2. **Veil**, the compiler.
+3. **HTTPS, written in Veil**: TLS 1.3 with certificate checks, so that `get https://...` works.
 
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
