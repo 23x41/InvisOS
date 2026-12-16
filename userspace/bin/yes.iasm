@@ -1,8 +1,10 @@
-; yes [WORD]: writes WORD (y if not given) and a newline, again and again, until
-; writing fails. Piped into a command that stops reading, it ends with SIGPIPE.
+; yes [WORD]: writes WORD (y if not given) and a newline, again and again, many at a
+; time, until writing fails. Piped into a command that stops reading, it ends with SIGPIPE.
 
     .include "../lib/lib.inc"
     .global main
+
+.equ LINES_BYTES, 8192          ; more than the longest word
 
 y: .zero 2
 
@@ -13,17 +15,43 @@ main:
     CMPI r1, 1
     JZ again
     LOAD64 r10, r2, 8
-again:
+again:                          ; HEAP gets as many whole lines as fit
+    MOV r1, r10
+    CALL strlen
+    INC r0                      ; the bytes in a line
+    LIT r11, LINES_BYTES
+    DIVU r11, r11, r0
+    MUL r11, r11, r0            ; the bytes in those lines
+    LIT r1, HEAP
+    ADD r2, r1, r11
+line:
+    MOV r3, r10
+letter:
+    LOAD8 r4, r3, 0
+    INC r3
+    TEST r4, r4
+    JZ newline
+    STORE8 r1, 0, r4
+    INC r1
+    JMP letter
+newline:
+    LIT r4, '\n'
+    STORE8 r1, 0, r4
+    INC r1
+    CMP r1, r2
+    JC line
+write_lines:
     LIT r1, STDOUT
-    MOV r2, r10
-    CALL put_cstr
+    LIT r2, HEAP
+    MOV r3, r11
+    CALL write_all
     TEST r0, r0
-    JL failed
-    LIT r1, STDOUT
-    LIT r2, '\n'
-    CALL put_char
-    TEST r0, r0
-    JGE again
-failed:
+    JGE write_lines
+    NEG r3, r0
+    LEA r1, me
+    CLEAR r2
+    CALL error
     LIT r0, 1
     RET
+
+me: .string "yes"

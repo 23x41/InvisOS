@@ -1,0 +1,13 @@
+; umount DIRECTORY...: detaches the file systems mounted on directories.
+
+    .include "../lib/lib.inc"
+    .global main
+
+main:
+    LEA r3, one
+    LEA r4, me
+    JMP each_argument
+one:
+    JMP umount
+
+me: .string "umount"

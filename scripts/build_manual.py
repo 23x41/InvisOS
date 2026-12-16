@@ -10,7 +10,7 @@ A chapter can pull in text that lives elsewhere, so that no fact is copied by ha
   {{doc:PATH}}             a Markdown file without its title
   {{figure:NAME|CAPTION}}  docs/manual/figures/NAME.svg
   {{opcode-table}} {{free-codes}} {{assigned}} {{free}} {{running}} {{phase}}
-  {{syscall-table}} {{error-table}} {{signal-table}} {{syscalls-built}} {{syscalls-listed}}
+  {{syscall-table}} {{error-table}} {{signal-table}} {{constant-tables}} {{syscalls-built}} {{syscalls-listed}}
 """
 import argparse
 import hashlib
@@ -95,6 +95,16 @@ def error_table():
     return "\n".join(out)
 
 
+def constant_tables():
+    out = []
+    for group in syscalls()["constants"]:
+        out += [f"**{group['title']}:**", "", "| Name | Value |", "| --- | --- |"]
+        out += [f"| `{name}` | {value if value < 1000 else hex(value)} |"
+                for name, value in group["values"].items()]
+        out.append("")
+    return "\n".join(out)
+
+
 def signal_table():
     out = ["| Number | Name | Without a handler | Meaning |", "| --- | --- | --- | --- |"]
     out += [f"| {s['number']} | `{s['name']}` | {'ends the process' if s['default'] == 'end' else 'ignored'}"
@@ -149,6 +159,7 @@ def expand_one(match):
         "syscall-table": syscall_table,
         "error-table": error_table,
         "signal-table": signal_table,
+        "constant-tables": constant_tables,
         "syscalls-built": lambda: sum(c["phase"] <= syscalls()["built"] for c in syscalls()["calls"]),
         "syscalls-listed": lambda: len(syscalls()["calls"]),
     }

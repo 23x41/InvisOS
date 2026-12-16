@@ -165,6 +165,51 @@ for input in tests/session/*.input; do
     fi
 done
 
+# Disk tests: InvisOS is installed on a disk of 1024 blocks, or as many as the file
+# NAME/blocks says, with any programs in tests/disk/NAME/ as /test/FILE. It boots from
+# that disk once for each NAME/N.input, which is typed at its console, with an empty
+# second disk of 256 blocks. NAME.expected holds the output of all the boots. After
+# each, check_disk.py must find nothing wrong. Doing it twice must give identical
+# disks. With a file NAME/everywhere, the first session is also stopped after every
+# number of disk writes (see stop_test.py).
+disk_session() { # directory, output, image
+    rm -f "$3" "$3.second"
+    truncate -s "$((blocks * 4096))" "$3"
+    truncate -s 1M "$3.second"
+    ./scripts/install.sh "$3" "$tmp/kernel.i" "$tmp/root" "${programs[@]}" || return
+    cp "$3" "$3.new"
+    local input
+    for input in "$1"*.input; do
+        timeout 60 "$vm" --deterministic --disk "$3" --disk "$3.second" "$tmp/kernel.i" \
+            <"$input" 2>&1 || return
+        python3 scripts/check_disk.py "$3" 2>&1 || return
+    done >"$2"
+}
+for dir in tests/disk/*/; do
+    name=${dir%/}
+    programs=()
+    for program in "$dir"*.i; do
+        [ -f "$program" ] || continue
+        image=$tmp/disk-$(basename "$program")
+        "$ld" --base "$user_base" "$program" userspace/lib/*.i -o "$image" ||
+            fail "$program does not link"
+        programs+=("/test/$(basename "$program" .i)=$image")
+    done
+    blocks=1024
+    [ ! -f "$dir/blocks" ] || blocks=$(cat "$dir/blocks")
+    if ! disk_session "$dir" "$tmp/out1" "$tmp/disk1" || ! cmp "$tmp/out1" "$name.expected"; then
+        fail "$dir: $(tail -n 3 "$tmp/out1")"
+    elif ! disk_session "$dir" "$tmp/out2" "$tmp/disk2" || ! cmp -s "$tmp/out1" "$tmp/out2" ||
+        ! cmp -s "$tmp/disk1" "$tmp/disk2"; then
+        fail "$dir: two deterministic runs differ"
+    elif [ -f "$dir/everywhere" ] &&
+        ! python3 scripts/stop_test.py "$vm" "$tmp/kernel.i" "$tmp/disk1.new" "${dir}1.input"; then
+        fail "$dir: a sudden stop did harm"
+    else
+        ok "$dir runs, the same way twice"
+    fi
+done
+
 # Debugger sessions: NAME.commands is typed while debugging tests/acceptance/NAME.i,
 # and NAME.session is the exact result. NAME.reveal is the result of --reveal.
 for commands in tests/debugger/*.commands; do

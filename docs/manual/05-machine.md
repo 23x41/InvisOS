@@ -12,7 +12,7 @@ is listed in [the first appendix](#opcodes).
 | Program counter, `pc` | 64 bits | 0, or the image's start address |
 | Flags | 4 bits | All clear |
 | Mode | kernel or user | Kernel |
-| Control registers 0-6 | 64 bits | 0 |
+| Control registers 0-7 | 64 bits | 0 |
 
 `r1` also starts with the address of the boot table described below. No general register is
 special to the hardware; `r0` is an ordinary register, not a fixed zero. The stack pointer
@@ -69,9 +69,13 @@ Exactly which instructions set which flags:
 ## Devices
 
 A device is reached with `IN` and `OUT` and a *device register* number, which is itself held
-in a general register. So far there is one, the console:
+in a general register. There are the console, and the sizes of the disks:
 
 {{section:docs/ISA.md#Device registers}}
+
+### Disks
+
+{{section:docs/ISA.md#Disks}}
 
 ## Traps
 

@@ -1,0 +1,14 @@
+mkdir /tmp/d
+echo a line of text > /tmp/keep
+yes > /tmp/big
+echo $?
+ls /tmp
+echo more > /tmp/more
+cp /bin/sh /tmp/copy
+mkdir /tmp/e
+ls /tmp
+cat /tmp/keep
+rm /tmp/big
+cp /bin/true /tmp/t
+/tmp/t
+echo $?

@@ -1,0 +1,1650 @@
+; System calls about files. Each starts with r10 = the calling process and its
+; arguments in r1-r6 (see syscall.iasm). Those that use the file system call begin,
+; which takes the lock and clears r16-r18; they keep the inodes they hold in those
+; registers, put their result in r15, and end at finish, which lets go of it all.
+
+    .include "kernel.inc"
+    .global file_read, file_write, set_status_of, device_kind
+    .global sys_open, sys_seek, sys_stat, sys_fstat, sys_mkdir, sys_rmdir
+    .global sys_unlink, sys_link, sys_symlink, sys_readlink, sys_rename, sys_chdir
+    .global sys_getcwd, sys_getdents, sys_truncate, sys_fsync, sys_mknod, sys_mount
+    .global sys_umount, sys_fcntl
+    .extern syscall_return, fs_lock, fs_unlock, copy_in, copy_out, copy_string_in
+    .extern path_a, path_b, name_copy, path_walk, root, inode_get, inode_put, inode_ref
+    .extern inode_new, inode_write, inode_block, inode_append, inode_resize, inode_read
+    .extern inode_store, inode_blocks, directory_find, directory_add, directory_remove
+    .extern directory_empty, directory_start, directory_set, check_entry, file_system_mount
+    .extern file_system_unmount, file_open, fd_file, block_read, block_new, block_write
+    .extern boot_lookup, boot_name, boot_module, disk_size, disk_mounted, inodes_reload
+
+entry_space: .zero 280          ; an entry for getdents from the list of boot modules
+information: .zero 72           ; what stat fills in
+
+; begin(): see above.
+begin:
+    PUSH r1
+    PUSH r2
+    PUSH r3
+    CALL fs_lock
+    POP r3
+    POP r2
+    POP r1
+    CLEAR r15
+    CLEAR r16
+    CLEAR r17
+    CLEAR r18
+    RET
+
+; The ends of a call: success with 0, the error in r0, or the result in r15.
+succeed:
+    CLEAR r15
+    JMP finish
+fail:
+    MOV r15, r0
+finish:
+    MOV r1, r16
+    CALL put_if
+    MOV r1, r17
+    CALL put_if
+    MOV r1, r18
+    CALL put_if
+    CALL fs_unlock
+    MOV r0, r15
+    JMP syscall_return
+put_if:
+    TEST r1, r1
+    JNZ inode_put
+    RET
+
+; get_path(r1 = kernel address, r2 = a program's string) -> zero flag set if the path
+; is there now; otherwise r0 = -ENOENT if it is empty, -ENAMETOOLONG or -EFAULT.
+get_path:
+    MOV r3, r2
+    MOV r2, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LIT r4, PATH_MAX
+    CALL copy_string_in
+    JNZ path_bad
+    TEST r0, r0
+    JZ path_empty
+    CMP r0, r0
+    RET
+path_empty:
+    LIT r0, -ENOENT
+    CMPI r0, 0
+    RET
+path_bad:
+    CMPI r0, -E2BIG
+    JNZ path_fault
+    LIT r0, -ENAMETOOLONG
+path_fault:
+    CMPI r0, 0
+    RET
+
+; path_a_get(r2 = a program's string) -> r1 = its copy in path_a. Flags as get_path.
+path_a_get:
+    PUSH r2
+    CALL path_a
+    POP r2
+    PUSH r0
+    MOV r1, r0
+    CALL get_path
+    POP r1
+    RET
+
+; type_of(r1 = inode) -> r1 = its type, one of the MODE_ values. Changes r9.
+type_of:
+    LOAD64 r1, r1, I_MODE
+    LIT r9, MODE_TYPE
+    AND r1, r1, r9
+    RET
+
+; parent_walk(r1 = path) -> r0 = the directory that holds its last name, r1 = the
+; name, r2 = its length. The names . and .. are -EINVAL. Flags as path_walk.
+parent_walk:
+    LIT r2, WALK_PARENT
+    CALL path_walk
+    JNZ parent_return
+    LOAD8 r3, r1, 0
+    CMPI r3, '.'
+    JNZ parent_good
+    CMPI r2, 1
+    JZ parent_dots
+    CMPI r2, 2
+    JNZ parent_good
+    LOAD8 r3, r1, 1
+    CMPI r3, '.'
+    JZ parent_dots
+parent_good:
+    LOAD64 r3, r0, I_LINKS      ; nothing can be made in a removed directory
+    TEST r3, r3
+    JZ parent_gone
+    CMP r0, r0
+parent_return:
+    RET
+parent_gone:
+    MOV r1, r0
+    CALL inode_put
+    LIT r0, -ENOENT
+    CMPI r0, 0
+    RET
+parent_dots:
+    MOV r1, r0
+    CALL inode_put
+    LIT r0, -EINVAL
+    CMPI r0, 0
+    RET
+
+; new_name(r1 = path): for calls that make something. Sets r16 = the directory, r13 =
+; the name and r14 = its length. Zero flag set if it can be made; otherwise r0 is an
+; error, -EEXIST if the name is taken.
+new_name:
+    CALL parent_walk
+    JNZ new_name_return
+    MOV r16, r0
+    MOV r13, r1
+    MOV r14, r2
+    MOV r1, r16
+    MOV r2, r13
+    MOV r3, r14
+    CALL directory_find
+    JZ new_name_taken
+    CMPI r0, -ENOENT
+    JZ new_name_return
+    CMPI r0, 0
+    RET
+new_name_taken:
+    LIT r0, -EEXIST
+    CMPI r0, 0
+new_name_return:
+    RET
+
+; new_inode(r2 = mode): r17 = a new inode in r16's file system. Flags as inode_new.
+new_inode:
+    LOAD64 r1, r16, I_FS
+    CALL inode_new
+    JNZ new_inode_return
+    MOV r17, r0
+new_inode_return:
+    RET
+
+; give_name(): the inode r17 gets the name r13, r14 in the directory r16. If that
+; fails, r17 loses its links, so that finish frees it.
+give_name:
+    MOV r1, r16
+    MOV r2, r13
+    MOV r3, r14
+    LOAD64 r4, r17, I_NUMBER
+    CALL directory_add
+    JZ name_given
+drop_new:
+    CLEAR r1
+    STORE64 r17, I_LINKS, r1
+    CMPI r0, 0
+name_given:
+    RET
+
+; ---- Opening ----
+
+; device_kind(r1 = device number) -> r1 = the kind of open file for it, r2 = its
+; object. Zero flag set if there is such a device; otherwise r0 = -ENXIO.
+device_kind:
+    CMPI r1, DEVICE_CONSOLE
+    JNZ kind_null
+    LIT r1, KIND_CONSOLE
+    JMP kind_found
+kind_null:
+    CMPI r1, DEVICE_NULL
+    JNZ kind_disk
+    LIT r1, KIND_NULL
+    JMP kind_found
+kind_disk:
+    ADDI r2, r1, -DEVICE_DISK
+    PUSH r2
+    MOV r1, r2
+    CALL disk_size
+    POP r2
+    LIT r1, KIND_DISK
+    TEST r0, r0
+    JNZ kind_found
+    LIT r0, -ENXIO
+    CMPI r0, 0
+    RET
+kind_found:
+    CMP r1, r1
+    RET
+
+; open(path, flags, mode)
+sys_open:
+    MOV r11, r2
+    MOV r12, r3
+    LIT r0, -EINVAL
+    LIT r2, 3                   ; O_READ, O_WRITE or both
+    TEST r11, r2
+    JZ syscall_return
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    MOV r19, r1                 ; the path
+    CALL boot_name
+    JZ open_boot
+    MOV r1, r19
+    LIT r2, WALK_FOLLOW
+    CALL path_walk
+    JZ open_found
+    CMPI r0, -ENOENT
+    JNZ fail
+    LIT r1, O_CREATE
+    TEST r11, r1
+    JZ fail
+    MOV r1, r19
+    CALL new_name
+    JNZ fail
+    LIT r2, MODE_PERMISSIONS
+    AND r2, r12, r2
+    LIT r3, MODE_FILE
+    OR r2, r2, r3
+    CALL new_inode
+    JNZ fail
+    CALL give_name
+    JNZ fail
+    JMP open_inode
+open_found:
+    MOV r17, r0
+    LIT r0, -EEXIST
+    LIT r1, 36                  ; O_CREATE and O_EXCLUSIVE
+    AND r2, r11, r1
+    CMP r2, r1
+    JZ fail
+open_inode:                     ; r17 = what to open
+    MOV r1, r17
+    CALL type_of
+    CMPI r1, MODE_DIRECTORY
+    JZ open_directory
+    LIT r0, -ENOTDIR
+    LIT r2, O_DIRECTORY
+    TEST r11, r2
+    JNZ fail
+    CMPI r1, MODE_FILE
+    JNZ open_device
+    LIT r2, 10                  ; O_WRITE and O_TRUNCATE
+    AND r3, r11, r2
+    CMP r3, r2
+    JNZ open_file
+    MOV r1, r17
+    CLEAR r2
+    CALL inode_resize
+    JNZ fail
+open_file:
+    LIT r1, KIND_INODE
+    MOV r2, r17
+    MOV r3, r11
+    CALL file_open
+    JNZ fail
+    CLEAR r17                   ; the open file is its user now
+    MOV r15, r0
+    JMP finish
+open_directory:
+    LIT r0, -EISDIR
+    LIT r2, 10                  ; O_WRITE and O_TRUNCATE
+    TEST r11, r2
+    JNZ fail
+    JMP open_file
+open_device:
+    LOAD64 r1, r17, I_EXTENTS
+    CALL device_kind
+    JNZ fail
+open_kind:
+    CMPI r1, KIND_DISK          ; O_EXCLUSIVE: only if it is not mounted
+    JNZ open_kind_file
+    LIT r3, O_EXCLUSIVE
+    TEST r11, r3
+    JZ open_kind_file
+    MOV r1, r2
+    CALL disk_mounted
+    MOV r2, r1
+    LIT r1, KIND_DISK
+    LIT r0, -EBUSY
+    JZ fail
+open_kind_file:
+    MOV r3, r11
+    CALL file_open
+    MOV r15, r0
+    JMP finish
+open_boot:                      ; r0 = the name of a boot module or device
+    MOV r1, r0
+    CALL boot_lookup
+    JNZ fail
+    CMPI r1, KIND_BOOT
+    JC open_kind
+    LIT r0, -EROFS
+    LIT r3, O_WRITE
+    TEST r11, r3
+    JNZ fail
+    JMP open_kind
+
+; ---- Reading and writing ----
+
+; file_read: the end of sys_read for what open gives. r10 = process, r11 = user
+; buffer, r12 = length, r13 = open file.
+file_read:
+    LIT r0, -EBADF
+    LOAD64 r1, r13, FILE_FLAGS
+    LIT r2, O_READ
+    TEST r1, r2
+    JZ syscall_return
+    LOAD64 r1, r13, FILE_KIND
+    LOAD64 r14, r13, FILE_OBJECT
+    CMPI r1, KIND_INODE
+    JZ read_inode
+    CMPI r1, KIND_DISK
+    JZ read_disk
+    CMPI r1, KIND_BOOT
+    JZ read_boot
+    CLEAR r0
+    CMPI r1, KIND_NULL
+    JZ syscall_return
+    LIT r0, -EISDIR
+    CMPI r1, KIND_BOOT_DIRECTORY
+    JZ syscall_return
+    LIT r0, -EBADF              ; the wrong end of a pipe
+    JMP syscall_return
+read_inode:
+    CALL begin
+    MOV r1, r14
+    CALL type_of
+    LIT r0, -EISDIR
+    CMPI r1, MODE_DIRECTORY
+    JZ fail
+    MOV r1, r14
+    LOAD64 r2, r13, FILE_OFFSET
+    LOAD64 r3, r10, CTX_PAGE_TABLE
+    MOV r4, r11
+    MOV r5, r12
+    CALL inode_read
+    JMP advance
+read_boot:
+    CALL begin
+    LOAD64 r3, r13, FILE_OFFSET
+    LOAD64 r4, r14, 24          ; the module's length
+    CMP r3, r4
+    JNC succeed
+    SUB r4, r4, r3
+    CMP r4, r12
+    JC read_boot_copy
+    MOV r4, r12
+read_boot_copy:
+    LOAD64 r1, r14, 16
+    ADD r3, r3, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    MOV r12, r4
+    CALL copy_out
+    JNZ fail
+    MOV r0, r12
+; advance: r0 bytes were read or written, or it is an error. Ends the call.
+advance:
+    JNZ fail
+    LOAD64 r1, r13, FILE_OFFSET
+    ADD r1, r1, r0
+    STORE64 r13, FILE_OFFSET, r1
+    MOV r15, r0
+    JMP finish
+read_disk:
+    CLEAR r19                   ; not writing
+    JMP whole_disk
+
+; file_write: the same for sys_write.
+file_write:
+    LIT r0, -EBADF
+    LOAD64 r1, r13, FILE_FLAGS
+    LIT r2, O_WRITE
+    TEST r1, r2
+    JZ syscall_return
+    LOAD64 r3, r13, FILE_KIND
+    LOAD64 r14, r13, FILE_OBJECT
+    CMPI r3, KIND_INODE
+    JZ write_inode
+    LIT r19, 1
+    CMPI r3, KIND_DISK
+    JZ whole_disk
+    CMPI r3, KIND_NULL
+    JNZ syscall_return          ; r0 is still -EBADF
+    MOV r0, r12
+    JMP syscall_return
+write_inode:
+    CALL begin
+    LOAD64 r1, r13, FILE_FLAGS
+    LIT r2, O_APPEND
+    TEST r1, r2
+    JZ write_there
+    LOAD64 r1, r14, I_SIZE
+    STORE64 r13, FILE_OFFSET, r1
+write_there:
+    MOV r1, r14
+    LOAD64 r2, r13, FILE_OFFSET
+    LOAD64 r3, r10, CTX_PAGE_TABLE
+    MOV r4, r11
+    MOV r5, r12
+    CALL inode_store
+    JMP advance
+
+; whole_disk: reads or writes (r19 = 1) the blocks of disk r14, through the cache, so
+; that it agrees with a file system mounted from it.
+whole_disk:
+    CALL begin
+    MOV r1, r14
+    CALL disk_size
+    LIT r1, BLOCK_SHIFT
+    SHL r20, r0, r1             ; bytes on it
+    LOAD64 r21, r13, FILE_OFFSET
+    CLEAR r22                   ; done
+    CMP r21, r20
+    JC disk_room
+    TEST r19, r19
+    JZ succeed                  ; reading at the end
+    LIT r0, -ENOSPC
+    JMP fail
+disk_room:
+    SUB r20, r20, r21           ; how much to do
+    CMP r20, r12
+    JC disk_loop
+    MOV r20, r12
+disk_loop:
+    CMP r22, r20
+    JZ disk_done
+    MOV r1, r14
+    ADD r23, r21, r22           ; where on the disk
+    LIT r2, BLOCK_SHIFT
+    SHR r2, r23, r2
+    CALL block_read
+    JNZ disk_failed
+    MOV r24, r0
+    LIT r3, BLOCK_OFFSET
+    AND r3, r23, r3
+    ADD r23, r0, r3             ; where in memory
+    LIT r4, BLOCK_SIZE
+    SUB r4, r4, r3
+    SUB r5, r20, r22
+    CMP r4, r5
+    JC disk_copy
+    MOV r4, r5
+disk_copy:
+    MOV r25, r4
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    ADD r2, r11, r22
+    MOV r3, r23
+    TEST r19, r19
+    JNZ disk_write
+    CALL copy_out
+    JNZ disk_failed
+    JMP disk_next
+disk_write:
+    XCHG r2, r3
+    CALL copy_in
+    MOV r26, r0
+    MOV r1, r24                 ; even after a bad address: the disk must agree
+    CALL block_write
+    JNZ disk_failed
+    MOV r0, r26
+    TEST r0, r0
+    JNZ disk_failed
+disk_next:
+    ADD r22, r22, r25
+    JMP disk_loop
+disk_failed:
+    TEST r22, r22
+    JZ fail
+disk_done:
+    TEST r19, r19
+    JZ disk_result
+    MOV r1, r14
+    CALL inodes_reload
+disk_result:
+    MOV r0, r22
+    CMP r0, r0
+    JMP advance
+
+; seek(fd, offset, whence) -> the new position
+sys_seek:
+    MOV r11, r2
+    MOV r12, r3
+    CALL fd_file
+    JNZ syscall_return
+    MOV r13, r0
+    LOAD64 r1, r13, FILE_KIND
+    LIT r0, -ESPIPE
+    CMPI r1, KIND_PIPE_WRITE    ; the console and pipes
+    JBE syscall_return
+    LOAD64 r2, r13, FILE_OBJECT
+    CLEAR r3                    ; how long it is
+    CMPI r1, KIND_INODE
+    JNZ seek_disk
+    LOAD64 r3, r2, I_SIZE
+seek_disk:
+    CMPI r1, KIND_DISK
+    JNZ seek_boot
+    MOV r1, r2
+    CALL disk_size
+    LIT r3, BLOCK_SHIFT
+    SHL r3, r0, r3
+    LIT r1, KIND_DISK
+seek_boot:
+    CMPI r1, KIND_BOOT
+    JNZ seek_from
+    LOAD64 r3, r2, 24
+seek_from:
+    CLEAR r0
+    CMPI r12, SEEK_START
+    JZ seek_set
+    LOAD64 r0, r13, FILE_OFFSET
+    CMPI r12, SEEK_CURRENT
+    JZ seek_set
+    MOV r0, r3
+    CMPI r12, SEEK_END
+    JNZ seek_bad
+seek_set:
+    ADD r0, r0, r11
+    TEST r0, r0
+    JL seek_bad
+    STORE64 r13, FILE_OFFSET, r0
+    JMP syscall_return
+seek_bad:
+    LIT r0, -EINVAL
+    JMP syscall_return
+
+; fsync(fd): writes are on the disk before they return, so there is nothing to do.
+sys_fsync:
+    CALL fd_file
+    JNZ syscall_return
+    LOAD64 r1, r0, FILE_KIND
+    CLEAR r0
+    CMPI r1, KIND_INODE
+    JZ syscall_return
+    CMPI r1, KIND_DISK
+    JZ syscall_return
+    LIT r0, -EINVAL
+    JMP syscall_return
+
+; fcntl(fd, command, argument)
+sys_fcntl:
+    MOV r11, r1
+    MOV r12, r2
+    MOV r13, r3
+    CALL fd_file
+    JNZ syscall_return
+    LIT r4, 1
+    SHL r4, r4, r11             ; the descriptor's bit
+    LOAD64 r5, r10, PROC_CLOEXEC
+    CMPI r12, GET_FLAGS
+    JNZ fcntl_set
+    LOAD64 r0, r0, FILE_FLAGS
+    LIT r1, 19                  ; O_READ, O_WRITE and O_APPEND
+    AND r0, r0, r1
+    JMP syscall_return
+fcntl_set:
+    CMPI r12, SET_FLAGS
+    JNZ fcntl_get_close
+    LOAD64 r1, r0, FILE_FLAGS   ; only O_APPEND can change
+    LIT r2, O_APPEND
+    NOT r3, r2
+    AND r1, r1, r3
+    AND r2, r13, r2
+    OR r1, r1, r2
+    STORE64 r0, FILE_FLAGS, r1
+    JMP fcntl_done
+fcntl_get_close:
+    CMPI r12, GET_CLOEXEC
+    JNZ fcntl_set_close
+    SHR r0, r5, r11
+    LIT r1, 1
+    AND r0, r0, r1
+    JMP syscall_return
+fcntl_set_close:
+    LIT r0, -EINVAL
+    CMPI r12, SET_CLOEXEC
+    JNZ syscall_return
+    OR r5, r5, r4
+    TEST r13, r13
+    JNZ fcntl_store
+    XOR r5, r5, r4
+fcntl_store:
+    STORE64 r10, PROC_CLOEXEC, r5
+fcntl_done:
+    CLEAR r0
+    JMP syscall_return
+
+; ---- What a file is ----
+
+; set_status_of(r1 = kind, r2 = object): fills in information.
+set_status_of:
+    PUSH r11
+    PUSH r12
+    MOV r11, r1
+    MOV r12, r2
+    LEA r9, information
+    LIT r3, STAT_BYTES
+    CLEAR r4
+status_clear:
+    ADDI r3, r3, -8
+    ADD r5, r9, r3
+    STORE64 r5, 0, r4
+    TEST r3, r3
+    JNZ status_clear
+    CMPI r11, KIND_INODE
+    JZ status_inode
+    LIT r3, 1
+    STORE64 r9, STAT_LINKS, r3
+    LIT r3, 0x21b6              ; MODE_CHARACTER, read and write for all
+    CMPI r11, KIND_BOOT
+    JNZ status_boot_directory
+    LOAD64 r3, r12, 24
+    STORE64 r9, STAT_SIZE, r3
+    LIT r3, 0x816d              ; MODE_FILE, read and execute for all
+status_boot_directory:
+    CMPI r11, KIND_BOOT_DIRECTORY
+    JNZ status_disk
+    LIT r3, 0x416d              ; MODE_DIRECTORY, the same
+status_disk:
+    CMPI r11, KIND_DISK
+    JNZ status_mode
+    ADDI r3, r12, DEVICE_DISK
+    STORE64 r9, STAT_DEVICE, r3
+    LIT r3, 0x61b6              ; MODE_BLOCK, read and write
+status_mode:
+    STORE64 r9, STAT_MODE, r3
+    JMP status_done
+status_inode:
+    LOAD64 r3, r12, I_NUMBER
+    STORE64 r9, STAT_INODE, r3
+    LOAD64 r3, r12, I_MODE
+    STORE64 r9, STAT_MODE, r3
+    LOAD64 r4, r12, I_LINKS
+    STORE64 r9, STAT_LINKS, r4
+    LOAD32 r4, r12, I_OWNER
+    STORE64 r9, STAT_USER, r4
+    LOAD32 r4, r12, 52          ; the group is the other half of I_OWNER
+    STORE64 r9, STAT_GROUP, r4
+    LOAD64 r4, r12, I_SIZE
+    STORE64 r9, STAT_SIZE, r4
+    LOAD64 r4, r12, I_TIME
+    STORE64 r9, STAT_TIME, r4
+    LIT r4, MODE_TYPE
+    AND r3, r3, r4
+    CMPI r3, MODE_CHARACTER
+    JZ status_device
+    CMPI r3, MODE_BLOCK
+    JZ status_device
+    MOV r1, r12
+    CALL inode_blocks
+    LEA r9, information
+    STORE64 r9, STAT_BLOCKS, r0
+    JMP status_done
+status_device:
+    LOAD64 r4, r12, I_EXTENTS
+    STORE64 r9, STAT_DEVICE, r4
+status_done:
+    POP r12
+    POP r11
+    RET
+
+; stat(path, buffer)
+sys_stat:
+    MOV r11, r2
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    MOV r19, r1
+    CALL boot_name
+    JNZ stat_walk
+    MOV r1, r0
+    CALL boot_lookup
+    JNZ fail
+    JMP stat_give
+stat_walk:
+    MOV r1, r19
+    LIT r2, WALK_FOLLOW
+    CALL path_walk
+    JNZ fail
+    MOV r16, r0
+    LIT r1, KIND_INODE
+    MOV r2, r16
+stat_give:                      ; r1, r2 = what it is
+    CALL set_status_of
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    LEA r3, information
+    LIT r4, STAT_BYTES
+    CALL copy_out
+    JMP fail                    ; r0 is 0 or the error
+
+; fstat(fd, buffer)
+sys_fstat:
+    MOV r11, r2
+    CALL fd_file
+    JNZ syscall_return
+    MOV r12, r0
+    CALL begin
+    LOAD64 r1, r12, FILE_KIND
+    LOAD64 r2, r12, FILE_OBJECT
+    JMP stat_give
+
+; ---- Names ----
+
+; mkdir(path, mode)
+sys_mkdir:
+    MOV r11, r2
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    CALL new_name
+    JNZ make_failed
+    LIT r2, MODE_PERMISSIONS
+    AND r2, r11, r2
+    LIT r3, MODE_DIRECTORY
+    OR r2, r2, r3
+    CALL new_inode
+    JNZ fail
+    LIT r1, 2                   ; its name, and its own .
+    STORE64 r17, I_LINKS, r1
+    MOV r1, r17
+    LOAD64 r2, r16, I_NUMBER
+    CALL directory_start
+    JNZ mkdir_drop
+    LOAD64 r1, r16, I_LINKS     ; its .. is one more link to the parent
+    INC r1
+    STORE64 r16, I_LINKS, r1
+    MOV r1, r16
+    CALL inode_write
+    JNZ mkdir_undo
+    CALL give_name
+    JZ succeed
+mkdir_undo:
+    PUSH r0
+    LOAD64 r1, r16, I_LINKS
+    DEC r1
+    STORE64 r16, I_LINKS, r1
+    MOV r1, r16
+    CALL inode_write
+    POP r0
+mkdir_drop:
+    CALL drop_new
+    JMP fail
+make_failed:                    ; the root has no name to make: it exists
+    CMPI r0, -EINVAL
+    JNZ fail
+    LIT r0, -EEXIST
+    JMP fail
+
+; find_named(r2 = a program's path) -> r16 = the directory, r17 = the inode, r13 and
+; r14 = the name and its length. Zero flag set on success, otherwise r0 = an error.
+find_named:
+    CALL path_a_get
+    JNZ named_return
+    CALL parent_walk
+    JNZ named_return
+    MOV r16, r0
+    MOV r13, r1
+    MOV r14, r2
+    MOV r1, r16
+    MOV r2, r13
+    MOV r3, r14
+    CALL directory_find
+    JNZ named_return
+    LOAD64 r1, r16, I_FS
+    MOV r2, r0
+    CALL inode_get
+    JNZ named_return
+    MOV r17, r0
+    LIT r0, -EBUSY              ; not while something is mounted on it
+    LOAD64 r1, r17, I_MOUNTED
+    CMPI r1, 0
+named_return:
+    RET
+
+; remove_name(): takes the name r13, r14 out of the directory r16.
+remove_name:
+    MOV r1, r16
+    MOV r2, r13
+    MOV r3, r14
+    CALL directory_find
+    JNZ named_return
+    JMP directory_remove
+
+; drop_link(r1 = inode, r2 = how many): writes it with fewer links.
+drop_link:
+    LOAD64 r3, r1, I_LINKS
+    SUB r3, r3, r2
+    STORE64 r1, I_LINKS, r3
+    JMP inode_write
+
+; rmdir(path)
+sys_rmdir:
+    MOV r2, r1
+    CALL begin
+    CALL find_named
+    JNZ fail
+    MOV r1, r17
+    CALL type_of
+    LIT r0, -ENOTDIR
+    CMPI r1, MODE_DIRECTORY
+    JNZ fail
+    MOV r1, r17
+    CALL directory_empty
+    JNZ fail
+    CALL remove_name
+    JNZ fail
+    MOV r1, r17
+    LIT r2, 2
+    CALL drop_link              ; finish frees it, if nobody else uses it
+    JNZ fail
+    MOV r1, r16
+    LIT r2, 1
+    CALL drop_link
+    JMP fail                    ; r0 is 0 or the error
+
+; unlink(path)
+sys_unlink:
+    MOV r2, r1
+    CALL begin
+    CALL find_named
+    JNZ fail
+    MOV r1, r17
+    CALL type_of
+    LIT r0, -EISDIR
+    CMPI r1, MODE_DIRECTORY
+    JZ fail
+    CALL remove_name
+    JNZ fail
+    MOV r1, r17
+    LIT r2, 1
+    CALL drop_link
+    JMP fail
+
+; link(old, new)
+sys_link:
+    MOV r11, r2
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    CLEAR r2                    ; a symbolic link itself, not what it points to
+    CALL path_walk
+    JNZ fail
+    MOV r17, r0
+    MOV r1, r17
+    CALL type_of
+    LIT r0, -EPERM
+    CMPI r1, MODE_DIRECTORY
+    JZ fail
+    MOV r2, r11
+    CALL path_a_get
+    JNZ fail
+    CALL new_name
+    JNZ fail
+    LIT r0, -EXDEV
+    LOAD64 r1, r16, I_FS
+    LOAD64 r2, r17, I_FS
+    CMP r1, r2
+    JNZ fail
+    MOV r1, r17
+    LIT r2, -1                  ; one more link, before there is a name for it
+    CALL drop_link
+    JNZ fail
+    MOV r1, r16
+    MOV r2, r13
+    MOV r3, r14
+    LOAD64 r4, r17, I_NUMBER
+    CALL directory_add
+    JZ succeed
+    MOV r15, r0
+    MOV r1, r17
+    LIT r2, 1
+    CALL drop_link
+    JMP finish
+
+; symlink(target, path)
+sys_symlink:
+    MOV r11, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    CALL new_name
+    JNZ fail
+    CALL path_b                 ; the name is in another part of the page
+    MOV r19, r0
+    MOV r1, r0
+    MOV r2, r11
+    CALL get_path
+    JNZ fail
+    LIT r2, 0xa1ff              ; MODE_LINK, all permissions
+    CALL new_inode
+    JNZ fail
+    MOV r1, r17
+    CALL inode_append
+    JNZ symlink_drop
+    MOV r2, r0
+    LOAD64 r1, r17, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_new
+    CLEAR r3
+symlink_copy:
+    ADD r4, r19, r3
+    LOAD8 r4, r4, 0
+    ADD r5, r0, r3
+    STORE8 r5, 0, r4
+    TEST r4, r4
+    JZ symlink_size
+    INC r3
+    JMP symlink_copy
+symlink_size:
+    STORE64 r17, I_SIZE, r3
+    MOV r1, r0
+    CALL block_write
+    JNZ symlink_drop
+    MOV r1, r17
+    CALL inode_write
+    JNZ symlink_drop
+    CALL give_name
+    JZ succeed
+symlink_drop:
+    CALL drop_new
+    JMP fail
+
+; readlink(path, buffer, length) -> the target's length, which is cut to fit
+sys_readlink:
+    MOV r11, r2
+    MOV r12, r3
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    MOV r19, r1
+    CALL boot_name              ; there are no links there
+    JZ readlink_not
+    MOV r1, r19
+    CLEAR r2
+    CALL path_walk
+    JNZ fail
+    MOV r16, r0
+    MOV r1, r16
+    CALL type_of
+    CMPI r1, MODE_LINK
+    JNZ readlink_not
+    MOV r1, r16
+    CLEAR r2
+    LOAD64 r3, r10, CTX_PAGE_TABLE
+    MOV r4, r11
+    MOV r5, r12
+    CALL inode_read
+    JMP fail                    ; r0 is the length or the error
+readlink_not:
+    LIT r0, -EINVAL
+    JMP fail
+
+; rename(old, new): replaces what new names, if it can. r16 and r13, r14 are the old
+; directory and name, r17 what is renamed, r18 the new directory, r20 and r21 the new
+; name, r22 what it replaces or 0.
+sys_rename:
+    MOV r11, r2
+    MOV r2, r1
+    CLEAR r22
+    CALL begin
+    CALL find_named
+    JNZ fail
+    CALL name_copy              ; the next walk overwrites the name
+    MOV r4, r0
+    CLEAR r3
+rename_keep:
+    ADD r5, r13, r3
+    LOAD8 r5, r5, 0
+    ADD r6, r4, r3
+    STORE8 r6, 0, r5
+    INC r3
+    CMP r3, r14
+    JNZ rename_keep
+    MOV r13, r4
+    MOV r2, r11
+    CALL path_a_get
+    JNZ fail
+    CALL parent_walk
+    JNZ fail
+    MOV r18, r0
+    MOV r20, r1
+    MOV r21, r2
+    LIT r0, -EXDEV
+    LOAD64 r1, r16, I_FS
+    LOAD64 r2, r18, I_FS
+    CMP r1, r2
+    JNZ fail
+    MOV r1, r17
+    CALL type_of
+    MOV r12, r1                 ; its type
+    CMPI r12, MODE_DIRECTORY
+    JNZ rename_target
+    CALL rename_inside          ; a directory can't go into itself
+    JNZ fail
+rename_target:
+    MOV r1, r18
+    MOV r2, r20
+    MOV r3, r21
+    CALL directory_find
+    JZ rename_replace
+    CMPI r0, -ENOENT
+    JNZ fail
+    JMP rename_go
+rename_replace:
+    LOAD64 r1, r18, I_FS
+    MOV r2, r0
+    CALL inode_get
+    JNZ fail
+    MOV r22, r0
+    CMP r22, r17
+    JZ rename_same              ; two names for one file: nothing to do
+    LIT r0, -EBUSY
+    LOAD64 r1, r22, I_MOUNTED
+    TEST r1, r1
+    JNZ rename_fail
+    MOV r1, r22
+    CALL type_of
+    CMPI r1, MODE_DIRECTORY
+    JZ rename_replace_directory
+    LIT r0, -ENOTDIR
+    CMPI r12, MODE_DIRECTORY
+    JZ rename_fail
+    JMP rename_go
+rename_replace_directory:
+    LIT r0, -EISDIR
+    CMPI r12, MODE_DIRECTORY
+    JNZ rename_fail
+    MOV r1, r22
+    CALL directory_empty
+    JNZ rename_fail
+rename_go:                      ; first the links, then the new name, then the old
+    MOV r1, r17
+    LIT r2, -1
+    CALL drop_link
+    JNZ rename_fail
+    CMPI r12, MODE_DIRECTORY
+    JNZ rename_name
+    CMP r16, r18
+    JZ rename_name
+    MOV r1, r18                 ; its .. moves to the new directory
+    LIT r2, -1
+    CALL drop_link
+    JNZ rename_fail
+rename_name:
+    MOV r1, r18
+    MOV r2, r20
+    MOV r3, r21
+    LOAD64 r4, r17, I_NUMBER
+    TEST r22, r22
+    JNZ rename_over
+    CALL directory_add
+    JMP rename_named
+rename_over:
+    CALL directory_find
+    JNZ rename_unlink
+    LOAD64 r2, r17, I_NUMBER
+    CALL directory_set
+rename_named:
+    JNZ rename_unlink
+    CMPI r12, MODE_DIRECTORY
+    JNZ rename_old
+    CMP r16, r18
+    JZ rename_old
+    MOV r1, r17                 ; set its ..
+    LEA r2, dots
+    LIT r3, 2
+    CALL directory_find
+    JNZ rename_fail
+    LOAD64 r2, r18, I_NUMBER
+    CALL directory_set
+    JNZ rename_fail
+rename_old:
+    CALL remove_name
+    JNZ rename_fail
+    MOV r1, r17
+    LIT r2, 1
+    CALL drop_link
+    JNZ rename_fail
+    CMPI r12, MODE_DIRECTORY
+    JNZ rename_drop
+    CMP r16, r18
+    JZ rename_drop
+    MOV r1, r16
+    LIT r2, 1
+    CALL drop_link
+    JNZ rename_fail
+rename_drop:
+    TEST r22, r22
+    JZ succeed
+    LIT r2, 1                   ; what was replaced loses its name
+    CMPI r12, MODE_DIRECTORY
+    JNZ rename_drop_links
+    MOV r1, r18                 ; and a directory its . and its ..
+    CALL drop_link
+    LIT r2, 2
+rename_drop_links:
+    MOV r1, r22
+    CALL drop_link
+rename_same:
+    CLEAR r0
+    JMP rename_fail             ; not an error: r0 is 0
+rename_unlink:                  ; the new name failed: undo the links
+    PUSH r0
+    MOV r1, r17
+    LIT r2, 1
+    CALL drop_link
+    CMPI r12, MODE_DIRECTORY
+    JNZ rename_unlinked
+    CMP r16, r18
+    JZ rename_unlinked
+    MOV r1, r18
+    LIT r2, 1
+    CALL drop_link
+rename_unlinked:
+    POP r0
+rename_fail:                    ; ends the call with r0, and lets go of r22
+    MOV r15, r0
+    MOV r1, r22
+    CALL put_if
+    JMP finish
+
+; rename_inside() -> zero flag set unless the directory r18 is r17 or inside it;
+; then r0 = -EINVAL.
+rename_inside:
+    MOV r19, r18
+    MOV r1, r19
+    CALL inode_ref
+inside_loop:
+    CMP r19, r17
+    JZ inside_yes
+    MOV r1, r19
+    LEA r2, dots
+    LIT r3, 2
+    CALL directory_find
+    JNZ inside_error
+    LOAD64 r1, r19, I_NUMBER
+    CMP r0, r1
+    JZ inside_no                ; the top of the file system
+    LOAD64 r1, r19, I_FS
+    MOV r2, r0
+    CALL inode_get
+    JNZ inside_error
+    PUSH r0
+    MOV r1, r19
+    CALL inode_put
+    POP r19
+    JMP inside_loop
+inside_no:
+    MOV r1, r19
+    CALL inode_put
+    CMP r1, r1
+    RET
+inside_yes:
+    LIT r0, -EINVAL
+inside_error:
+    PUSH r0
+    MOV r1, r19
+    CALL inode_put
+    POP r0
+    CMPI r0, 0
+    RET
+
+dots: .group 46, 46             ; two dots, as bytes
+
+; mknod(path, mode, device)
+sys_mknod:
+    MOV r11, r2
+    MOV r12, r3
+    LIT r0, -EINVAL
+    LIT r2, MODE_TYPE
+    AND r2, r11, r2
+    CMPI r2, MODE_CHARACTER
+    JZ mknod_make
+    CMPI r2, MODE_BLOCK
+    JNZ syscall_return
+mknod_make:
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    CALL new_name
+    JNZ fail
+    LIT r2, 0xffff
+    AND r2, r11, r2
+    CALL new_inode
+    JNZ fail
+    STORE64 r17, I_EXTENTS, r12
+    MOV r1, r17
+    CALL inode_write
+    JNZ mkdir_drop
+    CALL give_name
+    JZ succeed
+    JMP fail
+
+; truncate(path, length)
+sys_truncate:
+    MOV r11, r2
+    MOV r2, r1
+    LIT r0, -EINVAL
+    TEST r11, r11
+    JL syscall_return
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    LIT r2, WALK_FOLLOW
+    CALL path_walk
+    JNZ fail
+    MOV r16, r0
+    MOV r1, r16
+    CALL type_of
+    LIT r0, -EISDIR
+    CMPI r1, MODE_DIRECTORY
+    JZ fail
+    LIT r0, -EINVAL
+    CMPI r1, MODE_FILE
+    JNZ fail
+    MOV r1, r16
+    MOV r2, r11
+    CALL inode_resize
+    JMP fail                    ; r0 is 0 or the error
+
+; ---- Directories ----
+
+; chdir(path)
+sys_chdir:
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    LIT r2, WALK_FOLLOW
+    CALL path_walk
+    JNZ fail
+    MOV r16, r0
+    MOV r1, r16
+    CALL type_of
+    LIT r0, -ENOTDIR
+    CMPI r1, MODE_DIRECTORY
+    JNZ fail
+    LOAD64 r1, r10, PROC_CWD
+    STORE64 r10, PROC_CWD, r16
+    MOV r16, r1                 ; finish lets go of the old one
+    JMP succeed
+
+; getcwd(buffer, length) -> the path's length: names are found by going up to the
+; root, so the path is built in path_b from its end.
+sys_getcwd:
+    MOV r11, r1
+    MOV r12, r2
+    CALL begin
+    CALL path_b
+    ADDI r13, r0, 255           ; where the path starts so far
+    CLEAR r1
+    STORE8 r13, 0, r1
+    MOV r14, r0                 ; the start of the room
+    LEA r9, root
+    LOAD64 r1, r9, 0
+    LIT r0, -ENOENT
+    TEST r1, r1
+    JZ fail
+    LOAD64 r19, r1, FS_ROOT     ; where it ends
+    LOAD64 r16, r10, PROC_CWD
+    TEST r16, r16
+    JNZ cwd_begin
+    MOV r16, r19
+cwd_begin:
+    MOV r1, r16
+    CALL inode_ref
+cwd_up:
+    CMP r16, r19
+    JZ cwd_done
+    LOAD64 r1, r16, I_FS        ; the top of a mounted one: go on from below it
+    LOAD64 r2, r1, FS_ROOT
+    CMP r2, r16
+    JNZ cwd_parent
+    LOAD64 r17, r1, FS_COVERED
+    MOV r1, r17
+    CALL inode_ref
+    MOV r1, r16
+    CALL inode_put
+    MOV r16, r17
+    CLEAR r17
+    JMP cwd_up
+cwd_parent:
+    MOV r1, r16
+    LEA r2, dots
+    LIT r3, 2
+    CALL directory_find
+    JNZ fail
+    LOAD64 r1, r16, I_FS
+    MOV r2, r0
+    CALL inode_get
+    JNZ fail
+    MOV r17, r0                 ; the parent: which of its names is r16?
+    CLEAR r20                   ; offset
+cwd_block:
+    LIT r0, -ENOENT
+    LOAD64 r1, r17, I_SIZE
+    CMP r20, r1
+    JNC fail                    ; none: the directory was removed
+    MOV r1, r17
+    LIT r2, BLOCK_SHIFT
+    SHR r2, r20, r2
+    CALL inode_block
+    JNZ fail
+    MOV r2, r0
+    LOAD64 r1, r17, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_read
+    JNZ fail
+cwd_entry:
+    CALL check_entry
+    JNZ cwd_damaged
+    LOAD64 r2, r0, ENTRY_INODE
+    LOAD64 r3, r16, I_NUMBER
+    CMP r2, r3
+    JZ cwd_name
+    ADD r20, r20, r1
+    ADD r0, r0, r1
+    LIT r2, BLOCK_OFFSET
+    TEST r0, r2
+    JNZ cwd_entry
+    JMP cwd_block
+cwd_damaged:
+    LIT r0, -EIO
+    JMP fail
+cwd_name:
+    LOAD32 r2, r0, ENTRY_NAME_LENGTH
+    SUB r13, r13, r2
+    DEC r13                     ; and its slash
+    CMP r13, r14
+    JC cwd_long
+    LIT r3, '/'
+    STORE8 r13, 0, r3
+    ADDI r0, r0, ENTRY_NAME
+    ADDI r4, r13, 1
+cwd_copy:
+    LOAD8 r3, r0, 0
+    STORE8 r4, 0, r3
+    INC r0
+    INC r4
+    DEC r2
+    JNZ cwd_copy
+    MOV r1, r16
+    CALL inode_put
+    MOV r16, r17
+    CLEAR r17
+    JMP cwd_up
+cwd_long:
+    LIT r0, -ENAMETOOLONG
+    JMP fail
+cwd_done:
+    LIT r3, '/'
+    ADDI r4, r14, 255
+    CMP r13, r4
+    JNZ cwd_give
+    DEC r13                     ; the root itself
+    STORE8 r13, 0, r3
+cwd_give:
+    SUB r15, r4, r13            ; its length
+    LIT r0, -ERANGE
+    CMP r15, r12
+    JNC fail                    ; no room for it and its 0
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    MOV r3, r13
+    ADDI r4, r15, 1
+    CALL copy_out
+    JNZ fail
+    JMP finish
+
+; getdents(fd, buffer, length) -> bytes of entries, 0 at the end
+sys_getdents:
+    MOV r11, r2
+    MOV r12, r3
+    CALL fd_file
+    JNZ syscall_return
+    MOV r13, r0
+    CALL begin
+    LOAD64 r14, r13, FILE_OBJECT
+    LOAD64 r1, r13, FILE_KIND
+    CMPI r1, KIND_BOOT_DIRECTORY
+    JZ dents_boot
+    LIT r0, -ENOTDIR
+    CMPI r1, KIND_INODE
+    JNZ fail
+    MOV r1, r14
+    CALL type_of
+    LIT r0, -ENOTDIR
+    CMPI r1, MODE_DIRECTORY
+    JNZ fail
+    LOAD64 r20, r13, FILE_OFFSET
+dents_block:
+    LOAD64 r1, r14, I_SIZE
+    CMP r20, r1
+    JNC dents_done
+    MOV r1, r14
+    LIT r2, BLOCK_SHIFT
+    SHR r2, r20, r2
+    CALL inode_block
+    JNZ dents_damaged
+    MOV r2, r0
+    LOAD64 r1, r14, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_read
+    JNZ fail
+    MOV r21, r0                 ; from the start of the block, because entries may
+    LIT r1, BLOCK_OFFSET        ; have been joined since the last call
+    AND r22, r20, r1
+    NOT r1, r1
+    AND r20, r20, r1
+    ADD r22, r22, r20           ; where to go on from
+dents_entry:
+    MOV r0, r21
+    CALL check_entry
+    JNZ dents_damaged
+    MOV r23, r1                 ; its length
+    CMP r20, r22
+    JC dents_next
+    LOAD64 r1, r21, ENTRY_INODE
+    TEST r1, r1
+    JZ dents_next
+    MOV r3, r21
+    CALL give_entry
+    JNZ dents_full
+dents_next:
+    ADD r20, r20, r23
+    ADD r21, r21, r23
+    LIT r1, BLOCK_OFFSET
+    TEST r20, r1
+    JNZ dents_entry
+    JMP dents_block
+dents_full:
+    TEST r0, r0
+    JNZ fail
+dents_done:
+    STORE64 r13, FILE_OFFSET, r20
+    JMP finish
+dents_damaged:
+    LIT r0, -EIO
+    JMP fail
+
+; give_entry(r3 = entry): copies it to the program at r11 + r15, with just the length
+; it needs, and adds that to r15. Zero flag clear if it doesn't fit, with r0 = 0 if
+; others did and -EINVAL if this is the first; or r0 = -EFAULT.
+give_entry:
+    PUSH r24
+    PUSH r25
+    MOV r24, r3
+    LOAD32 r1, r24, ENTRY_NAME_LENGTH
+    ADDI r1, r1, 24
+    LIT r2, -8
+    AND r25, r1, r2
+    ADD r2, r15, r25
+    CMP r12, r2
+    JC give_none
+    LEA r4, entry_space         ; the copy has its own length
+    CLEAR r1
+give_copy:
+    ADD r2, r24, r1
+    LOAD64 r2, r2, 0
+    ADD r3, r4, r1
+    STORE64 r3, 0, r2
+    ADDI r1, r1, 8
+    CMP r1, r25
+    JNZ give_copy
+    STORE32 r4, ENTRY_LENGTH, r25
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    ADD r2, r11, r15
+    MOV r3, r4
+    MOV r4, r25
+    CALL copy_out
+    JNZ give_return
+    ADD r15, r15, r25
+    CMP r0, r0
+give_return:
+    POP r25
+    POP r24
+    RET
+give_none:
+    CLEAR r0
+    TEST r15, r15
+    JNZ give_flag
+    LIT r0, -EINVAL
+give_flag:
+    CMPI r0, 1                  ; clears the zero flag for either
+    JMP give_return
+
+; The list of boot modules: an entry for each, its name without the first slash. The
+; offset counts modules.
+dents_boot:
+    LOAD64 r20, r13, FILE_OFFSET
+boot_entry:
+    MOV r1, r20
+    CALL boot_module
+    JNZ dents_done
+    LOAD64 r1, r0, 0
+    LOAD64 r2, r0, 8
+    CMPI r2, NAME_MAX
+    JA boot_next
+    ADDI r1, r1, 1
+    DEC r2
+    LEA r3, entry_built
+    ADDI r4, r20, 1
+    STORE64 r3, ENTRY_INODE, r4
+    STORE32 r3, ENTRY_NAME_LENGTH, r2
+    ADDI r5, r3, ENTRY_NAME
+boot_copy:
+    TEST r2, r2
+    JZ boot_copied
+    LOAD8 r6, r1, 0
+    STORE8 r5, 0, r6
+    INC r1
+    INC r5
+    DEC r2
+    JMP boot_copy
+boot_copied:
+    STORE8 r5, 0, r2
+    CALL give_entry
+    JNZ dents_full
+boot_next:
+    INC r20
+    JMP boot_entry
+
+entry_built: .zero 280
+
+; ---- Mounting ----
+
+; mount(device, path, type): type must be 0. The first mount must be on "/".
+sys_mount:
+    MOV r11, r2
+    LIT r0, -EINVAL
+    TEST r3, r3
+    JNZ syscall_return
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    MOV r19, r1
+    CALL boot_name              ; before there is a root, /dev/diskN is built in
+    JNZ mount_node
+    MOV r1, r0
+    CALL boot_lookup
+    JNZ fail
+    JMP mount_device
+mount_node:
+    MOV r1, r19
+    LIT r2, WALK_FOLLOW
+    CALL path_walk
+    JNZ fail
+    MOV r16, r0
+    MOV r1, r16
+    CALL type_of
+    LIT r0, -EINVAL
+    CMPI r1, MODE_BLOCK
+    JNZ fail
+    LOAD64 r1, r16, I_EXTENTS
+    CALL device_kind
+    JNZ fail
+mount_device:
+    LIT r0, -EINVAL
+    CMPI r1, KIND_DISK
+    JNZ fail
+    MOV r20, r2                 ; the disk
+    MOV r2, r11
+    CALL path_a_get
+    JNZ fail
+    LEA r9, root
+    LOAD64 r2, r9, 0
+    TEST r2, r2
+    JNZ mount_on
+    LIT r0, -ENOENT             ; only "/" can be first
+    LOAD16 r2, r1, 0
+    CMPI r2, '/'
+    JNZ fail
+    MOV r1, r20
+    CLEAR r2
+    CALL file_system_mount
+    JMP fail                    ; r0 is 0 or the error
+mount_on:
+    LIT r2, WALK_FOLLOW
+    CALL path_walk
+    JNZ fail
+    MOV r17, r0
+    MOV r1, r17
+    CALL type_of
+    LIT r0, -ENOTDIR
+    CMPI r1, MODE_DIRECTORY
+    JNZ fail
+    LIT r0, -EBUSY              ; the top of a mounted file system
+    LOAD64 r1, r17, I_FS
+    LOAD64 r1, r1, FS_ROOT
+    CMP r1, r17
+    JZ fail
+    MOV r1, r20
+    MOV r2, r17
+    CALL file_system_mount
+    JNZ fail
+    CLEAR r17                   ; the mount is its user now
+    JMP succeed
+
+; umount(path)
+sys_umount:
+    MOV r2, r1
+    CALL begin
+    CALL path_a_get
+    JNZ fail
+    LIT r2, WALK_FOLLOW
+    CALL path_walk
+    JNZ fail
+    MOV r16, r0
+    MOV r1, r16
+    CALL file_system_unmount
+    JNZ fail
+    CLEAR r16
+    JMP succeed

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Check syscalls.yaml and write the files made from it:
 
-  include/syscalls.inc         SYS_, errno and signal numbers, for the kernel and programs
+  include/syscalls.inc         SYS_, errno, signal and other numbers, for the kernel and programs
   kernel/syscall_table.inc     the kernel's dispatcher, for the calls built so far
   userspace/lib/calls.iasm     a function for each call built so far, for programs
+  userspace/lib/errors.iasm    what each error number means, for programs
 
 With --check, only report whether those files are current.
 """
@@ -45,6 +46,9 @@ def load():
         numbers = [e["number"] for e in data[kind]]
         if len(set(numbers)) != len(numbers) or not all(0 < n < 64 for n in numbers):
             fail(f"{kind}: numbers must be unique and 1-63")
+    names = [name for group in data["constants"] for name in group["values"]]
+    if len(set(names)) != len(names):
+        fail("constants: names must be unique")
     return data, built
 
 
@@ -65,6 +69,11 @@ def include(data):
     known = sum(1 << s["number"] for s in data["signals"])
     out.append(f".equ SIGNALS_KNOWN, {known:#x}".ljust(32) + "; one bit per signal number\n")
     out.append(f".equ SIGNALS_IGNORED, {ignored:#x}".ljust(32) + "; ignored by default\n")
+    for group in data["constants"]:
+        out.append(f"\n; {group['title']}\n")
+        for name, value in group["values"].items():
+            shown = f"{value:#x}" if value > 255 else value
+            out.append(f".equ {name}, {shown}\n")
     return "".join(out)
 
 
@@ -97,11 +106,27 @@ def wrappers(data, built):
     return "".join(out)
 
 
+def error_texts(data):
+    out = [HEADER, "; What went wrong, in words.\n\n    .include \"../../include/syscalls.inc\"\n"
+           "    .global error_text\n\n"
+           "; error_text(r1 = errno) -> r0 = a .string for it.\nerror_text:\n"]
+    for error in data["errors"]:
+        name = error["name"]
+        out.append(f"    LEA r0, text_{name.lower()}\n    CMPI r1, {name}\n    JZ text_found\n")
+    out.append("    LEA r0, text_unknown\ntext_found:\n    RET\n\n")
+    for error in data["errors"]:
+        text = error["summary"][0].lower() + error["summary"][1:]
+        out.append(f"text_{error['name'].lower()}: .string \"{text}\"\n")
+    out.append("text_unknown: .string \"it failed\"\n")
+    return "".join(out)
+
+
 def main():
     data, built = load()
     files = {ROOT / "include/syscalls.inc": include(data),
              ROOT / "kernel/syscall_table.inc": table(data, built),
-             ROOT / "userspace/lib/calls.iasm": wrappers(data, built)}
+             ROOT / "userspace/lib/calls.iasm": wrappers(data, built),
+             ROOT / "userspace/lib/errors.iasm": error_texts(data)}
     if sys.argv[1:] == ["--check"]:
         stale = [str(p.relative_to(ROOT)) for p, text in files.items()
                  if not p.exists() or p.read_text() != text]

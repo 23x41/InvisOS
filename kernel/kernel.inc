@@ -2,6 +2,7 @@
 ; The VM's side of these layouts is described in docs/ISA.md.
 
     .include "../include/syscalls.inc"
+    .include "../include/invisfs.inc"
 
 ; Memory
 .equ KERNEL_BASE, 0x8000_0000_0000     ; kernel address of physical address 0
@@ -10,9 +11,9 @@
 .equ PAGE_OFFSET, 0xfff
 .equ FRAME_MASK, 0xffff_ffff_f000      ; frame address bits of a page table entry
 .equ KERNEL_STACK_SIZE, 0x4000         ; at the top of physical memory
-.equ POOL_ORDER, 7                     ; the buddy pool is 2^7 pages
-.equ POOL_PAGES, 128
-.equ POOL_SIZE, 0x8_0000
+.equ POOL_ORDER, 8                     ; the buddy pool is 2^8 pages
+.equ POOL_PAGES, 256
+.equ POOL_SIZE, 0x10_0000
 
 ; Page table entry bits
 .equ PTE_PRESENT, 1
@@ -33,6 +34,9 @@
 .equ CR_FAULT_ACCESS, 4
 .equ CR_PAGE_TABLE, 5
 .equ CR_PENDING, 6
+.equ CR_DISK, 7
+.equ DISK_BUSY, 1                      ; values of CR_DISK
+.equ DISK_DONE, 2
 
 ; Trap causes and interrupts
 .equ CAUSE_ILLEGAL, 0
@@ -46,6 +50,8 @@
 .equ TIMER_IRQ, 0
 .equ CONSOLE_IRQ, 1
 .equ CONSOLE_IRQ_BIT, 2                ; 1 << CONSOLE_IRQ, in CR_PENDING
+.equ DISK_IRQ, 2
+.equ DISK_IRQ_BIT, 4
 .equ ACCESS_READ, 0
 .equ ACCESS_WRITE, 1
 .equ ACCESS_EXECUTE, 2
@@ -55,6 +61,8 @@
 .equ CONSOLE_STATUS, 1                 ; what is waiting:
 .equ STATUS_BYTE, 1                    ;   a byte
 .equ STATUS_END, 2                     ;   the end of input
+.equ DISK_SIZE, 16                     ; DISK_SIZE + N: blocks on disk N, 0 if none
+.equ MAX_DISKS, 4
 
 ; Context block: the VM's part of a process
 .equ CTX_R0, 0
@@ -89,6 +97,11 @@
 .equ PROC_FAULT_ADDRESS, 416
 .equ PROC_HANDLERS, 424                ; 32 words: 0 default, 1 ignore, or a handler
 .equ PROC_FILES, 680                   ; MAX_FILES open files, 0 = none
+.equ PROC_STACK, 808                   ; its kernel stack, a page
+.equ PROC_SP, 816                      ; its kernel stack pointer while it isn't running
+.equ PROC_CWD, 824                     ; the inode of its working directory, 0 = the root
+.equ PROC_CLOEXEC, 832                 ; descriptors that exec closes, one bit each
+.equ PROC_BREAK, 840                   ; the end of its heap, for brk
 .equ PROC_SIZE, 1024
 .equ MAX_PROCS, 32
 .equ LAST_SLOT, 31
@@ -96,8 +109,11 @@
 .equ FILES_BYTES, 128                  ; MAX_FILES words
 .equ DEFAULT_PRIORITY, 1
 .equ RUNNABLE, 1
-.equ SLEEPING, 2
+.equ SLEEPING, 2                       ; a signal wakes it
 .equ ZOMBIE, 3
+.equ WAITING, 4                        ; in the middle of a system call: a signal doesn't
+.equ STACK_GUARD, 0x5afe_57ac          ; at the bottom of every kernel stack
+.equ SWITCH_FRAME, 168                 ; r10-r29 and a return address
 .equ SYSCALL_LENGTH, 1                 ; groups in a SYSCALL instruction
 .equ WOULD_BLOCK, -1000                ; returned by a call that must wait; r1 = channel
 .equ PAUSE_CHANNEL, 1                  ; never woken: only a signal ends pause
@@ -105,19 +121,62 @@
 
 ; Signals (the numbers are in syscalls.inc)
 .equ SIGNAL_FRAME, 304                 ; return address, CTX_SAVED bytes, old mask; 16-aligned
-.equ SIG_DEFAULT, 0
-.equ SIG_IGNORE, 1
 .equ UNBLOCKABLE, 0x200                ; SIGKILL's bit
 .equ FLAG_BITS, 15                     ; the flags a program may set
 
-; Open files: KIND, REFS, then a pipe
+; Open files
 .equ FILE_KIND, 0
 .equ FILE_REFS, 8
-.equ FILE_PIPE, 16
-.equ FILE_SIZE, 24
+.equ FILE_OBJECT, 16                   ; what it is, see the kinds
+.equ FILE_FLAGS, 24                    ; from open
+.equ FILE_OFFSET, 32                   ; where the next read or write goes
+.equ FILE_SIZE, 40
 .equ KIND_CONSOLE, 1
-.equ KIND_PIPE_READ, 2
+.equ KIND_PIPE_READ, 2                 ; a pipe
 .equ KIND_PIPE_WRITE, 3
+.equ KIND_INODE, 4                     ; an inode: a file or directory on a disk
+.equ KIND_DISK, 5                      ; a whole disk, by number
+.equ KIND_NULL, 6                      ; reads nothing and swallows writes
+.equ KIND_BOOT, 7                      ; a named boot module: its entry in boot_files
+.equ KIND_BOOT_DIRECTORY, 8            ; the list of them
+
+; Inodes in use: where one comes from, and a copy of what is on the disk
+.equ I_FS, 0                           ; its file system
+.equ I_NUMBER, 8
+.equ I_REFS, 16                        ; open files, working directories, walks
+.equ I_MOUNTED, 24                     ; the file system mounted on it, or 0
+.equ I_MODE, 32                        ; I_MODE + an offset from invisfs.inc
+.equ I_LINKS, 40
+.equ I_OWNER, 48
+.equ I_SIZE, 56
+.equ I_TIME, 64
+.equ I_OVERFLOW, 72
+.equ I_EXTENTS, 80
+.equ INODE_IN_USE_SIZE, 160
+.equ INODES_IN_USE, 96
+.equ INODES_ORDER, 2                   ; pages for them, from the buddy allocator
+
+; Mounted file systems
+.equ FS_DISK, 0
+.equ FS_BLOCKS, 8                      ; copied from the superblock
+.equ FS_INODES, 16
+.equ FS_BITMAP, 24
+.equ FS_TABLE, 32
+.equ FS_DATA, 40
+.equ FS_ROOT, 48                       ; its root directory's inode; 0 = free slot
+.equ FS_COVERED, 56                    ; the directory it is mounted on, or 0
+.equ FS_HINT, 64                       ; no block below this is free
+.equ FS_SIZE, 72
+.equ MAX_MOUNTS, 4
+
+; The block cache: pages after the buddy pool
+.equ BUFFERS, 64
+.equ BUFFERS_SIZE, 0x4_0000
+
+; Walking a path
+.equ WALK_FOLLOW, 1                    ; a symbolic link at the end is followed
+.equ WALK_PARENT, 2                    ; stop at the directory of the last name
+.equ MAX_LINKS_FOLLOWED, 8
 
 ; Pipes: a page of buffer used as a ring
 .equ PIPE_BUFFER, 0
@@ -127,11 +186,6 @@
 .equ PIPE_WRITERS, 32
 .equ PIPE_SIZE, 40
 .equ PIPE_CAPACITY, 4096
-
-; Console requests for SYS_IOCTL
-.equ GET_FOREGROUND, 1
-.equ SET_FOREGROUND, 2
-.equ SET_RAW, 3
 
 ; Programs: arguments for exec are gathered in a page laid out like this
 .equ ARGS_COUNT, 0                     ; argv strings
@@ -143,9 +197,8 @@
 .equ ARGS_POINTERS, 2560               ; where the pointer arrays are built
 .equ ARGS_PATH, 3840                   ; the path, up to PATH_MAX bytes
 .equ PATH_MAX, 256
-.equ MAX_FILES_BOOT, 32                ; named boot modules
+.equ MAX_FILES_BOOT, 64                ; named boot modules
 .equ BOOT_FILE_SIZE, 32                ; name, name length, text, text length
-.equ WAIT_NO_HANG, 1                   ; SYS_WAIT option
 
 ; Boot information from the loader
 .equ BOOT_MEMORY_SIZE, 0
@@ -158,6 +211,9 @@
 .equ USER_LOWEST, 0x1000               ; programs may not start below this
 .equ USER_DEMAND_START, 0x100_0000     ; pages from here up to the stack top
 .equ USER_STACK_TOP, 0x1000_0000       ; are zero-filled when first touched
+.equ USER_MAP_START, 0x800_0000        ; where mmap looks for room; brk stays below
+.equ USER_MAP_END, 0xe00_0000
+.equ PTE_NONE, 0x400                   ; not present, but unmapped: a touch is a fault
 
 ; Scheduling
 .equ TIME_SLICE, 200_000               ; nanoseconds: 2000 instructions when deterministic

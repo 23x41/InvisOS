@@ -31,9 +31,11 @@ fix_fault:
     CALL space_entry
     JNZ fix_missing
     LOAD64 r13, r0, 0
+    TEST r13, r13
+    JZ fix_missing
     LIT r1, PTE_PRESENT
     TEST r13, r1
-    JZ fix_missing
+    JZ fix_failed               ; PTE_NONE: munmap took it away
     CMPI r12, ACCESS_WRITE
     JNZ fix_failed
     LIT r1, PTE_COW
@@ -205,6 +207,25 @@ copy_page:
 copy_chunk:
     SUB r13, r13, r6
     ADD r12, r12, r6
+copy_words:                     ; 8 bytes at a time while there are that many
+    CMPI r6, 8
+    JC copy_bytes
+    TEST r14, r14
+    JNZ copy_word_out
+    LOAD64 r7, r0, 0
+    STORE64 r11, 0, r7
+    JMP copy_word_next
+copy_word_out:
+    LOAD64 r7, r11, 0
+    STORE64 r0, 0, r7
+copy_word_next:
+    ADDI r0, r0, 8
+    ADDI r11, r11, 8
+    ADDI r6, r6, -8
+    JMP copy_words
+copy_bytes:
+    TEST r6, r6
+    JZ copy_page
 copy_byte:
     TEST r14, r14
     JNZ copy_byte_out

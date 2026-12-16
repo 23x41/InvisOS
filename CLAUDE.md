@@ -4,16 +4,16 @@ An operating system written in a language whose source is only three zero-width
 Unicode characters, running on a custom VM. Four characters make
 one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second group.
 
-**Status: Phases 0-2 are done.** The tools and VM work, and an invisible kernel boots to
-an invisible shell: system calls, pipes, signals, a console driver and utilities.
-Next: Phase 3, when the owner says to start; it needs Q9 settled first.
+**Status: Phases 0-3 are done.** The tools and VM work, and an invisible kernel boots from
+a disk to an invisible shell: system calls, pipes, signals, InvisFS and file utilities.
+Next: Phase 4, when the owner says to start; it needs Q10 settled first.
 
 ## Start here
 
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q8, Q11-Q13 and Q16-Q23 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q9, Q11-Q13 and Q16-Q26 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
@@ -40,8 +40,12 @@ Next: Phase 3, when the owner says to start; it needs Q9 settled first.
   both derive from it; never copy the table by hand.
 - `syscalls.yaml` is the only place system calls, errors and signals are defined.
   `scripts/syscalls.py` (run by `make invis`) generates `include/syscalls.inc`,
-  `kernel/syscall_table.inc` and `userspace/lib/calls.iasm`; never edit those. Numbers
+  `kernel/syscall_table.inc`, `userspace/lib/calls.iasm` and `errors.iasm`; never edit
+  those. It also has the constants that calls use. Numbers
   never change. A call's `phase` says when it is built, and `built` the last built phase.
+- The machine may stop between any two disk writes (Q25). Keep the order of writes in
+  `docs/ISA.md`; `tests/disk/stop` checks it. The layout is in `include/invisfs.inc`, and on
+  purpose also, separately, in `scripts/check_disk.py`.
 - **Keep the manual current.** Every major change (behaviour, commands, formats, layout,
   decisions, phase progress) updates the affected chapters in `docs/manual/` in the same
   commit, followed by `make manual`. Chapter 11 says which chapter covers what. Never edit
@@ -56,22 +60,23 @@ Next: Phase 3, when the owner says to start; it needs Q9 settled first.
 | --- | --- |
 | `opcodes.yaml` | Alphabet, category ranges, opcode table (final; only add to it) |
 | `syscalls.yaml` | System calls, errors and signals (numbers final; only add) |
-| `include/` | Generated `syscalls.inc`, for the kernel and programs |
+| `include/` | For the kernel and programs: generated `syscalls.inc`, and `invisfs.inc`, the disk layout |
 | `crates/invis-isa` | Opcode table generated from `opcodes.yaml`, encoding (`no_std`) |
 | `crates/invis-vm` | Virtual machine: `lib.rs` is the `no_std` core, `main.rs` the Linux host |
 | `crates/invis-asm` | Assembler |
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | The kernel; `kernel.inc` holds the numbers its modules share |
-| `drivers/` | Drivers, linked into the kernel until Phase 4 |
-| `userspace/` | `sbin/init`, `bin/` programs and `lib/`, the library each links with |
+| `drivers/` | Console and disk drivers, linked into the kernel |
+| `userspace/` | `sbin/` (init, mkfs, fsck, install), `bin/` programs and `lib/`, the library each links with |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
 | `tests/system/` | User programs booted under the kernel, with expected output |
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
+| `tests/disk/` | Sessions that boot several times from one disk, checked after each |
 | `docs/manual/` | Manual chapters, figures and style (Markdown) |
 | `MANUAL/` | The generated manual, committed |
-| `images/` | Generated disk images (ignored by git) |
+| `images/` | `invisos.img`, the disk of `make run` (ignored by git) |
 | `build/` | `make kernel` and `make userspace` output (ignored by git) |
 | `scripts/` | Check, test and assemble scripts |
 
@@ -85,7 +90,8 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make invis`: regenerate every `.i` from its `.iasm`
 - `make kernel`: link the kernel into `build/kernel.i`
 - `make userspace`: link each program with the library into `build/root`
-- `make run`: boot InvisOS to the shell; Ctrl-] stops the VM
+- `make run`: boot InvisOS from `images/invisos.img` to the shell, installing it there if
+  need be; Ctrl-] stops the VM
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates
@@ -98,6 +104,9 @@ A system test `tests/system/NAME/` holds user programs (linked at `0x1_0000`, bo
 name order) and `tests/system/NAME.expected`; it runs twice and the traces must match.
 A session test `tests/session/NAME.input` is typed at the shell, a line whenever the
 machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
+A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
+Optional: programs (installed as `/test/FILE`), `blocks` (disk size) and `everywhere` (also
+stop the first boot after every disk write). `NAME.expected` is all the output.
 Shared assembly goes in `.inc` files, never `.iasm`, so it isn't assembled on its own.
 
 ## Environment

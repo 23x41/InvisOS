@@ -1,15 +1,18 @@
-; Programs. Until there is a file system, the programs exec can run are the named
-; boot modules (Q21): the kernel keeps each name with the module's text, which
-; stays where the VM's loader put it. Running one decodes the text, checks the
-; image and builds a new address space, with the arguments on top of its stack.
+; Programs. They come from the root file system, or from named boot modules (Q21):
+; the kernel keeps each name with the module's text, which stays where the VM's
+; loader put it. Running one decodes the text, checks the image and builds a new
+; address space, with the arguments on top of its stack.
 
     .include "kernel.inc"
-    .global exec_register, start_program, start_init, sys_exec
+    .global exec_register, start_program, init_start, sys_exec
+    .global boot_name, boot_lookup, boot_module
     .extern buddy_alloc, buddy_free, buddy_order, load_image, space_free, new_process
     .extern files_console, copy_in, copy_out, copy_string_in, resume, syscall_return
-    .extern decode_string
+    .extern decode_string, disk_size, process_start, fs_lock, fs_unlock, print
+    .extern file_system_mount, process_exit, schedule, path_walk, inode_put, inode_load
+    .extern root, device_kind, files_close_exec
 
-boot_files: .zero 1024          ; MAX_FILES_BOOT entries of BOOT_FILE_SIZE bytes
+boot_files: .zero 2048          ; MAX_FILES_BOOT entries of BOOT_FILE_SIZE bytes
 file_count: .zero 8
 
 ; exec_register(r1 = name, r2 = name length, r3 = text, r4 = text length), all
@@ -264,39 +267,352 @@ start_return:
     POP r10
     RET
 
-; start_init(r1 = arguments page): runs /sbin/init, if there is a module by that
-; name, with argv ["/sbin/init"]. Zero flag set if it started.
-start_init:
+; init_start() -> zero flag set if there is a first program to start: either the boot
+; module /sbin/init or a disk 0 to look on. Its process begins at init_main, because
+; only a process can wait for the disk.
+init_start:
     PUSH r10
-    PUSH r11
-    MOV r10, r1
     LEA r1, init_path
-    ADDI r2, r10, ARGS_STRINGS
+    LEA r2, init_bytes
     CALL decode_string
-    MOV r11, r0                 ; its length
-    ADDI r1, r10, ARGS_STRINGS
-    MOV r2, r11
+    LEA r1, init_bytes
+    MOV r2, r0
     CALL find_file
+    JZ init_process
+    CLEAR r1
+    CALL disk_size
+    CMPI r0, 1
+    JC init_none
+init_process:
+    CALL new_process
     JNZ init_return
-    ADDI r1, r10, ARGS_STRINGS  ; the path is also argv[0]
-    ADD r1, r1, r11
+    MOV r10, r0
+    MOV r1, r0
+    CALL files_console
+    MOV r1, r10
+    LEA r2, init_main
+    CALL process_start
+    CMP r0, r0
+init_return:
+    POP r10
+    RET
+init_none:
+    CMPI r0, 1                  ; r0 is 0: clears the zero flag
+    JMP init_return
+
+; The first process, in the kernel: mounts disk 0 as the root file system, if it holds
+; one, and becomes /sbin/init. A boot module by that name goes before the disk's, so
+; that a disk can be set up or repaired.
+init_main:
+    GET_CONTROL r10, CR_CONTEXT
+    CLEAR r1
+    CALL disk_size
+    TEST r0, r0
+    JZ init_load
+    CALL fs_lock
+    CLEAR r1
     CLEAR r2
-    STORE8 r1, 0, r2
-    STORE64 r10, ARGS_ENV_COUNT, r2
-    LIT r2, 1
-    STORE64 r10, ARGS_COUNT, r2
-    ADDI r2, r11, 1
-    STORE64 r10, ARGS_BYTES, r2
+    CALL file_system_mount
+    LEA r11, root_text
+    JZ init_mounted
+    LEA r11, no_root_text
+init_mounted:
+    CALL fs_unlock
+    MOV r1, r11
+    CALL print
+init_load:
+    LEA r1, init_bytes
+    LIT r2, 10                  ; the length of /sbin/init
+    CALL find_file
+    JNZ init_from_disk
     LOAD64 r1, r0, 16
     LOAD64 r2, r0, 24
-    MOV r3, r10
-    CALL start_program
-init_return:
-    POP r11
+    CALL load_text
+    JMP init_loaded
+init_from_disk:
+    LEA r1, init_bytes
+    CALL program_load
+init_loaded:
+    JNZ init_failed
+    MOV r17, r0
+    MOV r18, r1
+    CLEAR r1
+    CALL buddy_alloc            ; the arguments page
+    JNZ init_failed
+    MOV r14, r0
+    LIT r1, 1
+    STORE64 r14, ARGS_COUNT, r1
+    CLEAR r1
+    STORE64 r14, ARGS_ENV_COUNT, r1
+    LIT r1, 11
+    STORE64 r14, ARGS_BYTES, r1
+    LEA r1, init_path           ; the path is also argv[0]
+    ADDI r2, r14, ARGS_STRINGS
+    CALL decode_string
+    ADDI r1, r14, ARGS_STRINGS
+    CLEAR r2
+    STORE8 r1, 10, r2
+    JMP exec_start
+init_failed:
+    LEA r1, no_init_text
+    CALL print
+    MOV r1, r10
+    LIT r2, 0x7f00              ; status 127
+    CALL process_exit
+    JMP schedule
+
+init_path:    .string "/sbin/init"
+init_bytes:   .zero 16
+root_text:    .string "[kernel] disk 0 is the root file system\n"
+no_root_text: .string "[kernel] disk 0 holds no InvisFS file system\n"
+no_init_text: .string "[kernel] there is no /sbin/init to run\n"
+
+; boot_name(r1 = path) -> r0 = the part of it that names a boot module or a built-in
+; device, with the zero flag set; or the flag clear if it is a path for the root file
+; system. Those under /boot are for boot_lookup if there are any boot modules, and
+; every path is before there is a root file system.
+boot_name:
+    MOV r0, r1
+    LEA r9, file_count
+    LOAD64 r3, r9, 0
+    TEST r3, r3
+    JZ name_plain
+    LOAD32 r3, r1, 0
+    LIT r4, 0x6f6f_622f         ; "/boo"
+    CMP r3, r4
+    JNZ name_plain
+    LOAD8 r3, r1, 4
+    CMPI r3, 't'
+    JNZ name_plain
+    LOAD8 r3, r1, 5
+    ADDI r0, r1, 5
+    CMPI r3, '/'
+    JZ name_done
+    TEST r3, r3
+    JZ name_done
+    MOV r0, r1
+name_plain:
+    LEA r9, root
+    LOAD64 r2, r9, 0
+    TEST r2, r2
+name_done:
+    RET
+
+; boot_module(r1 = index) -> r0 = its entry in boot_files. Zero flag set if there is
+; one.
+boot_module:
+    LEA r9, file_count
+    LOAD64 r2, r9, 0
+    CMP r1, r2
+    JNC module_none
+    LIT r2, BOOT_FILE_SIZE
+    MUL r1, r1, r2
+    LEA r0, boot_files
+    ADD r0, r0, r1
+    CMP r0, r0
+    RET
+module_none:
+    CMPI r9, 0                  ; clears the zero flag
+    RET
+
+; boot_lookup(r1 = name from boot_name) -> r1 = the kind of open file for it, r2 = its
+; object. Zero flag set on success, otherwise r0 = -ENOENT.
+boot_lookup:
+    PUSH r10
+    MOV r10, r1
+    LOAD8 r2, r10, 0            ; nothing, or just a slash: the list of modules
+    TEST r2, r2
+    JZ lookup_directory
+    CLEAR r2
+lookup_length:
+    ADD r3, r10, r2
+    LOAD8 r3, r3, 0
+    INC r2
+    TEST r3, r3
+    JNZ lookup_length
+    DEC r2
+    CMPI r2, 1
+    JZ lookup_directory
+    MOV r1, r10
+    CALL find_file
+    JNZ lookup_device
+    LIT r1, KIND_BOOT
+    MOV r2, r0
+    JMP lookup_found
+lookup_device:
+    LIT r1, DEVICE_CONSOLE
+    LEA r2, console_path
+    CALL same_path
+    JZ lookup_kind
+    LIT r1, DEVICE_NULL
+    LEA r2, null_path
+    CALL same_path
+    JZ lookup_kind
+    LOAD8 r3, r10, 9            ; /dev/disk and a digit: compare it as /dev/disk0
+    PUSH r3
+    LIT r4, '0'
+    STORE8 r10, 9, r4
+    LEA r2, disk_path
+    CALL same_path
+    POP r3
+    STORE8 r10, 9, r3
+    JNZ lookup_none
+    ADDI r1, r3, -32            ; DEVICE_DISK + the digit
+    CMPI r1, DEVICE_DISK
+    JC lookup_none
+lookup_kind:
+    CALL device_kind
+    JZ lookup_return
+lookup_none:
+    LIT r0, -ENOENT
+    CMPI r0, 0
+    JMP lookup_return
+lookup_directory:
+    LIT r1, KIND_BOOT_DIRECTORY
+    CLEAR r2
+lookup_found:
+    CMP r1, r1
+lookup_return:
     POP r10
     RET
 
-init_path: .string "/sbin/init"
+; same_path(r10 = string, r2 = a .string) -> zero flag set if they are the same.
+; Keeps r1.
+same_path:
+    PUSH r1
+    MOV r1, r2
+    LEA r2, path_bytes
+    CALL decode_string
+    LEA r4, path_bytes          ; r0 = its length
+    ADD r3, r4, r0
+    CLEAR r5
+    STORE8 r3, 0, r5
+    MOV r3, r10
+same_byte:
+    LOAD8 r5, r3, 0
+    LOAD8 r6, r4, 0
+    CMP r5, r6
+    JNZ same_done
+    INC r3
+    INC r4
+    TEST r5, r5
+    JNZ same_byte
+same_done:
+    POP r1
+    RET
+
+console_path: .string "/dev/console"
+null_path:    .string "/dev/null"
+disk_path:    .string "/dev/disk0"
+path_bytes:   .zero 16
+
+; program_load(r1 = path, a kernel address) -> r0 = page table of a new address space
+; holding that program, r1 = its entry point. Zero flag set on success, otherwise r0 =
+; an error.
+program_load:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    CALL fs_lock
+    MOV r1, r10
+    CALL boot_name
+    JNZ program_walk
+    MOV r1, r0
+    CALL boot_lookup
+    JNZ program_unlock
+    LIT r0, -EACCES
+    CMPI r1, KIND_BOOT
+    JNZ program_unlock
+    MOV r10, r2
+    CALL fs_unlock
+    LOAD64 r1, r10, 16
+    LOAD64 r2, r10, 24
+    CALL load_text
+    JMP program_return
+program_walk:
+    MOV r1, r10
+    LIT r2, WALK_FOLLOW
+    CALL path_walk
+    JNZ program_unlock
+    MOV r10, r0                 ; the inode
+    LIT r11, -EACCES
+    LOAD64 r1, r10, I_MODE
+    LIT r2, MODE_EXECUTE
+    TEST r1, r2
+    JZ program_put
+    LIT r2, MODE_TYPE
+    AND r1, r1, r2
+    CMPI r1, MODE_FILE
+    JNZ program_put
+    LIT r11, -ENOEXEC
+    LOAD64 r12, r10, I_SIZE
+    TEST r12, r12
+    JZ program_put
+    LIT r1, POOL_SIZE
+    CMP r12, r1
+    JA program_put
+    MOV r1, r12
+    CALL buddy_order
+    MOV r13, r0
+    MOV r1, r0
+    CALL buddy_alloc
+    LIT r11, -ENOMEM
+    JNZ program_put
+    MOV r14, r0                 ; room for the text
+    CLEAR r11                   ; block
+program_block:
+    LIT r2, BLOCK_SHIFT
+    SHL r3, r11, r2
+    CMP r3, r12
+    JNC program_read
+    ADD r3, r3, r14
+    MOV r1, r10
+    MOV r2, r11
+    CALL inode_load
+    JNZ program_damaged
+    INC r11
+    JMP program_block
+program_read:
+    MOV r1, r10
+    CALL inode_put
+    CALL fs_unlock
+    MOV r1, r14
+    MOV r2, r12
+    CALL load_text
+    MOV r10, r0
+    MOV r11, r1
+    GETFLAGS r12
+    MOV r1, r14
+    MOV r2, r13
+    CALL buddy_free
+    SETFLAGS r12
+    MOV r0, r10
+    MOV r1, r11
+program_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+program_damaged:
+    MOV r11, r0
+    MOV r1, r14
+    MOV r2, r13
+    CALL buddy_free
+program_put:
+    MOV r1, r10
+    CALL inode_put
+    MOV r0, r11
+program_unlock:
+    PUSH r0
+    CALL fs_unlock
+    POP r0
+    CMPI r0, 0
+    JMP program_return
 
 ; gather(r1 = page table, r2 = arguments page, r3 = user array of strings or 0,
 ; r4 = ARGS_COUNT or ARGS_ENV_COUNT) -> r0 = 0, or -E2BIG or -EFAULT. Adds the
@@ -386,12 +702,6 @@ sys_exec:
     LIT r15, -ENAMETOOLONG
     JMP exec_failed
 exec_find:
-    ADDI r1, r14, ARGS_PATH
-    MOV r2, r15
-    CALL find_file
-    LIT r15, -ENOENT
-    JNZ exec_failed
-    MOV r16, r0                 ; the boot file
     LOAD64 r1, r10, CTX_PAGE_TABLE
     MOV r2, r14
     MOV r3, r12
@@ -408,13 +718,13 @@ exec_find:
     MOV r15, r0
     TEST r15, r15
     JNZ exec_failed
-    LOAD64 r1, r16, 16
-    LOAD64 r2, r16, 24
-    CALL load_text
+    ADDI r1, r14, ARGS_PATH
+    CALL program_load
     MOV r15, r0
     JNZ exec_failed
     MOV r17, r0                 ; the new page table
     MOV r18, r1                 ; entry point
+exec_start:                     ; init_main comes here too
     MOV r1, r17
     MOV r2, r14
     CALL build_stack
@@ -449,6 +759,9 @@ exec_handler_kept:
     ADDI r1, r1, 8
     CMPI r1, PROC_FILES
     JNZ exec_handlers
+    LIT r1, USER_DEMAND_START
+    STORE64 r10, PROC_BREAK, r1
+    CALL files_close_exec
     MOV r1, r14
     CLEAR r2
     CALL buddy_free

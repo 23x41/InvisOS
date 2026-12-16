@@ -1,7 +1,8 @@
 # InvisOS system calls (Q12): the single source of truth for their numbers, and for
 # error and signal numbers. `scripts/syscalls.py` turns it into include/syscalls.inc,
-# which the kernel and programs include, and kernel/syscall_table.inc, the kernel's
-# dispatcher. `make invis` regenerates both; `make test` fails if they are stale.
+# which the kernel and programs include, kernel/syscall_table.inc, the kernel's dispatcher,
+# and calls.iasm and errors.iasm in userspace/lib. `make invis` regenerates them; `make test`
+# fails if they are stale.
 #
 # Calling a system call: number in r0, arguments in r1-r6, then SYSCALL. The result
 # comes back in r0: a value of 0 or more on success, or minus an errno value. Every
@@ -23,7 +24,7 @@
 version: 1
 
 # Calls whose phase is this or lower are built; the rest fail with ENOSYS.
-built: 2
+built: 3
 
 groups:
   - { id: process, first: 1,  last: 19, title: Processes }
@@ -142,18 +143,22 @@ errors:
   - { number: 3, name: ESRCH, summary: "No such process" }
   - { number: 4, name: EINTR, summary: "Interrupted by a signal" }
   - { number: 5, name: EIO, summary: "Input or output error" }
+  - { number: 6, name: ENXIO, summary: "No such device" }
   - { number: 7, name: E2BIG, summary: "Argument list too long" }
   - { number: 8, name: ENOEXEC, summary: "Not a program" }
   - { number: 9, name: EBADF, summary: "Bad file descriptor" }
   - { number: 10, name: ECHILD, summary: "No child to wait for" }
   - { number: 11, name: EAGAIN, summary: "Try again" }
   - { number: 12, name: ENOMEM, summary: "Out of memory" }
+  - { number: 13, name: EACCES, summary: "Permission denied" }
   - { number: 14, name: EFAULT, summary: "Bad address" }
   - { number: 16, name: EBUSY, summary: "Busy" }
   - { number: 17, name: EEXIST, summary: "Already exists" }
+  - { number: 18, name: EXDEV, summary: "On another file system" }
   - { number: 20, name: ENOTDIR, summary: "Not a directory" }
   - { number: 21, name: EISDIR, summary: "Is a directory" }
   - { number: 22, name: EINVAL, summary: "Invalid argument" }
+  - { number: 23, name: ENFILE, summary: "Too many files in use" }
   - { number: 24, name: EMFILE, summary: "Too many open files" }
   - { number: 25, name: ENOTTY, summary: "Not a terminal" }
   - { number: 28, name: ENOSPC, summary: "No space left" }
@@ -163,6 +168,8 @@ errors:
   - { number: 34, name: ERANGE, summary: "Result too large" }
   - { number: 36, name: ENAMETOOLONG, summary: "Name too long" }
   - { number: 38, name: ENOSYS, summary: "Not implemented yet" }
+  - { number: 39, name: ENOTEMPTY, summary: "Directory not empty" }
+  - { number: 40, name: ELOOP, summary: "Too many symbolic links" }
 
 # Signals (Q23). `default` is what happens without a handler: end the process, or
 # ignore the signal. SIGKILL can't be handled, ignored or blocked.
@@ -179,3 +186,26 @@ signals:
   - { number: 14, name: SIGALRM, default: end, summary: "Alarm" }
   - { number: 15, name: SIGTERM, default: end, summary: "Please end" }
   - { number: 17, name: SIGCHLD, default: ignore, summary: "A child ended" }
+
+# Other numbers that programs and the kernel share, by what they are for.
+constants:
+  - title: "How open opens a file. At least O_READ or O_WRITE"
+    values: { O_READ: 1, O_WRITE: 2, O_CREATE: 4, O_TRUNCATE: 8, O_APPEND: 16, O_EXCLUSIVE: 32, O_DIRECTORY: 64, O_CLOEXEC: 128 }
+  - title: "Where seek counts from"
+    values: { SEEK_START: 0, SEEK_CURRENT: 1, SEEK_END: 2 }
+  - title: "A file's mode: its type, then nine permission bits, which nothing checks before Phase 4"
+    values: { MODE_TYPE: 0xf000, MODE_FILE: 0x8000, MODE_DIRECTORY: 0x4000, MODE_LINK: 0xa000, MODE_CHARACTER: 0x2000, MODE_BLOCK: 0x6000, MODE_PERMISSIONS: 0x1ff, MODE_EXECUTE: 0x49 }
+  - title: "Device numbers, for mknod. DEVICE_DISK + N is disk N"
+    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_DISK: 16 }
+  - title: "What stat fills in: offsets of 8-byte fields"
+    values: { STAT_INODE: 0, STAT_MODE: 8, STAT_LINKS: 16, STAT_USER: 24, STAT_GROUP: 32, STAT_SIZE: 40, STAT_TIME: 48, STAT_BLOCKS: 56, STAT_DEVICE: 64, STAT_BYTES: 72 }
+  - title: "fcntl commands"
+    values: { GET_FLAGS: 1, SET_FLAGS: 2, GET_CLOEXEC: 3, SET_CLOEXEC: 4 }
+  - title: "mmap and mprotect. Mappings are private; an address of 0 lets the kernel choose"
+    values: { PROT_READ: 1, PROT_WRITE: 2, PROT_EXECUTE: 4, MAP_ANONYMOUS: 1 }
+  - title: "Signal handlers that are not functions"
+    values: { SIG_DEFAULT: 0, SIG_IGNORE: 1 }
+  - title: "Option for wait: return 0 if no child has ended"
+    values: { WAIT_NO_HANG: 1 }
+  - title: "Console requests for ioctl"
+    values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3 }

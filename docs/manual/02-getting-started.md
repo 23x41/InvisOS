@@ -17,7 +17,7 @@ make test       # every test
 make hooks      # once per clone: check each commit automatically
 ```
 
-`make test` ends with a line such as `test: 138 passed, 0 failed`. If it doesn't, see
+`make test` ends with a line such as `test: 196 passed, 0 failed`. If it doesn't, see
 [Troubleshooting](#troubleshooting).
 
 ## Run the first program
@@ -94,13 +94,17 @@ its `.i`, and commit both files. [Development guide](#development) covers that.
 make run
 ```
 
-The kernel starts, then the shell, and you can type commands:
+The first time, this makes a disk image, `images/invisos.img`, and installs InvisOS on it. Then
+the kernel starts, then the shell, and you can type commands:
 
 ```text
-$ echo hello | wc
+$ echo hello > /home/note
+$ cat /home/note | wc
 1 1 6
 $ exit
 ```
+
+The file is still there the next time.
 
 `exit` or Ctrl-D ends the shell, and with it the machine. Ctrl-] stops the VM at any time.
 [The shell and programs](#shell) lists the commands, and [The kernel](#kernel) explains what
@@ -116,7 +120,7 @@ runs them.
 | `make invis` | Regenerates every `.i` from its `.iasm` |
 | `make kernel` | Links the kernel into `build/kernel.i` |
 | `make userspace` | Links the programs into `build/root` |
-| `make run` | Boots InvisOS to the shell |
+| `make run` | Boots InvisOS from its disk image to the shell, and makes the image if there is none |
 | `make manual` | Rebuilds this PDF |
 | `make hooks` | Turns on the pre-commit hook |
 | `make clean` | Removes build output |

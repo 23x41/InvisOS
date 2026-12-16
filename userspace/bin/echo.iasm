@@ -31,5 +31,11 @@ done:
     CLEAR r0
     RET
 failed:
+    NEG r3, r0
+    LEA r1, me
+    CLEAR r2
+    CALL error
     LIT r0, 1
     RET
+
+me: .string "echo"

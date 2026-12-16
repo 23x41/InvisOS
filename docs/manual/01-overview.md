@@ -9,10 +9,10 @@ roughly comparable to early Minix, with processes, virtual memory, a file system
 networking and a multi-user shell. In the end **all** of its code will be invisible,
 including the assembler, linker, debugger, compiler and the virtual machine that runs it.
 
-> **Where the project is today.** Phases 0 to 2 are done: the language, the tools, a
-> virtual machine, and an invisible kernel that boots to an invisible shell with pipes,
-> signals and a handful of utilities. **There is no disk or file system yet.** Chapter 13
-> describes those as plans.
+> **Where the project is today.** Phases 0 to 3 are done: the language, the tools, a
+> virtual machine, and an invisible kernel that boots from a disk to an invisible shell, with
+> files, pipes, signals and the usual small utilities. Users, networking, loadable drivers and
+> a compiler are still plans, described in chapter 13.
 
 ## Who this manual is for
 
@@ -38,13 +38,14 @@ coming back after a break, and an AI agent starting a fresh session.
 | Instruction set | Final: {{assigned}} opcodes assigned, {{free}} free. Existing ones will not change |
 | Assembler and disassembler | Work for every opcode |
 | Linker | Works, at any base address |
-| Virtual machine | Runs {{running}} of the {{assigned}} opcodes, with page tables, kernel and user modes, traps, a timer and a deterministic mode |
+| Virtual machine | Runs {{running}} of the {{assigned}} opcodes, with page tables, kernel and user modes, traps, a timer, up to four disks and a deterministic mode |
 | Debugger | Works: stepping, breakpoints, registers, memory, listing, reveal |
 | Kernel | Boots, schedules preemptively, copy-on-write, demand paging, pipes, signals, and ends faulty programs. See [The kernel](#kernel) |
 | System calls | {{syscalls-built}} of {{syscalls-listed}} built; the numbers are final. See [System calls](#syscalls) |
 | Console driver | Works: line editing, echo, Ctrl-C, raw mode |
-| Shell and utilities | Work: pipelines, `$?`, and programs such as `echo`, `cat`, `wc` and `kill`. See [The shell and programs](#shell) |
-| Disk, file system | Not built: Phase 3 |
+| Shell and utilities | Work: pipelines, redirection, `cd`, `$?`, and programs such as `ls`, `cp`, `mv` and `cat`. See [The shell and programs](#shell) |
+| Disk, file system | Work: files, directories, links, device nodes, mounting. A sudden stop does no harm. See [The file system](#filesystem) |
+| Users, modules, networking, compiler | Not built: Phase 4 |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
 
 ## Why there is a virtual machine

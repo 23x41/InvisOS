@@ -1,14 +1,15 @@
 ; Trap and interrupt handlers. The VM has already saved the user program in its
-; context block (control register CR_CONTEXT) and switched to the kernel stack, so
-; each handler starts afresh and ends by running a process: never by returning.
+; context block (control register CR_CONTEXT) and switched to the process's kernel
+; stack, so each handler starts afresh and ends by running the process again: never
+; by returning.
 
     .include "kernel.inc"
     .global traps_init
-    .extern schedule, resume, on_syscall, fix_fault, signal_send, kill_process
-    .extern console_interrupt
+    .extern switch, resume, on_syscall, fix_fault, signal_send, kill_process
+    .extern console_interrupt, disk_interrupt
 
 ; traps_init(): every fault goes to on_fault, SYSCALL to on_syscall, the timer to
-; on_timer and console input to on_console.
+; on_timer, console input to on_console and the end of a disk transfer to on_disk.
 traps_init:
     LEA r1, on_fault
     CLEAR r2
@@ -25,11 +26,22 @@ init_faults:
     LIT r2, CONSOLE_IRQ
     LEA r1, on_console
     SET_IRQ_HANDLER r2, r1
+    LIT r2, DISK_IRQ
+    LEA r1, on_disk
+    SET_IRQ_HANDLER r2, r1
     RET
 
-; The time slice is over, or the program ran YIELD: run the next process.
+; The time slice is over, or the program ran YIELD: let others run.
 on_timer:
-    JMP schedule
+    CALL switch
+    GET_CONTROL r10, CR_CONTEXT
+    JMP resume
+
+; A disk transfer has ended: wake the process that waits for it.
+on_disk:
+    CALL disk_interrupt
+    GET_CONTROL r10, CR_CONTEXT
+    JMP resume
 
 ; Input has come: the driver takes it, then the same process goes on.
 on_console:

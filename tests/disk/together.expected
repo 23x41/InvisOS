@@ -1,0 +1,22 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ /test/together
+all four files are right
+$ ls -l /tmp
+-rw-r--r-- 1 60000 0
+-rw-r--r-- 1 60000 1
+-rw-r--r-- 1 60000 2
+-rw-r--r-- 1 60000 3
+$ cp /bin/false /tmp/sh
+$ cat /bin/sh | cat | cat > /tmp/sh
+$ cat /tmp/0 /tmp/1 | wc
+469 938 120000
+$ /tmp/sh
+$ echo in a shell that went through two pipes
+in a shell that went through two pipes
+$ exit 5
+$ echo $?
+5
+$ exit
+[kernel] every process has ended; 3756 frames free

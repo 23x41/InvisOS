@@ -2,8 +2,11 @@
 //! Further files are boot modules: their text is placed in memory for the kernel,
 //! under the name before `=` if there is one.
 
-use invis_vm::{CONSOLE_IRQ, Devices, Event, MEMORY_SIZE, Module, Trap, Vm, cause, device};
+use invis_vm::{
+    BLOCK_SIZE, CONSOLE_IRQ, Devices, Event, MEMORY_SIZE, Module, Trap, Vm, cause, device,
+};
 use std::io::{self, BufWriter, IsTerminal, Read, Write};
+use std::os::unix::fs::FileExt;
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
@@ -12,9 +15,11 @@ use std::{env, fs, thread};
 
 /// Exit status when the program traps.
 const TRAPPED: u8 = 70;
+/// Exit status when --stop-after-writes stops the machine.
+const CUT_OFF: i32 = 75;
 
-const USAGE: &str =
-    "usage: invis-vm [--deterministic] [--trace FILE] PROGRAM.i [[NAME=]MODULE...]";
+const USAGE: &str = "usage: invis-vm [--deterministic] [--trace FILE] [--disk IMAGE]...
+                [--stop-after-writes N] PROGRAM.i [[NAME=]MODULE...]";
 
 /// Typing this (Ctrl-]) at a terminal stops the VM, since Ctrl-C goes to InvisOS.
 const STOP_KEY: u8 = 0x1d;
@@ -126,7 +131,28 @@ impl Console {
     }
 }
 
+/// A disk image: a file of whole blocks.
+struct Disk {
+    file: fs::File,
+    blocks: u64,
+}
+
+impl Disk {
+    fn open(path: &str) -> Result<Self, String> {
+        let file = fs::OpenOptions::new().read(true).write(true).open(path);
+        let file = file.map_err(|e| format!("{path}: {e}"))?;
+        let len = file.metadata().map_err(|e| format!("{path}: {e}"))?.len();
+        if len == 0 || len % BLOCK_SIZE as u64 != 0 {
+            return Err(format!("{path}: a disk image is a whole number of {BLOCK_SIZE}-byte blocks"));
+        }
+        Ok(Disk { file, blocks: len / BLOCK_SIZE as u64 })
+    }
+}
+
 struct Host {
+    disks: Vec<Disk>,
+    /// Stop the machine after this many more disk writes, as if the power failed.
+    writes_left: Option<u64>,
     console: Console,
     output: io::StdoutLock<'static>,
     started: Instant,
@@ -151,7 +177,32 @@ fn cause_name(cause: u64) -> String {
     }
 }
 
+impl Host {
+    fn disk(&self, disk: u64, block: u64) -> Option<&Disk> {
+        self.disks.get(disk as usize).filter(|d| block < d.blocks)
+    }
+}
+
 impl Devices for Host {
+    fn read_block(&mut self, disk: u64, block: u64, data: &mut [u8; BLOCK_SIZE]) -> Option<bool> {
+        let disk = self.disk(disk, block)?;
+        Some(disk.file.read_exact_at(data, block * BLOCK_SIZE as u64).is_ok())
+    }
+
+    fn write_block(&mut self, disk: u64, block: u64, data: &[u8; BLOCK_SIZE]) -> Option<bool> {
+        let written = self.disk(disk, block)?.file.write_all_at(data, block * BLOCK_SIZE as u64);
+        if let Some(left) = &mut self.writes_left {
+            *left = left.saturating_sub(1);
+            if *left == 0 {
+                let _ = self.output.flush();
+                terminal_restore();
+                eprintln!("invis-vm: stopped by --stop-after-writes");
+                std::process::exit(CUT_OFF);
+            }
+        }
+        Some(written.is_ok())
+    }
+
     fn read(&mut self, register: u64) -> Option<u64> {
         match register {
             device::CONSOLE => {
@@ -159,7 +210,10 @@ impl Devices for Host {
                 Some(self.console.read())
             }
             device::CONSOLE_STATUS => Some(self.console.status()),
-            _ => None,
+            _ => {
+                let disk = register.checked_sub(device::DISK_SIZE).filter(|&n| n < device::DISKS)?;
+                Some(self.disks.get(disk as usize).map_or(0, |d| d.blocks))
+            }
         }
     }
 
@@ -230,6 +284,7 @@ fn panic_message(vm: &Vm, at: u64, len: u64) -> String {
 fn run(args: &[String]) -> Result<u8, String> {
     let mut args = args.iter().map(String::as_str);
     let (mut deterministic, mut trace, mut files) = (false, None, Vec::new());
+    let (mut disks, mut writes_left) = (Vec::new(), None);
     while let Some(arg) = args.next() {
         match arg {
             "--deterministic" => deterministic = true,
@@ -237,6 +292,12 @@ fn run(args: &[String]) -> Result<u8, String> {
                 let path = args.next().ok_or(USAGE)?;
                 let file = fs::File::create(path).map_err(|e| format!("{path}: {e}"))?;
                 trace = Some(BufWriter::new(file));
+            }
+            "--disk" if disks.len() < device::DISKS as usize => {
+                disks.push(Disk::open(args.next().ok_or(USAGE)?)?);
+            }
+            "--stop-after-writes" => {
+                writes_left = Some(args.next().and_then(|n| n.parse().ok()).ok_or(USAGE)?);
             }
             _ if arg.starts_with('-') => return Err(USAGE.into()),
             _ => files.push(arg),
@@ -262,6 +323,8 @@ fn run(args: &[String]) -> Result<u8, String> {
         terminal_raw();
     }
     let mut host = Host {
+        disks,
+        writes_left,
         console: Console::new(deterministic),
         output: io::stdout().lock(),
         started: Instant::now(),

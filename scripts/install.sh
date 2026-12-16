@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# install.sh IMAGE KERNEL ROOT [PATH=FILE...]: puts the linked programs in ROOT on a
+# disk image, as InvisOS's own install does it: ROOT/bin/sh.i becomes /bin/sh. An
+# image without a file system gets one; on others, only the programs are replaced.
+# More files can be named. The image must exist; its size is the disk's.
+set -euo pipefail
+image=$1
+kernel=$2
+root=$3
+shift 3
+vm=$(dirname "$0")/../target/debug/invis-vm
+modules=("/sbin/init=$root/sbin/install.i")
+while read -r program; do
+    path=${program#"$root"}
+    modules+=("/new${path%.i}=$program")
+done < <(find "$root" -name '*.i' | sort)
+for extra in "$@"; do
+    modules+=("/new$extra")
+done
+output=$("$vm" --deterministic --disk "$image" "$kernel" "${modules[@]}" </dev/null 2>&1) || {
+    echo "$output" >&2
+    exit 1
+}
+if ! grep -q '^install: .* are on disk 0$' <<<"$output"; then
+    echo "$output" >&2
+    exit 1
+fi

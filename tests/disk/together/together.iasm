@@ -1,0 +1,140 @@
+; Four processes use the disk at once. Each writes its own file a little at a time,
+; reads it back and checks it, and makes and removes names in the same directory.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ CHILDREN, 4
+.equ ROUNDS, 40
+.equ PIECE, 1500                ; bytes: not a whole part of a block
+.equ DATA, 0x200_0000
+.equ BACK, 0x201_0000
+.equ NAME, 0x202_0000           ; "/tmp/N"
+.equ OTHER, 0x202_0100          ; "/tmp/xN"
+.equ STATUS, 0x202_0200
+
+main:
+    CLEAR r10                   ; which child
+start:
+    CALL fork
+    TEST r0, r0
+    JZ child
+    INC r10
+    CMPI r10, CHILDREN
+    JNZ start
+    CLEAR r11                   ; what they report, added up
+reap:
+    LIT r1, -1
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    LIT r2, STATUS
+    LOAD64 r1, r2, 0
+    ADD r11, r11, r1
+    DEC r10
+    JNZ reap
+    LEA r2, good
+    TEST r11, r11
+    JZ report
+    LEA r2, bad
+report:
+    LIT r1, STDOUT
+    CALL put_string
+    CLEAR r0
+    RET
+
+child:
+    LEA r1, name
+    LIT r2, NAME
+    CALL decode
+    LEA r1, other
+    LIT r2, OTHER
+    CALL decode
+    ADDI r1, r10, '0'
+    LIT r2, NAME
+    STORE8 r2, 5, r1
+    LIT r2, OTHER
+    STORE8 r2, 6, r1
+    LIT r1, NAME
+    LIT r2, 7                   ; O_READ, O_WRITE and O_CREATE
+    LIT r3, 0x1a4
+    CALL open
+    MOV r11, r0
+    CLEAR r12                   ; round
+write_round:
+    CALL fill
+    MOV r1, r11
+    LIT r2, DATA
+    LIT r3, PIECE
+    CALL write
+    CMPI r0, PIECE
+    JNZ child_failed
+    LIT r1, OTHER
+    LIT r2, 0x1ed
+    CALL mkdir
+    TEST r0, r0
+    JNZ child_failed
+    LIT r1, OTHER
+    CALL rmdir
+    TEST r0, r0
+    JNZ child_failed
+    INC r12
+    CMPI r12, ROUNDS
+    JNZ write_round
+    MOV r1, r11
+    CLEAR r2
+    CLEAR r3
+    CALL seek
+    CLEAR r12
+read_round:
+    CALL fill
+    MOV r1, r11
+    LIT r2, BACK
+    LIT r3, PIECE
+    CALL read
+    CMPI r0, PIECE
+    JNZ child_failed
+    CLEAR r1
+compare:
+    LIT r2, DATA
+    ADD r2, r2, r1
+    LOAD8 r3, r2, 0
+    LIT r2, BACK
+    ADD r2, r2, r1
+    LOAD8 r4, r2, 0
+    CMP r3, r4
+    JNZ child_failed
+    INC r1
+    CMPI r1, PIECE
+    JNZ compare
+    INC r12
+    CMPI r12, ROUNDS
+    JNZ read_round
+    CLEAR r0
+    RET
+child_failed:
+    LIT r0, 1
+    RET
+
+; fill(): DATA gets bytes that depend on the child and the round.
+fill:
+    CLEAR r1
+    LIT r5, 7
+    MUL r5, r12, r5
+    LIT r6, 61
+    MUL r6, r10, r6
+    ADD r5, r5, r6
+fill_byte:
+    LIT r2, DATA
+    ADD r2, r2, r1
+    ADD r3, r5, r1
+    STORE8 r2, 0, r3
+    INC r1
+    CMPI r1, PIECE
+    JNZ fill_byte
+    RET
+
+name:  .string "/tmp/N"
+other: .string "/tmp/xN"
+good:  .string "all four files are right\n"
+bad:   .string "something went wrong\n"

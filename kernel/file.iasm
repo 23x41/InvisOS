@@ -1,19 +1,22 @@
 ; Open files and pipes. A process has MAX_FILES descriptors, each 0 or a pointer
-; to an open file: the console, or one end of a pipe. Open files are shared after
-; fork and dup and counted; the last close frees them. There is one console file,
-; which is never freed.
+; to an open file: the console, one end of a pipe, or one of the kinds that open
+; gives, which filecalls.iasm reads and writes. Open files are shared after fork and
+; dup and counted; the last close frees them. There is one console file, which is
+; never freed.
 ;
 ; A pipe is a page used as a ring buffer. Readers and writers sleep on the pipe's
 ; address when it is empty or full, and wake each other.
 
     .include "kernel.inc"
-    .global files_init, files_console, files_fork, files_close_all
+    .global files_init, files_console, files_fork, files_close_all, files_close_exec
+    .global fd_file, file_open
     .global sys_read, sys_write, sys_close, sys_dup, sys_dup2, sys_pipe, sys_ioctl
     .extern slab_init, slab_alloc, slab_free, buddy_alloc, buddy_free, copy_in
     .extern copy_out, wakeup, signal_send, syscall_return, console_read
-    .extern console_write, console_ioctl
+    .extern console_write, console_ioctl, file_read, file_write, inode_put, inode_ref, fs_lock
+    .extern fs_unlock
 
-console_file: .zero 24          ; KIND_CONSOLE, never freed
+console_file: .zero 40          ; KIND_CONSOLE, never freed
 file_cache:   .zero 16
 pipe_cache:   .zero 16
 
@@ -21,6 +24,8 @@ files_init:
     LEA r1, console_file
     LIT r2, KIND_CONSOLE
     STORE64 r1, FILE_KIND, r2
+    LIT r2, 3                   ; O_READ and O_WRITE
+    STORE64 r1, FILE_FLAGS, r2
     LEA r1, file_cache
     LIT r2, FILE_SIZE
     CALL slab_init
@@ -56,11 +61,15 @@ file_unref:
     DEC r2
     STORE64 r10, FILE_REFS, r2
     JNZ unref_done
-    LOAD64 r11, r10, FILE_PIPE  ; a pipe end closes
+    LOAD64 r11, r10, FILE_OBJECT
     LOAD64 r2, r10, FILE_KIND
-    LIT r3, PIPE_READERS
+    CMPI r2, KIND_INODE
+    JZ unref_inode
+    LIT r3, PIPE_READERS        ; a pipe end closes
     CMPI r2, KIND_PIPE_READ
     JZ unref_end
+    CMPI r2, KIND_PIPE_WRITE
+    JNZ unref_free_file
     LIT r3, PIPE_WRITERS
 unref_end:
     ADD r3, r11, r3
@@ -87,8 +96,69 @@ unref_done:
     POP r11
     POP r10
     RET
+unref_inode:
+    CALL fs_lock
+    MOV r1, r11
+    CALL inode_put
+    CALL fs_unlock
+    JMP unref_free_file
 
-; files_fork(r1 = parent, r2 = child): the child gets the same open files.
+; file_open(r10 = process, r1 = kind, r2 = object, r3 = flags) -> r0 = a descriptor
+; for a new open file, or -EMFILE or -ENOMEM. Zero flag set on success.
+file_open:
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r11, r1
+    MOV r12, r2
+    MOV r13, r3
+    LEA r1, console_file        ; the console always has the same open file
+    CMPI r11, KIND_CONSOLE
+    JZ open_add
+    LEA r1, file_cache
+    CALL slab_alloc
+    JNZ open_no_memory
+    STORE64 r0, FILE_KIND, r11
+    STORE64 r0, FILE_OBJECT, r12
+    STORE64 r0, FILE_FLAGS, r13
+    MOV r1, r0
+open_add:
+    PUSH r1
+    CALL fd_add
+    POP r1
+    JNZ open_no_descriptor
+    LIT r2, O_CLOEXEC
+    TEST r13, r2
+    JZ open_done
+    LOAD64 r3, r10, PROC_CLOEXEC
+    LIT r2, 1
+    SHL r2, r2, r0
+    OR r3, r3, r2
+    STORE64 r10, PROC_CLOEXEC, r3
+open_done:
+    CMP r0, r0
+open_return:
+    POP r13
+    POP r12
+    POP r11
+    RET
+open_no_memory:
+    LIT r0, -ENOMEM
+    CMPI r0, 0
+    JMP open_return
+open_no_descriptor:
+    CMPI r11, KIND_CONSOLE
+    JZ open_full
+    MOV r2, r1
+    LEA r1, file_cache
+    CALL slab_free
+open_full:
+    LIT r0, -EMFILE
+    CMPI r0, 0
+    JMP open_return
+
+; files_fork(r1 = parent, r2 = child): the child gets the same open files and working
+; directory.
 files_fork:
     PUSH r10
     PUSH r11
@@ -108,12 +178,39 @@ fork_next:
     ADDI r12, r12, 8
     CMPI r12, FILES_BYTES
     JNZ fork_loop
+    LOAD64 r1, r10, PROC_CLOEXEC
+    STORE64 r11, PROC_CLOEXEC, r1
+    LOAD64 r1, r10, PROC_CWD
+    STORE64 r11, PROC_CWD, r1
+    TEST r1, r1
+    JZ fork_done
+    CALL inode_ref
+fork_done:
     POP r12
     POP r11
     POP r10
     RET
 
-; files_close_all(r1 = process)
+; files_close_exec(r10 = process): closes the descriptors marked for that.
+files_close_exec:
+    PUSH r11
+    CLEAR r11
+close_exec_loop:
+    LOAD64 r2, r10, PROC_CLOEXEC
+    SHR r2, r2, r11
+    LIT r3, 1
+    TEST r2, r3
+    JZ close_exec_next
+    MOV r1, r11
+    CALL fd_close
+close_exec_next:
+    INC r11
+    CMPI r11, MAX_FILES
+    JNZ close_exec_loop
+    POP r11
+    RET
+
+; files_close_all(r1 = process): and its working directory.
 files_close_all:
     PUSH r10
     PUSH r11
@@ -125,6 +222,16 @@ close_all_loop:
     INC r11
     CMPI r11, MAX_FILES
     JNZ close_all_loop
+    LOAD64 r11, r10, PROC_CWD
+    TEST r11, r11
+    JZ close_all_done
+    CLEAR r1
+    STORE64 r10, PROC_CWD, r1
+    CALL fs_lock
+    MOV r1, r11
+    CALL inode_put
+    CALL fs_unlock
+close_all_done:
     POP r11
     POP r10
     RET
@@ -141,11 +248,25 @@ fd_close:
     JZ fd_bad
     CLEAR r3
     STORE64 r2, PROC_FILES, r3
+    SUB r2, r2, r10             ; 8 times the descriptor
+    LIT r3, 3
+    SHR r2, r2, r3
+    CALL clear_cloexec
     CALL file_unref
     CLEAR r0
     RET
 fd_bad:
     LIT r0, -EBADF
+    RET
+
+; clear_cloexec(r10 = process, r2 = descriptor): exec keeps it. Changes r3 and r4.
+clear_cloexec:
+    LIT r3, 1
+    SHL r3, r3, r2
+    NOT r3, r3
+    LOAD64 r4, r10, PROC_CLOEXEC
+    AND r4, r4, r3
+    STORE64 r10, PROC_CLOEXEC, r4
     RET
 
 ; fd_file(r10 = process, r1 = descriptor) -> r0 = its open file. Zero flag set if
@@ -207,17 +328,13 @@ sys_read:
     CMPI r4, KIND_CONSOLE
     JZ read_console
     CMPI r4, KIND_PIPE_READ
-    JNZ read_bad
-    LOAD64 r4, r13, FILE_PIPE
+    JNZ file_read               ; r10-r13 hold what it needs
+    LOAD64 r4, r13, FILE_OBJECT
     CALL pipe_read
     JMP syscall_return
 read_console:
     CALL console_read
     JMP syscall_return
-read_bad:
-    LIT r0, -EBADF
-    JMP syscall_return
-
 ; write(fd, buffer, length)
 sys_write:
     MOV r11, r2
@@ -232,8 +349,8 @@ sys_write:
     CMPI r4, KIND_CONSOLE
     JZ write_console
     CMPI r4, KIND_PIPE_WRITE
-    JNZ read_bad
-    LOAD64 r4, r13, FILE_PIPE
+    JNZ file_write
+    LOAD64 r4, r13, FILE_OBJECT
     LOAD64 r5, r4, PIPE_READERS
     TEST r5, r5
     JZ write_broken
@@ -277,6 +394,8 @@ sys_dup2:
     JZ dup2_done                ; already the same file
     MOV r1, r12
     CALL file_ref
+    MOV r2, r11
+    CALL clear_cloexec
     LOAD64 r1, r13, PROC_FILES
     STORE64 r13, PROC_FILES, r12
     TEST r1, r1
@@ -312,8 +431,8 @@ sys_pipe:
     STORE64 r13, FILE_KIND, r1
     LIT r1, KIND_PIPE_WRITE
     STORE64 r14, FILE_KIND, r1
-    STORE64 r13, FILE_PIPE, r12
-    STORE64 r14, FILE_PIPE, r12
+    STORE64 r13, FILE_OBJECT, r12
+    STORE64 r14, FILE_OBJECT, r12
     MOV r1, r13
     CALL fd_add
     JNZ pipe_free_writer

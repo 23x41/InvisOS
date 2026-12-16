@@ -19,3 +19,7 @@ signal that ended the process, as on Unix.
 ## Signals
 
 {{signal-table}}
+
+## Constants
+
+{{constant-tables}}

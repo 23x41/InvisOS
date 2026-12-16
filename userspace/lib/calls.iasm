@@ -4,7 +4,10 @@
 
     .global exit, fork, exec, wait, getpid, getppid, kill, sigaction
     .global sigreturn, sigprocmask, pause, setpgid, getpgid, yield, read, write
-    .global close, dup, dup2, pipe, ioctl, clock, sleep, kernel_info
+    .global open, close, dup, dup2, pipe, seek, stat, fstat
+    .global mkdir, rmdir, unlink, link, symlink, readlink, rename, chdir
+    .global getcwd, getdents, truncate, fsync, ioctl, mknod, mount, umount
+    .global fcntl, brk, mmap, munmap, mprotect, clock, sleep, kernel_info
     .include "../../include/syscalls.inc"
 
 ; exit(status): End the calling process; its parent's wait gets the status
@@ -103,6 +106,12 @@ write:
     SYSCALL
     RET
 
+; open(path, flags, mode): Open a file; returns a descriptor
+open:
+    LIT r0, SYS_OPEN
+    SYSCALL
+    RET
+
 ; close(fd): Close a descriptor
 close:
     LIT r0, SYS_CLOSE
@@ -127,9 +136,147 @@ pipe:
     SYSCALL
     RET
 
+; seek(fd, offset, whence): Move a file's position
+seek:
+    LIT r0, SYS_SEEK
+    SYSCALL
+    RET
+
+; stat(path, buffer): Information about a file
+stat:
+    LIT r0, SYS_STAT
+    SYSCALL
+    RET
+
+; fstat(fd, buffer): Information about an open file
+fstat:
+    LIT r0, SYS_FSTAT
+    SYSCALL
+    RET
+
+; mkdir(path, mode): Make a directory
+mkdir:
+    LIT r0, SYS_MKDIR
+    SYSCALL
+    RET
+
+; rmdir(path): Remove an empty directory
+rmdir:
+    LIT r0, SYS_RMDIR
+    SYSCALL
+    RET
+
+; unlink(path): Remove a name for a file
+unlink:
+    LIT r0, SYS_UNLINK
+    SYSCALL
+    RET
+
+; link(old, new): Give a file another name
+link:
+    LIT r0, SYS_LINK
+    SYSCALL
+    RET
+
+; symlink(target, path): Make a symbolic link
+symlink:
+    LIT r0, SYS_SYMLINK
+    SYSCALL
+    RET
+
+; readlink(path, buffer, length): Read a symbolic link
+readlink:
+    LIT r0, SYS_READLINK
+    SYSCALL
+    RET
+
+; rename(old, new): Rename a file
+rename:
+    LIT r0, SYS_RENAME
+    SYSCALL
+    RET
+
+; chdir(path): Change the working directory
+chdir:
+    LIT r0, SYS_CHDIR
+    SYSCALL
+    RET
+
+; getcwd(buffer, length): The working directory
+getcwd:
+    LIT r0, SYS_GETCWD
+    SYSCALL
+    RET
+
+; getdents(fd, buffer, length): Read directory entries
+getdents:
+    LIT r0, SYS_GETDENTS
+    SYSCALL
+    RET
+
+; truncate(path, length): Change a file's length
+truncate:
+    LIT r0, SYS_TRUNCATE
+    SYSCALL
+    RET
+
+; fsync(fd): Write a file's changes to disk
+fsync:
+    LIT r0, SYS_FSYNC
+    SYSCALL
+    RET
+
 ; ioctl(fd, request, argument): Device control; for the console: 1 get and 2 set the foreground group, 3 raw mode on (1) or off (0)
 ioctl:
     LIT r0, SYS_IOCTL
+    SYSCALL
+    RET
+
+; mknod(path, mode, device): Make a device node
+mknod:
+    LIT r0, SYS_MKNOD
+    SYSCALL
+    RET
+
+; mount(device, path, type): Attach a file system
+mount:
+    LIT r0, SYS_MOUNT
+    SYSCALL
+    RET
+
+; umount(path): Detach a file system
+umount:
+    LIT r0, SYS_UMOUNT
+    SYSCALL
+    RET
+
+; fcntl(fd, command, argument): Descriptor flags
+fcntl:
+    LIT r0, SYS_FCNTL
+    SYSCALL
+    RET
+
+; brk(address): Move the end of the heap
+brk:
+    LIT r0, SYS_BRK
+    SYSCALL
+    RET
+
+; mmap(address, length, protection, flags, fd, offset): Map memory or a file
+mmap:
+    LIT r0, SYS_MMAP
+    SYSCALL
+    RET
+
+; munmap(address, length): Unmap memory
+munmap:
+    LIT r0, SYS_MUNMAP
+    SYSCALL
+    RET
+
+; mprotect(address, length, protection): Change memory permissions
+mprotect:
+    LIT r0, SYS_MPROTECT
     SYSCALL
     RET
 

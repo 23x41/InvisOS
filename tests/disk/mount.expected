@@ -1,0 +1,69 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ cp /bin/true /tmp/t
+$ mkdir /tmp/d
+$ mkfs /dev/disk0
+mkfs: /dev/disk0: busy
+$ mkfs /dev/disk1
+$ mkdir /mnt/under
+$ mount /dev/disk1 /mnt
+$ fsck /dev/disk1
+$ ls -l /mnt
+$ cp /bin/true /mnt/x
+$ /mnt/x
+$ echo $?
+0
+$ mkdir /mnt/d
+$ cd /mnt/d
+$ pwd
+/mnt/d
+$ ln /bin/sh sh
+ln: /bin/sh: on another file system
+$ mv /tmp/t t
+$ mv /mnt/d /tmp
+mv: /tmp/d: is a directory
+$ umount /mnt
+umount: /mnt: busy
+$ cd ..
+$ pwd
+/mnt
+$ cd ..
+$ pwd
+/
+$ umount /mnt
+$ ls /mnt
+under
+$ mount /dev/disk1 /mnt
+$ mount /dev/disk1 /tmp
+mount: /dev/disk1: busy
+$ ls /mnt /mnt/d
+d
+x
+t
+$ rmdir /mnt
+rmdir: /mnt: busy
+$ umount /
+umount: /: busy
+$ umount /mnt
+$ umount /tmp
+umount: /tmp: invalid argument
+$ fsck /dev/disk1
+$ fsck /dev/disk2
+fsck: /dev/disk2: no such device
+$ fsck /dev/null
+fsck: /dev/null: input or output error
+$ exit
+[kernel] every process has ended; 3756 frames free
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ ls /mnt
+under
+$ mount /dev/disk1 /mnt
+$ ls /mnt /mnt/d
+d
+x
+t
+$ exit
+[kernel] every process has ended; 3756 frames free

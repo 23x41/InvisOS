@@ -4,22 +4,33 @@
 ;
 ; A process is RUNNABLE, SLEEPING on a channel (any address that names what it
 ; waits for), or a ZOMBIE that has ended but whose parent has not waited for it.
-; A system call that must wait goes back to its SYSCALL instruction and sleeps;
-; when it is woken it runs the call again.
+; A system call that waits for another process goes back to its SYSCALL instruction
+; and sleeps (block); when it is woken it runs the call again, unless a signal came.
+; One that waits for the disk or a lock is WAITING instead (sleep): it carries on
+; where it was, and signals leave it alone until it is done.
+;
+; Each process has its own kernel stack (Q24). The kernel is never interrupted, so
+; another process runs only when this one calls switch, which keeps r10-r29 and the
+; stack pointer. The scheduler and the idle loop use the stack the kernel booted on.
 
     .include "kernel.inc"
     .global process_init, new_process, process_fork, process_exit, process_free
-    .global find_process, block, wakeup, schedule, resume, process_at
+    .global find_process, block, sleep, switch, wakeup, schedule, resume, process_at
+    .global process_start
     .extern slab_init, slab_alloc, slab_free, space_clone, space_free, print
     .extern print_decimal, frames_free, files_fork, files_close_all, signal_send
-    .extern deliver_signals, console_interrupt
+    .extern deliver_signals, console_interrupt, disk_interrupt, buddy_alloc, buddy_free
 
 procs:      .zero 256           ; MAX_PROCS pointers; 0 = free slot
 current:    .zero 8             ; slot of the process that ran last
 next_id:    .zero 8
 proc_cache: .zero 16
+idle_stack: .zero 8             ; the stack pointer the scheduler starts with
 
 process_init:
+    GET_CONTROL r1, CR_KERNEL_STACK
+    LEA r9, idle_stack
+    STORE64 r9, 0, r1
     LEA r1, proc_cache
     LIT r2, PROC_SIZE
     CALL slab_init
@@ -62,8 +73,25 @@ slot_found:
     LEA r1, proc_cache
     CALL slab_alloc
     JNZ new_done
+    PUSH r0
+    CLEAR r1
+    CALL buddy_alloc            ; its kernel stack
+    MOV r2, r0
+    POP r0
+    JNZ new_no_stack
+    STORE64 r0, PROC_STACK, r2
+    LIT r1, STACK_GUARD
+    STORE64 r2, 0, r1
+    LIT r1, PAGE_SIZE           ; its first switch "returns" to start_user
+    ADD r2, r2, r1
+    LEA r1, start_user
+    STORE64 r2, -8, r1
+    ADDI r2, r2, -SWITCH_FRAME
+    STORE64 r0, PROC_SP, r2
     STORE64 r10, 0, r0
     STORE64 r0, PROC_SLOT, r11
+    LIT r1, USER_DEMAND_START
+    STORE64 r0, PROC_BREAK, r1
     LEA r9, next_id
     LOAD64 r1, r9, 0
     STORE64 r0, CTX_ID, r1
@@ -78,6 +106,19 @@ slot_found:
 new_done:
     POP r11
     POP r10
+    RET
+new_no_stack:
+    LEA r1, proc_cache
+    MOV r2, r0
+    CALL slab_free
+    CMPI r11, MAX_PROCS         ; clears the zero flag
+    JMP new_done
+
+; process_start(r1 = process, r2 = function): the process begins in the kernel, at
+; the function, with nothing to return to.
+process_start:
+    LOAD64 r3, r1, PROC_SP
+    STORE64 r3, 160, r2         ; the return address above r10-r29
     RET
 
 ; find_process(r1 = id) -> r0 = the process with that id, not ended. Zero flag set
@@ -150,6 +191,8 @@ fork_handlers:
     CMPI r3, PROC_FILES
     JNZ fork_handlers
     MOV r11, r0
+    LOAD64 r1, r10, PROC_BREAK
+    STORE64 r11, PROC_BREAK, r1
     MOV r1, r10
     MOV r2, r11
     CALL files_fork
@@ -171,14 +214,14 @@ fork_done:
 
 ; process_exit(r1 = process, r2 = status as wait reports it): ends the process that
 ; is running. Its files and memory are given up and it becomes a zombie for its
-; parent to wait for; one without a parent is freed at once. Call schedule next.
+; parent to wait for; the scheduler frees one without a parent. Jump to schedule next.
 process_exit:
     PUSH r10
     PUSH r11
     MOV r10, r1
     EXIT r10, r2
     MOV r1, r10
-    CALL files_close_all
+    CALL files_close_all        ; may wait for the disk
     CLEAR r1
     SET_PAGE_TABLE r1
     FLUSH_TLB_ALL
@@ -188,7 +231,7 @@ process_exit:
     STORE64 r10, CTX_PAGE_TABLE, r1
     LIT r1, ZOMBIE
     STORE64 r10, PROC_STATE, r1
-    CLEAR r11                   ; children lose their parent; zombies among them go
+    CLEAR r11                   ; children lose their parent
 orphan_loop:
     MOV r1, r11
     CALL process_at
@@ -199,22 +242,13 @@ orphan_loop:
     JNZ orphan_next
     CLEAR r3
     STORE64 r0, PROC_PARENT, r3
-    LOAD64 r3, r0, PROC_STATE
-    CMPI r3, ZOMBIE
-    JNZ orphan_next
-    MOV r1, r0
-    CALL process_free
 orphan_next:
     INC r11
     CMPI r11, MAX_PROCS
     JNZ orphan_loop
     LOAD64 r11, r10, PROC_PARENT
     TEST r11, r11
-    JNZ exit_tell_parent
-    MOV r1, r10
-    CALL process_free
-    JMP exit_done
-exit_tell_parent:
+    JZ exit_done
     MOV r1, r11
     LIT r2, SIGCHLD
     CALL signal_send
@@ -225,8 +259,14 @@ exit_done:
     POP r10
     RET
 
-; process_free(r1 = process that has ended): gives up its slot and memory.
+; process_free(r1 = process that has ended): gives up its slot, its kernel stack and
+; its memory. It must not be running.
 process_free:
+    PUSH r1
+    LOAD64 r1, r1, PROC_STACK
+    CLEAR r2
+    CALL buddy_free
+    POP r1
     LOAD64 r2, r1, PROC_SLOT
     LIT r3, 8
     MUL r2, r2, r3
@@ -239,7 +279,7 @@ process_free:
     JMP slab_free
 
 ; block(r1 = channel): the running process sleeps on the channel and will run its
-; system call again when woken. Does not return.
+; system call again when woken. Jump here; it goes on to resume.
 block:
     GET_CONTROL r2, CR_CONTEXT
     STORE64 r2, PROC_CHANNEL, r1
@@ -250,7 +290,54 @@ block:
     LOAD64 r1, r2, CTX_PC
     ADDI r1, r1, -SYSCALL_LENGTH
     STORE64 r2, CTX_PC, r1
-    JMP schedule
+    CALL switch
+start_user:                     ; a new process starts here
+    GET_CONTROL r10, CR_CONTEXT
+    JMP resume
+
+; sleep(r1 = channel): waits, in the middle of a system call, until something wakes
+; the channel. Check again what was waited for: others may have been woken too.
+sleep:
+    GET_CONTROL r2, CR_CONTEXT
+    STORE64 r2, PROC_CHANNEL, r1
+    LIT r1, WAITING
+    STORE64 r2, PROC_STATE, r1
+
+; switch(): lets other processes run, and returns when the scheduler picks this one
+; again. Keeps r10-r29.
+switch:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    PUSH r16
+    PUSH r17
+    PUSH r18
+    PUSH r19
+    PUSH r20
+    PUSH r21
+    PUSH r22
+    PUSH r23
+    PUSH r24
+    PUSH r25
+    PUSH r26
+    PUSH r27
+    PUSH r28
+    PUSH r29
+    GET_CONTROL r1, CR_CONTEXT
+    GETSP r2
+    STORE64 r1, PROC_SP, r2
+    LOAD64 r3, r1, PROC_STACK
+    LOAD64 r4, r3, 0
+    LIT r5, STACK_GUARD
+    CMP r4, r5
+    JZ schedule
+    LEA r1, overflow
+    CALL print
+    LIT r1, 1
+    HALT r1
 
 ; wakeup(r1 = channel): every process sleeping on it can run again. Keeps r1.
 wakeup:
@@ -263,7 +350,10 @@ wakeup_loop:
     JZ wakeup_next
     LOAD64 r4, r0, PROC_STATE
     CMPI r4, SLEEPING
+    JZ wakeup_asleep
+    CMPI r4, WAITING
     JNZ wakeup_next
+wakeup_asleep:
     LOAD64 r4, r0, PROC_CHANNEL
     CMP r4, r5
     JNZ wakeup_next
@@ -321,9 +411,11 @@ sleepers_next:
 
 ; schedule(): runs the next runnable process after the current one, round robin,
 ; for a whole time slice. When every process is asleep, waits for an interrupt.
-; When no process is left, stops the machine with status 0. Does not return.
+; When no process is left, stops the machine with status 0. The process that was
+; running has called switch, or has ended and jumps here.
 schedule:
-    GET_CONTROL r1, CR_KERNEL_STACK ; nothing on the stack is needed any more
+    LEA r9, idle_stack
+    LOAD64 r1, r9, 0
     SETSP r1
     CALL wake_sleepers
     MOV r12, r0                 ; the next wake-up, or 0
@@ -339,10 +431,19 @@ schedule_loop:
     CALL process_at
     TEST r0, r0
     JZ schedule_next
-    LIT r14, 1
     LOAD64 r5, r0, PROC_STATE
     CMPI r5, RUNNABLE
     JZ schedule_run
+    CMPI r5, ZOMBIE
+    JNZ schedule_left
+    LOAD64 r5, r0, PROC_PARENT
+    TEST r5, r5
+    JNZ schedule_left
+    MOV r1, r0                  ; nobody will wait for it
+    CALL process_free
+    JMP schedule_next
+schedule_left:
+    LIT r14, 1
 schedule_next:
     DEC r13
     JNZ schedule_loop
@@ -376,8 +477,14 @@ idle_wait:
     GET_CONTROL r1, CR_PENDING
     LIT r2, CONSOLE_IRQ_BIT
     TEST r1, r2
-    JZ idle_timer
+    JZ idle_disk
     CALL console_interrupt
+idle_disk:
+    GET_CONTROL r1, CR_PENDING
+    LIT r2, DISK_IRQ_BIT
+    TEST r1, r2
+    JZ idle_timer
+    CALL disk_interrupt
 idle_timer:
     LIT r1, TIMER_IRQ
     INTERRUPT_ACK r1
@@ -391,7 +498,36 @@ schedule_run:
     INTERRUPT_ACK r1
     LIT r1, TIME_SLICE
     TIMER_SET r1
-    JMP resume
+    SET_CONTROL CR_CONTEXT, r10
+    LOAD64 r1, r10, PROC_STACK  ; traps from its program start on its own stack
+    LIT r2, PAGE_SIZE
+    ADD r1, r1, r2
+    SET_CONTROL CR_KERNEL_STACK, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    SET_PAGE_TABLE r1
+    LOAD64 r1, r10, PROC_SP
+    SETSP r1
+    POP r29
+    POP r28
+    POP r27
+    POP r26
+    POP r25
+    POP r24
+    POP r23
+    POP r22
+    POP r21
+    POP r20
+    POP r19
+    POP r18
+    POP r17
+    POP r16
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET                         ; from its call to switch
 
 ; resume(r10 = process): delivers its signals, then runs it. Does not return.
 resume:
@@ -403,3 +539,5 @@ all_ended:
     .string "[kernel] every process has ended; "
 frames_text:
     .string " frames free\n"
+overflow:
+    .string "[kernel] a kernel stack overflowed\n"

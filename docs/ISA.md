@@ -2,7 +2,7 @@
 
 How invisible programs are encoded and run today. Opcode numbers and operands are in
 `opcodes.yaml`; the decisions behind this are in `PLAN.md` section 16 and
-`OPEN_QUESTIONS.md` Q1-Q7, Q13 and Q16-Q20.
+`OPEN_QUESTIONS.md` Q1-Q7, Q9, Q13, Q16-Q20 and Q24-Q26.
 
 ## Encoding
 
@@ -23,6 +23,10 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 - `invis-vm PROGRAM.i [[NAME=]MODULE...]` loads a plain program at address 0, or a linked
   image at its base, and starts it in kernel mode with no page table. Further files are
   boot modules, each with the name before `=` if there is one: see Boot below.
+- `--disk IMAGE` attaches a disk, up to four times: disk 0, disk 1 and so on. The image is
+  a file of whole 4096-byte blocks, and what the machine writes goes straight into it.
+- `--stop-after-writes N` is for tests: the VM stops dead once N blocks have been written,
+  as if the power failed, with exit status 75.
 - Memory is 16 MiB. The stack starts at the top and grows down, 8 bytes per push.
 - Loads and stores are little-endian and need no alignment. In memory, program text is
   still groups, so read a string byte as `high * 27 + low`.
@@ -30,7 +34,7 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 - A trap that no handler takes, including `BREAK`, stops the VM with a message and exit
   status 70. So do `PANIC`, with its message, and `WAIT_IRQ` when no interrupt can come.
 - Unassigned opcodes trap as illegal. Assigned ones the VM lacks so far trap as
-  "not implemented yet": floating point, the disk opcodes, `DMA_SETUP` and `REBOOT`.
+  "not implemented yet": floating point, `DMA_SETUP` and `REBOOT`.
 - `--deterministic` makes every instruction take exactly 100 ns of machine time, so a run
   depends only on its input. Without it the clock is the host's. In deterministic mode,
   console input is offered a line at a time, and only while the machine waits in
@@ -102,7 +106,7 @@ back to a program with `CONTEXT_RESTORE`.
 | 5 | No such device register |
 | 6 | Not implemented |
 | 7 | `SYSCALL` |
-| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired. Interrupt 1 is console input |
+| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired. Interrupt 1 is console input, and interrupt 2 a disk that is done |
 
 ## Control registers
 
@@ -117,6 +121,7 @@ For `GET_CONTROL` and `SET_CONTROL`. Any other number is an illegal instruction.
 | 4 | Its access: 0 read, 1 write, 2 execute |
 | 5 | Physical address of the current page table; 0 = none. `SET_PAGE_TABLE` sets it |
 | 6 | Pending interrupts, one bit each. `INTERRUPT_ACK` clears one |
+| 7 | The disks: 0 nothing done yet, 1 busy, 2 the last transfer is done, 3 it failed |
 
 ## Context blocks
 
@@ -140,7 +145,17 @@ A program's state while it isn't running: 336 bytes of 8-byte fields, at a kerne
 
 `CLOCK_READ` gives nanoseconds since the start. `TIMER_SET` makes interrupt 0 pending once,
 that many nanoseconds later; 0 turns it off. `WAIT_IRQ` waits until an interrupt is
-pending: console input, or the timer.
+pending: console input, a disk, or the timer.
+
+## Disks
+
+A disk is a row of 4096-byte blocks, numbered from 0. `READ_BLOCK` and `WRITE_BLOCK` name a
+disk, a block and a kernel address, and start moving that block; the program goes on at
+once. They set the zero flag if the transfer started, and clear it if one is already under
+way, on any disk, or there is no such block. When it is done, interrupt 2 becomes pending
+and control register 7 says how it went. In deterministic mode that takes exactly 100 µs;
+otherwise it is done at once. Don't touch the memory until then. A block written is in the
+image file before the interrupt comes.
 
 ## Boot
 
@@ -215,10 +230,56 @@ For `IN` and `OUT`. Any other register traps.
 | --- | --- | --- |
 | 0 | Next console byte, waiting for one if need be; all ones at the end of input | Write the low byte to the console |
 | 1 | Console status: 0 nothing waiting, 1 a byte, 2 the end of input | – |
+| 16 + N | Number of blocks on disk N, 0-3; 0 if there is no such disk | – |
 
 Interrupt 1 is raised while the console status is not 0, and stays pending until
 `INTERRUPT_ACK`. Reading the end of input from register 0 takes it: the status goes back
 to 0, and register 0 gives all ones from then on.
+
+## InvisFS, the file system
+
+`include/invisfs.inc` has these numbers for the kernel, `mkfs` and `fsck`. Every field is 8
+bytes unless it says otherwise, and blocks have 4096 bytes.
+
+| Blocks | Contents |
+| --- | --- |
+| 0 | The superblock |
+| From 1 | The bitmap: a bit for each block, 1 if it is in use. Bits past the end of the disk are 1 |
+| Next | The inode table, 32 inodes to a block |
+| The rest | Files, directories and lists of extents |
+
+The superblock holds, from offset 0: `InvisFS1` in ASCII, the number of blocks, the number of
+inodes, and the first block of the bitmap, of the inode table and of the rest.
+
+An inode is 128 bytes and describes one file. Inodes count from 1, and 1 is the root
+directory.
+
+| Offset | Field |
+| --- | --- |
+| 0 | Mode: the type and permissions, as on Unix; 0 if the inode is free |
+| 8 | Links: how many directory entries name it, `.` and `..` included |
+| 16 | User id, then group id, 4 bytes each |
+| 24 | Size in bytes |
+| 32 | Time of the last change; 0 until there is a real-time clock |
+| 40 | A block with more extents, or 0 |
+| 48 | Five extents. A device node has its device's number here instead |
+
+An *extent* is a run of neighbouring blocks: the first one, then how many, 8 bytes each. An
+extent of 0 blocks ends the list. A block with more extents holds 255 of them, and the number
+of the next such block, or 0, at offset 4080. A file may have blocks past its end, and their
+contents mean nothing. A symbolic link is a file that holds the path it points to.
+
+A directory is a file of whole blocks, each filled exactly by entries. An entry is the inode's
+number (0 for an unused entry), the length of the entry and the length of the name, 4 bytes
+each, then the name and a 0. Its length is a multiple of 8 and at least 24. `.` and `..` are
+the first two entries of every directory. `getdents` gives programs the same form.
+
+**The order of writes** (question 25). Every change is on the disk before the call returns. A
+block is marked used before anything points to it, contents are written before the size that
+covers them, a link is counted before its name exists, and nothing is freed while something
+points to it. So a sudden stop can leave only: blocks marked used that aren't, inodes without
+a name, link counts that are too high, and a directory that was being renamed with both its
+names. `fsck -r` puts all of these right.
 
 ## Assembly (`.iasm`)
 

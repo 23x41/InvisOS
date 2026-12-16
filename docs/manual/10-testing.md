@@ -1,6 +1,6 @@
 # Testing {#testing}
 
-`make test` runs everything. It needs no network and takes seconds once the tools are built.
+`make test` runs everything. It needs no network and takes about a minute once the tools are built.
 
 ## What is tested
 
@@ -13,7 +13,8 @@
 | Acceptance programs | `tests/acceptance/` | Output, or trap message, is exactly as expected |
 | System tests | `tests/system/` | The kernel runs the programs with exactly the expected output, the same way twice |
 | Session tests | `tests/session/` | Typed at the shell, the keys give exactly the expected screen, the same way twice |
-| Generated files | `include/`, `kernel/syscall_table.inc`, `userspace/lib/calls.iasm` | They match `syscalls.yaml` |
+| Disk tests | `tests/disk/` | The same for systems that boot several times from a disk; after each boot an independent checker finds no error on it |
+| Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm` and `errors.iasm` in `userspace/lib/` | They match `syscalls.yaml` |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
 | Manual | `MANUAL/`, `docs/manual/` | The PDF was built from the current sources |
 
@@ -63,6 +64,33 @@ linked with the library, and can be run as `/test/FILE`.
 
 `signals/` has a program that checks signals, pipes and errors one by one. `tour` is the
 example session in [The shell and programs](#shell).
+
+## Adding a disk test {#disk-tests}
+
+Make a directory `tests/disk/NAME/` with `1.input`, `2.input` and so on. The test script installs
+InvisOS on a new disk and boots from it once for each, typing it at the console. `NAME.expected`
+holds the output of all the boots. There is always a second disk, of 256 blocks, with nothing on
+it. These files in the directory are optional:
+
+| File | Meaning |
+| --- | --- |
+| `PROGRAM.iasm` | Linked with the library and installed as `/test/PROGRAM` |
+| `blocks` | The size of disk 0 in blocks; 1024 if there is no such file |
+| `everywhere` | Also stop the first session after every possible number of disk writes |
+
+After each boot, `scripts/check_disk.py` checks the disk. It is written apart from the kernel and
+`fsck`, with its own copy of the layout, so that one mistake can't hide in both. The whole test
+runs twice, and must leave two identical disks.
+
+| Test | What it proves |
+| --- | --- |
+| `reboot` | Files survive a reboot with the same contents |
+| `full` | A full disk gives `ENOSPC`, loses nothing, and works again after a file is removed |
+| `stop` | The machine can stop after any disk write: the disk is safe, boots, and is repaired |
+| `calls` | About 200 checks of the file and memory calls and their errors |
+| `mount` | A second disk: `mkfs`, mounting, and what isn't allowed |
+| `repair` | `fsck` finds and repairs damage |
+| `together` | Four processes use the disk at once |
 
 ## Adding a debugger test
 

@@ -1,0 +1,17 @@
+cd /home
+echo one > a
+echo two >> a
+ln a b
+ln -s a c
+mkdir d
+mkdir d/e
+mkdir f
+mv d/e f
+mv a d/a
+echo x > g
+mv g d/a
+mv f/e f/h
+rm b
+rm c
+rmdir f/h
+rmdir f

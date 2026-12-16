@@ -3,7 +3,7 @@
 > **Nothing in this chapter is built yet.** It summarises `docs/PLAN.md` as changed by its
 > sections 15 and 16 and by the decisions made so far. Details will change when each phase
 > begins. Opcode and system call numbers are the exception: those are final. What Phases 1
-> and 2 built is in [The kernel](#kernel) and [The shell and programs](#shell).
+> to 3 built is in [The kernel](#kernel) and [The shell and programs](#shell).
 
 ## The division of work
 
@@ -19,32 +19,29 @@ Phase 1 followed this rule; [The machine](#machine) says what each opcode does.
 - The round-robin scheduler becomes a multilevel feedback queue, which favours programs that
   use little time, with optional real-time priorities.
 - Besides pipes, processes communicate through shared memory and mailboxes.
-- With a disk (Phase 3), demand paging can also read a program's pages from its file.
+- Demand paging could also read a program's pages from its file, instead of all at once.
 
-## System calls (Phases 3-4)
+## System calls (Phase 4)
 
 Every call has its number already ([System calls](#syscalls)). Those not built yet fail with
-`ENOSYS`: the file calls come with the file system in Phase 3, and users, threads, shared
-memory, modules and networking in Phase 4.
+`ENOSYS`: users, threads, shared memory, modules and networking.
 
-## Files (Phase 3)
+## Files (Phase 4)
 
-InvisFS is a hierarchical file system on a virtual disk. It has a superblock, a table of inodes,
-directories, files stored as *extents* (runs of neighbouring blocks), symlinks and device
-nodes. Journaling is optional and comes later.
+Files already have an owner, a group and permissions, but nothing checks them until there are
+users. With a real-time clock they get times. Journaling is optional: InvisFS is safe without
+it, because of the order in which it writes.
 
-## Drivers (Phases 3-4)
+## Drivers (Phase 4)
 
-Drivers are kernel modules in the invisible language: disk, timer and interrupt controller, and
-later a network stub and a simple TCP/IP stack. The console driver is built, but linked into
-the kernel until modules can be loaded in Phase 4 (question 22). The disk driver can't be
-loaded from the disk it drives, so how that starts is still open (question 9).
+Drivers become kernel modules in the invisible language, loaded while the kernel runs: the
+console, and later a network stub and a simple TCP/IP stack. The disk driver stays linked into
+the kernel, because modules are loaded from the disk (question 9).
 
 ## Starting up
 
-Today the VM's loader puts the kernel and its programs in memory, and the kernel starts
-`/sbin/init` from them (Phase 2). From Phase 3 the kernel mounts the root file system and
-finds `/sbin/init` there, and from Phase 4 init starts a login shell.
+Today the VM's loader puts the kernel in memory, and the kernel mounts the root file system and
+starts `/sbin/init` from it, which runs a shell. From Phase 4 init starts a login shell.
 
 ## Everything invisible (Phase 5)
 
@@ -62,5 +59,5 @@ because that is all a processor can run, but it is generated from invisible sour
 
 ## VirtualBox
 
-There are two steps. After Phase 2, an image can hold a minimal Linux that opens the VM full
+There are two steps. From now on, an image can hold a minimal Linux that opens the VM full
 screen. Booting directly, without Linux, comes with the translated VM in Phase 5.

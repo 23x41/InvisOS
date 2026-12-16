@@ -1,0 +1,1532 @@
+; Checks the file and memory calls. Each check compares a result with what it should
+; be, and says so only if it is wrong. They are numbered in the order they run.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ USER_MAP_START, 0x800_0000
+.equ BUFFER, 0x200_0000
+.equ TEXT, 0x210_0000           ; "abcdefghij"
+.equ PATHS, 0x211_0000          ; room for two paths, used in turn
+.equ ARGV, 0x212_0000
+
+number: .zero 8
+wrong:  .zero 8
+turn:   .zero 8
+
+main:
+    CMPI r1, 1
+    JNZ second_time
+    LEA r1, letters
+    LIT r2, TEXT
+    CALL decode
+    ; Opening
+    LEA r1, s1
+    CALL path
+    PUSH r0
+    LIT r2, 0x1ed
+    POP r1
+    CALL mkdir
+    CLEAR r1
+    CALL check
+    LEA r1, s1
+    CALL path
+    PUSH r0
+    POP r1
+    CALL chdir
+    CLEAR r1
+    CALL check
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    CLEAR r2
+    POP r1
+    CALL open
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    LIT r2, 1
+    POP r1
+    CALL open
+    LIT r1, -ENOENT
+    CALL check
+    LEA r1, s3
+    CALL path
+    PUSH r0
+    LIT r2, 1
+    POP r1
+    CALL open
+    LIT r1, -ENOENT
+    CALL check
+    LEA r1, s4
+    CALL path
+    PUSH r0
+    LIT r2, 6
+    LIT r3, 0x1a4
+    POP r1
+    CALL open
+    LIT r1, -ENOENT
+    CALL check
+    ; read, write, create, exclusive
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    LIT r2, 39
+    LIT r3, 0x1a4
+    POP r1
+    CALL open
+    MOV r10, r0
+    CMPI r0, 2
+    JA opened
+    LIT r1, 3
+    CALL check
+opened:
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    LIT r2, 39
+    LIT r3, 0x1a4
+    POP r1
+    CALL open
+    LIT r1, -EEXIST
+    CALL check
+    ; O_DIRECTORY
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    LIT r2, 65
+    POP r1
+    CALL open
+    LIT r1, -ENOTDIR
+    CALL check
+    LEA r1, s5
+    CALL path
+    PUSH r0
+    LIT r2, 2
+    POP r1
+    CALL open
+    LIT r1, -EISDIR
+    CALL check
+    LEA r1, s6
+    CALL path
+    PUSH r0
+    LIT r2, 1
+    POP r1
+    CALL open
+    LIT r1, -ENOTDIR
+    CALL check
+    ; Offsets: a gap reads as 0
+    MOV r1, r10
+    LIT r2, TEXT
+    LIT r3, 10
+    CALL write
+    LIT r1, 10
+    CALL check
+    MOV r1, r10
+    LIT r2, 5000
+    LIT r3, SEEK_START
+    CALL seek
+    LIT r1, 5000
+    CALL check
+    MOV r1, r10
+    LIT r2, TEXT
+    LIT r3, 10
+    CALL write
+    LIT r1, 10
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, SEEK_END
+    CALL seek
+    LIT r1, 5010
+    CALL check
+    MOV r1, r10
+    LIT r2, -5001
+    LIT r3, SEEK_END
+    CALL seek
+    LIT r1, 9
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 9000
+    CALL read
+    LIT r1, 5001
+    CALL check
+    LIT r1, BUFFER
+    LOAD8 r0, r1, 0
+    LIT r1, 'j'
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 1
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 4983
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD8 r0, r1, 4991
+    LIT r1, 'a'
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 10
+    CALL read
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, -1
+    LIT r3, SEEK_START
+    CALL seek
+    LIT r1, -EINVAL
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, 7
+    CALL seek
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, 1
+    CLEAR r2
+    LIT r3, SEEK_CURRENT
+    CALL seek
+    LIT r1, -ESPIPE
+    CALL check
+    MOV r1, r10
+    LIT r2, 0x8000_0000_0000
+    LIT r3, 10
+    CALL read
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL seek
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, 0x8000_0000_0000
+    LIT r3, 10
+    CALL read
+    LIT r1, -EFAULT
+    CALL check
+    MOV r1, r10
+    LIT r2, 0x8000_0000_0000
+    LIT r3, 10
+    CALL write
+    LIT r1, -EFAULT
+    CALL check
+    ; What it is
+    MOV r1, r10
+    LIT r2, BUFFER
+    CALL fstat
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_MODE
+    LIT r1, 0x81a4
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_LINKS
+    LIT r1, 1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_SIZE
+    LIT r1, 5010
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_BLOCKS
+    LIT r1, 2
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_DEVICE
+    CLEAR r1
+    CALL check
+    ; Cutting and growing
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    LIT r2, 5
+    POP r1
+    CALL truncate
+    CLEAR r1
+    CALL check
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    LIT r2, 20
+    POP r1
+    CALL truncate
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL seek
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 100
+    CALL read
+    LIT r1, 20
+    CALL check
+    LIT r1, BUFFER
+    LOAD8 r0, r1, 4
+    LIT r1, 'e'
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 5
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 12
+    CLEAR r1
+    CALL check
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    LIT r2, -1
+    POP r1
+    CALL truncate
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, s5
+    CALL path
+    PUSH r0
+    CLEAR r2
+    POP r1
+    CALL truncate
+    LIT r1, -EISDIR
+    CALL check
+    ; Flags: O_APPEND can be set
+    MOV r1, r10
+    LIT r2, GET_FLAGS
+    CLEAR r3
+    CALL fcntl
+    LIT r1, 3
+    CALL check
+    MOV r1, r10
+    LIT r2, SET_FLAGS
+    LIT r3, O_APPEND
+    CALL fcntl
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL seek
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, TEXT
+    LIT r3, 10
+    CALL write
+    LIT r1, 10
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, SEEK_CURRENT
+    CALL seek
+    LIT r1, 30
+    CALL check
+    MOV r1, r10
+    LIT r2, GET_CLOEXEC
+    CLEAR r3
+    CALL fcntl
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, 9
+    CLEAR r3
+    CALL fcntl
+    LIT r1, -EINVAL
+    CALL check
+    MOV r1, r10
+    CALL fsync
+    CLEAR r1
+    CALL check
+    LIT r1, 1
+    CALL fsync
+    LIT r1, -EINVAL
+    CALL check
+    ; A file without a name lives until it is closed
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s2
+    CALL path
+    PUSH r0
+    LIT r2, BUFFER
+    POP r1
+    CALL stat
+    LIT r1, -ENOENT
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL seek
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 100
+    CALL read
+    LIT r1, 30
+    CALL check
+    MOV r1, r10
+    CALL close
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    CALL close
+    LIT r1, -EBADF
+    CALL check
+    ; Links
+    LEA r1, s7
+    CALL path
+    PUSH r0
+    LEA r1, s7
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL symlink
+    CLEAR r1
+    CALL check
+    LEA r1, s7
+    CALL path
+    PUSH r0
+    LIT r2, 1
+    POP r1
+    CALL open
+    LIT r1, -ELOOP
+    CALL check
+    LEA r1, s7
+    CALL path
+    PUSH r0
+    LIT r2, BUFFER
+    POP r1
+    CALL stat
+    LIT r1, -ELOOP
+    CALL check
+    LEA r1, s7
+    CALL path
+    PUSH r0
+    LIT r2, BUFFER
+    LIT r3, 2
+    POP r1
+    CALL readlink
+    LIT r1, 2
+    CALL check
+    LEA r1, s5
+    CALL path
+    PUSH r0
+    LIT r2, BUFFER
+    LIT r3, 9
+    POP r1
+    CALL readlink
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, s7
+    CALL path
+    PUSH r0
+    LEA r1, s8
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL link
+    CLEAR r1
+    CALL check
+    LEA r1, s7
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s8
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s5
+    CALL path
+    PUSH r0
+    LEA r1, s9
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL link
+    LIT r1, -EPERM
+    CALL check
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    LIT r2, 0x1ed
+    POP r1
+    CALL mkdir
+    CLEAR r1
+    CALL check
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    LEA r1, s11
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL symlink
+    CLEAR r1
+    CALL check
+    LEA r1, s12
+    CALL path
+    PUSH r0
+    LIT r2, 0x1ed
+    POP r1
+    CALL mkdir
+    CLEAR r1
+    CALL check
+    ; Renaming
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    LEA r1, s13
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL rename
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, s14
+    CALL path
+    PUSH r0
+    LEA r1, s9
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL rename
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, s15
+    CALL path
+    PUSH r0
+    LIT r2, 0x1ed
+    POP r1
+    CALL mkdir
+    CLEAR r1
+    CALL check
+    LEA r1, s15
+    CALL path
+    PUSH r0
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL rename
+    LIT r1, -ENOTEMPTY
+    CALL check
+    LEA r1, s15
+    CALL path
+    PUSH r0
+    LEA r1, s16
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL rename
+    CLEAR r1
+    CALL check
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    LIT r2, BUFFER
+    POP r1
+    CALL stat
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_LINKS
+    LIT r1, 3
+    CALL check
+    LEA r1, s5
+    CALL path
+    PUSH r0
+    LIT r2, BUFFER
+    POP r1
+    CALL stat
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_LINKS
+    LIT r1, 3
+    CALL check
+    LEA r1, s17
+    CALL path
+    PUSH r0
+    LIT r2, 6
+    LIT r3, 0x1a4
+    POP r1
+    CALL open
+    MOV r10, r0
+    MOV r1, r10
+    LIT r2, TEXT
+    LIT r3, 10
+    CALL write
+    LIT r1, 10
+    CALL check
+    MOV r1, r10
+    CALL close
+    CLEAR r1
+    CALL check
+    LEA r1, s18
+    CALL path
+    PUSH r0
+    LIT r2, 6
+    LIT r3, 0x1a4
+    POP r1
+    CALL open
+    MOV r10, r0
+    MOV r1, r10
+    CALL close
+    CLEAR r1
+    CALL check
+    LEA r1, s17
+    CALL path
+    PUSH r0
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL rename
+    LIT r1, -EISDIR
+    CALL check
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    LEA r1, s17
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL rename
+    LIT r1, -ENOTDIR
+    CALL check
+    LEA r1, s17
+    CALL path
+    PUSH r0
+    LEA r1, s17
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL rename
+    CLEAR r1
+    CALL check
+    LEA r1, s17
+    CALL path
+    PUSH r0
+    LEA r1, s18
+    CALL path
+    PUSH r0
+    POP r2
+    POP r1
+    CALL rename
+    CLEAR r1
+    CALL check
+    LEA r1, s17
+    CALL path
+    PUSH r0
+    LIT r2, BUFFER
+    POP r1
+    CALL stat
+    LIT r1, -ENOENT
+    CALL check
+    LEA r1, s18
+    CALL path
+    PUSH r0
+    LIT r2, BUFFER
+    POP r1
+    CALL stat
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_SIZE
+    LIT r1, 10
+    CALL check
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    LIT r1, -EISDIR
+    CALL check
+    LEA r1, s18
+    CALL path
+    PUSH r0
+    POP r1
+    CALL rmdir
+    LIT r1, -ENOTDIR
+    CALL check
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    POP r1
+    CALL rmdir
+    LIT r1, -ENOTEMPTY
+    CALL check
+    LEA r1, s14
+    CALL path
+    PUSH r0
+    POP r1
+    CALL rmdir
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, s19
+    CALL path
+    PUSH r0
+    POP r1
+    CALL rmdir
+    LIT r1, -EINVAL
+    CALL check
+    ; Directories; this one is removed while in use
+    LEA r1, s16
+    CALL path
+    PUSH r0
+    POP r1
+    CALL chdir
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 5
+    CALL getcwd
+    LIT r1, -ERANGE
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 100
+    CALL getcwd
+    LIT r1, 10
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 0x642f_742f_706d_742f
+    CALL check
+    LEA r1, s20
+    CALL path
+    PUSH r0
+    POP r1
+    CALL rmdir
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 100
+    CALL getcwd
+    LIT r1, -ENOENT
+    CALL check
+    LEA r1, s21
+    CALL path
+    PUSH r0
+    LIT r2, 6
+    LIT r3, 0x1a4
+    POP r1
+    CALL open
+    LIT r1, -ENOENT
+    CALL check
+    LEA r1, s1
+    CALL path
+    PUSH r0
+    POP r1
+    CALL chdir
+    CLEAR r1
+    CALL check
+    LEA r1, s18
+    CALL path
+    PUSH r0
+    POP r1
+    CALL chdir
+    LIT r1, -ENOTDIR
+    CALL check
+    LEA r1, s5
+    CALL path
+    PUSH r0
+    LIT r2, 1
+    POP r1
+    CALL open
+    MOV r10, r0
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 20
+    CALL getdents
+    LIT r1, -EINVAL
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 24
+    CALL getdents
+    LIT r1, 24
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, ENTRY_NAME
+    LIT r1, '.'
+    CALL check
+    ; the other entries: .. b d s
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL getdents
+    LIT r1, 96
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL getdents
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 10
+    CALL read
+    LIT r1, -EISDIR
+    CALL check
+    MOV r1, r10
+    CALL close
+    CLEAR r1
+    CALL check
+    ; Devices
+    LEA r1, s22
+    CALL path
+    PUSH r0
+    LIT r2, 0x21b6
+    LIT r3, DEVICE_NULL
+    POP r1
+    CALL mknod
+    CLEAR r1
+    CALL check
+    LEA r1, s23
+    CALL path
+    PUSH r0
+    LIT r2, 0x21b6
+    LIT r3, 99
+    POP r1
+    CALL mknod
+    CLEAR r1
+    CALL check
+    LEA r1, s24
+    CALL path
+    PUSH r0
+    LIT r2, 0x81b6
+    LIT r3, 1
+    POP r1
+    CALL mknod
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, s23
+    CALL path
+    PUSH r0
+    LIT r2, 1
+    POP r1
+    CALL open
+    LIT r1, -ENXIO
+    CALL check
+    LEA r1, s22
+    CALL path
+    PUSH r0
+    LIT r2, 3
+    POP r1
+    CALL open
+    MOV r10, r0
+    MOV r1, r10
+    LIT r2, TEXT
+    LIT r3, 10
+    CALL write
+    LIT r1, 10
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 10
+    CALL read
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    CALL close
+    CLEAR r1
+    CALL check
+    ; O_EXCLUSIVE: it is mounted
+    LEA r1, s25
+    CALL path
+    PUSH r0
+    LIT r2, 33
+    POP r1
+    CALL open
+    LIT r1, -EBUSY
+    CALL check
+    ; Programs
+    LEA r1, s18
+    CALL path
+    PUSH r0
+    CLEAR r2
+    CLEAR r3
+    POP r1
+    CALL exec
+    LIT r1, -EACCES
+    CALL check
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    CLEAR r2
+    CLEAR r3
+    POP r1
+    CALL exec
+    LIT r1, -EACCES
+    CALL check
+    LEA r1, s26
+    CALL path
+    PUSH r0
+    CLEAR r2
+    CLEAR r3
+    POP r1
+    CALL exec
+    LIT r1, -ENOENT
+    CALL check
+    ; Two files that grow in turns have an extent for each block: 300 of them, so each
+    ; needs overflow blocks
+    LEA r1, s27
+    CALL path
+    PUSH r0
+    LIT r2, 7
+    LIT r3, 0x1a4
+    POP r1
+    CALL open
+    MOV r10, r0
+    LEA r1, s28
+    CALL path
+    PUSH r0
+    LIT r2, 7
+    LIT r3, 0x1a4
+    POP r1
+    CALL open
+    MOV r11, r0
+    CLEAR r12
+grow:
+    LIT r1, BUFFER
+    STORE64 r1, 0, r12
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL write
+    CMPI r0, 4096
+    JNZ grown
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL write
+    CMPI r0, 4096
+    JNZ grown
+    INC r12
+    CMPI r12, 300
+    JNZ grow
+grown:
+    MOV r0, r12
+    LIT r1, 300
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    CALL fstat
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_BLOCKS
+    LIT r1, 300
+    CALL check
+    MOV r1, r11
+    CLEAR r2
+    CLEAR r3
+    CALL seek
+    CLEAR r1
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    LIT r1, 4096
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    CLEAR r1
+    CALL check
+    MOV r1, r11
+    LIT r2, 16384
+    CLEAR r3
+    CALL seek
+    LIT r1, 16384
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    LIT r1, 4096
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 4
+    CALL check
+    MOV r1, r11
+    LIT r2, 20480
+    CLEAR r3
+    CALL seek
+    LIT r1, 20480
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    LIT r1, 4096
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 5
+    CALL check
+    MOV r1, r11
+    LIT r2, 1060864
+    CLEAR r3
+    CALL seek
+    LIT r1, 1060864
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    LIT r1, 4096
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 259
+    CALL check
+    MOV r1, r11
+    LIT r2, 1064960
+    CLEAR r3
+    CALL seek
+    LIT r1, 1064960
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    LIT r1, 4096
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 260
+    CALL check
+    MOV r1, r11
+    LIT r2, 1224704
+    CLEAR r3
+    CALL seek
+    LIT r1, 1224704
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    LIT r1, 4096
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 299
+    CALL check
+    LEA r1, s27
+    CALL path
+    PUSH r0
+    LIT r2, 1069055
+    POP r1
+    CALL truncate
+    CLEAR r1
+    CALL check
+    LEA r1, s27
+    CALL path
+    PUSH r0
+    LIT r2, 28672
+    POP r1
+    CALL truncate
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    CALL fstat
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, STAT_BLOCKS
+    LIT r1, 7
+    CALL check
+    MOV r1, r10
+    LIT r2, 24576
+    CLEAR r3
+    CALL seek
+    LIT r1, 24576
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    LIT r1, 4096
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 6
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    CLEAR r1
+    CALL check
+    ; Memory: a file's pages are copies
+    CLEAR r1
+    LIT r2, 10000
+    LIT r3, 3
+    CLEAR r4
+    MOV r5, r11
+    LIT r6, 4096
+    CALL mmap
+    MOV r12, r0
+    MOV r0, r12
+    LIT r1, USER_MAP_START
+    CALL check
+    LOAD64 r0, r12, 0
+    LIT r1, 1
+    CALL check
+    LOAD64 r0, r12, 4096
+    LIT r1, 2
+    CALL check
+    LIT r1, 77
+    STORE64 r12, 0, r1
+    MOV r1, r11
+    LIT r2, 4096
+    CLEAR r3
+    CALL seek
+    LIT r1, 4096
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 4096
+    CALL read
+    LIT r1, 4096
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 1
+    CALL check
+    CLEAR r1
+    LIT r2, 4096
+    LIT r3, 3
+    CLEAR r4
+    MOV r5, r11
+    LIT r6, 5
+    CALL mmap
+    LIT r1, -EINVAL
+    CALL check
+    CLEAR r1
+    LIT r2, 4096
+    LIT r3, 3
+    CLEAR r4
+    LIT r5, 1
+    CLEAR r6
+    CALL mmap
+    LIT r1, -EACCES
+    CALL check
+    MOV r1, r11
+    CALL close
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    CALL close
+    CLEAR r1
+    CALL check
+    LOAD64 r0, r12, 0
+    LIT r1, 77
+    CALL check
+    CLEAR r1
+    LIT r2, 4096
+    LIT r3, 3
+    LIT r4, MAP_ANONYMOUS
+    CLEAR r5
+    CLEAR r6
+    CALL mmap
+    MOV r13, r0
+    SUB r0, r13, r12
+    LIT r1, 0x3000
+    CALL check
+    LOAD64 r0, r13, 0
+    CLEAR r1
+    CALL check
+    MOV r10, r12
+    CALL touch
+    CLEAR r1
+    CALL check
+    MOV r1, r12
+    LIT r2, 4096
+    LIT r3, PROT_READ
+    CALL mprotect
+    CLEAR r1
+    CALL check
+    LOAD64 r0, r12, 0
+    LIT r1, 77
+    CALL check
+    CALL touch
+    LIT r1, SIGSEGV
+    CALL check
+    MOV r1, r12
+    LIT r2, 4096
+    LIT r3, 3
+    CALL mprotect
+    CLEAR r1
+    CALL check
+    CALL touch
+    CLEAR r1
+    CALL check
+    LOAD64 r0, r12, 0
+    LIT r1, 77
+    CALL check
+    MOV r1, r12
+    LIT r2, 0x3000
+    CALL munmap
+    CLEAR r1
+    CALL check
+    CALL touch
+    LIT r1, SIGSEGV
+    CALL check
+    ; the same place is free again
+    CLEAR r1
+    LIT r2, 0x3000
+    LIT r3, 3
+    LIT r4, MAP_ANONYMOUS
+    CLEAR r5
+    CLEAR r6
+    CALL mmap
+    LIT r1, USER_MAP_START
+    CALL check
+    CALL touch
+    CLEAR r1
+    CALL check
+    LIT r1, 0x1000
+    LIT r2, 4096
+    CALL munmap
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, 0x100_0001
+    LIT r2, 4096
+    CALL munmap
+    LIT r1, -EINVAL
+    CALL check
+    ; The heap
+    CLEAR r1
+    CALL brk
+    LIT r1, HEAP
+    CALL check
+    LIT r1, 0x100_5000
+    CALL brk
+    LIT r1, 0x100_5000
+    CALL check
+    LIT r1, 0x100_4000
+    LIT r2, 5
+    STORE64 r1, 0, r2
+    LIT r1, 0x100_4000
+    CALL brk
+    LIT r1, 0x100_4000
+    CALL check
+    LIT r1, 0x100_5000
+    CALL brk
+    LIT r1, 0x100_5000
+    CALL check
+    LIT r1, 0x100_4000
+    LOAD64 r0, r1, 0
+    CLEAR r1
+    CALL check
+    LIT r1, HEAP
+    CALL brk
+    LIT r1, HEAP
+    CALL check
+    ; O_CLOEXEC: the program runs again with an argument, and looks for descriptor 12
+    LEA r1, s18
+    CALL path
+    PUSH r0
+    LIT r2, 0x81
+    POP r1
+    CALL open
+    MOV r10, r0
+    MOV r1, r10
+    LIT r2, 12
+    CALL dup2
+    LIT r1, 12
+    CALL check
+    LIT r1, 12
+    LIT r2, GET_CLOEXEC
+    CLEAR r3
+    CALL fcntl
+    CLEAR r1
+    CALL check
+    CALL again
+    LIT r1, 1
+    CALL check
+    LIT r1, 12
+    LIT r2, SET_CLOEXEC
+    LIT r3, 1
+    CALL fcntl
+    CLEAR r1
+    CALL check
+    CALL again
+    LIT r1, 2
+    CALL check
+    MOV r1, r10
+    CALL close
+    CLEAR r1
+    CALL check
+    LIT r1, 12
+    CALL close
+    CLEAR r1
+    CALL check
+    ; Nothing is left
+    LEA r1, s27
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s28
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s18
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s22
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s23
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s11
+    CALL path
+    PUSH r0
+    POP r1
+    CALL unlink
+    CLEAR r1
+    CALL check
+    LEA r1, s10
+    CALL path
+    PUSH r0
+    POP r1
+    CALL rmdir
+    CLEAR r1
+    CALL check
+    LEA r1, s19
+    CALL path
+    PUSH r0
+    POP r1
+    CALL chdir
+    CLEAR r1
+    CALL check
+    LEA r1, s1
+    CALL path
+    PUSH r0
+    POP r1
+    CALL rmdir
+    CLEAR r1
+    CALL check
+    LIT r1, STDOUT
+    LEA r2, number
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LIT r1, STDOUT
+    LEA r2, checks
+    CALL put_string
+    LIT r1, STDOUT
+    LEA r2, wrong
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LIT r1, STDOUT
+    LEA r2, wrong_text
+    CALL put_string
+    CLEAR r0
+    RET
+
+; check(r0 = result, r1 = what it should be)
+check:
+    LEA r2, number
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    CMP r0, r1
+    JZ check_good
+    PUSH r1
+    PUSH r0
+    LEA r2, wrong
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    LIT r1, STDOUT
+    LEA r2, check_text
+    CALL put_string
+    LIT r1, STDOUT
+    LEA r2, number
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LIT r1, STDOUT
+    LEA r2, got_text
+    CALL put_string
+    POP r1
+    CALL put_signed
+    LIT r1, STDOUT
+    LEA r2, not_text
+    CALL put_string
+    POP r1
+    CALL put_signed
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+check_good:
+    RET
+
+; put_signed(r1 = number)
+put_signed:
+    MOV r2, r1
+    TEST r2, r2
+    JGE signed_number
+    NEG r2, r2
+    PUSH r2
+    LIT r1, STDOUT
+    LIT r2, '-'
+    CALL put_char
+    POP r2
+signed_number:
+    LIT r1, STDOUT
+    JMP put_number
+
+; path(r1 = a .string) -> r0 = it as a string
+path:
+    LEA r3, turn
+    LOAD64 r2, r3, 0
+    LIT r4, 0x100
+    XOR r2, r2, r4
+    STORE64 r3, 0, r2
+    LIT r4, PATHS
+    ADD r2, r2, r4
+    PUSH r2
+    CALL decode
+    POP r0
+    RET
+
+; touch() -> r0 = the signal that ended a child which wrote to the address r12, or 0.
+; What it writes is not seen here.
+touch:
+    CALL fork
+    TEST r0, r0
+    JNZ touched
+    LIT r1, 99
+    STORE64 r12, 0, r1
+    CLEAR r1
+    CALL exit
+touched:
+    MOV r1, r0
+    LIT r2, ARGV
+    CLEAR r3
+    CALL wait
+    LIT r2, ARGV
+    LOAD64 r0, r2, 0
+    LIT r2, 0x7f
+    AND r0, r0, r2
+    RET
+
+; again() -> r0 = the exit status of this program, run with an argument
+again:
+    LEA r1, itself
+    CALL path
+    MOV r1, r0
+    LIT r2, ARGV
+    STORE64 r2, 0, r1
+    STORE64 r2, 8, r1
+    CLEAR r3
+    STORE64 r2, 16, r3
+    CALL run_program
+    LIT r1, 8
+    SHR r0, r0, r1
+    RET
+second_time:
+    LIT r1, 12
+    LIT r2, BUFFER
+    LIT r3, 1
+    CALL read
+    CMPI r0, -EBADF
+    JNZ still_open
+    LIT r0, 2
+    RET
+still_open:
+    LIT r0, 1
+    RET
+
+letters:    .string "abcdefghij"
+itself:     .string "/test/calls"
+checks:     .string " checks, "
+wrong_text: .string " wrong\n"
+check_text: .string "check "
+got_text:   .string ": "
+not_text:   .string ", not "
+s1:  .string "/tmp/t"
+s2:  .string "f"
+s3:  .string ""
+s4:  .string "no/f"
+s5:  .string "."
+s6:  .string "f/x"
+s7:  .string "loop"
+s8:  .string "loop2"
+s9:  .string "x"
+s10: .string "d"
+s11: .string "s"
+s12: .string "s/e"
+s13: .string "d/e/f"
+s14: .string "d/."
+s15: .string "g"
+s16: .string "d/e"
+s17: .string "a"
+s18: .string "b"
+s19: .string "/"
+s20: .string "/tmp/t/d/e"
+s21: .string "new"
+s22: .string "null"
+s23: .string "none"
+s24: .string "z"
+s25: .string "/dev/disk0"
+s26: .string "no"
+s27: .string "odd"
+s28: .string "even"

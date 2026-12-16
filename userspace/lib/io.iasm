@@ -2,7 +2,7 @@
 
     .include "sys.inc"
     .global write_all, put_cstr, put_string, put_char, put_number, error
-    .extern write, strlen, decode, format_number
+    .extern write, strlen, decode, format_number, error_text
 
 text: .zero 256
 
@@ -100,54 +100,20 @@ error:
     LIT r1, STDERR
     CALL put_string
     TEST r10, r10
-    JZ error_text
+    JZ error_reason
     LEA r2, colon
     LIT r1, STDERR
     CALL put_string
     LIT r1, STDERR
     MOV r2, r10
     CALL put_cstr
-error_text:
+error_reason:
     LEA r2, colon
     LIT r1, STDERR
     CALL put_string
-    LEA r2, text_other
-    CMPI r11, ENOENT
-    JNZ text_1
-    LEA r2, text_noent
-text_1:
-    CMPI r11, ENOEXEC
-    JNZ text_2
-    LEA r2, text_noexec
-text_2:
-    CMPI r11, ENOSYS
-    JNZ text_3
-    LEA r2, text_nosys
-text_3:
-    CMPI r11, EBADF
-    JNZ text_4
-    LEA r2, text_badf
-text_4:
-    CMPI r11, ESRCH
-    JNZ text_5
-    LEA r2, text_srch
-text_5:
-    CMPI r11, EINVAL
-    JNZ text_6
-    LEA r2, text_inval
-text_6:
-    CMPI r11, ENOMEM
-    JNZ text_7
-    LEA r2, text_nomem
-text_7:
-    CMPI r11, E2BIG
-    JNZ text_8
-    LEA r2, text_2big
-text_8:
-    CMPI r11, EPIPE
-    JNZ text_put
-    LEA r2, text_pipe
-text_put:
+    MOV r1, r11
+    CALL error_text
+    MOV r2, r0
     LIT r1, STDERR
     CALL put_string
     LIT r1, STDERR
@@ -158,13 +124,3 @@ text_put:
     RET
 
 colon:       .string ": "
-text_other:  .string "it failed"
-text_noent:  .string "no such file"
-text_noexec: .string "not a program"
-text_nosys:  .string "not built yet"
-text_badf:   .string "bad file descriptor"
-text_srch:   .string "no such process"
-text_inval:  .string "invalid argument"
-text_nomem:  .string "out of memory"
-text_2big:   .string "too long"
-text_pipe:   .string "broken pipe"

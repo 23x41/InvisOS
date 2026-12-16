@@ -1,22 +1,32 @@
 #!/usr/bin/env bash
-# Links the kernel and the programs in userspace/, then boots InvisOS with each
-# program as a named boot module: userspace/bin/sh.iasm becomes /bin/sh. Other
-# arguments go to the VM, such as --deterministic or --trace FILE; a NAME=FILE
-# argument adds a module. Ctrl-] stops the VM.
+# Links the kernel and the programs in userspace/, then boots InvisOS from the disk
+# image images/invisos.img, or the one in INVISOS_DISK. If there is no such image it
+# makes one of 64 MiB; if the programs have changed it puts the new ones on it, and
+# leaves the other files alone. Other arguments go to the VM, such as --deterministic,
+# --trace FILE or --disk FILE for a second disk; a NAME=FILE argument adds a boot
+# module, which InvisOS shows as /boot/NAME. Ctrl-] stops the VM.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 make --quiet kernel userspace >&2
+image=${INVISOS_DISK:-images/invisos.img}
+if [ ! -e "$image" ]; then
+    mkdir -p "$(dirname "$image")"
+    truncate -s 64M "$image"
+    rm -f "$image.programs"
+fi
+# What is on the image: the programs' checksums when they were last installed.
+programs=$(cd build/root && find . -name '*.i' | sort | xargs sha256sum)
+if [ "$programs" != "$(cat "$image.programs" 2>/dev/null)" ]; then
+    echo "boot: installing the programs on $image" >&2
+    ./scripts/install.sh "$image" build/kernel.i build/root
+    echo "$programs" >"$image.programs"
+fi
 options=()
-extra=()
+modules=()
 for arg in "$@"; do
     case $arg in
-        *=*) extra+=("$arg") ;;
+        *=*) modules+=("$arg") ;;
         *) options+=("$arg") ;;
     esac
 done
-modules=()
-while read -r image; do
-    name=${image#build/root}
-    modules+=("${name%.i}=$image")
-done < <(find build/root -name '*.i' | sort)
-exec target/debug/invis-vm "${options[@]}" build/kernel.i "${modules[@]}" "${extra[@]}"
+exec target/debug/invis-vm --disk "$image" "${options[@]}" build/kernel.i "${modules[@]}"

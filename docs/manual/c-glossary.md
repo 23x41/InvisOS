@@ -6,9 +6,18 @@ Acceptance test
 Assembler
 :   Turns readable assembly (`.iasm`) into invisible code (`.i`).
 
+Bitmap
+:   A row of bits, one for each block or frame, that says which are in use.
+
+Block
+:   4096 bytes of a disk, the unit in which it is read and written.
+
+Block cache
+:   The disk blocks used last, kept in memory.
+
 Boot module
 :   A file given to the VM after the kernel. The VM puts its text in memory. With a name, it
-    is a program `exec` can run; without one, the kernel starts it at once.
+    is a file under `/boot`; without one, it is a program that the kernel starts at once.
 
 Buddy allocator
 :   Hands out blocks of 2^n pages, splitting bigger blocks and joining freed halves again.
@@ -36,8 +45,14 @@ Deterministic mode
 Device register
 :   A numbered place through which a program talks to a device, using `IN` and `OUT`.
 
+Device node
+:   A name in the file system that stands for a device, such as `/dev/null`.
+
 Errno
 :   The Unix number of an error. A failing system call returns minus one.
+
+Extent
+:   A run of neighbouring blocks that belong to a file: the first block and how many.
 
 Foreground process group
 :   The process group that Ctrl-C reaches. The shell sets it for each pipeline.
@@ -59,6 +74,16 @@ Image
 Immediate
 :   A number written inside an instruction, such as the 5 in `LIT r1, 5`.
 
+Inode
+:   The record on the disk that describes one file: its type, size and blocks, but not its
+    names. Those are in directories.
+
+InvisFS
+:   The file system of InvisOS.
+
+Kernel stack
+:   Each process's own stack for when it is in the kernel, so that it can wait there.
+
 Kernel window
 :   Addresses from `0x8000_0000_0000` up, through which the kernel reaches all of physical
     memory without a page table.
@@ -72,9 +97,16 @@ Line editing
 Linker
 :   Joins object files into one image.
 
+Link
+:   A name for a file. A file can have several *hard links*, which are equal. A *symbolic
+    link* is a small file that holds the path of another.
+
 Module
 :   One source file that shares labels with others. In the plan, also a driver that the kernel
     loads while running.
+
+Mount
+:   To attach a disk's file system to a directory.
 
 Object file
 :   An assembled module that isn't linked yet.
@@ -106,6 +138,9 @@ Restorer
 Ring
 :   A level of privilege. Ring 0 is the kernel and ring 3 is user programs.
 
+Root file system
+:   The one that `/` is on: disk 0.
+
 Seed
 :   The temporary Rust tools that get the project started.
 
@@ -118,6 +153,9 @@ Signal
 
 Slab allocator
 :   Cuts pages into objects of one size and keeps a list of the free ones.
+
+Superblock
+:   Block 0 of a file system, which says how big it is and where its parts are.
 
 System call
 :   A request to the kernel, made with `SYSCALL`. Listed in `syscalls.yaml`.

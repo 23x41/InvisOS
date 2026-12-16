@@ -1,0 +1,372 @@
+; Directories: files whose blocks are filled with entries (see include/invisfs.inc).
+; Adding or removing a name changes one block, so it happens whole or not at all.
+; Everything here needs the file system lock. Errors are as in invisfs.iasm.
+
+    .include "kernel.inc"
+    .global directory_find, directory_add, directory_remove, directory_empty
+    .global directory_start, directory_set, check_entry
+    .extern inode_block, inode_append, inode_write, block_read, block_new, block_write
+
+; directory_block(r1 = directory, r2 = n) -> r0 = address of its cached block n.
+directory_block:
+    PUSH r10
+    MOV r10, r1
+    CALL inode_block
+    JNZ block_bad
+    MOV r2, r0
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    POP r10
+    JMP block_read
+block_bad:
+    POP r10
+    LIT r0, -EIO
+    CMPI r0, 0
+    RET
+
+; check_entry(r0 = entry) -> r1 = its length. Zero flag set if the entry makes sense,
+; so that a damaged disk can't lead anyone astray. For all who look at entries. Changes r2 and r3.
+check_entry:
+    LOAD32 r1, r0, ENTRY_LENGTH
+    CMPI r1, ENTRY_LEAST
+    JC entry_bad
+    LIT r2, 7
+    TEST r1, r2
+    JNZ entry_bad
+    LIT r2, BLOCK_OFFSET
+    AND r2, r0, r2
+    ADD r2, r2, r1
+    CMPI r2, BLOCK_SIZE
+    JA entry_bad
+    LOAD32 r2, r0, ENTRY_NAME_LENGTH
+    CMPI r2, NAME_MAX
+    JA entry_bad
+    ADDI r2, r2, ENTRY_NAME
+    CMP r2, r1
+    JNC entry_bad
+    CMP r1, r1
+    RET
+entry_bad:
+    CMPI r0, 0                  ; an address: clears the zero flag
+    RET
+
+; directory_find(r1 = directory, r2 = name, r3 = its length) -> r0 = the inode number
+; it stands for, r1 = the address of its entry, r2 = the one before it in the block,
+; or 0; or -ENOENT or -EIO.
+directory_find:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    CLEAR r13                   ; block
+find_block:
+    LIT r1, BLOCK_SHIFT
+    SHL r1, r13, r1
+    LOAD64 r2, r10, I_SIZE
+    CMP r1, r2
+    JNC find_none
+    MOV r1, r10
+    MOV r2, r13
+    CALL directory_block
+    JNZ find_return
+    CLEAR r14                   ; the entry before
+find_entry:
+    CALL check_entry
+    JNZ find_bad
+    LOAD64 r4, r0, ENTRY_INODE
+    TEST r4, r4
+    JZ find_next
+    LOAD32 r4, r0, ENTRY_NAME_LENGTH
+    CMP r4, r12
+    JNZ find_next
+    ADDI r5, r0, ENTRY_NAME
+    MOV r6, r11
+find_byte:
+    TEST r4, r4
+    JZ find_found
+    LOAD8 r7, r5, 0
+    LOAD8 r8, r6, 0
+    INC r5
+    INC r6
+    DEC r4
+    CMP r7, r8
+    JZ find_byte
+find_next:
+    MOV r14, r0
+    ADD r0, r0, r1
+    LIT r2, BLOCK_OFFSET
+    TEST r0, r2
+    JNZ find_entry
+    INC r13
+    JMP find_block
+find_found:
+    MOV r1, r0
+    LOAD64 r0, r1, ENTRY_INODE
+    MOV r2, r14
+    CMP r0, r0
+find_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+find_bad:
+    LIT r0, -EIO
+    CMPI r0, 0
+    JMP find_return
+find_none:
+    LIT r0, -ENOENT
+    CMPI r0, 0
+    JMP find_return
+
+; entry_room(r1 = name length) -> r1 = the bytes an entry with such a name needs.
+entry_room:
+    ADDI r1, r1, 24             ; ENTRY_NAME, the 0, and 7 to round up
+    LIT r9, -8
+    AND r1, r1, r9
+    RET
+
+; entry_fill(r0 = entry, r1 = its length, r2 = name, r3 = name length, r4 = inode)
+entry_fill:
+    STORE64 r0, ENTRY_INODE, r4
+    STORE32 r0, ENTRY_LENGTH, r1
+    STORE32 r0, ENTRY_NAME_LENGTH, r3
+    ADDI r5, r0, ENTRY_NAME
+fill_byte:
+    TEST r3, r3
+    JZ fill_end
+    LOAD8 r6, r2, 0
+    STORE8 r5, 0, r6
+    INC r2
+    INC r5
+    DEC r3
+    JMP fill_byte
+fill_end:
+    STORE8 r5, 0, r3
+    RET
+
+; directory_add(r1 = directory, r2 = name, r3 = its length, r4 = inode number): adds
+; an entry. The caller has checked that there is none by that name.
+directory_add:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    MOV r1, r12
+    CALL entry_room
+    MOV r14, r1                 ; room it needs
+    CLEAR r15                   ; block
+add_block:
+    LIT r1, BLOCK_SHIFT
+    SHL r1, r15, r1
+    LOAD64 r2, r10, I_SIZE
+    CMP r1, r2
+    JNC add_new_block
+    MOV r1, r10
+    MOV r2, r15
+    CALL directory_block
+    JNZ add_return
+add_entry:
+    CALL check_entry
+    JNZ add_bad
+    MOV r3, r1                  ; its length
+    CLEAR r1                    ; what it uses itself
+    LOAD64 r4, r0, ENTRY_INODE
+    TEST r4, r4
+    JZ add_room
+    LOAD32 r1, r0, ENTRY_NAME_LENGTH
+    CALL entry_room
+add_room:
+    SUB r4, r3, r1              ; what it can spare
+    CMP r4, r14
+    JNC add_here
+    ADD r0, r0, r3
+    LIT r2, BLOCK_OFFSET
+    TEST r0, r2
+    JNZ add_entry
+    INC r15
+    JMP add_block
+add_here:
+    TEST r1, r1
+    JZ add_fill                 ; unused: take all of it
+    STORE32 r0, ENTRY_LENGTH, r1    ; used: take what is after its name
+    ADD r0, r0, r1
+add_fill:
+    MOV r1, r4
+    MOV r2, r11
+    MOV r3, r12
+    MOV r4, r13
+    CALL entry_fill
+    MOV r1, r0
+    CALL block_write
+add_return:
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+add_bad:
+    LIT r0, -EIO
+    CMPI r0, 0
+    JMP add_return
+add_new_block:
+    MOV r1, r10
+    MOV r2, r15
+    CALL inode_block            ; there may be one past the end already
+    JZ add_have
+    TEST r0, r0
+    JNZ add_return
+    MOV r1, r10
+    CALL inode_append
+    JNZ add_return
+add_have:
+    MOV r2, r0
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_new
+    LIT r1, BLOCK_SIZE
+    MOV r2, r11
+    MOV r3, r12
+    MOV r4, r13
+    CALL entry_fill
+    MOV r1, r0
+    CALL block_write
+    JNZ add_return
+    LOAD64 r1, r10, I_SIZE      ; now the block counts
+    ADDI r1, r1, BLOCK_SIZE
+    STORE64 r10, I_SIZE, r1
+    MOV r1, r10
+    CALL inode_write
+    JMP add_return
+
+; directory_remove(r1 = entry, r2 = the one before it or 0, from directory_find).
+directory_remove:
+    CLEAR r3
+    STORE64 r1, ENTRY_INODE, r3
+    TEST r2, r2
+    JZ block_write
+    LOAD32 r3, r1, ENTRY_LENGTH ; the one before takes its room
+    LOAD32 r4, r2, ENTRY_LENGTH
+    ADD r3, r3, r4
+    STORE32 r2, ENTRY_LENGTH, r3
+    JMP block_write
+
+; directory_set(r1 = entry from directory_find, r2 = inode number): makes the name
+; stand for another inode.
+directory_set:
+    STORE64 r1, ENTRY_INODE, r2
+    JMP block_write
+
+; directory_start(r1 = a new, empty directory, r2 = its parent's inode number): gives
+; it the names . and ..
+directory_start:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    MOV r11, r2
+    CALL inode_append
+    JNZ start_return
+    MOV r2, r0
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_new
+    PUSH r0
+    LIT r1, '.'                 ; the names: a dot, then two
+    STORE8 r0, 1024, r1         ; written here for entry_fill, cleared below
+    STORE8 r0, 1025, r1
+    ADDI r2, r0, 1024
+    LIT r1, ENTRY_LEAST
+    LIT r3, 1
+    LOAD64 r4, r10, I_NUMBER
+    CALL entry_fill
+    POP r0
+    PUSH r0
+    ADDI r2, r0, 1024
+    ADDI r0, r0, ENTRY_LEAST
+    LIT r1, 4072                ; the rest of the block
+    LIT r3, 2
+    MOV r4, r11
+    CALL entry_fill
+    POP r1
+    CLEAR r2
+    STORE16 r1, 1024, r2
+    CALL block_write
+    JNZ start_return
+    LIT r1, BLOCK_SIZE
+    STORE64 r10, I_SIZE, r1
+    MOV r1, r10
+    CALL inode_write
+start_return:
+    POP r11
+    POP r10
+    RET
+
+; directory_empty(r1 = directory) -> r0 = 0 with the zero flag set if its only names
+; are . and .., otherwise -ENOTEMPTY or -EIO.
+directory_empty:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    CLEAR r11
+empty_block:
+    LIT r1, BLOCK_SHIFT
+    SHL r1, r11, r1
+    LOAD64 r2, r10, I_SIZE
+    CMP r1, r2
+    JNC empty_yes
+    MOV r1, r10
+    MOV r2, r11
+    CALL directory_block
+    JNZ empty_return
+empty_entry:
+    CALL check_entry
+    JNZ empty_bad
+    LOAD64 r2, r0, ENTRY_INODE
+    TEST r2, r2
+    JZ empty_next
+    LOAD32 r2, r0, ENTRY_NAME_LENGTH
+    CMPI r2, 2
+    JA empty_no
+    LOAD8 r3, r0, ENTRY_NAME    ; . or .. : one or two dots
+    CMPI r3, '.'
+    JNZ empty_no
+    CMPI r2, 1
+    JZ empty_next
+    LOAD8 r3, r0, 17
+    CMPI r3, '.'
+    JNZ empty_no
+empty_next:
+    ADD r0, r0, r1
+    LIT r2, BLOCK_OFFSET
+    TEST r0, r2
+    JNZ empty_entry
+    INC r11
+    JMP empty_block
+empty_yes:
+    CLEAR r0
+    CMP r0, r0
+empty_return:
+    POP r11
+    POP r10
+    RET
+empty_no:
+    LIT r0, -ENOTEMPTY
+    CMPI r0, 0
+    JMP empty_return
+empty_bad:
+    LIT r0, -EIO
+    CMPI r0, 0
+    JMP empty_return

@@ -1,0 +1,1104 @@
+; InvisFS: blocks, inodes and what is in files. The layout on the disk is in
+; include/invisfs.inc. Everything here needs the file system lock.
+;
+; The order of writes makes a sudden stop harmless (Q25): a block is marked used
+; before anything points to it, what it holds is written before the size that covers
+; it, and nothing is marked free while something still points to it. At worst, space
+; stays marked as used, or an inode is left without a name; fsck frees both.
+;
+; Functions that can fail set the zero flag on success; otherwise it is clear and r0
+; is minus an errno value.
+
+    .include "kernel.inc"
+    .global inodes_init, inode_get, inode_ref, inode_put, inode_new, inode_write
+    .global inode_block, inode_append, inode_resize, inode_read, inode_store
+    .global inode_load, inode_blocks, inodes_of, inodes_reload
+    .extern buddy_alloc, block_read, block_new, block_write, copy_in, copy_out
+
+inodes: .zero 8                 ; INODES_IN_USE entries of INODE_IN_USE_SIZE bytes
+
+; inodes_init(): Zero flag set on success.
+inodes_init:
+    PUSH r10
+    LIT r1, INODES_ORDER
+    CALL buddy_alloc
+    JNZ init_done
+    LEA r9, inodes
+    STORE64 r9, 0, r0
+    LIT r10, INODES_IN_USE
+init_loop:
+    CLEAR r1
+    STORE64 r0, I_REFS, r1
+    ADDI r0, r0, INODE_IN_USE_SIZE
+    DEC r10
+    JNZ init_loop
+init_done:
+    POP r10
+    RET
+
+; ---- Blocks ----
+
+; bitmap_word(r1 = file system, r2 = block) -> r0 = address of the 8 bytes with its
+; bit, or an error. Zero flag set on success. The bit's number is block modulo 64.
+bitmap_word:
+    PUSH r10
+    MOV r10, r2
+    LIT r3, 15                  ; BLOCK_BITS is 2^15
+    SHR r2, r2, r3
+    LOAD64 r3, r1, FS_BITMAP
+    ADD r2, r2, r3
+    LOAD64 r1, r1, FS_DISK
+    CALL block_read
+    JNZ word_done
+    LIT r1, 0x7fff
+    AND r1, r10, r1
+    LIT r2, 6
+    SHR r1, r1, r2
+    LIT r2, 3
+    SHL r1, r1, r2
+    ADD r0, r0, r1
+    CMP r0, r0
+word_done:
+    POP r10
+    RET
+
+; block_alloc(r1 = file system, r2 = a block that would be best, or 0) -> r0 = a
+; block that was free, now marked used on the disk; or -ENOSPC or -EIO.
+block_alloc:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    LOAD64 r3, r10, FS_DATA
+    CMP r11, r3
+    JC alloc_search
+    LOAD64 r3, r10, FS_BLOCKS
+    CMP r11, r3
+    JNC alloc_search
+    CALL bitmap_word
+    JNZ alloc_return
+    LOAD64 r1, r0, 0
+    LIT r2, 1
+    SHL r2, r2, r11
+    TEST r1, r2
+    JZ alloc_take
+alloc_search:
+    LOAD64 r11, r10, FS_HINT
+alloc_word:
+    LOAD64 r3, r10, FS_BLOCKS
+    CMP r11, r3
+    JNC alloc_full
+    MOV r1, r10
+    MOV r2, r11
+    CALL bitmap_word
+    JNZ alloc_return
+    LOAD64 r1, r0, 0
+    NOT r1, r1
+    SHR r1, r1, r11             ; free blocks from this one on, in this word
+    TEST r1, r1
+    JNZ alloc_found
+    LIT r2, 63
+    OR r11, r11, r2
+    INC r11
+    JMP alloc_word
+alloc_found:
+    CTZ r1, r1
+    ADD r11, r11, r1
+    LOAD64 r3, r10, FS_BLOCKS
+    CMP r11, r3
+    JNC alloc_full
+    STORE64 r10, FS_HINT, r11
+alloc_take:
+    LOAD64 r1, r0, 0
+    LIT r2, 1
+    SHL r2, r2, r11
+    OR r1, r1, r2
+    STORE64 r0, 0, r1
+    MOV r1, r0
+    CALL block_write
+    JNZ alloc_return
+    MOV r0, r11
+    CMP r0, r0
+alloc_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+alloc_full:
+    STORE64 r10, FS_HINT, r11
+    LIT r0, -ENOSPC
+    CMPI r0, 0
+    JMP alloc_return
+
+; blocks_free(r1 = file system, r2 = first block, r3 = how many): marks them free.
+; If the disk fails they stay marked used, which is safe.
+blocks_free:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    MOV r11, r2
+    ADD r12, r2, r3             ; the block after the last
+    LOAD64 r4, r10, FS_HINT
+    CMP r11, r4
+    JNC free_next
+    STORE64 r10, FS_HINT, r11
+free_next:
+    CMP r11, r12
+    JNC free_done
+    MOV r1, r10
+    MOV r2, r11
+    CALL bitmap_word
+    JNZ free_done
+    MOV r13, r0
+free_bit:                       ; every bit in this word, then write it once
+    LOAD64 r1, r13, 0
+    LIT r2, 1
+    SHL r2, r2, r11
+    NOT r2, r2
+    AND r1, r1, r2
+    STORE64 r13, 0, r1
+    INC r11
+    CMP r11, r12
+    JNC free_write
+    LIT r2, 63
+    TEST r11, r2
+    JNZ free_bit
+free_write:
+    MOV r1, r13
+    CALL block_write
+    JMP free_next
+free_done:
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; ---- Inodes ----
+
+; table_entry(r1 = file system, r2 = inode number) -> r0 = its entry in the cached
+; inode table, or -EIO.
+table_entry:
+    PUSH r10
+    LOAD64 r3, r1, FS_INODES
+    ADDI r10, r2, -1            ; entries count from 0; number 0 becomes too large
+    CMP r10, r3
+    JNC entry_bad
+    LIT r3, 5                   ; INODES_PER_BLOCK is 2^5
+    SHR r2, r10, r3
+    LOAD64 r3, r1, FS_TABLE
+    ADD r2, r2, r3
+    LOAD64 r1, r1, FS_DISK
+    CALL block_read
+    JNZ entry_return
+    LIT r1, 31
+    AND r1, r10, r1
+    LIT r2, 7                   ; INODE_SIZE is 2^7
+    SHL r1, r1, r2
+    ADD r0, r0, r1
+    CMP r0, r0
+entry_return:
+    POP r10
+    RET
+entry_bad:
+    LIT r0, -EIO
+    CMPI r0, 0
+    JMP entry_return
+
+; copy_inode(r1 = to, r2 = from): INODE_SIZE bytes. Changes r3 and r4.
+copy_inode:
+    LIT r3, INODE_SIZE
+copy_word:
+    ADDI r3, r3, -8
+    ADD r4, r2, r3
+    LOAD64 r4, r4, 0
+    ADD r5, r1, r3
+    STORE64 r5, 0, r4
+    TEST r3, r3
+    JNZ copy_word
+    RET
+
+; inode_get(r1 = file system, r2 = number) -> r0 = the inode, with one more user.
+inode_get:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    LEA r9, inodes
+    LOAD64 r3, r9, 0
+    LIT r4, INODES_IN_USE
+    CLEAR r12                   ; a free slot
+get_loop:
+    LOAD64 r5, r3, I_REFS
+    TEST r5, r5
+    JNZ get_compare
+    MOV r12, r3
+    JMP get_next
+get_compare:
+    LOAD64 r6, r3, I_NUMBER
+    CMP r6, r11
+    JNZ get_next
+    LOAD64 r6, r3, I_FS
+    CMP r6, r10
+    JNZ get_next
+    INC r5
+    STORE64 r3, I_REFS, r5
+    MOV r0, r3
+    JMP get_found
+get_next:
+    ADDI r3, r3, INODE_IN_USE_SIZE
+    DEC r4
+    JNZ get_loop
+    LIT r0, -ENFILE
+    TEST r12, r12
+    JZ get_failed
+    MOV r1, r10
+    MOV r2, r11
+    CALL table_entry
+    JNZ get_return
+    STORE64 r12, I_FS, r10
+    STORE64 r12, I_NUMBER, r11
+    CLEAR r1
+    STORE64 r12, I_MOUNTED, r1
+    LIT r1, 1
+    STORE64 r12, I_REFS, r1
+    ADDI r1, r12, I_MODE
+    MOV r2, r0
+    CALL copy_inode
+    MOV r0, r12
+get_found:
+    CMP r0, r0
+get_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+get_failed:
+    CMPI r0, 0
+    JMP get_return
+
+; inode_ref(r1 = inode): one more user. Changes r9.
+inode_ref:
+    LOAD64 r9, r1, I_REFS
+    INC r9
+    STORE64 r1, I_REFS, r9
+    RET
+
+; inodes_of(r1 = file system) -> r0 = how many users its inodes have in all.
+inodes_of:
+    LEA r9, inodes
+    LOAD64 r2, r9, 0
+    LIT r3, INODES_IN_USE
+    CLEAR r0
+of_loop:
+    LOAD64 r4, r2, I_REFS
+    TEST r4, r4
+    JZ of_next
+    LOAD64 r5, r2, I_FS
+    CMP r5, r1
+    JNZ of_next
+    ADD r0, r0, r4
+of_next:
+    ADDI r2, r2, INODE_IN_USE_SIZE
+    DEC r3
+    JNZ of_loop
+    RET
+
+; inodes_reload(r1 = disk): after a program has written to the whole disk, such as
+; fsck -r, takes over what it did to the inodes in use and forgets the free block hint.
+inodes_reload:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r12, r1
+    LEA r9, inodes
+    LOAD64 r10, r9, 0
+    LIT r11, INODES_IN_USE
+reload_loop:
+    LOAD64 r1, r10, I_REFS
+    TEST r1, r1
+    JZ reload_next
+    LOAD64 r1, r10, I_FS
+    LOAD64 r2, r1, FS_DISK
+    CMP r2, r12
+    JNZ reload_next
+    LOAD64 r2, r1, FS_DATA
+    STORE64 r1, FS_HINT, r2
+    LOAD64 r2, r10, I_NUMBER
+    CALL table_entry
+    JNZ reload_next
+    ADDI r1, r10, I_MODE
+    MOV r2, r0
+    CALL copy_inode
+reload_next:
+    ADDI r10, r10, INODE_IN_USE_SIZE
+    DEC r11
+    JNZ reload_loop
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; inode_write(r1 = inode) -> r0 = 0 once the disk has it, or -EIO.
+inode_write:
+    PUSH r10
+    MOV r10, r1
+    LOAD64 r1, r10, I_FS
+    LOAD64 r2, r10, I_NUMBER
+    CALL table_entry
+    JNZ write_return
+    PUSH r0
+    MOV r1, r0
+    ADDI r2, r10, I_MODE
+    CALL copy_inode
+    POP r1
+    CALL block_write
+write_return:
+    POP r10
+    RET
+
+; inode_new(r1 = file system, r2 = mode) -> r0 = an inode that was free, with one
+; link and one user, written to the disk; or -ENOSPC. Give it a name next, or set
+; its links to 0 and put it.
+inode_new:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    LIT r12, ROOT_INODE
+new_loop:
+    LOAD64 r1, r10, FS_INODES
+    CMP r1, r12
+    JC new_full
+    MOV r1, r10
+    MOV r2, r12
+    CALL table_entry
+    JNZ new_return
+new_entry:                      ; the rest of this block of the table
+    LOAD64 r1, r0, D_MODE
+    TEST r1, r1
+    JZ new_found
+    INC r12
+    ADDI r0, r0, INODE_SIZE
+    LIT r1, BLOCK_OFFSET
+    TEST r0, r1
+    JNZ new_entry
+    JMP new_loop
+new_found:
+    LOAD64 r1, r10, FS_INODES
+    CMP r1, r12
+    JC new_full
+    MOV r1, r10
+    MOV r2, r12
+    CALL inode_get
+    JNZ new_return
+    MOV r12, r0
+    LIT r1, INODE_SIZE
+    CLEAR r2
+new_clear:
+    ADDI r1, r1, -8
+    ADD r3, r12, r1
+    STORE64 r3, I_MODE, r2
+    TEST r1, r1
+    JNZ new_clear
+    STORE64 r12, I_MODE, r11
+    LIT r1, 1
+    STORE64 r12, I_LINKS, r1
+    MOV r1, r12
+    CALL inode_write
+    JNZ new_undo
+    MOV r0, r12
+    CMP r0, r0
+new_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+new_full:
+    LIT r0, -ENOSPC
+    CMPI r0, 0
+    JMP new_return
+new_undo:                       ; the disk failed: forget it
+    CLEAR r1
+    STORE64 r12, I_REFS, r1
+    JMP new_return
+
+; inode_put(r1 = inode): one user fewer. When the last one is done with an inode
+; that has no name left, its blocks and the inode itself become free.
+inode_put:
+    LOAD64 r2, r1, I_REFS
+    CMPI r2, 1
+    JNZ put_count
+    LOAD64 r3, r1, I_LINKS
+    TEST r3, r3
+    JNZ put_count
+    LOAD64 r3, r1, I_MODE
+    TEST r3, r3
+    JZ put_count
+    PUSH r10
+    MOV r10, r1
+    CLEAR r2
+    CALL inode_resize
+    JNZ put_freed               ; the disk failed: fsck will find it
+    CLEAR r1
+    STORE64 r10, I_MODE, r1
+    STORE64 r10, I_EXTENTS, r1  ; a device's number
+    MOV r1, r10
+    CALL inode_write
+put_freed:
+    MOV r1, r10
+    LIT r2, 1
+    POP r10
+put_count:
+    DEC r2
+    STORE64 r1, I_REFS, r2
+    RET
+
+; ---- Extents ----
+
+; overflow_link(r1 = inode, r2 = n) -> r0 = the address of the number of its overflow
+; block n, counting from 0, and r1 = the cached block that address is in, or 0 if it
+; is the inode itself. If block n - 1 is missing, r0 = 0 and the zero flag is clear.
+overflow_link:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    ADDI r0, r10, I_OVERFLOW
+    CLEAR r12
+link_loop:
+    TEST r11, r11
+    JZ link_found
+    LOAD64 r2, r0, 0
+    CLEAR r0
+    CMPI r2, 1
+    JC link_missing
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_read
+    JNZ link_return
+    MOV r12, r0
+    ADDI r0, r0, NEXT_OVERFLOW
+    DEC r11
+    JMP link_loop
+link_found:
+    MOV r1, r12
+    CMP r0, r0
+link_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+link_missing:
+    CMPI r0, 1                  ; clears the zero flag
+    JMP link_return
+
+; extent_slot(r1 = inode, r2 = index) -> r0 = the address of that extent, and r1 =
+; the cached block it is in, or 0 if it is in the inode. If the overflow block it
+; would be in is missing, r0 = 0 and the zero flag is clear.
+extent_slot:
+    CMPI r2, INODE_EXTENTS
+    JNC slot_overflow
+    LIT r3, 4                   ; EXTENT_SIZE is 2^4
+    SHL r2, r2, r3
+    ADD r0, r1, r2
+    ADDI r0, r0, I_EXTENTS
+    CLEAR r1
+    CMP r0, r0
+    RET
+slot_overflow:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    ADDI r2, r2, -INODE_EXTENTS
+    LIT r3, BLOCK_EXTENTS
+    MODU r11, r2, r3
+    DIVU r2, r2, r3
+    INC r2                      ; block n holds the link to block n + 1
+    CALL overflow_link
+    JNZ slot_return
+    LIT r3, 4
+    SHL r2, r11, r3
+    ADD r0, r1, r2
+    CMP r0, r0
+slot_return:
+    POP r11
+    POP r10
+    RET
+
+; container_write(r1 = inode, r2 = block from extent_slot or overflow_link): writes
+; whichever of them holds the extent.
+container_write:
+    TEST r2, r2
+    JZ inode_write
+    MOV r1, r2
+    JMP block_write
+
+; inode_block(r1 = inode, r2 = n) -> r0 = the number on the disk of block n of the
+; file. If the file has no such block, r0 = 0 and the zero flag is clear.
+inode_block:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    CLEAR r12                   ; extent
+block_loop:
+    MOV r1, r10
+    MOV r2, r12
+    CALL extent_slot
+    JNZ block_return
+    LOAD64 r2, r0, 8
+    TEST r2, r2
+    JZ block_missing
+    CMP r11, r2
+    JC block_found
+    SUB r11, r11, r2
+    INC r12
+    JMP block_loop
+block_found:
+    LOAD64 r0, r0, 0
+    ADD r0, r0, r11
+    CMP r0, r0
+block_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+block_missing:
+    CLEAR r0
+    CMPI r0, 1
+    JMP block_return
+
+; extents_end(r1 = inode) -> r0 = how many extents it has, r1 = how many blocks they
+; have together. Zero flag set on success.
+extents_end:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    CLEAR r11
+    CLEAR r12
+end_loop:
+    MOV r1, r10
+    MOV r2, r11
+    CALL extent_slot
+    JNZ end_missing
+    LOAD64 r2, r0, 8
+    TEST r2, r2
+    JZ end_found
+    ADD r12, r12, r2
+    INC r11
+    JMP end_loop
+end_missing:
+    TEST r0, r0
+    JNZ end_return              ; an error, not just a missing overflow block
+end_found:
+    MOV r0, r11
+    MOV r1, r12
+    CMP r0, r0
+end_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; inode_blocks(r1 = inode) -> r0 = how many blocks it has.
+inode_blocks:
+    CALL extents_end
+    MOV r0, r1
+    RET
+
+; inode_append(r1 = inode) -> r0 = the number of a new block at its end, next to the
+; last one if possible. The block's contents are whatever was there before.
+inode_append:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    CALL extents_end
+    JNZ append_return
+    MOV r11, r0                 ; where a new extent would go
+    CLEAR r12                   ; the block after the last one
+    TEST r11, r11
+    JZ append_alloc
+    MOV r1, r10
+    ADDI r2, r11, -1
+    CALL extent_slot
+    JNZ append_return
+    LOAD64 r12, r0, 0
+    LOAD64 r2, r0, 8
+    ADD r12, r12, r2
+append_alloc:
+    LOAD64 r1, r10, I_FS
+    MOV r2, r12
+    CALL block_alloc
+    JNZ append_return
+    MOV r13, r0
+    TEST r11, r11
+    JZ append_extent
+    CMP r13, r12
+    JNZ append_extent
+    MOV r1, r10                 ; one more block in the last extent
+    ADDI r2, r11, -1
+    CALL extent_slot
+    JNZ append_undo
+    LOAD64 r2, r0, 8
+    INC r2
+    STORE64 r0, 8, r2
+    JMP append_write
+append_extent:
+    MOV r1, r10
+    MOV r2, r11
+    CALL extent_slot
+    JZ append_store
+    TEST r0, r0
+    JNZ append_undo
+    MOV r1, r10                 ; it needs an overflow block first
+    MOV r2, r11
+    CALL overflow_add
+    JNZ append_undo
+    JMP append_extent
+append_store:
+    STORE64 r0, 0, r13
+    LIT r2, 1
+    STORE64 r0, 8, r2
+append_write:
+    MOV r2, r1
+    MOV r1, r10
+    CALL container_write
+    JNZ append_return
+    MOV r0, r13
+    CMP r0, r0
+append_return:
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+append_undo:
+    PUSH r0
+    LOAD64 r1, r10, I_FS
+    MOV r2, r13
+    LIT r3, 1
+    CALL blocks_free
+    POP r0
+    CMPI r0, 0
+    JMP append_return
+
+; overflow_add(r1 = inode, r2 = extent index): adds the cleared overflow block that
+; this extent is the first one of.
+overflow_add:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    ADDI r2, r2, -INODE_EXTENTS
+    LIT r3, BLOCK_EXTENTS
+    DIVU r11, r2, r3
+    LOAD64 r1, r10, I_FS
+    CLEAR r2
+    CALL block_alloc
+    JNZ overflow_return
+    MOV r12, r0
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    MOV r2, r12
+    CALL block_new
+    MOV r1, r0
+    CALL block_write
+    JNZ overflow_return
+    MOV r1, r10
+    MOV r2, r11
+    CALL overflow_link
+    JNZ overflow_return
+    STORE64 r0, 0, r12
+    MOV r2, r1
+    MOV r1, r10
+    CALL container_write
+overflow_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; ---- Size ----
+
+; inode_resize(r1 = inode, r2 = size) -> r0 = 0, or an error. Cutting a file frees
+; the blocks past its end; growing one adds cleared bytes.
+inode_resize:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    MOV r10, r1
+    MOV r11, r2
+    LOAD64 r12, r10, I_SIZE
+    CMP r12, r11
+    JC resize_grow
+    STORE64 r10, I_SIZE, r11    ; first the size, then the blocks
+    JZ resize_cut               ; the same size: there may still be blocks past it
+    MOV r1, r10
+    CALL inode_write
+    JNZ resize_return
+resize_cut:
+    MOV r1, r10
+    CALL extents_end
+    JNZ resize_return
+    MOV r12, r0                 ; extents
+    MOV r13, r1                 ; blocks in them
+    ADDI r11, r11, BLOCK_OFFSET
+    LIT r2, BLOCK_SHIFT
+    SHR r11, r11, r2            ; blocks to keep
+cut_loop:                       ; from the last extent back
+    CMP r11, r13
+    JNC resize_done
+    DEC r12
+    MOV r1, r10
+    MOV r2, r12
+    CALL extent_slot
+    JNZ resize_return
+    MOV r15, r1
+    LOAD64 r14, r0, 0           ; its first block
+    LOAD64 r3, r0, 8            ; its blocks
+    SUB r13, r13, r3            ; blocks before it
+    CLEAR r4                    ; how many of its blocks stay
+    CMP r13, r11
+    JNC cut_store
+    SUB r4, r11, r13
+cut_store:
+    STORE64 r0, 8, r4
+    TEST r4, r4
+    JNZ cut_write
+    STORE64 r0, 0, r4
+cut_write:
+    ADD r14, r14, r4
+    SUB r3, r3, r4
+    PUSH r3                     ; how many go
+    PUSH r4
+    MOV r1, r10
+    MOV r2, r15
+    CALL container_write
+    POP r4
+    POP r3
+    JNZ resize_return
+    PUSH r4
+    LOAD64 r1, r10, I_FS
+    MOV r2, r14
+    CALL blocks_free
+    POP r4
+    TEST r4, r4
+    JNZ resize_done
+    ADDI r2, r12, -INODE_EXTENTS    ; the first one of an overflow block?
+    CMPI r12, INODE_EXTENTS
+    JC cut_loop
+    LIT r3, BLOCK_EXTENTS
+    MODU r4, r2, r3
+    TEST r4, r4
+    JNZ cut_loop
+    MOV r1, r10                 ; then the block goes too
+    DIVU r2, r2, r3
+    CALL overflow_link
+    JNZ resize_return
+    LOAD64 r14, r0, 0
+    CLEAR r2
+    STORE64 r0, 0, r2
+    MOV r2, r1
+    MOV r1, r10
+    CALL container_write
+    JNZ resize_return
+    LOAD64 r1, r10, I_FS
+    MOV r2, r14
+    LIT r3, 1
+    CALL blocks_free
+    JMP cut_loop
+
+resize_grow:                    ; r12 = the size so far
+    CMP r12, r11
+    JNC resize_done
+    LIT r2, BLOCK_SHIFT
+    SHR r13, r12, r2            ; the block the next byte goes in
+    MOV r1, r10
+    MOV r2, r13
+    CALL inode_block
+    JZ grow_have
+    TEST r0, r0
+    JNZ resize_failed
+    MOV r1, r10
+    CALL inode_append
+    JNZ resize_failed
+grow_have:
+    MOV r2, r0
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    LIT r3, BLOCK_OFFSET
+    AND r14, r12, r3            ; bytes of it in the file already
+    JNZ grow_old                ; AND sets the zero flag
+    CALL block_new
+    JMP grow_write
+grow_old:
+    CALL block_read
+    JNZ resize_return
+    CLEAR r2                    ; what is after them may be anything: clear it
+grow_clear:
+    ADD r3, r0, r14
+    STORE8 r3, 0, r2
+    INC r14
+    CMPI r14, BLOCK_SIZE
+    JNZ grow_clear
+grow_write:
+    MOV r1, r0
+    CALL block_write
+    JNZ resize_return
+    LIT r3, BLOCK_OFFSET
+    OR r12, r12, r3
+    INC r12                     ; the end of that block
+    MOV r1, r12
+    CMP r11, r12
+    JNC grow_size
+    MOV r1, r11
+grow_size:
+    STORE64 r10, I_SIZE, r1
+    MOV r1, r10
+    CALL inode_write
+    JNZ resize_return
+    JMP resize_grow
+resize_failed:
+    CMPI r0, 0
+    JMP resize_return
+resize_done:
+    CLEAR r0
+    CMP r0, r0
+resize_return:
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; ---- Contents ----
+
+; inode_read(r1 = inode, r2 = offset, r3 = page table, r4 = user address, r5 = length)
+; -> r0 = bytes read: fewer than asked for at the end of the file, 0 past it.
+inode_read:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    CLEAR r15                   ; done
+    LOAD64 r1, r10, I_SIZE
+    CLEAR r14
+    CMP r11, r1
+    JNC read_loop
+    SUB r14, r1, r11            ; what there is
+    CMP r5, r14
+    JNC read_loop
+    MOV r14, r5
+read_loop:                      ; r14 = bytes left
+    TEST r14, r14
+    JZ read_done
+    MOV r1, r10
+    LIT r2, BLOCK_SHIFT
+    SHR r2, r11, r2
+    CALL inode_block
+    JNZ read_bad
+    MOV r2, r0
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_read
+    JNZ read_failed
+    LIT r1, BLOCK_OFFSET
+    AND r1, r11, r1
+    ADD r3, r0, r1
+    LIT r4, BLOCK_SIZE
+    SUB r4, r4, r1              ; up to the end of the block
+    CMP r4, r14
+    JC read_copy
+    MOV r4, r14
+read_copy:
+    PUSH r4
+    MOV r1, r12
+    MOV r2, r13
+    CALL copy_out
+    POP r4
+    JNZ read_failed
+    ADD r11, r11, r4
+    ADD r13, r13, r4
+    ADD r15, r15, r4
+    SUB r14, r14, r4
+    JMP read_loop
+read_bad:
+    LIT r0, -EIO                ; a size without the blocks for it
+read_failed:
+    TEST r15, r15
+    JNZ read_done
+    CMPI r0, 0
+    JMP read_return
+read_done:
+    MOV r0, r15
+    CMP r0, r0
+read_return:
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; inode_store(r1 = inode, r2 = offset, r3 = page table, r4 = user address, r5 =
+; length) -> r0 = bytes written, fewer than asked for if the disk fills up.
+inode_store:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    PUSH r16
+    PUSH r17
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    MOV r14, r5
+    CLEAR r15                   ; done
+    LOAD64 r1, r10, I_SIZE
+    MOV r17, r1                 ; the size the disk knows
+    CMP r1, r11
+    JNC store_loop
+    MOV r1, r10                 ; past the end: fill the gap
+    MOV r2, r11
+    CALL inode_resize
+    JNZ store_return
+    MOV r17, r11
+store_loop:                     ; r14 = bytes left
+    TEST r14, r14
+    JZ store_done
+    MOV r1, r10
+    LIT r2, BLOCK_SHIFT
+    SHR r2, r11, r2
+    CALL inode_block
+    JZ store_have
+    TEST r0, r0
+    JNZ store_failed
+    MOV r1, r10
+    CALL inode_append
+    JNZ store_failed
+store_have:
+    MOV r2, r0
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    LIT r3, BLOCK_OFFSET
+    NOT r3, r3
+    AND r3, r11, r3             ; where the block starts in the file
+    LOAD64 r4, r10, I_SIZE
+    CMP r3, r4
+    JC store_old
+    CALL block_new              ; nothing of the file is in it yet
+    JMP store_place
+store_old:
+    CALL block_read
+    JNZ store_failed
+store_place:
+    MOV r16, r0
+    LIT r1, BLOCK_OFFSET
+    AND r1, r11, r1
+    LIT r4, BLOCK_SIZE
+    SUB r4, r4, r1
+    CMP r4, r14
+    JC store_copy
+    MOV r4, r14
+store_copy:
+    PUSH r4
+    ADD r2, r16, r1
+    MOV r1, r12
+    MOV r3, r13
+    CALL copy_in
+    POP r4
+    JNZ store_fault
+    PUSH r4
+    MOV r1, r16
+    CALL block_write
+    POP r4
+    JNZ store_failed
+    ADD r11, r11, r4
+    ADD r13, r13, r4
+    ADD r15, r15, r4
+    SUB r14, r14, r4
+    LOAD64 r1, r10, I_SIZE
+    CMP r1, r11
+    JNC store_loop
+    STORE64 r10, I_SIZE, r11
+    JMP store_loop
+store_fault:                    ; part of it may be in the block: the disk must agree
+    MOV r1, r16
+    CALL block_write
+    LIT r0, -EFAULT
+store_failed:                   ; keep what was written before
+    TEST r15, r15
+    JNZ store_done
+    CMPI r0, 0
+    JMP store_return
+store_done:
+    LOAD64 r1, r10, I_SIZE
+    CMP r1, r17
+    JZ store_result
+    MOV r1, r10                 ; the new size, now that the data is there
+    CALL inode_write
+    JNZ store_return
+store_result:
+    MOV r0, r15
+    CMP r0, r0
+store_return:
+    POP r17
+    POP r16
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; inode_load(r1 = inode, r2 = n, r3 = kernel address of a page): copies block n of
+; the file there, whole; what is past the end of the file means nothing.
+inode_load:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    MOV r11, r3
+    CALL inode_block
+    JNZ load_bad
+    MOV r2, r0
+    LOAD64 r1, r10, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_read
+    JNZ load_return
+    COPY_PAGE r11, r0
+    CMP r0, r0
+load_return:
+    POP r11
+    POP r10
+    RET
+load_bad:
+    LIT r0, -EIO
+    CMPI r0, 0
+    JMP load_return

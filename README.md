@@ -5,8 +5,8 @@ see. Its source code uses only three zero-width Unicode characters, so every sou
 file looks empty.
 
 > **Status: early development.** The assembler, linker, debugger and VM work, and an
-> invisible kernel boots to an invisible shell with pipes, signals and a few utilities
-> (Phase 2). There is no file system yet.
+> invisible kernel boots from a disk to an invisible shell, with files, pipes, signals and
+> the usual small utilities (Phase 3). There are no users, networking or compiler yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -100,7 +100,7 @@ machine (VM):
 ```
 
 The VM is a 64-bit machine with 32 general-purpose registers, a 48-bit address space,
-4 KiB pages, kernel and user modes, a timer and a console. A virtual disk, network card
+4 KiB pages, kernel and user modes, a timer, a console and up to four disks. A network card
 and screen are planned.
 
 Nobody can type invisible code by hand, so development goes through readable assembly:
@@ -131,7 +131,7 @@ make check
 | `make invis` | Regenerates every `.i` file from its `.iasm` |
 | `make kernel` | Links the kernel into `build/kernel.i` |
 | `make userspace` | Links the shell and utilities into `build/root` |
-| `make run` | Boots InvisOS to the shell. Ctrl-] stops it |
+| `make run` | Boots InvisOS to the shell, from a disk image it makes the first time. Ctrl-] stops it |
 | `make manual` | Rebuilds the manual PDF from `docs/manual/` |
 | `make hooks` | Turns on the pre-commit hook, once per clone |
 | `make build` | Builds the crates |
@@ -144,8 +144,11 @@ make run
 ```
 
 ```text
-$ echo one two three | wc
+$ echo one two three > /home/note
+$ wc < /home/note
 1 3 14
+$ ls -l /home
+-rw-r--r-- 1 14 note
 ```
 
 To run the invisible Hello World, without the kernel:
@@ -172,15 +175,16 @@ target/debug/invis-vm tests/acceptance/hello.i
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | Kernel source |
-| `drivers/` | Device drivers: the console |
+| `drivers/` | Device drivers: the console and the disk |
 | `userspace/` | Init, the shell, utilities and their library |
-| `include/` | `syscalls.inc`, generated from `syscalls.yaml` |
+| `include/` | `syscalls.inc`, generated from `syscalls.yaml`, and the file system's layout |
 | `tests/golden/` | Assembler input with its exact expected output |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/acceptance/` | Test programs for each phase |
 | `tests/system/` | User programs run under the kernel |
 | `tests/session/` | Typed shell sessions with their expected screens |
-| `images/` | Generated disk images, not stored in git |
+| `tests/disk/` | Sessions that boot several times from one disk |
+| `images/` | Your disk image, not stored in git |
 | `scripts/` | Scripts behind the `make` commands |
 
 ## Roadmap
@@ -191,11 +195,11 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 0 | Opcode table, VM, assembler, Hello World | 2 weeks | Done |
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
 | 2 | System calls, console, shell | 4 weeks | Done |
-| 3 | File system, disk driver, utilities | 6 weeks | Next |
-| 4 | Networking, modules, users, compiler | Ongoing | Not started |
+| 3 | File system, disk driver, utilities | 6 weeks | Done |
+| 4 | Networking, modules, users, compiler | Ongoing | Next |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
-Phase 3 needs question 9, how the disk driver loads, to be settled first.
+Phase 4 needs question 10, what "multi-user" includes, to be settled first.
 
 ### Phase 5: removing Rust
 
@@ -229,10 +233,10 @@ each group as a number, symbols and escapes. To see its instructions, use
 
 ## Running it in VirtualBox
 
-Not possible yet, but planned in two steps:
+Not built yet, but planned in two steps:
 
 1. **With a minimal Linux underneath** that opens the InvisOS VM full screen. Possible
-   once there is a shell, after Phase 2.
+   now that there is a shell.
 2. **Booting directly, without Linux**, using the translated VM from Phase 5.
 
 ## Contributing

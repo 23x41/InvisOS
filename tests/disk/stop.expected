@@ -1,0 +1,30 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ cd /home
+$ echo one > a
+$ echo two >> a
+$ ln a b
+$ ln -s a c
+$ mkdir d
+$ mkdir d/e
+$ mkdir f
+$ mv d/e f
+$ mv a d/a
+$ echo x > g
+$ mv g d/a
+$ mv f/e f/h
+$ rm b
+$ rm c
+$ rmdir f/h
+$ rmdir f
+$ exit
+[kernel] every process has ended; 3756 frames free
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ ls -l /home /home/d
+drwxr-xr-x 2 4096 d
+-rw-r--r-- 1 2 a
+$ exit
+[kernel] every process has ended; 3756 frames free

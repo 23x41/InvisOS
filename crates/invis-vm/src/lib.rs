@@ -48,7 +48,9 @@ pub mod control {
     pub const PAGE_TABLE: usize = 5;
     /// Interrupts waiting to be handled, one bit each.
     pub const PENDING: usize = 6;
-    pub const COUNT: usize = 7;
+    /// What the last disk transfer is doing: a value from [`super::disk`].
+    pub const DISK: usize = 7;
+    pub const COUNT: usize = 8;
 }
 
 /// Byte offsets in a context block. Every field is 8 bytes.
@@ -88,6 +90,8 @@ pub const IRQ_COUNT: u64 = 16;
 pub const TIMER_IRQ: u64 = 0;
 /// Raised while the console has input waiting, or has just reached its end.
 pub const CONSOLE_IRQ: u64 = 1;
+/// Raised once when a disk transfer ends.
+pub const DISK_IRQ: u64 = 2;
 
 /// Device registers, for IN and OUT.
 pub mod device {
@@ -96,11 +100,26 @@ pub mod device {
     pub const CONSOLE: u64 = 0;
     /// Read only: what the console has for reading now.
     pub const CONSOLE_STATUS: u64 = 1;
+    /// Read only: register DISK_SIZE + N is how many blocks disk N has, 0 if there
+    /// is no such disk.
+    pub const DISK_SIZE: u64 = 16;
+    pub const DISKS: u64 = 4;
     /// Console status values.
     pub const NOTHING: u64 = 0;
     pub const BYTE: u64 = 1;
     pub const END: u64 = 2;
 }
+
+/// Values of the disk control register.
+pub mod disk {
+    pub const IDLE: u64 = 0;
+    pub const BUSY: u64 = 1;
+    pub const DONE: u64 = 2;
+    pub const FAILED: u64 = 3;
+}
+
+/// Bytes in a disk block.
+pub const BLOCK_SIZE: usize = 4096;
 
 /// Boot information that [`Vm::boot`] writes for the kernel: byte offsets of
 /// 8-byte fields. Register r1 holds its physical address.
@@ -121,6 +140,9 @@ pub mod boot {
 const MAX_INSTRUCTION: usize = 64;
 /// Nanoseconds each instruction takes in deterministic mode, as on a 10 MHz machine.
 pub const DETERMINISTIC_STEP: u64 = 100;
+/// Nanoseconds a disk transfer takes in deterministic mode. Otherwise it takes as
+/// long as the host does.
+pub const DISK_TIME: u64 = 100_000;
 /// LOG passes on at most this many bytes.
 pub const LOG_LIMIT: usize = 256;
 
@@ -168,6 +190,15 @@ pub trait Devices {
     /// it must not wait for time, only for input.
     fn idle(&mut self, _until: Option<u64>) -> bool {
         false
+    }
+    /// Fills `data` from a disk block. `None` if there is no such block; otherwise
+    /// whether it worked.
+    fn read_block(&mut self, _disk: u64, _block: u64, _data: &mut [u8; BLOCK_SIZE]) -> Option<bool> {
+        None
+    }
+    /// Stores `data` in a disk block, as `read_block`.
+    fn write_block(&mut self, _disk: u64, _block: u64, _data: &[u8; BLOCK_SIZE]) -> Option<bool> {
+        None
     }
     /// A message from LOG.
     fn log(&mut self, _message: &[u8]) {}
@@ -246,6 +277,8 @@ pub struct Vm<'m> {
     pub interrupts_enabled: bool,
     /// When the timer fires, if it is set.
     pub timer: Option<u64>,
+    /// When the disk transfer that is under way ends, and how.
+    pub transfer: Option<(u64, u64)>,
     /// Nanoseconds since the start. In deterministic mode each instruction takes
     /// DETERMINISTIC_STEP.
     pub time: u64,
@@ -273,6 +306,7 @@ impl<'m> Vm<'m> {
             irq_handlers: [0; IRQ_COUNT as usize],
             interrupts_enabled: false,
             timer: None,
+            transfer: None,
             time: 0,
             deterministic: true,
         };
@@ -292,6 +326,7 @@ impl<'m> Vm<'m> {
         self.irq_handlers = [0; IRQ_COUNT as usize];
         self.interrupts_enabled = false;
         self.timer = None;
+        self.transfer = None;
         self.time = 0;
     }
 
@@ -638,14 +673,61 @@ impl<'m> Vm<'m> {
         Ok(pc)
     }
 
+    /// Raises the interrupts of the timer and the disk if their time has come.
+    fn expire(&mut self, now: u64) {
+        if self.timer.is_some_and(|at| now >= at) {
+            self.timer = None;
+            self.control[control::PENDING] |= 1 << TIMER_IRQ;
+        }
+        if let Some((at, result)) = self.transfer {
+            if now >= at {
+                self.transfer = None;
+                self.control[control::DISK] = result;
+                self.control[control::PENDING] |= 1 << DISK_IRQ;
+            }
+        }
+    }
+
+    /// Starts a disk transfer. Returns false if one is under way, or there is no
+    /// such block. The data moves at once; the interrupt that ends it comes later.
+    fn disk_transfer(
+        &mut self,
+        write: bool,
+        [disk, block, at]: [u64; 3],
+        devices: &mut impl Devices,
+    ) -> Result<bool, Trap> {
+        if self.transfer.is_some() {
+            return Ok(false);
+        }
+        let mut data = [0; BLOCK_SIZE];
+        let worked = if write {
+            for (i, byte) in data.iter_mut().enumerate() {
+                *byte = self.load(at.wrapping_add(i as u64), 1)? as u8;
+            }
+            devices.write_block(disk, block, &data)
+        } else {
+            let worked = devices.read_block(disk, block, &mut data);
+            if worked == Some(true) {
+                for (i, byte) in data.iter().enumerate() {
+                    self.store(at.wrapping_add(i as u64), 1, u64::from(*byte))?;
+                }
+            }
+            worked
+        };
+        let Some(worked) = worked else { return Ok(false) };
+        let takes = if self.deterministic { DISK_TIME } else { 0 };
+        let result = if worked { disk::DONE } else { disk::FAILED };
+        self.transfer = Some((self.clock(devices) + takes, result));
+        self.control[control::DISK] = disk::BUSY;
+        Ok(true)
+    }
+
     /// Delivers the lowest pending interrupt that has a handler, if a user program
     /// is running with interrupts enabled.
     fn interrupt(&mut self, devices: &mut impl Devices) -> Result<bool, Trap> {
-        if let Some(at) = self.timer {
-            if self.clock(devices) >= at {
-                self.timer = None;
-                self.control[control::PENDING] |= 1 << TIMER_IRQ;
-            }
+        if self.timer.is_some() || self.transfer.is_some() {
+            let now = self.clock(devices);
+            self.expire(now);
         }
         self.control[control::PENDING] |= devices.interrupts();
         if self.ring != USER_RING || !self.interrupts_enabled {
@@ -922,6 +1004,11 @@ impl<'m> Vm<'m> {
 
             op::IN => r!(a) = devices.read(r!(b)).ok_or(Trap::DeviceFault(r!(b)))?,
             op::OUT => devices.write(r!(a), r!(b)).ok_or(Trap::DeviceFault(r!(a)))?,
+            code @ (op::READ_BLOCK | op::WRITE_BLOCK) => {
+                let place = [r!(a), r!(b), r!(c)];
+                let started = self.disk_transfer(code == op::WRITE_BLOCK, place, devices)?;
+                self.succeed(started);
+            }
             op::SET_IRQ_HANDLER => {
                 let irq = r!(a);
                 *self.irq_handlers.get_mut(irq as usize).ok_or(Trap::IllegalInstruction)? = r!(b);
@@ -931,14 +1018,16 @@ impl<'m> Vm<'m> {
             op::IRQ_DISABLE => self.interrupts_enabled = false,
             op::WAIT_IRQ => {
                 if self.control[control::PENDING] == 0 {
-                    if devices.idle(self.timer) {
+                    let until =
+                        [self.timer, self.transfer.map(|t| t.0)].into_iter().flatten().min();
+                    if devices.idle(until) {
                         self.control[control::PENDING] |= devices.interrupts();
                     } else {
-                        let at = self.timer.take().ok_or(Trap::Deadlock)?;
+                        let at = until.ok_or(Trap::Deadlock)?;
                         if self.deterministic {
                             self.time = self.time.max(at);
                         }
-                        self.control[control::PENDING] |= 1 << TIMER_IRQ;
+                        self.expire(at);
                     }
                 }
             }

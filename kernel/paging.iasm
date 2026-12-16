@@ -86,8 +86,10 @@ space_map:
 map_done:
     RET
 
-; space_free(r1 = table): gives up every page and table of a user address space.
+; space_free(r1 = table, or 0): gives up every page and table of a user address space.
 space_free:
+    TEST r1, r1
+    JZ map_done
     LIT r2, 3
     JMP free_table
 
@@ -184,7 +186,7 @@ clone_entries:
     LOAD64 r15, r4, 0           ; old entry
     LIT r5, PTE_PRESENT
     TEST r15, r5
-    JZ clone_next
+    JZ clone_absent
     TEST r12, r12
     JNZ clone_lower
     LIT r5, PTE_WRITE           ; a page: share it
@@ -218,6 +220,12 @@ clone_lower:
 clone_next:
     ADDI r13, r13, 8
     JMP clone_entries
+clone_absent:                   ; a page taken away stays away in the copy
+    TEST r15, r15
+    JZ clone_next
+    ADD r4, r11, r13
+    STORE64 r4, 0, r15
+    JMP clone_next
 clone_success:
     CMP r13, r13
 clone_failed:

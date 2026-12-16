@@ -1,6 +1,7 @@
-; /sbin/init, the first program (PLAN.md section 11): starts the shell and waits
-; for it. Phase 2 has no logins yet, and init ends when the shell does, so that a
-; scripted session ends too; then the kernel stops the machine.
+; /sbin/init, the first program (PLAN.md section 11): repairs the root file system, if
+; there is one, then starts the shell and waits for it. There are no logins yet, and
+; init ends when the shell does, so that a scripted session ends too; then the kernel
+; stops the machine.
 
     .include "../lib/lib.inc"
     .global main
@@ -9,8 +10,40 @@ shell_path: .zero 16
 shell_name: .zero 8
 shell_argv: .zero 16            ; shell_name, then 0
 status:     .zero 8
+fsck_words: .zero 16
+option_word: .zero 8
+disk_word:  .zero 16
+fsck_argv:  .zero 32
 
 main:
+    LEA r1, root_path           ; a root file system has inode numbers
+    LEA r2, shell_name          ; not in use yet
+    CALL decode
+    LEA r1, shell_name
+    LIT r2, HEAP
+    CALL stat
+    LIT r1, HEAP
+    LOAD64 r1, r1, STAT_INODE
+    TEST r1, r1
+    JZ shell
+    LEA r1, fsck_path
+    LEA r2, fsck_words
+    CALL decode
+    LEA r1, fsck_option
+    LEA r2, option_word
+    CALL decode
+    LEA r1, disk_path
+    LEA r2, disk_word
+    CALL decode
+    LEA r1, fsck_words
+    LEA r2, fsck_argv
+    STORE64 r2, 0, r1
+    LEA r3, option_word
+    STORE64 r2, 8, r3
+    LEA r3, disk_word
+    STORE64 r2, 16, r3
+    CALL run_program            ; it says what it repairs
+shell:
     LEA r1, sh_path
     LEA r2, shell_path
     CALL decode
@@ -54,3 +87,7 @@ failed:
 me:      .string "init"
 sh_path: .string "/bin/sh"
 sh_name: .string "sh"
+root_path:   .string "/"
+fsck_path:   .string "/sbin/fsck"
+fsck_option: .string "-r"
+disk_path:   .string "/dev/disk0"

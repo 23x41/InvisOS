@@ -13,3 +13,7 @@ version = "0.0.0"
 edition = "2024"
 license = "MIT"
 publish = false
+
+# The VM runs whole systems in the tests, so even debug builds are optimised.
+[profile.dev]
+opt-level = 2

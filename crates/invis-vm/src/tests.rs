@@ -30,6 +30,8 @@ struct Host {
     /// Console input, offered once the machine has been idle.
     typed: Vec<u8>,
     offered: bool,
+    /// Disk 0.
+    disk: Vec<[u8; BLOCK_SIZE]>,
 }
 
 impl Devices for Host {
@@ -49,6 +51,14 @@ impl Devices for Host {
     }
     fn write(&mut self, register: u64, value: u64) -> Option<()> {
         (register == 0).then(|| self.output.push(value as u8))
+    }
+    fn read_block(&mut self, disk: u64, block: u64, data: &mut [u8; BLOCK_SIZE]) -> Option<bool> {
+        *data = *self.disk.get(block as usize).filter(|_| disk == 0)?;
+        Some(true)
+    }
+    fn write_block(&mut self, disk: u64, block: u64, data: &[u8; BLOCK_SIZE]) -> Option<bool> {
+        *self.disk.get_mut(block as usize).filter(|_| disk == 0)? = *data;
+        Some(true)
     }
     fn event(&mut self, time: u64, event: Event) {
         self.events.push((time, event));
@@ -350,4 +360,55 @@ fn idle_input_wakes_wait_irq() {
     let mut host = Host { typed: b"x".to_vec(), ..Host::default() };
     assert_eq!(vm.run(&mut host), Ok(1 << CONSOLE_IRQ));
     assert_eq!(vm.registers[3], b'x'.into());
+}
+
+#[test]
+fn disk_blocks_move_and_interrupt() {
+    let mut memory = vec![0; 0x4000];
+    memory[0x1000] = 7;
+    let code = program(&[
+        ins(op::CLEAR, &[1]),
+        ins(op::LIT, &[2, 1]),
+        ins(op::LIT, &[3, 0x1000]),
+        ins(op::WRITE_BLOCK, &[1, 2, 3]),
+        ins(op::GETFLAGS, &[10]),
+        ins(op::GET_CONTROL, &[11, control::DISK as u64]),
+        ins(op::READ_BLOCK, &[1, 2, 3]), // refused: one transfer at a time
+        ins(op::GETFLAGS, &[12]),
+        ins(op::WAIT_IRQ, &[]),
+        ins(op::GET_CONTROL, &[13, control::PENDING as u64]),
+        ins(op::GET_CONTROL, &[14, control::DISK as u64]),
+        ins(op::LIT, &[3, 0x2000]),
+        ins(op::READ_BLOCK, &[1, 2, 3]),
+        ins(op::LIT, &[2, 2]),
+        ins(op::CLOCK_READ, &[15]),
+        ins(op::HALT, &[0]),
+    ]);
+    memory[..code.len()].copy_from_slice(&code);
+    let mut vm = Vm::new(&mut memory);
+    let mut host = Host { disk: vec![[0; BLOCK_SIZE]; 2], ..Host::default() };
+    assert_eq!(vm.run(&mut host), Ok(0));
+    assert_eq!(host.disk[1][0], 7);
+    assert_eq!((vm.registers[10] & ZERO, vm.registers[12] & ZERO), (ZERO, 0));
+    assert_eq!((vm.registers[11], vm.registers[14]), (disk::BUSY, disk::DONE));
+    assert_eq!(vm.registers[13], 1 << DISK_IRQ);
+    assert!(vm.registers[15] >= DISK_TIME);
+    assert_eq!(memory[0x2000], 7);
+}
+
+#[test]
+fn disks_refuse_blocks_they_lack() {
+    let mut memory = vec![0; 0x4000];
+    let code = program(&[
+        ins(op::CLEAR, &[1]),
+        ins(op::LIT, &[2, 5]),
+        ins(op::LIT, &[3, 0x1000]),
+        ins(op::READ_BLOCK, &[1, 2, 3]),
+        ins(op::GETFLAGS, &[4]),
+        ins(op::HALT, &[4]),
+    ]);
+    memory[..code.len()].copy_from_slice(&code);
+    let mut vm = Vm::new(&mut memory);
+    let mut host = Host { disk: vec![[0; BLOCK_SIZE]; 2], ..Host::default() };
+    assert_eq!(vm.run(&mut host).map(|flags| flags & ZERO), Ok(0));
 }

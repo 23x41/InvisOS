@@ -50,13 +50,18 @@ These are the session tests `tour` and `shell`; `signals` covers signals and err
 
 ## Phase 3: file system (6 weeks)
 
-- [ ] Disk driver
-- [ ] InvisFS: superblock, inodes, directories, extents, symlinks, device nodes
-- [ ] File system calls
-- [ ] `ls`, `cat`, `cp`, `mkdir`
+- [x] Settle Q9 and Q24-Q26 in `OPEN_QUESTIONS.md` with the owner
+- [x] A kernel stack per process
+- [x] Disk driver
+- [x] InvisFS: superblock, inodes, directories, extents, symlinks, device nodes
+- [x] File system calls
+- [x] `ls`, `cat`, `cp`, `mkdir`
+- [x] `mkfs` and `fsck`
 
 **Done when:** files created in the shell survive a reboot with the same contents,
 a full disk returns `ENOSPC`, and a consistency check of the image finds no errors.
+These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after every boot.
+`stop` adds that the machine can stop after any disk write without harm.
 
 ## Phase 4: growth (ongoing)
 

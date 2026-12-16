@@ -1,0 +1,308 @@
+; Paths, and work on files that several programs do.
+
+    .include "sys.inc"
+    .global base_name, join_path, is_directory, copy_fd, copy_file, each_argument, run_program
+    .global transfer
+    .extern strlen, open, close, read, write_all, stat, fstat, error, fork, exec, wait
+    .extern exit
+
+; The library's own memory, far above HEAP, where programs keep their data
+.equ STAT_ROOM, 0x700_0000
+.equ COPY_ROOM, 0x700_1000
+.equ COPY_SIZE, 4096
+.equ RUN_STATUS, 0x700_0800
+.equ TRANSFER_PATH, 0x700_0900
+
+; base_name(r1 = path) -> r0 = its part after the last slash, if there is any.
+base_name:
+    MOV r0, r1
+base_loop:
+    LOAD8 r3, r1, 0
+    INC r1
+    TEST r3, r3
+    JZ base_done
+    CMPI r3, '/'
+    JNZ base_loop
+    LOAD8 r3, r1, 0
+    TEST r3, r3
+    JZ base_done                ; a slash at the end
+    MOV r0, r1
+    JMP base_loop
+base_done:
+    RET
+
+; join_path(r1 = directory, r2 = name, r3 = room for both, a slash and a 0)
+join_path:
+    LOAD8 r4, r1, 0
+    TEST r4, r4
+    JZ join_slash
+    STORE8 r3, 0, r4
+    INC r1
+    INC r3
+    JMP join_path
+join_slash:
+    LOAD8 r4, r3, -1
+    LIT r5, '/'
+    CMP r4, r5
+    JZ join_name
+    STORE8 r3, 0, r5
+    INC r3
+join_name:
+    LOAD8 r4, r2, 0
+    STORE8 r3, 0, r4
+    INC r2
+    INC r3
+    TEST r4, r4
+    JNZ join_name
+    RET
+
+; is_directory(r1 = path) -> zero flag set if it is one.
+is_directory:
+    LIT r2, STAT_ROOM
+    CALL stat
+    TEST r0, r0
+    JNZ directory_done
+    LIT r2, STAT_ROOM
+    LOAD64 r1, r2, STAT_MODE
+    LIT r2, MODE_TYPE
+    AND r1, r1, r2
+    CMPI r1, MODE_DIRECTORY
+directory_done:
+    RET
+
+; copy_fd(r1 = from, r2 = to) -> r0 = 0 when all of it is copied, or minus an error,
+; with r1 = 1 if it was reading that failed and 2 if it was writing.
+copy_fd:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    MOV r11, r2
+copy_loop:
+    MOV r1, r10
+    LIT r2, COPY_ROOM
+    LIT r3, COPY_SIZE
+    CALL read
+    LIT r1, 1
+    TEST r0, r0
+    JZ copy_return
+    JL copy_return
+    MOV r3, r0
+    MOV r1, r11
+    LIT r2, COPY_ROOM
+    CALL write_all
+    LIT r1, 2
+    TEST r0, r0
+    JGE copy_loop
+copy_return:
+    POP r11
+    POP r10
+    RET
+
+; copy_file(r1 = from, r2 = to) -> r0 = 0, or minus an error with r1 = the path it is
+; about. The copy gets the permissions of the original.
+copy_file:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    MOV r11, r2
+    LIT r2, O_READ
+    CALL open
+    MOV r12, r0
+    MOV r1, r10
+    TEST r0, r0
+    JL file_return
+    MOV r1, r12
+    LIT r2, STAT_ROOM
+    CALL fstat
+    LIT r2, STAT_ROOM
+    LOAD64 r3, r2, STAT_MODE
+    MOV r1, r11
+    LIT r2, 14                  ; O_WRITE, O_CREATE and O_TRUNCATE
+    CALL open
+    MOV r13, r0
+    TEST r0, r0
+    JL file_no_copy
+    MOV r1, r12
+    MOV r2, r13
+    CALL copy_fd
+    PUSH r0
+    PUSH r1
+    MOV r1, r13
+    CALL close
+    MOV r1, r12
+    CALL close
+    POP r2
+    POP r0
+    MOV r1, r10
+    CMPI r2, 1
+    JZ file_return
+    MOV r1, r11
+file_return:
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+file_no_copy:
+    MOV r1, r12
+    CALL close
+    MOV r0, r13
+    MOV r1, r11
+    JMP file_return
+
+; each_argument(r1 = argc, r2 = argv, r3 = function, r4 = the program's name as a
+; .string) -> r0 = an exit status: calls the function with each argument in r1, and
+; reports those for which it returns minus an error. Without arguments that is an
+; error too.
+each_argument:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    ADDI r11, r2, 8
+    MOV r12, r3
+    MOV r13, r4
+    CLEAR r14                   ; the status
+    DEC r10
+    JNZ each_next
+    MOV r1, r13
+    CLEAR r2
+    LIT r3, EINVAL
+    CALL error
+    LIT r14, 2
+    JMP each_done
+each_next:
+    LOAD64 r1, r11, 0
+    CALLR r12
+    TEST r0, r0
+    JGE each_good
+    NEG r3, r0
+    MOV r1, r13
+    LOAD64 r2, r11, 0
+    CALL error
+    LIT r14, 1
+each_good:
+    ADDI r11, r11, 8
+    DEC r10
+    JNZ each_next
+each_done:
+    MOV r0, r14
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; run_program(r1 = path, r2 = argv) -> r0 = the wait status of that program once it has ended,
+; or minus an error. If it can't be run, the status is that of exit 127.
+run_program:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    MOV r11, r2
+    CALL fork
+    TEST r0, r0
+    JL run_return
+    JNZ run_wait
+    MOV r1, r10
+    MOV r2, r11
+    CLEAR r3
+    CALL exec
+    LIT r1, 127
+    CALL exit
+run_wait:
+    MOV r1, r0
+    LIT r2, RUN_STATUS
+    CLEAR r3
+    CALL wait
+    TEST r0, r0
+    JL run_return
+    LIT r1, RUN_STATUS
+    LOAD64 r0, r1, 0
+run_return:
+    POP r11
+    POP r10
+    RET
+
+; transfer(r1 = argc, r2 = argv, r3 = function, r4 = the program's name as a .string)
+; -> r0 = an exit status. For programs like cp OLD... NEW: calls the function with
+; each old path in r1 and its new one in r2, which is in the directory NEW if that is
+; one. The function returns 0, or minus an error with r1 = the path it is about.
+transfer:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    LIT r14, 2                  ; the status
+    CMPI r10, 3
+    JC transfer_usage
+    LIT r3, 8
+    MUL r3, r10, r3
+    ADD r3, r3, r11
+    LOAD64 r15, r3, -8          ; NEW
+    ADDI r10, r10, -2           ; how many old ones
+    ADDI r11, r11, 8
+    CLEAR r14
+    MOV r1, r15
+    CALL is_directory
+    JZ transfer_into
+    CMPI r10, 1
+    JZ transfer_one
+    LIT r14, 1
+    MOV r1, r13                 ; several, but NEW is not a directory
+    MOV r2, r15
+    LIT r3, ENOTDIR
+    CALL error
+    JMP transfer_done
+transfer_one:
+    LOAD64 r1, r11, 0
+    MOV r2, r15
+    JMP transfer_call
+transfer_into:
+    LOAD64 r1, r11, 0
+    CALL base_name
+    MOV r2, r0
+    MOV r1, r15
+    LIT r3, TRANSFER_PATH
+    CALL join_path
+    LOAD64 r1, r11, 0
+    LIT r2, TRANSFER_PATH
+transfer_call:
+    CALLR r12
+    TEST r0, r0
+    JZ transfer_next
+    NEG r3, r0
+    MOV r2, r1
+    MOV r1, r13
+    CALL error
+    LIT r14, 1
+transfer_next:
+    ADDI r11, r11, 8
+    DEC r10
+    JNZ transfer_into
+    JMP transfer_done
+transfer_usage:
+    MOV r1, r13
+    CLEAR r2
+    LIT r3, EINVAL
+    CALL error
+transfer_done:
+    MOV r0, r14
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET

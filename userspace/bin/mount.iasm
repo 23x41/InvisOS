@@ -1,0 +1,29 @@
+; mount DEVICE DIRECTORY: attaches the file system on a disk to a directory.
+
+    .include "../lib/lib.inc"
+    .global main
+
+main:
+    MOV r10, r2
+    LIT r3, EINVAL
+    CMPI r1, 3
+    JNZ usage
+    LOAD64 r1, r10, 8
+    LOAD64 r2, r10, 16
+    CLEAR r3
+    CALL mount
+    TEST r0, r0
+    JZ done
+    NEG r3, r0
+    LOAD64 r2, r10, 8
+    JMP report
+usage:
+    CLEAR r2
+report:
+    LEA r1, me
+    CALL error
+    LIT r0, 1
+done:
+    RET
+
+me: .string "mount"

@@ -1,0 +1,34 @@
+cp /bin/true /tmp/t
+mkdir /tmp/d
+mkfs /dev/disk0
+mkfs /dev/disk1
+mkdir /mnt/under
+mount /dev/disk1 /mnt
+fsck /dev/disk1
+ls -l /mnt
+cp /bin/true /mnt/x
+/mnt/x
+echo $?
+mkdir /mnt/d
+cd /mnt/d
+pwd
+ln /bin/sh sh
+mv /tmp/t t
+mv /mnt/d /tmp
+umount /mnt
+cd ..
+pwd
+cd ..
+pwd
+umount /mnt
+ls /mnt
+mount /dev/disk1 /mnt
+mount /dev/disk1 /tmp
+ls /mnt /mnt/d
+rmdir /mnt
+umount /
+umount /mnt
+umount /tmp
+fsck /dev/disk1
+fsck /dev/disk2
+fsck /dev/null

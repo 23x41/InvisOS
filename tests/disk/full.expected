@@ -1,0 +1,34 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ mkdir /tmp/d
+$ echo a line of text > /tmp/keep
+$ yes > /tmp/big
+yes: no space left
+$ echo $?
+1
+$ ls /tmp
+big
+d
+keep
+$ echo more > /tmp/more
+echo: no space left
+$ cp /bin/sh /tmp/copy
+cp: /tmp/copy: no space left
+$ mkdir /tmp/e
+mkdir: /tmp/e: no space left
+$ ls /tmp
+big
+copy
+d
+keep
+more
+$ cat /tmp/keep
+a line of text
+$ rm /tmp/big
+$ cp /bin/true /tmp/t
+$ /tmp/t
+$ echo $?
+0
+$ exit
+[kernel] every process has ended; 3756 frames free

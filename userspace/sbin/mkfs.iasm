@@ -1,0 +1,187 @@
+; mkfs DEVICE: makes an empty InvisFS file system on a whole disk. What was on it is
+; gone. It has one inode for every four blocks. The superblock is written last, so a
+; disk that was stopped halfway does not look like a file system.
+
+    .include "../lib/lib.inc"
+    .global main
+
+.equ BLOCK, 0x100_0000          ; the block being made
+
+main:
+    MOV r10, r2
+    CLEAR r11
+    LIT r12, EINVAL
+    CMPI r1, 2
+    JNZ failed
+    LOAD64 r11, r10, 8          ; the device
+    MOV r1, r11
+    LIT r2, 35                  ; O_READ, O_WRITE, and O_EXCLUSIVE: not if mounted
+    CALL open
+    TEST r0, r0
+    JL failed_result
+    MOV r10, r0
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, SEEK_END
+    CALL seek
+    TEST r0, r0
+    JL failed_result
+    LIT r1, BLOCK_SHIFT
+    SHR r13, r0, r1             ; blocks
+    ADDI r14, r13, 127          ; inodes, 32 to a block: a table block for 128 blocks
+    LIT r1, 7
+    SHR r14, r14, r1            ; blocks of table
+    ADDI r15, r13, 0x7fff
+    LIT r1, 15
+    SHR r15, r15, r1            ; blocks of bitmap
+    ADD r16, r15, r14
+    INC r16                     ; the first block for files: the root directory
+    LIT r12, ENOSPC
+    ADDI r1, r16, 1
+    CMP r13, r1
+    JC failed
+    CLEAR r1                    ; the old superblock goes first
+    CALL put_block
+    ; The bitmap: blocks 0 to r16 are used, and so are bits for blocks past the end.
+    CLEAR r17                   ; bit
+bitmap_block:
+    CALL clear_block
+bitmap_bit:
+    CMP r16, r17
+    JNC bit_used
+    CMP r17, r13
+    JC bit_next
+bit_used:
+    LIT r1, 0x7fff
+    AND r1, r17, r1
+    LIT r2, 3
+    SHR r1, r1, r2
+    LIT r2, BLOCK
+    ADD r1, r1, r2              ; its byte
+    LIT r2, 7
+    AND r3, r17, r2
+    LIT r2, 1
+    SHL r2, r2, r3
+    LOAD8 r3, r1, 0
+    OR r3, r3, r2
+    STORE8 r1, 0, r3
+bit_next:
+    INC r17
+    LIT r1, 0x7fff
+    TEST r17, r1
+    JNZ bitmap_bit
+    LIT r1, 15
+    SHR r1, r17, r1             ; the blocks of bitmap start at 1
+    CALL put_block
+    LIT r1, 15
+    SHR r1, r17, r1
+    CMP r1, r15
+    JNZ bitmap_block
+    ; The inode table: free inodes, but for the root directory.
+    MOV r17, r14
+table_block:
+    CALL clear_block
+    CMPI r17, 1
+    JNZ table_put
+    LIT r1, BLOCK
+    LIT r2, 0x41ed              ; MODE_DIRECTORY; all may read, the owner write
+    STORE64 r1, D_MODE, r2
+    LIT r2, 2
+    STORE64 r1, D_LINKS, r2
+    LIT r2, BLOCK_SIZE
+    STORE64 r1, D_SIZE, r2
+    STORE64 r1, D_EXTENTS, r16
+    LIT r2, 1
+    STORE64 r1, 56, r2          ; how many blocks in that extent
+table_put:
+    ADD r1, r15, r17            ; from the last to the first
+    CALL put_block
+    DEC r17
+    JNZ table_block
+    ; The root directory: . and .. are both itself.
+    CALL clear_block
+    LIT r1, BLOCK
+    LIT r2, ROOT_INODE
+    STORE64 r1, ENTRY_INODE, r2
+    LIT r3, ENTRY_LEAST
+    STORE32 r1, ENTRY_LENGTH, r3
+    STORE32 r1, ENTRY_NAME_LENGTH, r2
+    LIT r3, '.'
+    STORE8 r1, ENTRY_NAME, r3
+    ADDI r1, r1, ENTRY_LEAST
+    STORE64 r1, ENTRY_INODE, r2
+    LIT r2, 4072                ; the rest of the block
+    STORE32 r1, ENTRY_LENGTH, r2
+    LIT r2, 2
+    STORE32 r1, ENTRY_NAME_LENGTH, r2
+    STORE8 r1, ENTRY_NAME, r3
+    STORE8 r1, 17, r3
+    MOV r1, r16
+    CALL put_block
+    ; The superblock.
+    CALL clear_block
+    LIT r1, BLOCK
+    LIT r2, FS_MAGIC
+    STORE64 r1, SB_MAGIC, r2
+    STORE64 r1, SB_BLOCKS, r13
+    LIT r2, 5
+    SHL r2, r14, r2
+    STORE64 r1, SB_INODES, r2
+    LIT r2, 1
+    STORE64 r1, SB_BITMAP, r2
+    ADD r2, r2, r15
+    STORE64 r1, SB_TABLE, r2
+    STORE64 r1, SB_DATA, r16
+    CLEAR r1
+    CALL put_block
+    CLEAR r0
+    RET
+
+; clear_block(): makes BLOCK all 0.
+clear_block:
+    LIT r1, BLOCK
+    LIT r2, BLOCK_SIZE
+    CLEAR r3
+clear_word:
+    ADDI r2, r2, -8
+    ADD r4, r1, r2
+    STORE64 r4, 0, r3
+    TEST r2, r2
+    JNZ clear_word
+    RET
+
+; put_block(r1 = number): writes BLOCK there. If it can't, the program ends.
+put_block:
+    LIT r2, BLOCK_SHIFT
+    SHL r2, r1, r2
+    MOV r1, r10
+    LIT r3, SEEK_START
+    CALL seek
+    TEST r0, r0
+    JL put_failed
+    MOV r1, r10
+    LIT r2, BLOCK
+    LIT r3, BLOCK_SIZE
+    CALL write_all
+    TEST r0, r0
+    JL put_failed
+    RET
+put_failed:
+    NEG r3, r0
+    LEA r1, me
+    MOV r2, r11
+    CALL error
+    LIT r1, 1
+    CALL exit
+
+failed_result:
+    NEG r12, r0
+failed:
+    LEA r1, me
+    MOV r2, r11
+    MOV r3, r12
+    CALL error
+    LIT r0, 1
+    RET
+
+me: .string "mkfs"

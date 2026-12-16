@@ -1,0 +1,7 @@
+echo written before the reboot > /home/note
+mkdir /home/d
+cp /bin/sh /home/shell
+ln /home/note /home/d/same
+ln -s ../note /home/d/link
+echo temporary > /tmp/gone
+rm /tmp/gone

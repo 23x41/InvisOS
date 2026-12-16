@@ -82,6 +82,7 @@ Section 9 makes every driver a loadable module, but the disk driver is needed to
 read modules from disk.
 **Recommend:** link the disk, console and timer drivers into the kernel image, and
 load later drivers as modules.
+**Decided (2026-12-16):** as recommended.
 
 ### Q10. What does "multi-user" include? (Phase 4)
 Section 14 requires a multi-user shell, but the plan has no users, passwords, file
@@ -177,6 +178,26 @@ reading the console sleeps instead of spinning. Ctrl-C sends `SIGINT`.
 **Recommend:** programs can install handlers. The kernel builds a frame on the user stack
 and `sigreturn` resumes the program. About ten signals, with Unix default actions.
 
+**Decided (2026-12-16):** as recommended.
+
+### Q24. What happens while a program waits for the disk? (Phase 3)
+All processes share one kernel stack, and a call that must wait runs again from the start.
+That is unsafe for a file change that is half done.
+**Recommend:** give each process its own kernel stack, so a call can sleep in the middle
+and carry on while other programs run. The file system uses locks. The alternative, the
+whole system waiting for each disk operation, is simpler but freezes every program.
+**Decided (2026-12-16):** as recommended.
+
+### Q25. When do file changes reach the disk? (Phase 3)
+**Recommend:** before the call returns, in an order where a sudden stop can at worst leave
+unused space marked as used, which `fsck` can repair. Journaling stays optional (Phase 4).
+Writing later in batches is faster, but a sudden stop could damage the file system.
+**Decided (2026-12-16):** as recommended.
+
+### Q26. What creates and checks disk images? (Phase 3)
+**Recommend:** InvisOS itself, with invisible `mkfs` and `fsck` programs: it boots from boot
+modules once, formats the disk and copies its programs there. A small Python script checks
+images independently, for tests only. A Rust tool would be one more to rewrite in Phase 5.
 **Decided (2026-12-16):** as recommended.
 
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)

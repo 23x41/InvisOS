@@ -7,7 +7,7 @@
     .global buddy_init, buddy_alloc, buddy_free, buddy_order
 
 pool:   .zero 8                 ; kernel address of the pool
-heads:  .zero 64                ; first free block of each order 0-7
+heads:  .zero 72                ; first free block of each order 0-POOL_ORDER
 tags:   .zero POOL_PAGES
 
 ; buddy_init(r1 = kernel address of the pool): the whole pool is one free block.

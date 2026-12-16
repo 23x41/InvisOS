@@ -99,12 +99,15 @@ anything is written. All flag setting goes through `set_flags()`. The core tests
 `src/tests.rs`; they build small programs in place, without the assembler.
 
 Devices, the clock and tracing are behind the `Devices` trait: `read`, `write`, `now`,
-`interrupts`, `idle`, `log` and `event`. The machine doesn't know what is on the other side.
+`interrupts`, `idle`, `log`, `event`, `read_block` and `write_block`. The machine doesn't know what is on the other side.
 `interrupts` says which devices want attention, and `idle` waits while the kernel has nothing
 to do, until a device does or the timer runs out.
 
+A disk transfer moves its block at once, and the machine remembers when to report it:
+`disk_transfer()` starts one, and `expire()` raises the interrupt when its time has come.
+
 `src/main.rs` is the Linux side: it reads the files, boots the VM, connects the console to the
-terminal, writes the trace, and turns the result into an exit status. A thread reads the
+terminal and each disk to its image file, writes the trace, and turns the result into an exit status. A thread reads the
 keyboard, so that the VM can ask whether a key is waiting without stopping. In deterministic
 mode, a line is offered only when the machine is idle with no timer set, so a scripted session
 always runs the same way. At a terminal it turns off the terminal's own editing, echo and
@@ -114,6 +117,7 @@ Ctrl-C with `stty`, and puts them back at the end.
 | --- | --- |
 | 0-255 | The program's own `HALT` status; larger values become 255 |
 | 70 | The program trapped |
+| 75 | Stopped by `--stop-after-writes` |
 | 130 | Stopped with Ctrl-] |
 | 2 | The file couldn't be loaded, or the command was wrong |
 
@@ -132,6 +136,8 @@ which the debugger reports before moving past it.
 It boots the same way as `invis-vm`, modules included, and always in deterministic mode, so
 a session repeats exactly. Memory and listings go through the VM's view, so kernel addresses
 work.
+
+It has no disks, so a kernel that runs in it sees none.
 
 The program's console input can't come from the terminal, since the debugger uses that for
 commands. It comes from the file given with `--input`.

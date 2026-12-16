@@ -1,0 +1,9 @@
+/test/together
+ls -l /tmp
+cp /bin/false /tmp/sh
+cat /bin/sh | cat | cat > /tmp/sh
+cat /tmp/0 /tmp/1 | wc
+/tmp/sh
+echo in a shell that went through two pipes
+exit 5
+echo $?

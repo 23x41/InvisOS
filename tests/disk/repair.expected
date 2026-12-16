@@ -1,0 +1,58 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ mkfs /dev/disk1
+$ mount /dev/disk1 /mnt
+$ echo a > /mnt/a
+$ mkdir /mnt/d
+$ echo b > /mnt/d/b
+$ mkdir /mnt/d/e
+$ umount /mnt
+$ fsck /dev/disk1
+$ echo $?
+0
+$ /test/poke 1 0 0
+$ fsck /dev/disk1
+fsck: blocks wrongly marked used or free: 9
+fsck: there are problems; fsck -r repairs them
+$ echo $?
+4
+$ fsck -r /dev/disk1
+fsck: blocks wrongly marked used or free: 9
+fsck: repaired
+$ echo $?
+1
+$ fsck /dev/disk1
+$ /test/poke 2 136 7
+$ /test/poke 2 432 99999
+$ fsck -r /dev/disk1
+fsck: wrong blocks in inode 4
+fsck: wrong size of inode 4
+fsck: wrong link count of inode 2
+fsck: blocks wrongly marked used or free: 1
+fsck: repaired
+$ /test/poke 6 24 5
+$ fsck -r /dev/disk1
+fsck: wrong . or .. in directory 3
+fsck: repaired
+$ /test/poke 4 72 0
+$ fsck -r /dev/disk1
+fsck: wrong link count of inode 1
+fsck: no name for inode 3
+fsck: no name for inode 4
+fsck: no name for inode 5
+fsck: blocks wrongly marked used or free: 2
+fsck: repaired
+$ fsck /dev/disk1
+$ mount /dev/disk1 /mnt
+$ ls -l /mnt /mnt/d
+-rw-r--r-- 1 2 a
+ls: /mnt/d: no such file
+$ umount /mnt
+$ /test/poke 0 0 0
+$ fsck /dev/disk1
+fsck: there is no InvisFS file system
+$ mount /dev/disk1 /mnt
+mount: /dev/disk1: invalid argument
+$ exit
+[kernel] every process has ended; 3756 frames free

@@ -1,0 +1,10 @@
+cat < /home/note | wc
+cd /home/d
+pwd
+cat ../note
+nothing < /none
+cat < /none
+echo >
+> x
+cd /none
+ls /nowhere /home

@@ -1,0 +1,60 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ echo written before the reboot > /home/note
+$ mkdir /home/d
+$ cp /bin/sh /home/shell
+$ ln /home/note /home/d/same
+$ ln -s ../note /home/d/link
+$ echo temporary > /tmp/gone
+$ rm /tmp/gone
+$ exit
+[kernel] every process has ended; 3756 frames free
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ cat /home/note
+written before the reboot
+$ ls -l /home/note /home/d /tmp
+-rw-r--r-- 2 26 /home/note
+lrwxrwxrwx 1 7 link -> ../note
+-rw-r--r-- 2 26 same
+$ cat /home/d/link
+written before the reboot
+$ echo and after it >> /home/d/same
+$ /home/shell
+$ echo in the copied shell
+in the copied shell
+$ exit 3
+$ echo $?
+3
+$ exit
+[kernel] every process has ended; 3756 frames free
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3756 frames free
+[kernel] disk 0 is the root file system
+$ cat < /home/note | wc
+2 7 39
+$ cd /home/d
+$ pwd
+/home/d
+$ cat ../note
+written before the reboot
+and after it
+$ nothing < /none
+sh: /none: no such file
+$ cat < /none
+sh: /none: no such file
+$ echo >
+sh: syntax error
+$ > x
+sh: syntax error
+$ cd /none
+sh: /none: no such file
+$ ls /nowhere /home
+ls: /nowhere: no such file
+d
+note
+shell
+$ exit
+[kernel] every process has ended; 3756 frames free

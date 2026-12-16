@@ -5,7 +5,7 @@
     .include "kernel.inc"
     .global sys_exit, sys_fork, sys_wait, sys_getpid, sys_getppid, sys_setpgid
     .global sys_getpgid, sys_yield, sys_pause, sys_clock, sys_sleep, sys_kernel_info
-    .extern syscall_return, schedule, process_fork, process_exit, process_free
+    .extern syscall_return, schedule, switch, resume, process_fork, process_exit, process_free
     .extern process_at, find_process, copy_out, decode_string
 
 ; exit(status): wait reports the status shifted left 8 bits, as on Unix.
@@ -139,7 +139,8 @@ getpgid_found:
 sys_yield:
     CLEAR r0
     STORE64 r10, CTX_R0, r0
-    JMP schedule
+    CALL switch
+    JMP resume
 
 ; pause(): sleeps until a handled signal ends it with -EINTR.
 sys_pause:
@@ -189,5 +190,5 @@ info_copy:
     MOV r0, r13
     JMP syscall_return
 
-info:       .string "InvisOS 0.2, Phase 2"
+info:       .string "InvisOS 0.3, Phase 3"
 info_bytes: .zero 32

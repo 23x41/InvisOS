@@ -9,6 +9,11 @@
     .include "sys.inc"
     .extern exit, fork, exec, wait, getpid, getppid, kill, sigaction, sigreturn
     .extern sigprocmask, pause, setpgid, getpgid, yield, read, write, close, dup
-    .extern dup2, pipe, ioctl, clock, sleep, kernel_info
+    .extern dup2, pipe, ioctl, clock, sleep, kernel_info, open, seek, stat, fstat
+    .extern mkdir, rmdir, unlink, link, symlink, readlink, rename, chdir, getcwd
+    .extern getdents, truncate, fsync, mknod, mount, umount, fcntl, brk, mmap, munmap
+    .extern mprotect
     .extern signal, strlen, strcmp, decode, parse_number, format_number
-    .extern write_all, put_cstr, put_string, put_char, put_number, error
+    .extern write_all, put_cstr, put_string, put_char, put_number, error, error_text
+    .extern base_name, join_path, is_directory, copy_fd, copy_file, each_argument, run_program
+    .extern transfer

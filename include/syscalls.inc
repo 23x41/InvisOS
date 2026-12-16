@@ -93,18 +93,22 @@
 .equ ESRCH, 3                   ; No such process
 .equ EINTR, 4                   ; Interrupted by a signal
 .equ EIO, 5                     ; Input or output error
+.equ ENXIO, 6                   ; No such device
 .equ E2BIG, 7                   ; Argument list too long
 .equ ENOEXEC, 8                 ; Not a program
 .equ EBADF, 9                   ; Bad file descriptor
 .equ ECHILD, 10                 ; No child to wait for
 .equ EAGAIN, 11                 ; Try again
 .equ ENOMEM, 12                 ; Out of memory
+.equ EACCES, 13                 ; Permission denied
 .equ EFAULT, 14                 ; Bad address
 .equ EBUSY, 16                  ; Busy
 .equ EEXIST, 17                 ; Already exists
+.equ EXDEV, 18                  ; On another file system
 .equ ENOTDIR, 20                ; Not a directory
 .equ EISDIR, 21                 ; Is a directory
 .equ EINVAL, 22                 ; Invalid argument
+.equ ENFILE, 23                 ; Too many files in use
 .equ EMFILE, 24                 ; Too many open files
 .equ ENOTTY, 25                 ; Not a terminal
 .equ ENOSPC, 28                 ; No space left
@@ -114,6 +118,8 @@
 .equ ERANGE, 34                 ; Result too large
 .equ ENAMETOOLONG, 36           ; Name too long
 .equ ENOSYS, 38                 ; Not implemented yet
+.equ ENOTEMPTY, 39              ; Directory not empty
+.equ ELOOP, 40                  ; Too many symbolic links
 
 ; Signals
 .equ SIGHUP, 1                  ; The terminal went away; default: end
@@ -130,3 +136,69 @@
 .equ SIGCHLD, 17                ; A child ended; default: ignore
 .equ SIGNALS_KNOWN, 0x2eb3e     ; one bit per signal number
 .equ SIGNALS_IGNORED, 0x20000   ; ignored by default
+
+; How open opens a file. At least O_READ or O_WRITE
+.equ O_READ, 1
+.equ O_WRITE, 2
+.equ O_CREATE, 4
+.equ O_TRUNCATE, 8
+.equ O_APPEND, 16
+.equ O_EXCLUSIVE, 32
+.equ O_DIRECTORY, 64
+.equ O_CLOEXEC, 128
+
+; Where seek counts from
+.equ SEEK_START, 0
+.equ SEEK_CURRENT, 1
+.equ SEEK_END, 2
+
+; A file's mode: its type, then nine permission bits, which nothing checks before Phase 4
+.equ MODE_TYPE, 0xf000
+.equ MODE_FILE, 0x8000
+.equ MODE_DIRECTORY, 0x4000
+.equ MODE_LINK, 0xa000
+.equ MODE_CHARACTER, 0x2000
+.equ MODE_BLOCK, 0x6000
+.equ MODE_PERMISSIONS, 0x1ff
+.equ MODE_EXECUTE, 73
+
+; Device numbers, for mknod. DEVICE_DISK + N is disk N
+.equ DEVICE_CONSOLE, 1
+.equ DEVICE_NULL, 2
+.equ DEVICE_DISK, 16
+
+; What stat fills in: offsets of 8-byte fields
+.equ STAT_INODE, 0
+.equ STAT_MODE, 8
+.equ STAT_LINKS, 16
+.equ STAT_USER, 24
+.equ STAT_GROUP, 32
+.equ STAT_SIZE, 40
+.equ STAT_TIME, 48
+.equ STAT_BLOCKS, 56
+.equ STAT_DEVICE, 64
+.equ STAT_BYTES, 72
+
+; fcntl commands
+.equ GET_FLAGS, 1
+.equ SET_FLAGS, 2
+.equ GET_CLOEXEC, 3
+.equ SET_CLOEXEC, 4
+
+; mmap and mprotect. Mappings are private; an address of 0 lets the kernel choose
+.equ PROT_READ, 1
+.equ PROT_WRITE, 2
+.equ PROT_EXECUTE, 4
+.equ MAP_ANONYMOUS, 1
+
+; Signal handlers that are not functions
+.equ SIG_DEFAULT, 0
+.equ SIG_IGNORE, 1
+
+; Option for wait: return 0 if no child has ended
+.equ WAIT_NO_HANG, 1
+
+; Console requests for ioctl
+.equ GET_FOREGROUND, 1
+.equ SET_FOREGROUND, 2
+.equ SET_RAW, 3

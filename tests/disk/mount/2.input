@@ -1,0 +1,3 @@
+ls /mnt
+mount /dev/disk1 /mnt
+ls /mnt /mnt/d

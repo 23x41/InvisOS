@@ -2,15 +2,15 @@
 
 The kernel is the invisible program that runs the others. It boots, keeps each program in
 its own memory, shares out the processor, and answers system calls. Phase 1 built the
-memory and the scheduler; Phase 2 added system calls, pipes, signals and a console driver,
-enough for [the shell and programs](#shell). There are no files yet: those are Phase 3.
+memory and the scheduler, Phase 2 added system calls, pipes, signals and a console driver,
+and Phase 3 a disk and a file system. [The shell and programs](#shell) are built on it.
 
 ## Running it
 
-The kernel's source is `kernel/*.iasm` and the console driver `drivers/console.iasm`.
+The kernel's source is `kernel/*.iasm` and the drivers in `drivers/`.
 `make kernel` links them into `build/kernel.i`, at the kernel's address `0x8000_0000_0000`.
-`make run` also links the programs in `userspace/` and boots them to the shell, which
-[the next chapter](#shell) covers.
+`make run` also links the programs in `userspace/`, puts them on a disk image and boots from
+it to the shell, which [the next chapter](#shell) covers.
 
 The kernel can also run programs on their own, which is how the system tests work. A
 program given to the VM without a name starts at once:
@@ -39,20 +39,27 @@ leaked.
 | `boot.iasm` | The entry point, `start`: sets up memory, lists the programs, starts the first |
 | `console.iasm` | Prints text, hex and decimal numbers |
 | `frames.iasm` | Physical frames: the bitmap for `ALLOC_PHYS`, and a user count per frame |
-| `buddy.iasm` | Contiguous kernel memory in blocks of 1-128 pages |
+| `buddy.iasm` | Contiguous kernel memory in blocks of 1-256 pages |
 | `slab.iasm` | Kernel objects of one size, cut from buddy pages |
 | `paging.iasm` | Address spaces: page table levels, mapping, freeing, copy-on-write clones |
 | `usercopy.iasm` | Reading and writing a program's memory safely, and fixing page faults |
 | `loader.iasm` | Checks a program image and builds an address space for it |
-| `exec.iasm` | The programs known by name, `exec`, and a program's arguments |
+| `exec.iasm` | Boot modules known by name, `exec`, a program's arguments, and starting init |
 | `process.iasm` | The process table, fork, exit, sleeping and waking, the scheduler |
 | `signal.iasm` | Sending signals, running handlers, ending processes |
 | `file.iasm` | File descriptors, the console as a file, pipes |
+| `filecalls.iasm` | The calls about files, directories and mounting |
+| `path.iasm` | Following a path to an inode, and the list of mounted file systems |
+| `directory.iasm` | The entries of a directory: finding, adding and removing names |
+| `invisfs.iasm` | Blocks and inodes of InvisFS, and reading and writing what is in them |
+| `buffer.iasm` | The cache of disk blocks, and the file system lock |
+| `memory.iasm` | `brk`, `mmap`, `munmap` and `mprotect` |
 | `syscall.iasm` | Entry from `SYSCALL`, and the return |
 | `syscall_table.inc` | Generated from `syscalls.yaml`: sends each call to its function |
 | `calls.iasm` | The calls about processes and time |
-| `traps.iasm` | What happens on a fault, a system call, the timer or console input |
+| `traps.iasm` | What happens on a fault, a system call, the timer, console input or a disk |
 | `drivers/console.iasm` | The console driver: line editing, echo, Ctrl-C |
+| `drivers/disk.iasm` | The disk driver: one transfer at a time |
 
 Each module includes `kernel.inc` with `.include`, and names its shared labels with
 `.global` and `.extern`. Kernel functions take arguments in `r1`-`r6` and return a result in
@@ -65,14 +72,18 @@ process in `r10` and its arguments in `r1`-`r6`, and ends with a jump to `syscal
 1. The VM's loader puts the kernel image at physical address 0, the text and name of each
    module after it, and a table describing them after that. It starts the kernel at `start`,
    with that table's address in `r1`. This loader is the boot loader of the plan (question 19).
-2. The kernel moves its stack to the top of memory, seen through its window, and tells the VM
-   to use it after every trap.
-3. After what the loader placed it puts the frame bitmap, a count of users for each frame and a
-   512 KiB pool for the buddy allocator. It marks all of that, and its stack, as in use.
+2. The kernel moves its stack to the top of memory, seen through its window. This is only for
+   starting, and for when no process runs; each process gets a kernel stack of its own.
+3. After what the loader placed it puts the frame bitmap, a count of users for each frame, a
+   1 MiB pool for the buddy allocator and 256 KiB for the block cache. It marks all of that,
+   and its stack, as in use.
 4. It sets up the slab caches and the trap and interrupt handlers.
-5. It goes through the modules. One with a name is a program `exec` can run by that name
-   (question 21). One without a name starts at once.
-6. If there is a program named `/sbin/init`, it starts as a process of its own.
+5. It goes through the modules. It remembers one with a name as a file in `/boot` (question
+   21). One without a name starts at once.
+6. If there is a disk 0, or a module named `/sbin/init`, it makes a process for init. That
+   process begins in the kernel, because only a process can wait for the disk: it mounts disk
+   0 as the root file system, if it holds one, and then becomes `/sbin/init`. A module by that
+   name goes before the disk's, which is how InvisOS is installed on an empty disk.
 7. It allows interrupts and runs the first process.
 
 ## Memory
@@ -89,7 +100,7 @@ free too, they join again. The loader uses it for the decoded program, pipes for
 buffers, and the slab allocator for its pages.
 
 **The slab allocator** cuts a page into objects of one size and keeps the free ones on a list.
-There is one for processes (1024 bytes), open files (24) and pipes (40).
+There is one for processes (1024 bytes), open files (40) and pipes (40).
 
 **A user program's memory** has four kinds of place:
 
@@ -101,7 +112,12 @@ There is one for processes (1024 bytes), open files (24) and pipes (40).
 | From `0x1000_0000` | Nothing below the kernel, and the kernel's half is out of reach |
 
 So a program's stack and working memory cost nothing until they are used: this is the plan's
-*demand paging*. There is no disk yet, so nothing is ever paged out.
+*demand paging*. Nothing is ever paged out to the disk.
+
+The calls about memory work in the same area. `brk` moves the end of the heap, which starts at
+`0x100_0000`, and takes back the pages above it. `mmap` finds room from `0x800_0000` on, for
+cleared pages or a copy of part of a file; what the program changes there never reaches the
+file. After `munmap`, touching the pages is a fault. `mprotect` changes what is allowed.
 
 **Reaching a program's memory.** A fault in kernel mode stops the machine (question 18), so the
 kernel never uses a user address directly. `user_address` walks the program's page table and
@@ -118,13 +134,14 @@ slots. Each process has an id from 1 up, in the order they start.
 | State | Meaning |
 | --- | --- |
 | Runnable | It can have the processor |
-| Sleeping | It waits on a *channel*: a pipe, the console, its children, or the clock |
+| Sleeping | It waits on a *channel*: a pipe, the console, its children, or the clock. A signal wakes it |
+| Waiting | It waits in the middle of a call for the disk or a lock. Signals have to wait too |
 | Zombie | It has ended, and its parent has not yet waited for it |
 
 The scheduler is round robin: it runs the next runnable process after the current one, for a
 fresh time slice of 200 µs. That is 2000 instructions in deterministic mode. The timer
 interrupt, or `YIELD`, ends a slice. When every process is asleep, the kernel waits for an
-interrupt: console input, or the time the next sleeper asked for. When no process is left, it
+interrupt: console input, the disk, or the time the next sleeper asked for. When no process is left, it
 prints how many frames are free and halts with status 0.
 
 A process that ends gives up its memory and files at once, and its children lose their parent.
@@ -137,22 +154,74 @@ process without a parent has nobody to wait for it, so it is freed straight away
 all. `scripts/syscalls.py` makes two files for the kernel from it: the numbers, and the
 dispatcher that sends each call to `sys_NAME`.
 
-Kernel code can't sleep in the middle of a call, because all processes share one kernel stack.
-Instead, a call that must wait moves the process's `pc` back to its `SYSCALL` and puts it to
-sleep. When something wakes it, it runs the whole call again, which now may succeed. So a
-`read` of an empty pipe is simply tried again when a writer has added bytes. `sleep` is the
-exception: the scheduler finishes it when its time comes.
+Each process has a kernel stack, one page with a guard value at its end (question 24). A call
+can wait in two ways:
+
+- **In the middle.** The kernel saves its own registers on the process's kernel stack, switches
+  to another process, and later goes on where it was. The file system waits for the disk and
+  for its lock this way, so a call with many disk transfers is written as plain code.
+- **By starting again.** A call that may wait for ever, such as a `read` of an empty pipe, moves
+  the process's `pc` back to its `SYSCALL` and goes to sleep. When something wakes it, the whole
+  call runs again and may now succeed. A signal can interrupt this kind. `sleep` is the
+  exception: the scheduler finishes it when its time comes.
+
+The kernel is never interrupted while it runs: another process gets its turn only when this one
+waits or goes back to its program.
 
 ## Files and pipes
 
-A process has 16 file descriptors, each 0 or a pointer to an open file: the console, or one end
-of a pipe. Descriptors 0, 1 and 2 are the console when a program starts from boot; after that,
+A process has 16 file descriptors, each 0 or a pointer to an open file: the console, one end of
+a pipe, a file or directory, a whole disk, or the null device. An open file has the position of
+the next read or write. Descriptors 0, 1 and 2 are the console when a program starts from boot; after that,
 `fork` copies them and `exec` keeps them. Open files are counted, and the last close frees them.
 
 A pipe is a page used as a ring buffer. Reading an empty one sleeps until there is something to
 read, or returns 0 once no writer is left. Writing a full one sleeps until there is room.
 Writing when no reader is left sends `SIGPIPE` and fails with `EPIPE`, which is how
 `yes | head` ends.
+
+## The file system {#filesystem}
+
+InvisFS keeps files on a disk. [Its layout](#invisfs) is at the end of this section. The kernel
+has it in layers, each using the one below:
+
+| Layer | What it knows |
+| --- | --- |
+| System calls | Descriptors, flags and the order of steps in each change |
+| Paths | `/`, `.`, `..`, symbolic links, the working directory, mounted file systems |
+| Directories | Names and the inode numbers they stand for |
+| Inodes | A file's size, its extents, and which blocks are free |
+| Block cache | The 64 blocks used last, so that most reads don't need the disk |
+| Disk driver | One transfer at a time, and the interrupt that ends it |
+
+**One lock** covers the whole file system. A process that finds it taken waits until the holder
+is done. That is slower than a lock per file, but it can't deadlock.
+
+**Writes go through.** A changed block is written to the disk at once and stays in the cache. When
+a call returns, its changes are on the disk (question 25), so `fsync` has nothing to do. Within
+a call, writes go in an order that keeps the disk safe: if the machine stops halfway, the worst
+that remains is space that looks used. `fsck` finds it at the next boot.
+
+**A file without a name** stays until the last process closes it. Then its blocks are freed.
+
+**Mounting** attaches the file system of another disk to a directory, up to four in all. Going
+down into that directory continues at the other root, and `..` comes back. A hard link or
+`rename` between two file systems fails with `EXDEV`; `mv` then copies.
+
+**Device nodes** are names for devices: `/dev/console`, `/dev/null`, and `/dev/disk0` to
+`/dev/disk3`. Opening a disk gives all of its bytes, which is what `mkfs` and `fsck` use. They
+go through the same cache, so they agree with a file system mounted from that disk. With
+`O_EXCLUSIVE` a disk opens only if it isn't mounted.
+
+**Boot modules** with a name appear under `/boot` as files that can only be read. Without a root
+file system they are all there is, under their own names, along with the devices.
+
+A damaged disk can make calls fail with `EIO`, but must not stop the machine: the kernel checks
+lengths and block numbers that it reads before it uses them.
+
+### The layout on the disk {#invisfs}
+
+{{section:docs/ISA.md#InvisFS, the file system}}
 
 ## Signals
 
@@ -186,19 +255,23 @@ data all end only the program at fault. A memory fault can also be one the kerne
 
 ## Programs
 
-`exec` finds a program among the named boot modules, decodes its text with `LOAD_MODULE`,
-checks the image, and builds a new address space. It copies the arguments and environment
+`exec` follows the path to a file, which must have an execute permission, and reads all of it.
+Then it decodes the text with `LOAD_MODULE`, checks the image, and builds a new address space. It copies the arguments and environment
 from the old program to the top of the new stack, then frees the old memory. The process
-keeps its id, open files and blocked signals; handlers go back to the default, but ignored
+keeps its id, working directory, open files and blocked signals, but not files marked
+`O_CLOEXEC`; handlers go back to the default, but ignored
 signals stay ignored.
 
 A program starts with its argument count in `r1`, the address of its argument list in `r2`
 and of its environment in `r3`. Each list is an array of string addresses that ends in 0, as
 in C.
 
-## The console driver
+## The drivers
 
-The driver is linked into the kernel until Phase 4 can load drivers (question 22). The VM
+Both drivers are linked into the kernel. The console's can become a module in Phase 4 (question
+22); the disk's stays, since it is needed to load anything (question 9).
+
+**The console.** The VM
 raises interrupt 1 while input is waiting. The driver takes every byte at once and edits a
 line, as [the shell chapter](#shell) describes. A process reading the console sleeps until a
 line is ready. Output goes to the terminal unchanged, so programs can use ANSI escape
@@ -209,7 +282,10 @@ Ctrl-C sends `SIGINT` to the console's *foreground process group*, which the she
 
 ## Limits for now
 
-- Programs come only from boot modules, and at most 32 run at once.
-- The kernel runs with interrupts held back, on one stack, so it can't be interrupted, and a
-  fault in the kernel stops the machine (question 18).
+- At most 32 processes run at once, 96 inodes are in use at once, and 4 file systems are mounted.
+- The kernel runs with interrupts held back, and a fault in the kernel stops the machine
+  (question 18).
+- Permissions are stored and shown but not checked, except that `exec` needs one to execute:
+  there are no users until Phase 4. Files have no times until there is a real-time clock.
+- A program's whole text is read before it starts, so it must fit in memory beside the rest.
 - Every page of a program's image is writable.

@@ -50,8 +50,17 @@ The assembler and disassembler need no changes.
 2. Write `sys_NAME` in the kernel module where it belongs, and make it `.global`. It starts
    with the caller in `r10` and the arguments in `r1`-`r6`, and ends with a jump to
    `syscall_return`. To wait, return `WOULD_BLOCK` with the channel in `r1`.
+   A call that uses the file system starts with `begin` and ends with `finish` in
+   `filecalls.iasm`, which take and give back the lock.
 3. Run `make invis`. It regenerates the numbers, the dispatcher and the library's wrapper.
-4. Test it from a program in `tests/session/`.
+4. Test it from a program in `tests/session/`, or in `tests/disk/` if it needs files.
+
+## Changing the file system
+
+Think first about a sudden stop between any two disk writes; `docs/ISA.md` gives the rules. The
+layout is written down in `include/invisfs.inc`, in `docs/ISA.md` and in `scripts/check_disk.py`.
+Change all three, then `mkfs` and `fsck`. Disk images made before then no longer work, so the
+name in the superblock should change too.
 
 ## Adding a device
 
@@ -106,4 +115,5 @@ a reminder when tool code changes and no chapter does. That reminder never stops
 | `bad header` | The file starts with a 0 group but isn't a valid image or object |
 | `illegal instruction` just past the last one | The program ran off its end. Add `HALT` or `RET` |
 | `memory fault` in `RET` or `POP` | More was popped than pushed |
+| You want a fresh disk | Delete `images/invisos.img`; `make run` makes a new one |
 | A register changed after a call | The function uses it. `PUSH` it before and `POP` it after |

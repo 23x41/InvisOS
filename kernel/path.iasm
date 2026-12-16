@@ -1,0 +1,457 @@
+; Paths and mounted file systems. A path is followed one name at a time from the root
+; or the working directory, through symbolic links and into file systems mounted on
+; the way. Everything here needs the file system lock. Errors are as in invisfs.iasm.
+
+    .include "kernel.inc"
+    .global paths_init, path_walk, file_system_mount, file_system_unmount, root
+    .global path_a, path_b, name_copy, disk_mounted
+    .extern buddy_alloc, inode_get, inode_ref, inode_put, inodes_of, inode_block
+    .extern block_read, directory_find, disk_size
+
+root:   .zero 8                 ; the root file system, or 0 before there is one
+mounts: .zero 288               ; MAX_MOUNTS entries of FS_SIZE bytes
+page:   .zero 8                 ; room for paths, laid out like this:
+
+.equ PAGE_PATH_A, 0             ; paths from programs, PATH_MAX bytes each
+.equ PAGE_PATH_B, 256
+.equ PAGE_NAME, 512             ; a name kept during rename
+.equ PAGE_WORK, 1024            ; the path being walked, WORK_ROOM bytes
+.equ PAGE_LINK, 2048            ; the path with a link put in
+.equ WORK_ROOM, 1024
+
+; paths_init(): Zero flag set on success.
+paths_init:
+    CLEAR r1
+    CALL buddy_alloc
+    JNZ paths_done
+    LEA r9, page
+    STORE64 r9, 0, r0
+paths_done:
+    RET
+
+; path_a(), path_b(), name_copy() -> r0 = the address of that part of the page.
+path_a:
+    LEA r9, page
+    LOAD64 r0, r9, 0
+    RET
+path_b:
+    LEA r9, page
+    LOAD64 r0, r9, 0
+    ADDI r0, r0, PAGE_PATH_B
+    RET
+name_copy:
+    LEA r9, page
+    LOAD64 r0, r9, 0
+    ADDI r0, r0, PAGE_NAME
+    RET
+
+; path_walk(r1 = path, r2 = WALK_ flags) -> r0 = the inode it names, with one more
+; user. With WALK_PARENT instead the directory that holds, or would hold, the last
+; name, with r1 = that name and r2 = its length; they stay until the next walk.
+path_walk:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    PUSH r16
+    PUSH r17
+    MOV r12, r2                 ; flags
+    CLEAR r13                   ; links followed
+    CLEAR r10
+    LEA r9, page
+    LOAD64 r17, r9, 0           ; the page
+    ADDI r3, r17, PAGE_WORK
+walk_copy:
+    LOAD8 r4, r1, 0
+    STORE8 r3, 0, r4
+    INC r1
+    INC r3
+    TEST r4, r4
+    JNZ walk_copy
+    GET_CONTROL r1, CR_CONTEXT  ; start at the working directory
+    LOAD64 r10, r1, PROC_CWD
+    TEST r10, r10
+    JNZ walk_begin
+walk_from_root:
+    LEA r9, root
+    LOAD64 r10, r9, 0
+    LIT r0, -ENOENT
+    TEST r10, r10
+    JZ walk_failed_early
+    LOAD64 r10, r10, FS_ROOT
+walk_begin:                     ; r10 = directory, which gets a user here
+    MOV r1, r10
+    CALL inode_ref
+    ADDI r11, r17, PAGE_WORK    ; where we are in the path
+    LOAD8 r1, r11, 0
+    CMPI r1, '/'
+    JNZ walk_next
+    CALL start_at_root
+walk_next:
+    LOAD8 r1, r11, 0
+    CMPI r1, '/'
+    JNZ walk_name
+    INC r11
+    JMP walk_next
+walk_name:
+    TEST r1, r1
+    JNZ walk_length
+    LIT r0, -EINVAL             ; no last name, as in "/"
+    LIT r1, WALK_PARENT
+    TEST r12, r1
+    JNZ walk_failed
+    JMP walk_found
+walk_length:
+    CLEAR r14                   ; the name's length
+walk_count:
+    INC r14
+    ADD r1, r11, r14
+    LOAD8 r2, r1, 0
+    TEST r2, r2
+    JZ walk_counted
+    CMPI r2, '/'
+    JNZ walk_count
+walk_counted:
+    LIT r0, -ENAMETOOLONG
+    CMPI r14, NAME_MAX
+    JA walk_failed
+    LIT r0, -ENOTDIR
+    LOAD64 r2, r10, I_MODE
+    LIT r3, MODE_TYPE
+    AND r2, r2, r3
+    LIT r3, MODE_DIRECTORY
+    CMP r2, r3
+    JNZ walk_failed
+    CLEAR r15                   ; 1 if another name follows
+walk_slashes:
+    LOAD8 r2, r1, 0
+    INC r1
+    CMPI r2, '/'
+    JZ walk_slashes
+    TEST r2, r2
+    JZ walk_last
+    LIT r15, 1
+    JMP walk_up
+walk_last:
+    LIT r1, WALK_PARENT
+    TEST r12, r1
+    JNZ walk_found              ; the directory, name and length
+walk_up:                        ; .. from the top of a mounted file system
+    CMPI r14, 2
+    JNZ walk_find
+    LOAD16 r1, r11, 0
+    CMPI r1, 0x2e2e
+    JNZ walk_find
+    LOAD64 r1, r10, I_FS
+    LOAD64 r2, r1, FS_ROOT
+    CMP r2, r10
+    JNZ walk_find
+    LOAD64 r16, r1, FS_COVERED
+    TEST r16, r16
+    JZ walk_find
+    MOV r1, r16
+    CALL inode_ref
+    MOV r1, r10
+    CALL inode_put
+    MOV r10, r16
+walk_find:
+    MOV r1, r10
+    MOV r2, r11
+    MOV r3, r14
+    CALL directory_find
+    JNZ walk_failed
+    LOAD64 r1, r10, I_FS
+    MOV r2, r0
+    CALL inode_get
+    JNZ walk_failed
+    MOV r16, r0
+    LOAD64 r2, r16, I_MODE
+    LIT r3, MODE_TYPE
+    AND r2, r2, r3
+    LIT r3, MODE_LINK
+    CMP r2, r3
+    JNZ walk_step
+    TEST r15, r15
+    JNZ walk_link
+    LIT r1, WALK_FOLLOW
+    TEST r12, r1
+    JNZ walk_link
+walk_step:
+    LOAD64 r1, r16, I_MOUNTED
+    TEST r1, r1
+    JZ walk_enter
+    PUSH r16
+    LOAD64 r16, r1, FS_ROOT     ; into what is mounted there
+    MOV r1, r16
+    CALL inode_ref
+    POP r1
+    CALL inode_put
+walk_enter:
+    MOV r1, r10
+    CALL inode_put
+    MOV r10, r16
+    ADD r11, r11, r14
+    JMP walk_next
+
+walk_link:                      ; r16 = the link: put its target in place of the name
+    LIT r15, -ELOOP
+    INC r13
+    CMPI r13, MAX_LINKS_FOLLOWED
+    JA link_failed
+    MOV r1, r16
+    CLEAR r2
+    CALL inode_block
+    LIT r15, -EIO
+    JNZ link_failed
+    MOV r2, r0
+    LOAD64 r1, r16, I_FS
+    LOAD64 r1, r1, FS_DISK
+    CALL block_read
+    JNZ link_failed
+    LOAD64 r1, r16, I_SIZE
+    TEST r1, r1
+    JZ link_failed
+    LIT r15, -ENAMETOOLONG
+    CMPI r1, PATH_MAX
+    JNC link_failed
+    ADDI r2, r17, PAGE_LINK
+    ADD r3, r2, r1
+link_copy:
+    LOAD8 r4, r0, 0
+    STORE8 r2, 0, r4
+    INC r0
+    INC r2
+    DEC r1
+    JNZ link_copy
+    ADD r11, r11, r14           ; then the rest of the path
+    ADDI r5, r17, PAGE_LINK
+    ADDI r5, r5, WORK_ROOM
+link_rest:
+    CMP r3, r5
+    JNC link_failed
+    LOAD8 r4, r11, 0
+    STORE8 r3, 0, r4
+    INC r11
+    INC r3
+    TEST r4, r4
+    JNZ link_rest
+    MOV r1, r16
+    CALL inode_put
+    ADDI r2, r17, PAGE_LINK
+    ADDI r3, r17, PAGE_WORK
+link_back:
+    LOAD8 r4, r2, 0
+    STORE8 r3, 0, r4
+    INC r2
+    INC r3
+    TEST r4, r4
+    JNZ link_back
+    ADDI r11, r17, PAGE_WORK
+    LOAD8 r1, r11, 0
+    CMPI r1, '/'
+    JNZ walk_next
+    CALL start_at_root
+    JMP walk_next
+link_failed:
+    MOV r1, r16
+    CALL inode_put
+    MOV r0, r15
+    JMP walk_failed
+
+walk_found:
+    MOV r0, r10
+    MOV r1, r11
+    MOV r2, r14
+    CMP r0, r0
+    JMP walk_return
+walk_failed:
+    PUSH r0
+    MOV r1, r10
+    CALL inode_put
+    POP r0
+walk_failed_early:
+    CMPI r0, 0
+walk_return:
+    POP r17
+    POP r16
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; start_at_root(): the directory in r10 becomes the root.
+start_at_root:
+    MOV r1, r10
+    CALL inode_put
+    LEA r9, root
+    LOAD64 r10, r9, 0
+    LOAD64 r10, r10, FS_ROOT
+    MOV r1, r10
+    JMP inode_ref
+
+; file_system_mount(r1 = disk, r2 = the directory to mount it on, whose user this
+; takes over, or 0 for the root) -> r0 = 0, or an error.
+file_system_mount:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    MOV r10, r1
+    MOV r11, r2
+    CLEAR r12                   ; a free entry
+    LEA r3, mounts
+    LIT r4, MAX_MOUNTS
+mount_slot:
+    LOAD64 r5, r3, FS_ROOT
+    TEST r5, r5
+    JNZ mount_used
+    MOV r12, r3
+    JMP mount_next
+mount_used:
+    LIT r0, -EBUSY
+    LOAD64 r5, r3, FS_DISK
+    CMP r5, r10
+    JZ mount_failed             ; this disk is mounted already
+mount_next:
+    ADDI r3, r3, FS_SIZE
+    DEC r4
+    JNZ mount_slot
+    LIT r0, -ENFILE
+    TEST r12, r12
+    JZ mount_failed
+    MOV r1, r10
+    CALL disk_size
+    MOV r13, r0                 ; blocks on the disk
+    LIT r0, -ENXIO
+    TEST r13, r13
+    JZ mount_failed
+    MOV r1, r10
+    CLEAR r2
+    CALL block_read
+    JNZ mount_return
+    MOV r1, r0
+    LIT r0, -EINVAL             ; is it InvisFS, and does it fit its own description?
+    LOAD64 r2, r1, SB_MAGIC
+    LIT r3, FS_MAGIC
+    CMP r2, r3
+    JNZ mount_failed
+    LOAD64 r2, r1, SB_BLOCKS
+    CMP r13, r2
+    JC mount_failed
+    LOAD64 r3, r1, SB_DATA
+    CMP r3, r2
+    JNC mount_failed
+    LOAD64 r4, r1, SB_TABLE
+    CMP r4, r3
+    JNC mount_failed
+    LOAD64 r5, r1, SB_BITMAP
+    CMP r5, r4
+    JNC mount_failed
+    LOAD64 r6, r1, SB_INODES
+    STORE64 r12, FS_DISK, r10
+    STORE64 r12, FS_BLOCKS, r2
+    STORE64 r12, FS_INODES, r6
+    STORE64 r12, FS_BITMAP, r5
+    STORE64 r12, FS_TABLE, r4
+    STORE64 r12, FS_DATA, r3
+    STORE64 r12, FS_HINT, r3
+    MOV r1, r12
+    LIT r2, ROOT_INODE
+    CALL inode_get
+    JNZ mount_return
+    LOAD64 r2, r0, I_MODE
+    LIT r3, MODE_TYPE
+    AND r2, r2, r3
+    LIT r3, MODE_DIRECTORY
+    CMP r2, r3
+    JZ mount_good
+    MOV r1, r0
+    CALL inode_put
+    LIT r0, -EINVAL
+    JMP mount_failed
+mount_good:
+    STORE64 r12, FS_ROOT, r0
+    STORE64 r12, FS_COVERED, r11
+    TEST r11, r11
+    JZ mount_root
+    STORE64 r11, I_MOUNTED, r12
+    JMP mount_done
+mount_root:
+    LEA r9, root
+    STORE64 r9, 0, r12
+mount_done:
+    CLEAR r0
+    CMP r0, r0
+    JMP mount_return
+mount_failed:
+    CMPI r0, 0
+mount_return:
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; disk_mounted(r1 = disk) -> zero flag set if a file system on it is mounted.
+disk_mounted:
+    LEA r3, mounts
+    LIT r4, MAX_MOUNTS
+mounted_loop:
+    LOAD64 r5, r3, FS_ROOT
+    TEST r5, r5
+    JZ mounted_next
+    LOAD64 r5, r3, FS_DISK
+    CMP r5, r1
+    JZ mounted_done
+mounted_next:
+    ADDI r3, r3, FS_SIZE
+    DEC r4
+    JNZ mounted_loop
+    CMPI r3, 0                  ; an address: clears the zero flag
+mounted_done:
+    RET
+
+; file_system_unmount(r1 = the root directory of a mounted file system, with the
+; caller's user): undoes the mount if nothing else uses it. The caller still puts
+; the inode if this fails, and not if it succeeds.
+file_system_unmount:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    LOAD64 r11, r10, I_FS
+    LIT r0, -EINVAL
+    LOAD64 r2, r11, FS_ROOT
+    CMP r2, r10
+    JNZ unmount_failed
+    LIT r0, -EBUSY
+    LOAD64 r2, r11, FS_COVERED
+    TEST r2, r2
+    JZ unmount_failed           ; the root stays
+    MOV r1, r11
+    CALL inodes_of
+    CMPI r0, 2                  ; the mount's own user, and the caller's
+    LIT r0, -EBUSY
+    JNZ unmount_failed
+    MOV r1, r10
+    CALL inode_put
+    MOV r1, r10
+    CALL inode_put
+    LOAD64 r1, r11, FS_COVERED
+    CLEAR r2
+    STORE64 r1, I_MOUNTED, r2
+    STORE64 r11, FS_ROOT, r2
+    CALL inode_put
+    CLEAR r0
+    CMP r0, r0
+unmount_return:
+    POP r11
+    POP r10
+    RET
+unmount_failed:
+    CMPI r0, 0
+    JMP unmount_return

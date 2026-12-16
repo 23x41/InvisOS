@@ -1,0 +1,141 @@
+; Generated from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.
+; What went wrong, in words.
+
+    .include "../../include/syscalls.inc"
+    .global error_text
+
+; error_text(r1 = errno) -> r0 = a .string for it.
+error_text:
+    LEA r0, text_eperm
+    CMPI r1, EPERM
+    JZ text_found
+    LEA r0, text_enoent
+    CMPI r1, ENOENT
+    JZ text_found
+    LEA r0, text_esrch
+    CMPI r1, ESRCH
+    JZ text_found
+    LEA r0, text_eintr
+    CMPI r1, EINTR
+    JZ text_found
+    LEA r0, text_eio
+    CMPI r1, EIO
+    JZ text_found
+    LEA r0, text_enxio
+    CMPI r1, ENXIO
+    JZ text_found
+    LEA r0, text_e2big
+    CMPI r1, E2BIG
+    JZ text_found
+    LEA r0, text_enoexec
+    CMPI r1, ENOEXEC
+    JZ text_found
+    LEA r0, text_ebadf
+    CMPI r1, EBADF
+    JZ text_found
+    LEA r0, text_echild
+    CMPI r1, ECHILD
+    JZ text_found
+    LEA r0, text_eagain
+    CMPI r1, EAGAIN
+    JZ text_found
+    LEA r0, text_enomem
+    CMPI r1, ENOMEM
+    JZ text_found
+    LEA r0, text_eacces
+    CMPI r1, EACCES
+    JZ text_found
+    LEA r0, text_efault
+    CMPI r1, EFAULT
+    JZ text_found
+    LEA r0, text_ebusy
+    CMPI r1, EBUSY
+    JZ text_found
+    LEA r0, text_eexist
+    CMPI r1, EEXIST
+    JZ text_found
+    LEA r0, text_exdev
+    CMPI r1, EXDEV
+    JZ text_found
+    LEA r0, text_enotdir
+    CMPI r1, ENOTDIR
+    JZ text_found
+    LEA r0, text_eisdir
+    CMPI r1, EISDIR
+    JZ text_found
+    LEA r0, text_einval
+    CMPI r1, EINVAL
+    JZ text_found
+    LEA r0, text_enfile
+    CMPI r1, ENFILE
+    JZ text_found
+    LEA r0, text_emfile
+    CMPI r1, EMFILE
+    JZ text_found
+    LEA r0, text_enotty
+    CMPI r1, ENOTTY
+    JZ text_found
+    LEA r0, text_enospc
+    CMPI r1, ENOSPC
+    JZ text_found
+    LEA r0, text_espipe
+    CMPI r1, ESPIPE
+    JZ text_found
+    LEA r0, text_erofs
+    CMPI r1, EROFS
+    JZ text_found
+    LEA r0, text_epipe
+    CMPI r1, EPIPE
+    JZ text_found
+    LEA r0, text_erange
+    CMPI r1, ERANGE
+    JZ text_found
+    LEA r0, text_enametoolong
+    CMPI r1, ENAMETOOLONG
+    JZ text_found
+    LEA r0, text_enosys
+    CMPI r1, ENOSYS
+    JZ text_found
+    LEA r0, text_enotempty
+    CMPI r1, ENOTEMPTY
+    JZ text_found
+    LEA r0, text_eloop
+    CMPI r1, ELOOP
+    JZ text_found
+    LEA r0, text_unknown
+text_found:
+    RET
+
+text_eperm: .string "not allowed"
+text_enoent: .string "no such file"
+text_esrch: .string "no such process"
+text_eintr: .string "interrupted by a signal"
+text_eio: .string "input or output error"
+text_enxio: .string "no such device"
+text_e2big: .string "argument list too long"
+text_enoexec: .string "not a program"
+text_ebadf: .string "bad file descriptor"
+text_echild: .string "no child to wait for"
+text_eagain: .string "try again"
+text_enomem: .string "out of memory"
+text_eacces: .string "permission denied"
+text_efault: .string "bad address"
+text_ebusy: .string "busy"
+text_eexist: .string "already exists"
+text_exdev: .string "on another file system"
+text_enotdir: .string "not a directory"
+text_eisdir: .string "is a directory"
+text_einval: .string "invalid argument"
+text_enfile: .string "too many files in use"
+text_emfile: .string "too many open files"
+text_enotty: .string "not a terminal"
+text_enospc: .string "no space left"
+text_espipe: .string "cannot seek"
+text_erofs: .string "read-only file system"
+text_epipe: .string "broken pipe"
+text_erange: .string "result too large"
+text_enametoolong: .string "name too long"
+text_enosys: .string "not implemented yet"
+text_enotempty: .string "directory not empty"
+text_eloop: .string "too many symbolic links"
+text_unknown: .string "it failed"

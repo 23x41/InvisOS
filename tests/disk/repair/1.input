@@ -1,0 +1,29 @@
+mkfs /dev/disk1
+mount /dev/disk1 /mnt
+echo a > /mnt/a
+mkdir /mnt/d
+echo b > /mnt/d/b
+mkdir /mnt/d/e
+umount /mnt
+fsck /dev/disk1
+echo $?
+/test/poke 1 0 0
+fsck /dev/disk1
+echo $?
+fsck -r /dev/disk1
+echo $?
+fsck /dev/disk1
+/test/poke 2 136 7
+/test/poke 2 432 99999
+fsck -r /dev/disk1
+/test/poke 6 24 5
+fsck -r /dev/disk1
+/test/poke 4 72 0
+fsck -r /dev/disk1
+fsck /dev/disk1
+mount /dev/disk1 /mnt
+ls -l /mnt /mnt/d
+umount /mnt
+/test/poke 0 0 0
+fsck /dev/disk1
+mount /dev/disk1 /mnt

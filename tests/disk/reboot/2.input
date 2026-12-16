@@ -1,0 +1,8 @@
+cat /home/note
+ls -l /home/note /home/d /tmp
+cat /home/d/link
+echo and after it >> /home/d/same
+/home/shell
+echo in the copied shell
+exit 3
+echo $?

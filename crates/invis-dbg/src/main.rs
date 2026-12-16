@@ -49,6 +49,8 @@ impl<W: Write> Devices for Console<W> {
                 Some(byte.map_or(u64::MAX, |&b| b.into()))
             }
             device::CONSOLE_STATUS => Some(self.status()),
+            // The debugger has no disks.
+            device::DISK_SIZE.. if register < device::DISK_SIZE + device::DISKS => Some(0),
             _ => None,
         }
     }

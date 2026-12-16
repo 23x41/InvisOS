@@ -1,11 +1,15 @@
 ; /bin/sh, the shell. It reads a line, splits it into words at blanks and into
 ; commands at |, and runs the commands at once, each one's output going into the
-; next one's input. A command without a / is looked for in /bin. Each pipeline gets
-; its own process group, which is the console's foreground group while it runs,
-; so Ctrl-C reaches it and not the shell.
+; next one's input. A command without a / is looked for in /bin, then in /sbin. Each
+; pipeline gets its own process group, which is the console's foreground group while
+; it runs, so Ctrl-C reaches it and not the shell.
 ;
+;   < FILE    a command's input comes from the file
+;   > FILE    its output goes to the file, which is emptied first
+;   >> FILE   its output is added to the end of the file
 ;   $?        a word that is exactly $? becomes the last pipeline's status: the
 ;             exit status of its last command, or 128 + the signal that ended it
+;   cd [DIR]  changes the shell's working directory, to / if DIR is left out
 ;   exit [N]  ends the shell, with status N or $?
 ;
 ; At the end of input the shell says exit and ends with status $?.
@@ -18,9 +22,11 @@
 .equ MAX_ARGS, 16
 .equ ARGV_BYTES, 136            ; (MAX_ARGS + 1) words per command
 .equ NAME_ROOM, 250             ; for a command name after /bin/
+.equ REDIRECTS, 24              ; per command: input, output, and 1 if it is added
 
 line:        .zero 256
 argvs:       .zero 1088         ; MAX_COMMANDS argv arrays
+redirects:   .zero 192          ; REDIRECTS bytes per command, 0 = none
 pids:        .zero 64
 fds:         .zero 16           ; from pipe: read end, write end
 path:        .zero 264
@@ -29,8 +35,11 @@ last:        .zero 8            ; $? as a number
 status:      .zero 8
 self:        .zero 8            ; the shell's process group
 exit_word:   .zero 8
+cd_word:     .zero 8
+root_path:   .group 47, 0       ; a slash and a 0, as bytes
 dollar:      .zero 8
 bin:         .zero 8
+sbin:        .zero 8
 
 main:
     LEA r1, exit_text
@@ -41,6 +50,12 @@ main:
     CALL decode
     LEA r1, bin_text
     LEA r2, bin
+    CALL decode
+    LEA r1, sbin_text
+    LEA r2, sbin
+    CALL decode
+    LEA r1, cd_text
+    LEA r2, cd_word
     CALL decode
     CLEAR r1
     LEA r2, status_text
@@ -87,7 +102,12 @@ parse_line:
     MOV r20, r0                 ; commands
     CMPI r20, 1
     JNZ run
-    LEA r1, argvs               ; exit, alone, is done by the shell itself
+    LEA r1, argvs               ; exit and cd, alone, are done by the shell itself
+    LOAD64 r1, r1, 0
+    LEA r2, cd_word
+    CALL strcmp
+    JZ change_directory
+    LEA r1, argvs
     LOAD64 r1, r1, 0
     LEA r2, exit_word
     CALL strcmp
@@ -101,6 +121,27 @@ parse_line:
     CALL parse_number
 exit_now:
     RET
+
+change_directory:
+    LEA r10, argvs
+    LOAD64 r10, r10, 8
+    TEST r10, r10
+    JNZ change_to
+    LEA r10, root_path
+change_to:
+    MOV r1, r10
+    CALL chdir
+    CLEAR r1
+    TEST r0, r0
+    JZ change_status
+    NEG r3, r0
+    LEA r1, me
+    MOV r2, r10
+    CALL error
+    LIT r1, 1
+change_status:
+    CALL set_status
+    JMP prompt
 
 syntax_error:
     LIT r1, STDERR
@@ -225,17 +266,29 @@ child_output:
     LOAD64 r1, r10, 0
     CALL close
 child_exec:
+    CALL redirect
     LIT r1, ARGV_BYTES
     MUL r10, r21, r1
     LEA r1, argvs
     ADD r10, r10, r1            ; argv
     LOAD64 r11, r10, 0          ; the command's name
     MOV r1, r11
+    LEA r2, bin
     CALL find_path
     LEA r1, path
     MOV r2, r10
     CLEAR r3
     CALL exec
+    CMPI r0, -ENOENT
+    JNZ child_failed
+    MOV r1, r11
+    LEA r2, sbin
+    CALL find_path
+    LEA r1, path
+    MOV r2, r10
+    CLEAR r3
+    CALL exec
+child_failed:
     NEG r12, r0                 ; exec came back: it failed
     LEA r1, me
     MOV r2, r11
@@ -289,6 +342,52 @@ wait_status:
     CALL set_status
     JMP prompt
 
+; redirect(): in a child, opens the files that command r21 reads or writes. If one
+; can't be opened, says so and ends with status 1.
+redirect:
+    LIT r1, REDIRECTS
+    MUL r10, r21, r1
+    LEA r1, redirects
+    ADD r10, r10, r1
+    LOAD64 r11, r10, 0
+    TEST r11, r11
+    JZ redirect_output
+    LIT r2, O_READ
+    CLEAR r12
+    CALL redirect_open
+redirect_output:
+    LOAD64 r11, r10, 8
+    TEST r11, r11
+    JZ redirect_done
+    LIT r2, 14                  ; O_WRITE, O_CREATE and O_TRUNCATE
+    LOAD64 r1, r10, 16
+    TEST r1, r1
+    JZ redirect_to
+    LIT r2, 22                  ; O_WRITE, O_CREATE and O_APPEND
+redirect_to:
+    LIT r12, STDOUT
+redirect_open:                  ; r11 = path, r2 = flags, r12 = the descriptor
+    MOV r1, r11
+    LIT r3, 0x1a4               ; all may read, the owner write
+    CALL open
+    TEST r0, r0
+    JL redirect_failed
+    PUSH r0
+    MOV r1, r0
+    MOV r2, r12
+    CALL dup2
+    POP r1
+    CALL close
+redirect_done:
+    RET
+redirect_failed:
+    NEG r3, r0
+    LEA r1, me
+    MOV r2, r11
+    CALL error
+    LIT r1, 1
+    CALL exit
+
 ; set_status(r1 = status): what $? becomes.
 set_status:
     LEA r2, last
@@ -296,11 +395,13 @@ set_status:
     LEA r2, status_text
     JMP format_number
 
-; find_path(r1 = command name): puts the path to run in path: the name itself if
-; it has a /, otherwise /bin/ and the name.
+; find_path(r1 = command name, r2 = /bin/ or /sbin/): puts the path to run in path:
+; the name itself if it has a /, otherwise that directory and the name.
 find_path:
     PUSH r10
+    PUSH r11
     MOV r10, r1
+    MOV r11, r2
     LEA r2, path
     MOV r3, r1
 look_for_slash:
@@ -312,7 +413,7 @@ look_for_slash:
     JNZ look_for_slash
     JMP copy_name               ; as it is
 use_bin:
-    LEA r3, bin
+    MOV r3, r11
 copy_bin:
     LOAD8 r4, r3, 0
     TEST r4, r4
@@ -335,12 +436,13 @@ copy_name_byte:
     CLEAR r4                    ; too long: cut, and exec will not find it
     STORE8 r2, 0, r4
 path_done:
+    POP r11
     POP r10
     RET
 
 ; parse() -> r0 = how many commands are in the line, 0 if it is empty, or -1 for
-; a syntax error. Each command's words go in its argv array in argvs, ending in 0;
-; the line itself is cut into the words.
+; a syntax error. Each command's words go in its argv array in argvs, ending in 0,
+; and the files after < and > in redirects; the line itself is cut into the words.
 parse:
     PUSH r10
     PUSH r11
@@ -348,6 +450,17 @@ parse:
     PUSH r13
     PUSH r14
     PUSH r15
+    PUSH r16
+    LEA r1, redirects
+    LIT r2, 192
+    CLEAR r3
+parse_clear:
+    ADDI r2, r2, -8
+    ADD r4, r1, r2
+    STORE64 r4, 0, r3
+    TEST r2, r2
+    JNZ parse_clear
+    CLEAR r16                   ; where the next word goes, if it is a file
     LEA r10, line               ; where we are
     CLEAR r11                   ; command
     CLEAR r12                   ; its words so far
@@ -362,6 +475,10 @@ parse_skip:
     JZ parse_end
     CMPI r1, '|'
     JZ parse_pipe
+    CMPI r1, '<'
+    JZ parse_input
+    CMPI r1, '>'
+    JZ parse_output
     CMPI r12, MAX_ARGS
     JZ parse_error
     MOV r14, r10                ; a word starts
@@ -373,6 +490,10 @@ parse_word:
     CMPI r1, '\t'
     JZ word_end
     CMPI r1, '|'
+    JZ word_end
+    CMPI r1, '<'
+    JZ word_end
+    CMPI r1, '>'
     JZ word_end
     TEST r1, r1
     JNZ parse_word
@@ -386,18 +507,51 @@ word_end:
     JNZ word_store
     LEA r14, status_text
 word_store:
+    TEST r16, r16
+    JZ word_argument
+    STORE64 r16, 0, r14         ; the file after < or >
+    CLEAR r16
+    JMP word_next
+word_argument:
     STORE64 r13, 0, r14
     ADDI r13, r13, 8
     INC r12
+word_next:
     CMPI r15, '|'
     JZ parse_pipe
+    CMPI r15, '<'
+    JZ parse_input
+    CMPI r15, '>'
+    JZ parse_output
     TEST r15, r15
     JZ parse_end
 parse_blank:
     INC r10
     JMP parse_skip
+parse_input:
+    CALL command_redirects
+    JMP parse_file
+parse_output:
+    CALL command_redirects
+    ADDI r0, r0, 8
+    CLEAR r2
+    LOAD8 r1, r10, 1            ; the byte after: cut from the line or not
+    CMPI r1, '>'
+    JNZ parse_append
+    LIT r2, 1
+    INC r10
+parse_append:
+    STORE64 r0, 8, r2
+parse_file:
+    TEST r16, r16
+    JNZ parse_error             ; two in a row
+    MOV r16, r0
+    INC r10
+    JMP parse_skip
 parse_pipe:
     INC r10
+    TEST r16, r16
+    JNZ parse_error             ; no file after < or >
     TEST r12, r12
     JZ parse_error              ; nothing before the |
     CALL end_command
@@ -405,8 +559,15 @@ parse_pipe:
     JZ parse_error
     JMP parse_skip
 parse_end:
+    TEST r16, r16
+    JNZ parse_error
     TEST r12, r12
     JNZ parse_last
+    CALL command_redirects      ; a file but no command
+    LOAD64 r1, r0, 0
+    LOAD64 r2, r0, 8
+    OR r1, r1, r2
+    JNZ parse_error
     CLEAR r0
     TEST r11, r11
     JZ parse_return             ; an empty line
@@ -418,12 +579,21 @@ parse_last:
 parse_error:
     LIT r0, -1
 parse_return:
+    POP r16
     POP r15
     POP r14
     POP r13
     POP r12
     POP r11
     POP r10
+    RET
+
+; command_redirects() -> r0 = where the files of command r11 go. Changes r1.
+command_redirects:
+    LIT r0, REDIRECTS
+    MUL r0, r11, r0
+    LEA r1, redirects
+    ADD r0, r0, r1
     RET
 
 ; end_command(): ends the argv array of command r11 and moves on to the next.
@@ -444,4 +614,6 @@ exit_text:      .string "exit"
 exit_text_line: .string "exit\n"
 dollar_text:    .string "$?"
 bin_text:       .string "/bin/"
+sbin_text:      .string "/sbin/"
+cd_text:        .string "cd"
 syntax_text:    .string "sh: syntax error\n"

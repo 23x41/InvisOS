@@ -1,0 +1,11 @@
+; cp OLD NEW, or cp OLD... DIRECTORY: copies files.
+
+    .include "../lib/lib.inc"
+    .global main
+
+main:
+    LEA r3, copy_file
+    LEA r4, me
+    JMP transfer
+
+me: .string "cp"
