@@ -69,13 +69,17 @@ Exactly which instructions set which flags:
 ## Devices
 
 A device is reached with `IN` and `OUT` and a *device register* number, which is itself held
-in a general register. There are the console, and the sizes of the disks:
+in a general register. There are the console, the sizes of the disks, and the network card:
 
 {{section:docs/ISA.md#Device registers}}
 
 ### Disks
 
 {{section:docs/ISA.md#Disks}}
+
+### The network card
+
+{{section:docs/ISA.md#The network card}}
 
 ## Traps
 

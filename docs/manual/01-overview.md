@@ -13,9 +13,9 @@ including the assembler, linker, debugger, compiler and the virtual machine that
 > virtual machine, and an invisible kernel that boots from a disk to an invisible shell, with
 > files, pipes, signals and the usual small utilities. Phase 4 has begun: there are users, with
 > passwords and file permissions, InvisOS can rebuild its own programs from source with its
-> own assembler and linker, programs can use threads, shared memory and mailboxes, and
-> drivers can be loaded while the system runs. Networking and a compiler are still plans,
-> described in chapter 13.
+> own assembler and linker, programs can use threads, shared memory and mailboxes,
+> drivers can be loaded while the system runs, and two machines can talk over a network. A
+> connection to the internet and a compiler are still plans, described in chapter 13.
 
 ## Who this manual is for
 
@@ -41,7 +41,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Instruction set | Final: {{assigned}} opcodes assigned, {{free}} free. Existing ones will not change |
 | Assembler and disassembler | Work for every opcode |
 | Linker | Works, at any base address |
-| Virtual machine | Runs {{running}} of the {{assigned}} opcodes, with page tables, kernel and user modes, traps, a timer, up to four disks and a deterministic mode |
+| Virtual machine | Runs {{running}} of the {{assigned}} opcodes, with page tables, kernel and user modes, traps, a timer, up to four disks, a network card and a deterministic mode |
 | Debugger | Works: stepping, breakpoints, registers, memory, listing, reveal |
 | Kernel | Boots; preemptive scheduling with priorities, threads, shared memory, mailboxes, copy-on-write, demand paging, pipes and signals; ends faulty programs. See [The kernel](#kernel) |
 | System calls | {{syscalls-built}} of {{syscalls-listed}} built; the numbers are final. See [System calls](#syscalls) |
@@ -51,7 +51,8 @@ coming back after a break, and an AI agent starting a fresh session.
 | Users | Work: login, passwords, permissions, `su`. See [Users](#users) |
 | Assembler and linker inside InvisOS | Work: `rebuild` makes every program again from `/src`. See [Rebuilding InvisOS](#rebuild) |
 | Loadable kernel modules | Work: `/dev/zero` is one. See [Loadable modules](#modules) |
-| Networking, compiler | Not built: Phase 4 |
+| Networking | Works between machines on one computer: TCP, UDP, ping, names and web downloads. See [Networking](#networking). The internet: not yet |
+| Compiler | Not built: Phase 4 |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
 
 ## Why there is a virtual machine

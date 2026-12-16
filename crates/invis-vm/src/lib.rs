@@ -92,6 +92,11 @@ pub const TIMER_IRQ: u64 = 0;
 pub const CONSOLE_IRQ: u64 = 1;
 /// Raised once when a disk transfer ends.
 pub const DISK_IRQ: u64 = 2;
+/// A network frame has arrived.
+pub const NETWORK_IRQ: u64 = 3;
+
+/// The longest network frame: an Ethernet header and 1500 bytes.
+pub const FRAME_SIZE: usize = 1514;
 
 /// Device registers, for IN and OUT.
 pub mod device {
@@ -105,6 +110,11 @@ pub mod device {
     pub const REAL_TIME: u64 = 2;
     /// Read only: 64 random bits. A deterministic host gives the same row of numbers.
     pub const RANDOM: u64 = 3;
+    /// Read: the network card's address as a number, 0 if there is no card. Write: 1 turns
+    /// the card on and 0 off, as it is at first; frames that come while it is off are lost.
+    pub const NET_ADDRESS: u64 = 4;
+    /// Read only: the length of the next frame that has arrived, 0 if there is none.
+    pub const NET_LENGTH: u64 = 5;
     /// Read only: register DISK_SIZE + N is how many blocks disk N has, 0 if there
     /// is no such disk.
     pub const DISK_SIZE: u64 = 16;
@@ -113,6 +123,14 @@ pub mod device {
     pub const NOTHING: u64 = 0;
     pub const BYTE: u64 = 1;
     pub const END: u64 = 2;
+}
+
+/// What DMA_SETUP can give a memory area to.
+pub mod dma {
+    /// The network card sends the frame there.
+    pub const NET_SEND: u64 = 1;
+    /// The network card puts the next frame there, and drops what doesn't fit.
+    pub const NET_RECEIVE: u64 = 2;
 }
 
 /// Values of the disk control register.
@@ -203,6 +221,15 @@ pub trait Devices {
     }
     /// Stores `data` in a disk block, as `read_block`.
     fn write_block(&mut self, _disk: u64, _block: u64, _data: &[u8; BLOCK_SIZE]) -> Option<bool> {
+        None
+    }
+    /// Sends a frame on the network. Whether there is a card; frames may always get lost.
+    fn send_frame(&mut self, _frame: &[u8]) -> bool {
+        false
+    }
+    /// Takes the next frame that has arrived, as much as fits in `frame`, and returns
+    /// its length; `None` if there is none.
+    fn receive_frame(&mut self, _frame: &mut [u8; FRAME_SIZE]) -> Option<usize> {
         None
     }
     /// A message from LOG.
@@ -730,6 +757,32 @@ impl<'m> Vm<'m> {
         Ok(true)
     }
 
+    /// Moves one network frame. Returns whether that was possible.
+    fn network_transfer(
+        &mut self,
+        [device, at, len]: [u64; 3],
+        devices: &mut impl Devices,
+    ) -> Result<bool, Trap> {
+        let mut frame = [0; FRAME_SIZE];
+        match device {
+            dma::NET_SEND => {
+                let Some(frame) = frame.get_mut(..len as usize) else { return Ok(false) };
+                for (i, byte) in frame.iter_mut().enumerate() {
+                    *byte = self.load(at.wrapping_add(i as u64), 1)? as u8;
+                }
+                Ok(devices.send_frame(frame))
+            }
+            dma::NET_RECEIVE => {
+                let Some(received) = devices.receive_frame(&mut frame) else { return Ok(false) };
+                for (i, byte) in frame[..received].iter().enumerate().take(len as usize) {
+                    self.store(at.wrapping_add(i as u64), 1, u64::from(*byte))?;
+                }
+                Ok(true)
+            }
+            _ => Err(Trap::DeviceFault(device)),
+        }
+    }
+
     /// Delivers the lowest pending interrupt that has a handler, if a user program
     /// is running with interrupts enabled.
     fn interrupt(&mut self, devices: &mut impl Devices) -> Result<bool, Trap> {
@@ -1016,6 +1069,10 @@ impl<'m> Vm<'m> {
                 let place = [r!(a), r!(b), r!(c)];
                 let started = self.disk_transfer(code == op::WRITE_BLOCK, place, devices)?;
                 self.succeed(started);
+            }
+            op::DMA_SETUP => {
+                let moved = self.network_transfer([r!(a), r!(b), r!(c)], devices)?;
+                self.succeed(moved);
             }
             op::SET_IRQ_HANDLER => {
                 let irq = r!(a);

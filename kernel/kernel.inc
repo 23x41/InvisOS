@@ -53,6 +53,8 @@
 .equ CONSOLE_IRQ_BIT, 2                ; 1 << CONSOLE_IRQ, in CR_PENDING
 .equ DISK_IRQ, 2
 .equ DISK_IRQ_BIT, 4
+.equ NETWORK_IRQ, 3
+.equ NETWORK_IRQ_BIT, 8
 .equ ACCESS_READ, 0
 .equ ACCESS_WRITE, 1
 .equ ACCESS_EXECUTE, 2
@@ -64,6 +66,11 @@
 .equ STATUS_END, 2                     ;   the end of input
 .equ REAL_TIME, 2                      ; read: seconds since 1970
 .equ RANDOM, 3                         ; read: 64 random bits
+.equ NET_ADDRESS, 4                    ; read: the network card's address, 0 if none;
+                                       ;   write: 1 turns it on and 0 off
+.equ NET_LENGTH, 5                     ; read: length of the next frame, 0 if none
+.equ NET_SEND, 1                       ; for DMA_SETUP
+.equ NET_RECEIVE, 2
 .equ DISK_SIZE, 16                     ; DISK_SIZE + N: blocks on disk N, 0 if none
 .equ MAX_DISKS, 4
 
@@ -174,6 +181,7 @@
 .equ KIND_BOOT, 8                      ; a named boot module: its entry in boot_files
 .equ KIND_BOOT_DIRECTORY, 9            ; the list of them
 .equ KIND_DEVICE, 10                   ; a device that a module serves, see modules.iasm
+.equ KIND_SOCKET, 11                   ; a socket, see socket.iasm
 .equ DEVICE_OPENS, 40                  ; in such a device: how many open files it has
 
 ; Inodes in use: where one comes from, and a copy of what is on the disk

@@ -12,7 +12,7 @@
     .global fd_file, file_open, file_unref
     .global sys_read, sys_write, sys_close, sys_dup, sys_dup2, sys_pipe, sys_ioctl
     .extern slab_init, slab_alloc, slab_free, buddy_alloc, buddy_free, copy_in
-    .extern device_ioctl, copy_out, wakeup, signal_send, syscall_return, console_read
+    .extern net_ioctl, socket_close, device_ioctl, copy_out, wakeup, signal_send, syscall_return, console_read
     .extern console_write, console_ioctl, file_read, file_write, inode_put, inode_ref, fs_lock
     .extern fs_unlock
 
@@ -67,6 +67,8 @@ file_unref:
     JZ unref_inode
     CMPI r2, KIND_DEVICE
     JZ unref_device
+    CMPI r2, KIND_SOCKET
+    JZ unref_socket
     LIT r3, PIPE_READERS        ; a pipe end closes
     CMPI r2, KIND_PIPE_READ
     JZ unref_end
@@ -98,6 +100,10 @@ unref_done:
     POP r11
     POP r10
     RET
+unref_socket:
+    MOV r1, r11
+    CALL socket_close
+    JMP unref_free_file
 unref_device:
     LOAD64 r2, r11, DEVICE_OPENS
     DEC r2
@@ -528,6 +534,11 @@ sys_ioctl:
     MOV r2, r12
     CMPI r3, KIND_DEVICE
     JZ device_ioctl
+    CMPI r3, KIND_SOCKET
+    JNZ ioctl_console
+    CALL net_ioctl
+    JMP syscall_return
+ioctl_console:
     CMPI r3, KIND_CONSOLE
     JNZ syscall_return
     CALL console_ioctl

@@ -16,7 +16,7 @@
     .global schedule, resume, timed_add, timed_remove, start_user
     .global sys_nice, sys_realtime, sys_times, sys_alarm, sys_yield, sys_pause, sys_clock
     .global sys_sleep
-    .extern process_at, process_free, process_count, print, print_decimal, frames_free
+    .extern net_tick, net_interrupt, process_at, process_free, process_count, print, print_decimal, frames_free
     .extern deliver_signals, console_interrupt, disk_interrupt, signal_send, thread_end
     .extern syscall_return, find_process, is_root, copy_out
 
@@ -409,6 +409,12 @@ schedule_ended:
 schedule_clock:
     CALL wake_sleepers
     MOV r12, r0                 ; the next wake-up, or 0
+    CALL net_tick
+    MOV r4, r0
+    TEST r4, r4
+    JZ schedule_boost
+    CALL earlier                ; or the network's next timer
+schedule_boost:
     CLOCK_READ r13
     LEA r9, next_boost
     LOAD64 r1, r9, 0
@@ -536,8 +542,14 @@ idle_disk:
     GET_CONTROL r1, CR_PENDING
     LIT r2, DISK_IRQ_BIT
     TEST r1, r2
-    JZ idle_timer
+    JZ idle_network
     CALL disk_interrupt
+idle_network:
+    GET_CONTROL r1, CR_PENDING
+    LIT r2, NETWORK_IRQ_BIT
+    TEST r1, r2
+    JZ idle_timer
+    CALL net_interrupt
 idle_timer:
     LIT r1, TIMER_IRQ
     INTERRUPT_ACK r1

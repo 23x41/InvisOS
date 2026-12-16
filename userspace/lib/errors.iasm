@@ -102,6 +102,45 @@ error_text:
     LEA r0, text_eloop
     CMPI r1, ELOOP
     JZ text_found
+    LEA r0, text_enotsock
+    CMPI r1, ENOTSOCK
+    JZ text_found
+    LEA r0, text_edestaddrreq
+    CMPI r1, EDESTADDRREQ
+    JZ text_found
+    LEA r0, text_emsgsize
+    CMPI r1, EMSGSIZE
+    JZ text_found
+    LEA r0, text_eprotonosupport
+    CMPI r1, EPROTONOSUPPORT
+    JZ text_found
+    LEA r0, text_eopnotsupp
+    CMPI r1, EOPNOTSUPP
+    JZ text_found
+    LEA r0, text_eaddrinuse
+    CMPI r1, EADDRINUSE
+    JZ text_found
+    LEA r0, text_eaddrnotavail
+    CMPI r1, EADDRNOTAVAIL
+    JZ text_found
+    LEA r0, text_enetunreach
+    CMPI r1, ENETUNREACH
+    JZ text_found
+    LEA r0, text_econnreset
+    CMPI r1, ECONNRESET
+    JZ text_found
+    LEA r0, text_eisconn
+    CMPI r1, EISCONN
+    JZ text_found
+    LEA r0, text_enotconn
+    CMPI r1, ENOTCONN
+    JZ text_found
+    LEA r0, text_etimedout
+    CMPI r1, ETIMEDOUT
+    JZ text_found
+    LEA r0, text_econnrefused
+    CMPI r1, ECONNREFUSED
+    JZ text_found
     LEA r0, text_unknown
 text_found:
     RET
@@ -138,4 +177,17 @@ text_enametoolong: .string "name too long"
 text_enosys: .string "not implemented yet"
 text_enotempty: .string "directory not empty"
 text_eloop: .string "too many symbolic links"
+text_enotsock: .string "not a socket"
+text_edestaddrreq: .string "no address given"
+text_emsgsize: .string "message too long"
+text_eprotonosupport: .string "no such kind of socket"
+text_eopnotsupp: .string "not for this kind of socket"
+text_eaddrinuse: .string "address in use"
+text_eaddrnotavail: .string "not an address of this machine"
+text_enetunreach: .string "no network goes there"
+text_econnreset: .string "the other side broke the connection"
+text_eisconn: .string "already connected"
+text_enotconn: .string "not connected"
+text_etimedout: .string "no answer"
+text_econnrefused: .string "connection refused"
 text_unknown: .string "it failed"

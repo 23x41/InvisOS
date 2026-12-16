@@ -132,8 +132,9 @@ A new disk has these directories. `install` makes them.
 | `/tmp` | Temporary files. Everyone can make them, and remove only their own |
 | `/etc` | The accounts |
 | `/mnt` | Nothing: a place to mount a second disk |
-| `/lib/modules` | Kernel modules. So far there is one: `zero`, the driver of `/dev/zero` |
+| `/lib/modules` | Kernel modules. There are two: `zero`, the driver of `/dev/zero`, and `card`, that of the network card |
 | `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
+| `/etc/network` | The machine's address, its gateway and its name server: see [Networking](#networking). You make it yourself |
 | `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
 To use a second disk, give the VM one of whole 4096-byte blocks, then, as root, make a file
@@ -151,6 +152,38 @@ $ cp /bin/sh /mnt
 $ umount /mnt
 ```
 
+## Networking {#networking}
+
+Two machines can be joined by a cable, which is a socket file on the host. Each needs its own disk image:
+
+```sh
+scripts/boot.sh --net /tmp/cable
+INVISOS_DISK=images/two.img scripts/boot.sh --net /tmp/cable
+```
+
+On each, root names the driver and an address, different on the two, and restarts. The 24 says that the
+first 24 bits, `10.0.0`, are the same on the whole network:
+
+```text
+$ echo card > /etc/modules
+$ echo 10.0.0.1/24 > /etc/network
+$ halt -r
+```
+
+Or, until the machine stops: `module load card` and `net 10.0.0.1/24`. Then, with `10.0.0.2` on the other:
+
+```text
+$ ping -n 1 10.0.0.2
+$ nc -l 2000 > /tmp/file
+```
+
+and there `nc 10.0.0.1 2000 < /bin/sh` sends a file. `/etc/network` can have two more words: the
+gateway, which passes on what goes to other networks, and the name server, as in
+`10.0.0.1/24 10.0.0.2 10.0.0.2`. Names are asked for there; only `localhost` is known without. Nothing is
+encrypted.
+
+A connection to the internet is [not set up yet](#planned).
+
 ## The programs
 
 | Program | What it does |
@@ -163,6 +196,8 @@ $ umount /mnt
 | `/sbin/module` | Lists the loaded kernel modules and the bytes each takes |
 | `/sbin/module load FILE...`, `/sbin/module unload NAME...` | Loads and unloads modules. A FILE without a `/` is looked for in `/lib/modules` |
 | `/sbin/mknod PATH NUMBER` | Makes a device node for the driver with that number |
+| `/sbin/net` | Shows the network card, address and gateway |
+| `/sbin/net ADDRESS/BITS [GATEWAY]` | Sets them, until the machine stops. Only for root. `net boot`, which init runs, takes them from `/etc/network` |
 | `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
 | `/sbin/mkfs DEVICE` | Makes an empty file system. **Erases the disk** |
 | `/sbin/fsck [-r] DEVICE` | Checks a file system, and with `-r` repairs it. Status 0: no errors; 1: repaired; 4: errors left; 8: can't check it |
@@ -195,6 +230,10 @@ $ umount /mnt
 | `kill [-SIGNAL] PID...` | Sends a signal, by number; `SIGTERM` if left out |
 | `nice [-n N] [COMMAND...]` | Runs a command with its nice value N higher, 10 if left out, so that others go first. Only root can give a negative N. Without a command, shows the nice value |
 | `time COMMAND...` | Runs a command, then says how long it took and how much of that it ran |
+| `ping [-n N] HOST` | Asks a machine to answer, N times, 4 if left out. Status 0: it did |
+| `lookup NAME` | Asks the name server for an address |
+| `nc HOST PORT`, `nc -l PORT` | Connects to a port, or waits for one connection; sends its input and writes what comes |
+| `get [http://]HOST[:PORT][/PATH] [FILE]` | Downloads from a web server, to FILE or its output. Can't do `https` |
 | `uname` | Names the kernel |
 
 ## Writing a program {#writing}
@@ -221,6 +260,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `files.iasm` | `copy_file`, `join_path`, `base_name`, `is_directory`, `run_program`, and `each_argument` and `transfer`, the main loops of programs like `rm` and `cp` |
 | `command.iasm` | `exec_command`, which finds a command in `/bin` or `/sbin` and becomes it |
 | `threads.iasm` | `thread_start`, `thread_wait`, `lock_take` and `lock_free`. See below |
+| `net.iasm` | `resolve` and `find_host` (a name into an address), `dial` (a stream to it), `parse_host`, `put_host`, and reading `/etc/network` |
 | `records.iasm` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
 | `accounts.iasm` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
 | `password.iasm` | `password_check` and `password_line`: hashing |

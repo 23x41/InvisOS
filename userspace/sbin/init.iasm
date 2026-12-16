@@ -119,6 +119,12 @@ remove_half:
     CLEAR r3
     STORE64 r2, 16, r3
     CALL run_program            ; it says what goes wrong
+    LEA r1, net_path            ; and the address in /etc/network
+    LIT r2, TEXT
+    CALL decode
+    LIT r1, TEXT
+    LEA r2, fsck_argv
+    CALL run_program
     LEA r1, root_name
     LIT r2, TEXT
     CALL decode
@@ -186,6 +192,7 @@ sh_name: .string "sh"
 root_path:   .string "/"
 module_path: .string "/sbin/module"
 boot_word:   .string "boot"
+net_path:    .string "/sbin/net"
 fsck_path:   .string "/sbin/fsck"
 fsck_option: .string "-r"
 disk_path:   .string "/dev/disk0"

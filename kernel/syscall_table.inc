@@ -15,7 +15,8 @@
     .extern sys_times, sys_getuid, sys_geteuid, sys_getgid, sys_getegid, sys_setuid
     .extern sys_setgid, sys_getgroups, sys_setgroups, sys_kernel_info, sys_load_module, sys_unload_module
     .extern sys_reboot, sys_send, sys_receive, sys_log, sys_wait_word, sys_wake_word
-    .extern sys_realtime, sys_list_modules
+    .extern sys_realtime, sys_socket, sys_bind, sys_listen, sys_accept, sys_connect
+    .extern sys_sendto, sys_recvfrom, sys_shutdown, sys_getsockopt, sys_setsockopt, sys_list_modules
 
 syscall_dispatch:
     CMPI r9, SYS_EXIT
@@ -176,6 +177,26 @@ syscall_dispatch:
     JZ sys_wake_word
     CMPI r9, SYS_REALTIME
     JZ sys_realtime
+    CMPI r9, SYS_SOCKET
+    JZ sys_socket
+    CMPI r9, SYS_BIND
+    JZ sys_bind
+    CMPI r9, SYS_LISTEN
+    JZ sys_listen
+    CMPI r9, SYS_ACCEPT
+    JZ sys_accept
+    CMPI r9, SYS_CONNECT
+    JZ sys_connect
+    CMPI r9, SYS_SENDTO
+    JZ sys_sendto
+    CMPI r9, SYS_RECVFROM
+    JZ sys_recvfrom
+    CMPI r9, SYS_SHUTDOWN
+    JZ sys_shutdown
+    CMPI r9, SYS_GETSOCKOPT
+    JZ sys_getsockopt
+    CMPI r9, SYS_SETSOCKOPT
+    JZ sys_setsockopt
     CMPI r9, SYS_LIST_MODULES
     JZ sys_list_modules
     JMP sys_none

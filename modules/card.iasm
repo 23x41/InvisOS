@@ -1,0 +1,57 @@
+; card, the driver of the virtual network card. There is one if the VM was started with
+; --net. Load it with "module load card".
+
+    .include "../kernel/kernel.inc"
+    .global module_start, module_stop
+    .extern net_attach, net_detach, net_input
+
+module_start:
+    LIT r1, NET_ADDRESS
+    IN r3, r1
+    LIT r0, -ENXIO
+    TEST r3, r3
+    JZ start_return             ; there is no card
+    LEA r1, card_send
+    LEA r2, card_receive
+    CALL net_attach
+    TEST r0, r0
+    JNZ start_return
+    LIT r2, 1
+    JMP card_switch
+start_return:
+    RET
+
+module_stop:
+    CALL net_detach
+    CLEAR r2
+card_switch:                    ; r2 = 1 for on, 0 for off
+    LIT r1, NET_ADDRESS
+    OUT r1, r2
+    RET
+
+card_send:                      ; r1 = frame, r2 = length
+    LIT r3, NET_SEND
+    DMA_SETUP r3, r1, r2
+    RET
+
+card_receive:                   ; one frame after the other, as long as there are any
+    PUSH r10
+receive_next:
+    LIT r1, NET_LENGTH
+    IN r10, r1
+    TEST r10, r10
+    JZ receive_done
+    LEA r1, frame
+    LIT r2, NET_RECEIVE
+    LIT r3, 1514
+    DMA_SETUP r2, r1, r3
+    CMP r3, r10
+    JC receive_next             ; too long for a frame
+    MOV r2, r10
+    CALL net_input
+    JMP receive_next
+receive_done:
+    POP r10
+    RET
+
+frame: .zero 1520

@@ -3,13 +3,16 @@
 //! under the name before `=` if there is one.
 
 use invis_vm::{
-    BLOCK_SIZE, CONSOLE_IRQ, Devices, Event, MEMORY_SIZE, Module, Trap, Vm, cause, device,
+    BLOCK_SIZE, CONSOLE_IRQ, Devices, Event, FRAME_SIZE, MEMORY_SIZE, Module, NETWORK_IRQ, Trap,
+    Vm, cause, device,
 };
+use std::collections::VecDeque;
 use std::io::{self, BufWriter, IsTerminal, Read, Write};
-use std::os::unix::fs::FileExt;
+use std::os::unix::{fs::FileExt, net::{UnixListener, UnixStream}};
+use std::path::Path;
 use std::process::{Command, ExitCode, Stdio};
-use std::sync::OnceLock;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender, TryRecvError};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs, thread};
 
@@ -19,7 +22,7 @@ const TRAPPED: u8 = 70;
 const CUT_OFF: i32 = 75;
 
 const USAGE: &str = "usage: invis-vm [--deterministic] [--trace FILE] [--disk IMAGE]...
-                [--stop-after-writes N] PROGRAM.i [[NAME=]MODULE...]";
+                [--net SOCKET] [--stop-after-writes N] PROGRAM.i [[NAME=]MODULE...]";
 
 /// Typing this (Ctrl-]) at a terminal stops the VM, since Ctrl-C goes to InvisOS.
 const STOP_KEY: u8 = 0x1d;
@@ -46,13 +49,22 @@ fn terminal_restore() {
     }
 }
 
+/// What the threads that listen to the outside send to the VM.
+enum Input {
+    Byte(u8),
+    End,
+    Frame(Vec<u8>),
+}
+
 /// Console input. A thread reads standard input so that the VM can ask whether a
 /// byte is waiting without stopping. In deterministic mode input is offered a line
 /// at a time, and only when the machine is idle with no timer set: as if typed
 /// whenever the system has nothing left to do but wait for it. So a scripted
 /// session runs the same way every time.
 struct Console {
-    bytes: Receiver<u8>,
+    inputs: Receiver<Input>,
+    /// Network frames that came while looking for a byte.
+    frames: VecDeque<Vec<u8>>,
     /// Some(Some(byte)) or Some(None) for the end of input, once seen.
     peeked: Option<Option<u8>>,
     /// The end of input has been read.
@@ -63,8 +75,9 @@ struct Console {
 }
 
 impl Console {
-    fn new(deterministic: bool) -> Self {
-        let (send, bytes) = mpsc::channel();
+    fn new(deterministic: bool) -> (Self, Sender<Input>) {
+        let (send, inputs) = mpsc::channel();
+        let frames = send.clone();
         let interactive = io::stdin().is_terminal();
         thread::spawn(move || {
             for byte in io::stdin().lock().bytes() {
@@ -74,28 +87,57 @@ impl Console {
                         eprintln!("\ninvis-vm: stopped with Ctrl-]");
                         std::process::exit(130);
                     }
-                    Ok(byte) if send.send(byte).is_ok() => {}
+                    Ok(byte) if send.send(Input::Byte(byte)).is_ok() => {}
                     _ => break,
                 }
             }
+            let _ = send.send(Input::End);
         });
-        Console { bytes, peeked: None, ended: false, deterministic, offering: false }
+        let (frames_waiting, peeked) = (VecDeque::new(), None);
+        let console = Console {
+            inputs,
+            frames: frames_waiting,
+            peeked,
+            ended: false,
+            deterministic,
+            offering: false,
+        };
+        (console, frames)
+    }
+
+    fn take(&mut self, input: Input) {
+        match input {
+            Input::Byte(byte) => self.peeked = Some(Some(byte)),
+            Input::End => self.peeked = Some(None),
+            Input::Frame(frame) if self.frames.len() < FRAMES_WAITING => self.frames.push_back(frame),
+            Input::Frame(_) => {} // lost: the kernel is too slow
+        }
     }
 
     /// Looks at the next input without taking it, waiting for it if `wait`.
     fn peek(&mut self, wait: bool) -> Option<Option<u8>> {
-        if self.peeked.is_none() && !self.ended {
-            self.peeked = if wait {
-                Some(self.bytes.recv().ok())
+        while self.peeked.is_none() && !self.ended {
+            let input = if wait {
+                self.inputs.recv().unwrap_or(Input::End)
             } else {
-                match self.bytes.try_recv() {
-                    Ok(byte) => Some(Some(byte)),
-                    Err(TryRecvError::Empty) => None,
-                    Err(TryRecvError::Disconnected) => Some(None),
+                match self.inputs.try_recv() {
+                    Ok(input) => input,
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => Input::End,
                 }
             };
+            self.take(input);
         }
         self.peeked
+    }
+
+    /// Takes in the frames that have arrived, also when there will be no more bytes.
+    fn poll_frames(&mut self) -> bool {
+        while self.ended || self.peeked.is_none() {
+            let Ok(input) = self.inputs.try_recv() else { break };
+            self.take(input);
+        }
+        !self.frames.is_empty()
     }
 
     fn status(&mut self) -> u64 {
@@ -131,6 +173,81 @@ impl Console {
     }
 }
 
+/// Frames that can wait for the kernel.
+const FRAMES_WAITING: usize = 64;
+
+/// A network cable: a Unix socket that carries each frame after its length, 4 bytes, most
+/// significant first. QEMU and passt speak the same. The first to come waits at the socket,
+/// the second connects to it; frames sent without anyone at the other end are lost.
+struct Cable {
+    address: u64,
+    on: bool,
+    other_end: Arc<Mutex<Option<UnixStream>>>,
+}
+
+impl Cable {
+    fn connect(path: &str, address: u64, frames: Sender<Input>) -> Result<Self, String> {
+        let other_end = Arc::new(Mutex::new(None));
+        let shared = other_end.clone();
+        // One VM at a time decides, or two that start together could both replace an old
+        // socket and wait.
+        let directory = Path::new(path).parent().filter(|p| !p.as_os_str().is_empty());
+        let directory = fs::File::open(directory.unwrap_or(Path::new(".")));
+        let _lock = directory.and_then(|d| d.lock().map(|()| d)).map_err(|e| format!("{path}: {e}"))?;
+        let listen = match UnixStream::connect(path) {
+            Ok(stream) => {
+                plug(&shared, &stream);
+                thread::spawn(move || receive_frames(stream, &frames));
+                return Ok(Cable { address, on: false, other_end });
+            }
+            Err(e) if e.kind() == io::ErrorKind::ConnectionRefused => {
+                fs::remove_file(path).and_then(|()| UnixListener::bind(path)) // left behind
+            }
+            Err(_) => UnixListener::bind(path),
+        };
+        let listener = listen.map_err(|e| format!("{path}: {e}"))?;
+        thread::spawn(move || {
+            for stream in listener.incoming().map_while(Result::ok) {
+                plug(&shared, &stream);
+                receive_frames(stream, &frames);
+            }
+        });
+        Ok(Cable { address, on: false, other_end })
+    }
+
+    fn send(&self, frame: &[u8]) {
+        let mut other_end = self.other_end.lock().unwrap();
+        let Some(stream) = other_end.as_mut() else { return };
+        let message = [&(frame.len() as u32).to_be_bytes(), frame].concat();
+        if stream.write_all(&message).is_err() {
+            *other_end = None;
+        }
+    }
+}
+
+fn plug(other_end: &Mutex<Option<UnixStream>>, stream: &UnixStream) {
+    *other_end.lock().unwrap() = stream.try_clone().ok();
+}
+
+/// Passes on frames until the other end goes away.
+fn receive_frames(mut stream: UnixStream, frames: &Sender<Input>) {
+    let mut len = [0; 4];
+    while stream.read_exact(&mut len).is_ok() {
+        let len = u32::from_be_bytes(len) as usize;
+        if len > 65536 {
+            break; // it isn't frames that come from there
+        }
+        let mut frame = vec![0; len];
+        if stream.read_exact(&mut frame).is_err() {
+            break;
+        }
+        // A card only takes whole frames, with at least their two addresses and type.
+        if (14..=FRAME_SIZE).contains(&len) && frames.send(Input::Frame(frame)).is_err() {
+            break;
+        }
+    }
+}
+
 /// A disk image: a file of whole blocks.
 struct Disk {
     file: fs::File,
@@ -159,6 +276,7 @@ struct Host {
     /// Stop the machine after this many more disk writes, as if the power failed.
     writes_left: Option<u64>,
     console: Console,
+    cable: Option<Cable>,
     output: io::StdoutLock<'static>,
     started: Instant,
     trace: Option<BufWriter<fs::File>>,
@@ -204,6 +322,15 @@ impl Host {
         Some(mixed ^ mixed >> 31)
     }
 
+    fn frames_wait(&mut self) -> bool {
+        let Some(cable) = &self.cable else { return false };
+        let some = self.console.poll_frames();
+        if !cable.on {
+            self.console.frames.clear();
+        }
+        some && cable.on
+    }
+
     fn disk(&self, disk: u64, block: u64) -> Option<&Disk> {
         self.disks.get(disk as usize).filter(|d| block < d.blocks)
     }
@@ -238,6 +365,11 @@ impl Devices for Host {
             device::CONSOLE_STATUS => Some(self.console.status()),
             device::REAL_TIME => Some(self.real_time()),
             device::RANDOM => self.random(),
+            device::NET_ADDRESS => Some(self.cable.as_ref().map_or(0, |cable| cable.address)),
+            device::NET_LENGTH => {
+                self.frames_wait();
+                Some(self.console.frames.front().map_or(0, |frame| frame.len() as u64))
+            }
             _ => {
                 let disk = register.checked_sub(device::DISK_SIZE).filter(|&n| n < device::DISKS)?;
                 Some(self.disks.get(disk as usize).map_or(0, |d| d.blocks))
@@ -246,10 +378,15 @@ impl Devices for Host {
     }
 
     fn write(&mut self, register: u64, value: u64) -> Option<()> {
-        if register != device::CONSOLE {
-            return None;
+        match register {
+            device::CONSOLE => self.output.write_all(&[value as u8]).ok(),
+            device::NET_ADDRESS => {
+                self.cable.as_mut()?.on = value != 0;
+                self.console.frames.clear();
+                Some(())
+            }
+            _ => None,
         }
-        self.output.write_all(&[value as u8]).ok()
     }
 
     fn now(&mut self) -> u64 {
@@ -257,7 +394,9 @@ impl Devices for Host {
     }
 
     fn interrupts(&mut self) -> u64 {
-        if self.console.status() == device::NOTHING { 0 } else { 1 << CONSOLE_IRQ }
+        let typed = u64::from(self.console.status() != device::NOTHING) << CONSOLE_IRQ;
+        let arrived = self.frames_wait();
+        typed | u64::from(arrived) << NETWORK_IRQ
     }
 
     fn idle(&mut self, until: Option<u64>) -> bool {
@@ -270,21 +409,32 @@ impl Devices for Host {
         if console.status() != device::NOTHING {
             return true;
         }
-        let wait = until.map(|at| Duration::from_nanos(at).saturating_sub(self.started.elapsed()));
-        if console.ended {
-            thread::sleep(wait.unwrap_or_default());
-            return false;
+        loop {
+            if console.peeked.is_some() && !console.ended || self.cable.as_ref().is_some_and(|c| c.on) && console.poll_frames() {
+                return true;
+            }
+            let left = until.map(|at| Duration::from_nanos(at).saturating_sub(self.started.elapsed()));
+            if left == Some(Duration::ZERO) || (left.is_none() && self.cable.is_none() && console.ended) {
+                return false;
+            }
+            // Nothing can come any more if all senders are gone: then only time passes.
+            match console.inputs.recv_timeout(left.unwrap_or(Duration::from_secs(3600))) {
+                Ok(input) => console.take(input),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => thread::sleep(left.unwrap_or_default()),
+            }
         }
-        let next = match wait {
-            Some(wait) => console.bytes.recv_timeout(wait),
-            None => console.bytes.recv().map_err(|_| RecvTimeoutError::Disconnected),
-        };
-        match next {
-            Ok(byte) => console.peeked = Some(Some(byte)),
-            Err(RecvTimeoutError::Timeout) => return false,
-            Err(RecvTimeoutError::Disconnected) => console.peeked = Some(None),
-        }
-        true
+    }
+
+    fn send_frame(&mut self, frame: &[u8]) -> bool {
+        self.cable.as_ref().inspect(|cable| cable.send(frame)).is_some()
+    }
+
+    fn receive_frame(&mut self, frame: &mut [u8; FRAME_SIZE]) -> Option<usize> {
+        let next = self.console.frames.pop_front()?;
+        let len = next.len().min(FRAME_SIZE);
+        frame[..len].copy_from_slice(&next[..len]);
+        Some(len)
     }
 
     fn log(&mut self, message: &[u8]) {
@@ -312,7 +462,7 @@ fn panic_message(vm: &Vm, at: u64, len: u64) -> String {
 fn run(args: &[String]) -> Result<u8, String> {
     let mut args = args.iter().map(String::as_str);
     let (mut deterministic, mut trace, mut files) = (false, None, Vec::new());
-    let (mut disks, mut writes_left) = (Vec::new(), None);
+    let (mut disks, mut writes_left, mut net) = (Vec::new(), None, None);
     while let Some(arg) = args.next() {
         match arg {
             "--deterministic" => deterministic = true,
@@ -324,12 +474,16 @@ fn run(args: &[String]) -> Result<u8, String> {
             "--disk" if disks.len() < device::DISKS as usize => {
                 disks.push(Disk::open(args.next().ok_or(USAGE)?)?);
             }
+            "--net" => net = Some(args.next().ok_or(USAGE)?),
             "--stop-after-writes" => {
                 writes_left = Some(args.next().and_then(|n| n.parse().ok()).ok_or(USAGE)?);
             }
             _ if arg.starts_with('-') => return Err(USAGE.into()),
             _ => files.push(arg),
         }
+    }
+    if deterministic && net.is_some() {
+        return Err("a network is never deterministic: --net and --deterministic exclude each other".into());
     }
     let [path, module_paths @ ..] = files.as_slice() else {
         return Err(USAGE.into());
@@ -350,19 +504,31 @@ fn run(args: &[String]) -> Result<u8, String> {
     if io::stdin().is_terminal() {
         terminal_raw();
     }
+    let (console, frames) = Console::new(deterministic);
     let mut host = Host {
         disks,
         random: deterministic.then_some(0),
         writes_left,
-        console: Console::new(deterministic),
+        console,
+        cable: None,
         output: io::stdout().lock(),
         started: Instant::now(),
         trace,
     };
+    if let Some(socket) = net {
+        // A random address, marked as not given out by a manufacturer.
+        let random = host.random().ok_or("no random numbers for the card's address")?;
+        let address = random & 0xfcff_ffff_ffff | 0x0200_0000_0000;
+        host.cable = Some(Cable::connect(socket, address, frames)?);
+    }
     let mut result = vm.run(&mut host);
     while let Err(Trap::Reboot) = result {
         vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}"))?;
         host.started = Instant::now();
+        if let Some(cable) = &mut host.cable {
+            cable.on = false; // until the driver is there again
+        }
+        host.console.frames.clear();
         result = vm.run(&mut host);
     }
     terminal_restore();

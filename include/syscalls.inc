@@ -124,6 +124,19 @@
 .equ ENOSYS, 38                 ; Not implemented yet
 .equ ENOTEMPTY, 39              ; Directory not empty
 .equ ELOOP, 40                  ; Too many symbolic links
+.equ ENOTSOCK, 88               ; Not a socket
+.equ EDESTADDRREQ, 89           ; No address given
+.equ EMSGSIZE, 90               ; Message too long
+.equ EPROTONOSUPPORT, 93        ; No such kind of socket
+.equ EOPNOTSUPP, 95             ; Not for this kind of socket
+.equ EADDRINUSE, 98             ; Address in use
+.equ EADDRNOTAVAIL, 99          ; Not an address of this machine
+.equ ENETUNREACH, 101           ; No network goes there
+.equ ECONNRESET, 104            ; The other side broke the connection
+.equ EISCONN, 106               ; Already connected
+.equ ENOTCONN, 107              ; Not connected
+.equ ETIMEDOUT, 110             ; No answer
+.equ ECONNREFUSED, 111          ; Connection refused
 
 ; Signals
 .equ SIGHUP, 1                  ; The terminal went away; default: end
@@ -227,6 +240,38 @@
 .equ SET_RAW, 3
 .equ SET_ECHO, 4
 .equ INPUT_ENDED, 5
+
+; Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings
+.equ NETWORK, 2
+.equ SOCKET_STREAM, 1
+.equ SOCKET_DATAGRAM, 2
+.equ SOCKET_ECHO, 3
+
+; The address of a socket, ADDRESS_BYTES long: two 4-byte numbers. 10.0.0.1 is 0x0a000001
+.equ ADDRESS_HOST, 0
+.equ ADDRESS_PORT, 4
+.equ ADDRESS_BYTES, 8
+
+; Flags for sendto and recvfrom, and what shutdown closes
+.equ DONT_WAIT, 1
+.equ SHUT_READ, 0
+.equ SHUT_WRITE, 1
+.equ SHUT_BOTH, 2
+
+; Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), which alone can be set
+.equ OPTION_ERROR, 1
+.equ OPTION_LOCAL, 2
+.equ OPTION_REMOTE, 3
+.equ OPTION_TIMEOUT, 4
+
+; ioctl of any socket: address, mask and gateway, 8 bytes each, and for GET_NETWORK the network card's address, its first byte lowest
+.equ GET_NETWORK, 16
+.equ SET_NETWORK, 17
+.equ NETWORK_ADDRESS, 0
+.equ NETWORK_MASK, 8
+.equ NETWORK_GATEWAY, 16
+.equ NETWORK_CARD, 24
+.equ NETWORK_BYTES, 32
 
 ; How reboot stops the machine
 .equ STOP_MACHINE, 0

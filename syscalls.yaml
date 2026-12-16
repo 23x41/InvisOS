@@ -26,7 +26,7 @@ version: 1
 # Calls whose phase is this or lower are built, and so are those in `early`; the rest
 # fail with ENOSYS. When the whole phase is built, raise `built` and empty `early`.
 built: 3
-early: [load_module, unload_module, list_modules, setsid, nice, thread_create, thread_exit, alarm, shmget, shmat, shmdt, times, send, receive, log, wait_word, wake_word, realtime, chmod, chown, umask, time, settime, getuid, geteuid, getgid, getegid, setuid, setgid, getgroups, setgroups, reboot]
+early: [socket, bind, listen, accept, connect, sendto, recvfrom, shutdown, getsockopt, setsockopt, load_module, unload_module, list_modules, setsid, nice, thread_create, thread_exit, alarm, shmget, shmat, shmdt, times, send, receive, log, wait_word, wake_word, realtime, chmod, chown, umask, time, settime, getuid, geteuid, getgid, getegid, setuid, setgid, getgroups, setgroups, reboot]
 
 groups:
   - { id: process, first: 1,  last: 19, title: Processes }
@@ -131,14 +131,14 @@ calls:
   - { number: 79, name: realtime, group: invisos, args: [pid, priority], phase: 4, summary: "Give a process (0 = the caller) a real-time priority 1-4, or 0 for none; returns the old one" }
 
   # Networking
-  - { number: 80, name: socket, group: network, args: [domain, type, protocol], phase: 4, summary: "Make a socket" }
-  - { number: 81, name: bind, group: network, args: [fd, address, length], phase: 4, summary: "Give a socket an address" }
-  - { number: 82, name: listen, group: network, args: [fd, backlog], phase: 4, summary: "Accept connections on a socket" }
-  - { number: 83, name: accept, group: network, args: [fd, address, length], phase: 4, summary: "Take a connection" }
-  - { number: 84, name: connect, group: network, args: [fd, address, length], phase: 4, summary: "Connect a socket" }
-  - { number: 85, name: sendto, group: network, args: [fd, buffer, length, flags, address, address_length], phase: 4, summary: "Send data" }
-  - { number: 86, name: recvfrom, group: network, args: [fd, buffer, length, flags, address, address_length], phase: 4, summary: "Receive data" }
-  - { number: 87, name: shutdown, group: network, args: [fd, how], phase: 4, summary: "Close one direction of a connection" }
+  - { number: 80, name: socket, group: network, args: [domain, type, protocol], phase: 4, summary: "Make a socket; protocol is 0" }
+  - { number: 81, name: bind, group: network, args: [fd, address, length], phase: 4, summary: "Give a socket an address of this machine (0 = any) and a port (0 = a free one)" }
+  - { number: 82, name: listen, group: network, args: [fd, backlog], phase: 4, summary: "Accept connections on a socket; at most backlog wait for accept" }
+  - { number: 83, name: accept, group: network, args: [fd, address, length], phase: 4, summary: "Take a connection, or wait for one; returns its descriptor and stores who it is with" }
+  - { number: 84, name: connect, group: network, args: [fd, address, length], phase: 4, summary: "Connect a stream, or say where datagrams go" }
+  - { number: 85, name: sendto, group: network, args: [fd, buffer, length, flags, address, address_length], phase: 4, summary: "Send data; the address is for datagrams, and 0 means where connect said" }
+  - { number: 86, name: recvfrom, group: network, args: [fd, buffer, length, flags, address, address_length], phase: 4, summary: "Receive data, or wait for it, and store who sent it unless address is 0" }
+  - { number: 87, name: shutdown, group: network, args: [fd, how], phase: 4, summary: "Close one direction of a connection, or both" }
   - { number: 88, name: getsockopt, group: network, args: [fd, level, name, value, length], phase: 4, summary: "Read a socket option" }
   - { number: 89, name: setsockopt, group: network, args: [fd, level, name, value, length], phase: 4, summary: "Set a socket option" }
 
@@ -179,6 +179,19 @@ errors:
   - { number: 38, name: ENOSYS, summary: "Not implemented yet" }
   - { number: 39, name: ENOTEMPTY, summary: "Directory not empty" }
   - { number: 40, name: ELOOP, summary: "Too many symbolic links" }
+  - { number: 88, name: ENOTSOCK, summary: "Not a socket" }
+  - { number: 89, name: EDESTADDRREQ, summary: "No address given" }
+  - { number: 90, name: EMSGSIZE, summary: "Message too long" }
+  - { number: 93, name: EPROTONOSUPPORT, summary: "No such kind of socket" }
+  - { number: 95, name: EOPNOTSUPP, summary: "Not for this kind of socket" }
+  - { number: 98, name: EADDRINUSE, summary: "Address in use" }
+  - { number: 99, name: EADDRNOTAVAIL, summary: "Not an address of this machine" }
+  - { number: 101, name: ENETUNREACH, summary: "No network goes there" }
+  - { number: 104, name: ECONNRESET, summary: "The other side broke the connection" }
+  - { number: 106, name: EISCONN, summary: "Already connected" }
+  - { number: 107, name: ENOTCONN, summary: "Not connected" }
+  - { number: 110, name: ETIMEDOUT, summary: "No answer" }
+  - { number: 111, name: ECONNREFUSED, summary: "Connection refused" }
 
 # Signals (Q23). `default` is what happens without a handler: end the process, or
 # ignore the signal. SIGKILL can't be handled, ignored or blocked.
@@ -222,5 +235,15 @@ constants:
     values: { MODULE_BYTES: 0, MODULE_NAME: 8, MODULE_NAME_ROOM: 32, MODULE_ENTRY: 40 }
   - title: "Console requests for ioctl"
     values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3, SET_ECHO: 4, INPUT_ENDED: 5 }
+  - title: "Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings"
+    values: { NETWORK: 2, SOCKET_STREAM: 1, SOCKET_DATAGRAM: 2, SOCKET_ECHO: 3 }
+  - title: "The address of a socket, ADDRESS_BYTES long: two 4-byte numbers. 10.0.0.1 is 0x0a000001"
+    values: { ADDRESS_HOST: 0, ADDRESS_PORT: 4, ADDRESS_BYTES: 8 }
+  - title: "Flags for sendto and recvfrom, and what shutdown closes"
+    values: { DONT_WAIT: 1, SHUT_READ: 0, SHUT_WRITE: 1, SHUT_BOTH: 2 }
+  - title: "Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), which alone can be set"
+    values: { OPTION_ERROR: 1, OPTION_LOCAL: 2, OPTION_REMOTE: 3, OPTION_TIMEOUT: 4 }
+  - title: "ioctl of any socket: address, mask and gateway, 8 bytes each, and for GET_NETWORK the network card's address, its first byte lowest"
+    values: { GET_NETWORK: 16, SET_NETWORK: 17, NETWORK_ADDRESS: 0, NETWORK_MASK: 8, NETWORK_GATEWAY: 16, NETWORK_CARD: 24, NETWORK_BYTES: 32 }
   - title: "How reboot stops the machine"
     values: { STOP_MACHINE: 0, RESTART_MACHINE: 1 }

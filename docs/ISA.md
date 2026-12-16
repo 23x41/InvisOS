@@ -34,7 +34,7 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 - A trap that no handler takes, including `BREAK`, stops the VM with a message and exit
   status 70. So do `PANIC`, with its message, and `WAIT_IRQ` when no interrupt can come.
 - Unassigned opcodes trap as illegal. Assigned ones the VM lacks so far trap as
-  "not implemented yet": floating point, `DMA_SETUP` and `REBOOT`.
+  "not implemented yet": floating point.
 - `--deterministic` makes every instruction take exactly 100 ns of machine time, so a run
   depends only on its input. Without it the clock is the host's. In deterministic mode,
   console input is offered a line at a time, and only while the machine waits in
@@ -106,7 +106,7 @@ back to a program with `CONTEXT_RESTORE`.
 | 5 | No such device register |
 | 6 | Not implemented |
 | 7 | `SYSCALL` |
-| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired. Interrupt 1 is console input, and interrupt 2 a disk that is done |
+| 16 + N | Interrupt N. Interrupt 0 is the timer, and `YIELD` enters as if it had fired. Interrupt 1 is console input, interrupt 2 a disk that is done, and interrupt 3 the network card |
 
 ## Control registers
 
@@ -156,6 +156,25 @@ way, on any disk, or there is no such block. When it is done, interrupt 2 become
 and control register 7 says how it went. In deterministic mode that takes exactly 100 µs;
 otherwise it is done at once. Don't touch the memory until then. A block written is in the
 image file before the interrupt comes.
+
+## The network card
+
+`invis-vm --net SOCKET` gives the machine an Ethernet card. The cable is a Unix socket that
+carries each frame after its length, 4 bytes with the highest first, as QEMU does. The VM connects to SOCKET
+if something listens there, and otherwise listens itself until another VM connects, so two VMs
+with the same SOCKET are joined. If the one that listens ends, restart the other one too. `--net` and `--deterministic` exclude each other.
+
+A frame has 14 to 1514 bytes and no checksum. `DMA_SETUP device, address, length` moves one
+at once, between the card and a kernel address, and sets the zero flag if it worked:
+
+| Device | What happens |
+| --- | --- |
+| 1 | Sends the `length` bytes at `address` |
+| 2 | Takes the frame that has waited longest, and puts at most `length` bytes of it at `address`. The rest is lost |
+
+Device register 4 turns the card on and off; it is off at first and after a restart, and frames that come then are
+lost. While it is on and a frame waits, interrupt 3 is pending. Device register 5 gives the
+length of the frame that is next.
 
 ## Boot
 
@@ -234,6 +253,8 @@ For `IN` and `OUT`. Any other register traps.
 | 1 | Console status: 0 nothing waiting, 1 a byte, 2 the end of input | – |
 | 2 | Seconds since 1970, from the host's clock | – |
 | 3 | 64 random bits from the host | – |
+| 4 | The network card's address as a number, 0 if there is no card | 1 turns the card on, 0 off |
+| 5 | Length of the next frame that waits, 0 if none | – |
 | 16 + N | Number of blocks on disk N, 0-3; 0 if there is no such disk | – |
 
 Interrupt 1 is raised while the console status is not 0, and stays pending until

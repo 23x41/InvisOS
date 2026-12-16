@@ -412,3 +412,50 @@ fn disks_refuse_blocks_they_lack() {
     let mut host = Host { disk: vec![[0; BLOCK_SIZE]; 2], ..Host::default() };
     assert_eq!(vm.run(&mut host).map(|flags| flags & ZERO), Ok(0));
 }
+
+#[test]
+fn frames_move_between_memory_and_the_card() {
+    struct Card(Vec<Vec<u8>>, Vec<u8>);
+    impl Devices for Card {
+        fn read(&mut self, _: u64) -> Option<u64> {
+            None
+        }
+        fn write(&mut self, _: u64, _: u64) -> Option<()> {
+            None
+        }
+        fn send_frame(&mut self, frame: &[u8]) -> bool {
+            self.1 = frame.to_vec();
+            true
+        }
+        fn receive_frame(&mut self, frame: &mut [u8; FRAME_SIZE]) -> Option<usize> {
+            let next = self.0.pop()?;
+            frame[..next.len()].copy_from_slice(&next);
+            Some(next.len())
+        }
+    }
+    let mut memory = vec![0; 0x4000];
+    let code = program(&[
+        ins(op::LIT, &[1, dma::NET_RECEIVE]),
+        ins(op::LIT, &[2, 0x1000]),
+        ins(op::LIT, &[3, 4]), // one byte less than there is
+        ins(op::DMA_SETUP, &[1, 2, 3]),
+        ins(op::GETFLAGS, &[10]),
+        ins(op::LIT, &[4, dma::NET_SEND]),
+        ins(op::LIT, &[5, 5]),
+        ins(op::DMA_SETUP, &[4, 2, 5]),
+        ins(op::GETFLAGS, &[11]),
+        ins(op::DMA_SETUP, &[1, 2, 3]), // nothing more has arrived
+        ins(op::GETFLAGS, &[12]),
+        ins(op::LIT, &[5, FRAME_SIZE as u64 + 1]),
+        ins(op::DMA_SETUP, &[4, 2, 5]), // too long
+        ins(op::GETFLAGS, &[13]),
+        ins(op::HALT, &[0]),
+    ]);
+    memory[..code.len()].copy_from_slice(&code);
+    let mut vm = Vm::new(&mut memory);
+    let mut card = Card(vec![vec![1, 2, 3, 4, 5]], vec![]);
+    vm.run(&mut card).unwrap();
+    assert_eq!(card.1, [1, 2, 3, 4, 0]);
+    let zero = |flags: u64| flags & 1;
+    assert_eq!([10, 11, 12, 13].map(|r| zero(vm.registers[r])), [1, 1, 0, 0]);
+}

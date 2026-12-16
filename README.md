@@ -8,8 +8,9 @@ file looks empty.
 > invisible kernel boots from a disk to an invisible shell, with files, pipes, signals and
 > the usual small utilities. Phase 4 has begun: there are users, with passwords and file
 > permissions, InvisOS can rebuild its own programs from source with its own assembler
-> and linker, programs can use threads, shared memory and mailboxes, and drivers
-> can be loaded while the system runs. There is no networking or compiler yet.
+> and linker, programs can use threads, shared memory and mailboxes, drivers can be
+> loaded while the system runs, and two machines can talk over a virtual network. There is
+> no internet connection or compiler yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -103,8 +104,8 @@ machine (VM):
 ```
 
 The VM is a 64-bit machine with 32 general-purpose registers, a 48-bit address space,
-4 KiB pages, kernel and user modes, a timer, a console and up to four disks. A network card
-and screen are planned.
+4 KiB pages, kernel and user modes, a timer, a console, up to four disks and a network
+card. A screen is planned.
 
 Nobody can type invisible code by hand, so development goes through readable assembly:
 
@@ -203,7 +204,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
 | 2 | System calls, console, shell | 4 weeks | Done |
 | 3 | File system, disk driver, utilities | 6 weeks | Done |
-| 4 | Networking, modules, users, compiler | Ongoing | In progress: users and the assembler are done |
+| 4 | Networking, modules, users, compiler | Ongoing | In progress: all but the internet and the compiler |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
 ### Phase 5: removing Rust

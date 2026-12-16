@@ -52,6 +52,10 @@ leaked.
 | `schedule.iasm` | The scheduler, sleeping and waking, alarms, and the calls about priority and time |
 | `shared.iasm` | Shared memory |
 | `mail.iasm` | Mailboxes |
+| `net.iasm` | Frames, ARP, IP and ping, and what drivers of network cards call |
+| `tcp.iasm` | TCP: connections, and sending again what was lost |
+| `socket.iasm` | Sockets, their calls, and UDP |
+| `net.inc` | Where things are in frames and sockets |
 | `signal.iasm` | Sending signals, running handlers, ending processes |
 | `file.iasm` | File descriptors, the console as a file, pipes |
 | `filecalls.iasm` | The calls about files, directories and mounting |
@@ -65,7 +69,7 @@ leaked.
 | `calls.iasm` | The calls about processes and time |
 | `users.iasm` | Who a process is, what it may do, and the calls about users and permissions |
 | `machine.iasm` | The time of day, and stopping or restarting the machine |
-| `traps.iasm` | What happens on a fault, a system call, the timer, console input or a disk |
+| `traps.iasm` | What happens on a fault, a system call, the timer, console input, a disk or the network |
 | `drivers/console.iasm` | The console driver: line editing, echo, Ctrl-C |
 | `drivers/disk.iasm` | The disk driver: one transfer at a time |
 
@@ -353,10 +357,34 @@ checked:
 A program that others may change doesn't stay special: when anyone but root writes to it, it
 loses `MODE_SET_USER`. New files belong to their maker, without the permissions in its *umask*.
 
+## The network {#network}
+
+Two machines can be joined with a virtual cable, as [the shell chapter](#networking) shows. A program uses
+a **socket**, which is an open file of one of three types: a *stream* (TCP), which carries bytes in order
+and without loss, *datagrams* (UDP), and *echo*, which sends and gets pings. The calls are those of Unix,
+but an address is only two 4-byte numbers: the host and the port.
+
+| Layer | What it does |
+| --- | --- |
+| Driver | The module `card` gives the kernel every frame that comes, and sends those it gets |
+| ARP | Finds the card that belongs to an address. 16 are remembered, and one packet waits for each answer |
+| IP | Sends to the own network, or else to the gateway. Packets with options, or in fragments, are dropped |
+| ICMP | Answers pings, and says when nobody has a UDP port |
+| UDP | Up to 8 datagrams of 1472 bytes wait in a socket; more are lost |
+| TCP | Up to 8 KiB wait in each direction at each end. What isn't confirmed in time is sent again, after a time that follows how long answers take |
+
+Frames from the card are handled in its interrupt. Packets to the machine itself, at `127.0.0.1` or
+its own address, wait in a queue until the scheduler runs, which also looks at the timers: to send
+again, to give up, and to end `recvfrom` after the socket's `OPTION_TIMEOUT`. A call that waits starts again when
+something happens to its socket, like a `read` of a pipe.
+
+A socket whose program is done stays until the other side has everything. Only root can take a
+port below 1024, or set the machine's address.
+
 ## The drivers
 
 The console and disk drivers are linked into the kernel, since they are needed before anything can
-be loaded (question 9). Others are [modules](#modules).
+be loaded (question 9). Others are [modules](#modules): `zero`, and `card` for the network card.
 
 **The console.** The VM
 raises interrupt 1 while input is waiting. The driver takes every byte at once and edits a
@@ -398,6 +426,8 @@ It also uses the numbers in `kernel.inc`: assemble it again when those change.
 ## Limits for now
 
 - At most 64 processes and threads exist at once, with 16 segments of shared memory. 96 inodes are in use at once, and 4 file systems are mounted.
+- There are at most 64 sockets, and one network card. There is no IPv6, no encryption, and no
+  firewall.
 - The kernel runs with interrupts held back, and a fault in the kernel stops the machine
   (question 18).
 - A file has only one time, when its contents last changed, and `ls` doesn't show it.

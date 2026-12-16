@@ -26,3 +26,5 @@
     .extern load_module, unload_module, list_modules
     .extern send, receive, log, wait_word, wake_word, realtime
     .extern thread_start, thread_wait, lock_take, lock_free, exec_command
+    .extern socket, bind, listen, accept, connect, sendto, recvfrom, shutdown, getsockopt, setsockopt
+    .extern parse_host, put_host, resolve, find_host, dial, network_file, next_word

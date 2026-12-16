@@ -11,7 +11,9 @@
     .global umask, brk, mmap, munmap, mprotect, shmget, shmat, shmdt
     .global clock, sleep, time, settime, times, getuid, geteuid, getgid
     .global getegid, setuid, setgid, getgroups, setgroups, kernel_info, load_module, unload_module
-    .global reboot, send, receive, log, wait_word, wake_word, realtime, list_modules
+    .global reboot, send, receive, log, wait_word, wake_word, realtime, socket
+    .global bind, listen, accept, connect, sendto, recvfrom, shutdown, getsockopt
+    .global setsockopt, list_modules
     .include "../../include/syscalls.inc"
 
 ; exit(status): End the calling process; its parent's wait gets the status
@@ -485,6 +487,66 @@ wake_word:
 ; realtime(pid, priority): Give a process (0 = the caller) a real-time priority 1-4, or 0 for none; returns the old one
 realtime:
     LIT r0, SYS_REALTIME
+    SYSCALL
+    RET
+
+; socket(domain, type, protocol): Make a socket; protocol is 0
+socket:
+    LIT r0, SYS_SOCKET
+    SYSCALL
+    RET
+
+; bind(fd, address, length): Give a socket an address of this machine (0 = any) and a port (0 = a free one)
+bind:
+    LIT r0, SYS_BIND
+    SYSCALL
+    RET
+
+; listen(fd, backlog): Accept connections on a socket; at most backlog wait for accept
+listen:
+    LIT r0, SYS_LISTEN
+    SYSCALL
+    RET
+
+; accept(fd, address, length): Take a connection, or wait for one; returns its descriptor and stores who it is with
+accept:
+    LIT r0, SYS_ACCEPT
+    SYSCALL
+    RET
+
+; connect(fd, address, length): Connect a stream, or say where datagrams go
+connect:
+    LIT r0, SYS_CONNECT
+    SYSCALL
+    RET
+
+; sendto(fd, buffer, length, flags, address, address_length): Send data; the address is for datagrams, and 0 means where connect said
+sendto:
+    LIT r0, SYS_SENDTO
+    SYSCALL
+    RET
+
+; recvfrom(fd, buffer, length, flags, address, address_length): Receive data, or wait for it, and store who sent it unless address is 0
+recvfrom:
+    LIT r0, SYS_RECVFROM
+    SYSCALL
+    RET
+
+; shutdown(fd, how): Close one direction of a connection, or both
+shutdown:
+    LIT r0, SYS_SHUTDOWN
+    SYSCALL
+    RET
+
+; getsockopt(fd, level, name, value, length): Read a socket option
+getsockopt:
+    LIT r0, SYS_GETSOCKOPT
+    SYSCALL
+    RET
+
+; setsockopt(fd, level, name, value, length): Set a socket option
+setsockopt:
+    LIT r0, SYS_SETSOCKOPT
     SYSCALL
     RET
 

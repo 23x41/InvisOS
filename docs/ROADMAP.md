@@ -68,7 +68,10 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 - [x] Settle Q10, Q27 and Q28 in `OPEN_QUESTIONS.md` with the owner; Q28 gives the order
 - [x] Loadable kernel modules: the disk test `drivers` (loading, unloading, at boot, a device
       whose users wait, and modules that must be refused)
-- [ ] Network stub driver, then a simple TCP/IP stack
+- [x] Network stub driver, then a simple TCP/IP stack: the session test `sockets` (pings,
+      datagrams and streams within one machine), and `scripts/net_test.py` (two machines, with a name
+      lookup and files sent both ways while every tenth frame is lost or damaged)
+- [ ] The real network, through a helper program outside the VM (Q29)
 - [x] Shared memory, mailboxes, threads: the session test `processes`, and the disk test
       `threads` (files used by several threads at once, and by threads that are ended)
 - [x] Multilevel feedback queue with real-time priorities: the session test `processes`

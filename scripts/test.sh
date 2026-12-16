@@ -223,6 +223,17 @@ for dir in tests/disk/*/; do
     fi
 done
 
+# The network: two machines joined by a cable that loses and damages frames. This one runs in
+# real time, so it isn't the same each time, and only says what went wrong.
+truncate -s 8M "$tmp/net-disk"
+if ! ./scripts/install.sh "$tmp/net-disk" "$tmp/kernel.i" "$tmp/root"; then
+    fail "the network test has no disk"
+elif timeout 600 python3 scripts/net_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk"; then
+    ok "two machines talk over a bad network"
+else
+    fail "two machines don't talk over a bad network"
+fi
+
 # Debugger sessions: NAME.commands is typed while debugging tests/acceptance/NAME.i,
 # and NAME.session is the exact result. NAME.reveal is the result of --reveal.
 for commands in tests/debugger/*.commands; do

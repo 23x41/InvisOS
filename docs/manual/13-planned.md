@@ -18,19 +18,20 @@ Phase 1 followed this rule; [The machine](#machine) says what each opcode does.
 Threads, the feedback scheduler, shared memory and mailboxes are built. Demand paging could also
 read a program's pages from its file, instead of all at once.
 
-## System calls (Phase 4)
-
-Every call has its number already ([System calls](#syscalls)). Those not built yet fail with
-`ENOSYS`: networking.
-
 ## Files (Phase 4)
 
 Journaling is optional: InvisFS is safe without it, because of the order in which it writes.
 
 ## Drivers (Phase 4)
 
-[Loadable modules](#modules) are built. The first real one will be a network stub, followed by a
-simple TCP/IP stack.
+[Loadable modules](#modules) and [the network](#network) are built, between machines on one computer.
+The internet comes next (question 29): a program outside the VM will be at the other end of the cable
+and pass traffic on. `passt`, which speaks the same protocol on its socket, is meant for this, but
+has not been tried.
+
+## The compiler (Phase 4)
+
+It will accept a language of our own (question 30), which is still to be designed.
 
 ## Everything invisible (Phase 5)
 

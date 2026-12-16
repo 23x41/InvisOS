@@ -1,5 +1,5 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3749 frames free
+[kernel] 3744 frames free
 [kernel] disk 0 is the root file system
 $ mkfs /dev/disk1
 $ mount /dev/disk1 /mnt
@@ -55,4 +55,4 @@ fsck: there is no InvisFS file system
 $ mount /dev/disk1 /mnt
 mount: /dev/disk1: invalid argument
 $ exit
-[kernel] every process has ended; 3749 frames free
+[kernel] every process has ended; 3744 frames free

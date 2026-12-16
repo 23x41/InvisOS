@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Boots two InvisOS machines and joins their network cards with a cable that checks every
+frame, answers as a name server at 10.0.0.9, and loses, repeats and swaps frames.
+
+Usage: net_test.py VM KERNEL DISK
+
+DISK is an image with InvisOS installed; each machine gets a copy of it.
+
+It says what went wrong and ends with status 1, or prints nothing. It knows the protocols
+separately from the kernel on purpose, so that a mistake there cannot hide here."""
+import os
+import queue
+import random
+import re
+import shutil
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+NAME_SERVER = bytes([10, 0, 0, 9])
+NAME_SERVER_CARD = bytes([2, 0, 0, 0, 0, 9])
+NAMES = {b"two.test": bytes([10, 0, 0, 2])}
+
+
+def checksum(data):
+    data += b"\0" * (len(data) % 2)
+    total = sum(struct.unpack(f">{len(data) // 2}H", data))
+    while total >> 16:
+        total = (total & 0xFFFF) + (total >> 16)
+    return total ^ 0xFFFF
+
+
+def frame_error(frame):
+    """What is wrong with a frame, or None."""
+    if not 14 <= len(frame) <= 1514:
+        return f"length {len(frame)}"
+    kind = frame[12:14]
+    if kind == b"\x08\x06":
+        return None if len(frame) >= 42 else "short ARP"
+    if kind != b"\x08\x00":
+        return f"type {kind.hex()}"
+    packet = frame[14:]
+    if packet[0] != 0x45 or checksum(packet[:20]):
+        return "IP header"
+    length = struct.unpack(">H", packet[2:4])[0]
+    if not 20 <= length <= len(packet):
+        return "IP length"
+    body, protocol = packet[20:length], packet[9]
+    pseudo = packet[12:20] + struct.pack(">HH", protocol, len(body))
+    if protocol == 1 and checksum(body):
+        return "ICMP checksum"
+    if protocol == 6 and checksum(pseudo + body):
+        return "TCP checksum"
+    if protocol == 17:
+        if struct.unpack(">H", body[4:6])[0] != len(body):
+            return "UDP length"
+        if body[6:8] != b"\0\0" and checksum(pseudo + body):
+            return "UDP checksum"
+    return None
+
+
+def packet(to_card, source, target, protocol, body):
+    head = struct.pack(">BBHHHBBH4s4s", 0x45, 0, 20 + len(body), 1, 0, 64, protocol, 0, source, target)
+    head = head[:10] + struct.pack(">H", checksum(head)) + head[12:]
+    return to_card + NAME_SERVER_CARD + b"\x08\x00" + head + body
+
+
+def name_server(frame):
+    """The name server's answer to a frame, or None if the frame isn't for it."""
+    card = frame[6:12]
+    if frame[12:14] == b"\x08\x06" and frame[20:22] == b"\0\1" and frame[38:42] == NAME_SERVER:
+        return (card + NAME_SERVER_CARD + frame[12:20] + b"\0\2" + NAME_SERVER_CARD + NAME_SERVER
+                + frame[22:32])
+    if frame[12:14] != b"\x08\x00" or frame[30:34] != NAME_SERVER or frame[23] != 17:
+        return None
+    question = frame[42:]
+    name, at = [], 12
+    while question[at]:
+        name.append(question[at + 1:at + 1 + question[at]])
+        at += 1 + question[at]
+    asked = question[12:at + 5]
+    address = NAMES.get(b".".join(name))
+    if address:  # first another name, then its address
+        answers = (b"\xc0\x0c\0\5\0\1\0\0\0\x3c\0\4\1a\xc0\x0c"
+                   + b"\1a\xc0\x0c\0\1\0\1\0\0\0\x3c\0\4" + address)
+        answer = question[:2] + b"\x81\x80\0\1\0\2\0\0\0\0" + asked + answers
+    else:
+        answer = question[:2] + b"\x81\x83\0\1\0\0\0\0\0\0" + asked
+    udp = struct.pack(">HHHH", 53, struct.unpack(">H", frame[34:36])[0], 8 + len(answer), 0)
+    return packet(card, NAME_SERVER, frame[26:30], 17, udp + answer)
+
+
+class Cable:
+    def __init__(self, paths):
+        self.ends = []
+        for path in paths:
+            end = socket.socket(socket.AF_UNIX)
+            for _ in range(200):
+                try:
+                    end.connect(path)
+                    break
+                except OSError:
+                    time.sleep(0.02)
+            self.ends.append(end)
+        self.random = random.Random(1)
+        self.bad = 0.0  # how often something happens to a frame
+        self.errors, self.frames, self.harmed = [], 0, 0
+        self.locks = [threading.Lock(), threading.Lock()]
+        for side in (0, 1):
+            threading.Thread(target=self.carry, args=(side,), daemon=True).start()
+
+    def take(self, end, length):
+        data = b""
+        while len(data) < length:
+            more = end.recv(length - len(data))
+            if not more:
+                raise EOFError
+            data += more
+        return data
+
+    def give(self, side, frame):
+        with self.locks[side]:
+            self.ends[side].sendall(struct.pack(">I", len(frame)) + frame)
+
+    def carry(self, side):
+        held = None
+        try:
+            while True:
+                frame = self.take(self.ends[side], struct.unpack(">I", self.take(self.ends[side], 4))[0])
+                self.frames += 1
+                wrong = frame_error(frame)
+                if wrong:
+                    self.errors.append(f"machine {side + 1} sent a bad frame: {wrong}: {frame.hex()}")
+                answer = name_server(frame)
+                if answer:
+                    self.give(side, answer)
+                    continue
+                frames = [frame]
+                if self.random.random() < self.bad:
+                    self.harmed += 1
+                    what = self.random.randrange(4)
+                    if what == 0:
+                        frames = []
+                    elif what == 1:
+                        frames = [frame, frame]
+                    elif what == 2:
+                        place = self.random.randrange(14, len(frame))
+                        frames = [frame[:place] + bytes([frame[place] ^ 0x10]) + frame[place + 1:]]
+                    elif held is None:
+                        held, frames = frame, []
+                for one in frames:
+                    self.give(1 - side, one)
+                if held and frames:
+                    self.give(1 - side, held)
+                    held = None
+        except (EOFError, OSError):
+            pass
+
+
+class Machine:
+    def __init__(self, vm, disk, *options):
+        self.process = subprocess.Popen([vm, "--disk", disk, *options], stdin=subprocess.PIPE,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.output, self.text = queue.Queue(), ""
+        threading.Thread(target=self.listen, daemon=True).start()
+
+    def listen(self):
+        while data := os.read(self.process.stdout.fileno(), 65536):
+            self.output.put(data.decode("latin-1"))
+        self.output.put(None)
+
+    def log_in(self):
+        for question, answer in [("login: ", "root"), ("Password: ", "rootpass")]:
+            self.wait(question)
+            self.type(answer)
+        self.wait(r"(?m)^\$ ")
+
+    def sign_in(self):
+        """Answers the questions of the first boot, and logs in as root."""
+        for question, answer in [("for root: ", "rootpass"), ("again: ", "rootpass"), ("user: ", "ann"),
+                                 ("for ann: ", "annpass"), ("again: ", "annpass")]:
+            self.wait(question)
+            self.type(answer)
+        self.log_in()
+
+    def wait(self, pattern, seconds=60):
+        """Waits until the output matches, and returns what came up to there."""
+        end = time.monotonic() + seconds
+        while not (found := re.search(pattern, self.text)):
+            try:
+                more = self.output.get(timeout=max(0.01, end - time.monotonic()))
+            except queue.Empty:
+                more = None
+            if more is None:
+                raise TimeoutError(f"net: no {pattern!r} in: {self.text[-2000:]!r}")
+            self.text += more
+        before, self.text = self.text[:found.end()], self.text[found.end():]
+        return before
+
+    def type(self, line):
+        self.process.stdin.write(line.encode() + b"\n")
+        self.process.stdin.flush()
+
+    def run(self, line, seconds=60):
+        self.type(line)
+        return self.wait(r"(?m)^\$ ", seconds).replace("\r", "")[:-2]
+
+    def status(self, line, seconds=60):
+        self.run(line, seconds)
+        return self.run("echo $?").split("\n")[1]
+
+    def end(self):
+        self.type("halt")
+        return self.process.wait(20)
+
+
+def main():
+    vm, kernel, disk = sys.argv[1:]
+    failures = []
+
+    def expect(what, got, wanted):
+        if not re.search(wanted, got):
+            failures.append(f"net: {what}: expected {wanted!r}, got {got!r}")
+
+    with tempfile.TemporaryDirectory() as directory:
+        paths = [f"{directory}/{n}" for n in (1, 2)]
+        disks = [f"{directory}/disk{n}" for n in (1, 2)]
+        settings = ["10.0.0.1/24 10.0.0.2 10.0.0.9", "10.0.0.2/24"]
+        machines = []
+        try:
+            for path, setting in zip(disks, settings):  # what the next boot finds
+                shutil.copy(disk, path)
+                machines = [Machine(vm, path, kernel, "/single=/dev/null")]
+                machines[0].wait(r"(?m)^\$ ")
+                expect("net without card", machines[0].run("net"), "no network card\n")
+                expect("module without card", machines[0].run("module load card"), "no such device")
+                machines[0].run("mkdir /etc")
+                machines[0].run("mkdir /tmp")
+                machines[0].run("echo card >/etc/modules")
+                machines[0].run(f"echo {setting} >/etc/network")
+                machines[0].end()
+            one, two = machines = [Machine(vm, d, "--net", p, kernel) for d, p in zip(disks, paths)]
+            cable = Cable(paths)
+            for machine in machines:
+                machine.sign_in()
+            expect("net", one.run("net"), r"network card, address 10\.0\.0\.1/24, gateway 10\.0\.0\.2\n")
+            expect("net", two.run("net"), r"network card, address 10\.0\.0\.2/24\n")
+            expect("ping", one.run("ping -n 2 10.0.0.2"), "2 of 2 answered")
+            expect("ping back", two.run("ping -n 1 10.0.0.1"), "1 of 1 answered")
+            expect("nobody there", one.run("ping -n 1 10.0.0.77"), "0 of 1 answered")
+            expect("lookup", one.run("lookup two.test"), r"10\.0\.0\.2\n")
+            expect("no such name", one.run("lookup three.test"), "no such host: three.test")
+            expect("ping by name", one.run("ping -n 1 two.test"), "1 of 1 answered")
+            expect("refused", one.run("get two.test/x"), "refused")
+
+            # A web server that knows one answer, with a file of all kinds of bytes.
+            two.run("echo HTTP/1.0 200 OK >/tmp/page")
+            two.run("echo >>/tmp/page")
+            two.run("cat /bin/sh /bin/asm /bin/ld >/tmp/body")
+            two.run("cat /tmp/body >>/tmp/page")
+            size = two.run("wc </tmp/body").split("\n")[1]
+            for bad in (0.0, 0.1):
+                cable.bad = bad
+                two.type("nc -l 80 </tmp/page >/tmp/asked")
+                time.sleep(0.3)
+                expect("get", one.status("get http://two.test/some/page /tmp/body", 240), "^0$")
+                two.wait(r"(?m)^\$ ", 120)
+                expect(f"downloaded with {bad}", one.run("wc </tmp/body"), re.escape(size))
+                expect("question", two.run("cat /tmp/asked"), "GET /some/page HTTP/1.0\n(.*\n)*Host: two.test\n")
+                # And back, to compare it where it came from.
+                two.type("nc -l 81 </dev/null >/tmp/back")
+                time.sleep(0.3)
+                expect("nc", one.status("nc 10.0.0.2 81 </tmp/body", 240), "^0$")
+                two.wait(r"(?m)^\$ ", 120)
+                expect(f"sent back with {bad}", two.status("cmp /tmp/body /tmp/back"), "^0$")
+            cable.bad = 0.0
+            if cable.harmed < 20:
+                failures.append(f"net: only {cable.harmed} of {cable.frames} frames were harmed")
+            # Frames come while the first machine restarts, before it has its driver.
+            two.run("ping -n 1 10.0.0.1")
+            one.type("halt -r")
+            two.run("ping -n 2 10.0.0.1")
+            one.log_in()
+            expect("ping after a restart", two.run("ping -n 1 10.0.0.1"), "1 of 1 answered")
+            for machine in machines:
+                expect("unload", machine.status("module unload card"), "^0$")
+                if machine.end():
+                    failures.append(f"net: the VM ended with {machine.process.returncode}")
+            failures += cable.errors[:5]
+            if os.environ.get("NET_VERBOSE"):
+                print(f"{cable.frames} frames, {cable.harmed} harmed")
+        except TimeoutError as error:
+            failures.append(str(error))
+        finally:
+            for machine in machines:
+                machine.process.kill()
+    print("\n".join(failures), end="\n" if failures else "")
+    return bool(failures)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

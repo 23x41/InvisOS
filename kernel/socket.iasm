@@ -1,0 +1,1145 @@
+; Sockets: the calls about them, and datagrams. A socket is an open file of the kind
+; KIND_SOCKET, so read, write, dup and fork work too. A process that waits sleeps on the
+; address of its socket, and whatever happens there wakes it.
+
+    .include "kernel.inc"
+    .include "net.inc"
+    .global sockets, sockets_init, sockets_tick, socket_new, socket_free, rings_new
+    .global rings_free, socket_for, socket_error, deliver, udp_input, socket_close
+    .global socket_read, socket_write
+    .global sys_socket, sys_bind, sys_listen, sys_accept, sys_connect, sys_sendto
+    .global sys_recvfrom, sys_shutdown, sys_getsockopt, sys_setsockopt
+    .extern slab_init, slab_alloc, slab_free, buddy_alloc, buddy_free, packet_new
+    .extern packet_free, copy_bytes, swap16, swap32, net_soon, ip_send, ip_source, out
+    .extern is_loopback, tcp_connect, tcp_timeout, tcp_output, tcp_close, tcp_reset
+    .extern tcp_answer, fd_file, file_open, copy_in, copy_out, wakeup, signal_send
+    .extern syscall_return, is_root
+
+sockets:      .zero 8           ; the list of all of them
+socket_count: .zero 8
+socket_cache: .zero 16
+last_port:    .zero 8
+word:         .zero 8
+
+.equ FIRST_PORT, 0xc000         ; from here on the kernel gives them out
+.equ ROOT_PORTS, 1024           ; only root can take those below
+
+sockets_init:
+    LEA r1, socket_cache
+    LIT r2, SOCKET_SIZE
+    JMP slab_init
+
+; ---- The list ----
+
+; socket_new(r1 = type) -> r0 = a socket. Zero flag set on success; otherwise r0 = an error.
+socket_new:
+    PUSH r1
+    LEA r9, socket_count
+    LOAD64 r1, r9, 0
+    LIT r0, -ENFILE
+    CMPI r1, SOCKETS_MOST
+    JNC new_failed
+    LEA r1, socket_cache
+    CALL slab_alloc
+    LIT r1, -ENOMEM
+    JNZ new_no_memory
+    POP r1
+    STORE64 r0, S_TYPE, r1
+    LEA r9, sockets
+    LOAD64 r1, r9, 0
+    STORE64 r0, S_NEXT, r1
+    STORE64 r9, 0, r0
+    LEA r9, socket_count
+    LOAD64 r1, r9, 0
+    INC r1
+    STORE64 r9, 0, r1
+    CMP r0, r0
+    RET
+new_no_memory:
+    MOV r0, r1
+new_failed:
+    POP r1
+    CMPI r0, 0
+    RET
+
+; socket_free(r10 = socket)
+socket_free:
+    LEA r1, sockets             ; S_NEXT is its first field
+free_look:
+    LOAD64 r2, r1, 0
+    CMP r2, r10
+    JZ free_found
+    MOV r1, r2
+    JMP free_look
+free_found:
+    LOAD64 r2, r10, S_NEXT
+    STORE64 r1, 0, r2
+    LEA r9, socket_count
+    LOAD64 r1, r9, 0
+    DEC r1
+    STORE64 r9, 0, r1
+free_queue:
+    LOAD64 r1, r10, S_QUEUE
+    TEST r1, r1
+    JZ free_rings
+    LOAD64 r2, r1, P_NEXT
+    STORE64 r10, S_QUEUE, r2
+    CALL packet_free
+    JMP free_queue
+free_rings:
+    CALL rings_free
+    LEA r1, socket_cache
+    MOV r2, r10
+    JMP slab_free
+
+; rings_new(r10 = socket): zero flag set on success, otherwise r0 = -ENOMEM.
+rings_new:
+    LIT r1, RING_ORDER
+    CALL buddy_alloc
+    JNZ rings_none
+    STORE64 r10, S_IN, r0
+    LIT r1, RING_ORDER
+    CALL buddy_alloc
+    JNZ rings_undo
+    STORE64 r10, S_OUT, r0
+    CMP r0, r0
+    RET
+rings_undo:
+    CALL rings_free
+rings_none:
+    LIT r0, -ENOMEM
+    CMPI r0, 0
+    RET
+
+rings_free:                     ; (r10 = socket)
+    LOAD64 r1, r10, S_IN
+    CLEAR r2
+    STORE64 r10, S_IN, r2
+    STORE64 r10, S_IN_COUNT, r2
+    CALL ring_free
+    LOAD64 r1, r10, S_OUT
+    CLEAR r2
+    STORE64 r10, S_OUT, r2
+    STORE64 r10, S_OUT_COUNT, r2
+ring_free:
+    TEST r1, r1
+    JZ ring_return
+    LIT r2, RING_ORDER
+    CALL buddy_free
+ring_return:
+    RET
+
+; sockets_tick(): the timers that have gone off; net_soon gets the others.
+sockets_tick:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    LEA r9, sockets
+    LOAD64 r10, r9, 0
+tick_socket:
+    TEST r10, r10
+    JZ tick_done
+    LOAD64 r11, r10, S_NEXT     ; it may go
+    CLOCK_READ r12
+    LOAD64 r4, r10, S_UNTIL
+    TEST r4, r4
+    JZ tick_timer
+    CMP r12, r4
+    JC tick_until
+    MOV r1, r10                 ; the one that waits looks at the time itself
+    CALL wakeup
+    JMP tick_timer
+tick_until:
+    CALL net_soon
+tick_timer:
+    LOAD64 r4, r10, S_TIMER
+    TEST r4, r4
+    JZ tick_next
+    CMP r12, r4
+    JC tick_later
+    CALL tcp_timeout
+    JMP tick_next
+tick_later:
+    CALL net_soon
+tick_next:
+    MOV r10, r11
+    JMP tick_socket
+tick_done:
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; socket_for(r1 = type, r2 = this machine's address or 0, r3 = port here, r4 = the other
+; side's address, r5 = its port) -> r0 = the socket for a datagram between them. One that is
+; connected to that side goes first. Zero flag set if there is one.
+socket_for:
+    CLEAR r0
+    LEA r9, sockets
+    LOAD64 r9, r9, 0
+for_look:
+    TEST r9, r9
+    JZ for_done
+    LOAD64 r6, r9, S_TYPE
+    CMP r6, r1
+    JNZ for_next
+    LOAD64 r6, r9, S_LOCAL_PORT
+    CMP r6, r3
+    JNZ for_next
+    LOAD64 r6, r9, S_LOCAL
+    TEST r6, r6
+    JZ for_remote
+    TEST r2, r2
+    JZ for_remote
+    CMP r6, r2
+    JNZ for_next
+for_remote:
+    LOAD64 r6, r9, S_REMOTE
+    TEST r6, r6
+    JZ for_any
+    CMP r6, r4
+    JNZ for_next
+    LOAD64 r6, r9, S_REMOTE_PORT
+    CMP r6, r5
+    JNZ for_next
+    MOV r0, r9
+    CMP r0, r0
+    RET
+for_any:
+    MOV r0, r9
+for_next:
+    LOAD64 r9, r9, S_NEXT
+    JMP for_look
+for_done:
+    TEST r0, r0
+    JZ for_none
+    CMP r0, r0
+    RET
+for_none:
+    CMPI r0, 1
+    RET
+
+; socket_error(r1 = socket, r2 = error): its next call reports it.
+socket_error:
+    STORE64 r1, S_ERROR, r2
+    JMP wakeup
+
+; port_used(r1 = type, r2 = port) -> zero flag clear if a socket has that port, other than
+; as one end of a connection that was accepted or is over.
+port_used:
+    LEA r9, sockets
+    LOAD64 r9, r9, 0
+used_look:
+    TEST r9, r9
+    JZ used_return
+    LOAD64 r3, r9, S_TYPE
+    CMP r3, r1
+    JNZ used_next
+    LOAD64 r3, r9, S_LOCAL_PORT
+    CMP r3, r2
+    JNZ used_next
+    CMPI r1, SOCKET_STREAM
+    JNZ used_yes
+    LOAD64 r3, r9, S_REMOTE
+    TEST r3, r3
+    JNZ used_next
+used_yes:
+    CMPI r9, 0
+    RET
+used_next:
+    LOAD64 r9, r9, S_NEXT
+    JMP used_look
+used_return:
+    RET
+
+; port_choose(r10 = socket): gives it a free port if it has none.
+port_choose:
+    LOAD64 r2, r10, S_LOCAL_PORT
+    TEST r2, r2
+    JNZ choose_return
+    LEA r9, last_port
+    LOAD64 r2, r9, 0
+    TEST r2, r2
+    JNZ choose_next
+    LIT r2, RANDOM              ; not always the same one after a boot
+    IN r2, r2
+choose_next:
+    INC r2
+    LIT r3, 0x3fff
+    AND r2, r2, r3
+    LIT r3, FIRST_PORT
+    OR r2, r2, r3
+    LOAD64 r1, r10, S_TYPE      ; also not that of an old connection
+    LEA r9, sockets
+    LOAD64 r9, r9, 0
+choose_look:
+    TEST r9, r9
+    JZ choose_take
+    LOAD64 r3, r9, S_LOCAL_PORT
+    CMP r3, r2
+    JZ choose_next
+    LOAD64 r9, r9, S_NEXT
+    JMP choose_look
+choose_take:
+    STORE64 r10, S_LOCAL_PORT, r2
+    LEA r9, last_port
+    STORE64 r9, 0, r2
+choose_return:
+    RET
+
+; ---- Datagrams ----
+
+; udp_input(r10 = frame, r11 = length of its body) -> r0 = 0, or 1 if nobody has that port.
+udp_input:
+    PUSH r12
+    LOAD16 r1, r10, 38          ; its length
+    CALL swap16
+    MOV r12, r1
+    CLEAR r0
+    CMPI r12, 8
+    JC udp_return
+    CMP r11, r12
+    JC udp_return
+    LOAD32 r1, r10, IP_SOURCE
+    CALL swap32
+    MOV r4, r1
+    LOAD16 r1, r10, 34
+    CALL swap16
+    MOV r5, r1
+    LOAD16 r1, r10, 36
+    CALL swap16
+    MOV r3, r1
+    LOAD32 r1, r10, IP_TARGET
+    CALL swap32
+    MOV r2, r1
+    LIT r1, SOCKET_DATAGRAM
+    PUSH r5
+    CALL socket_for
+    POP r4
+    JNZ udp_nobody
+    MOV r1, r0
+    ADDI r2, r10, 42
+    ADDI r3, r12, -8
+    CALL deliver
+    CLEAR r0
+udp_return:
+    POP r12
+    RET
+udp_nobody:
+    LIT r0, 1
+    JMP udp_return
+
+; deliver(r1 = socket, r2 = data, r3 = length, r4 = port, r10 = frame): puts it in the queue
+; if there is room, with the address it came from.
+deliver:
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r11, r1
+    MOV r12, r2
+    MOV r13, r3
+    MOV r14, r4
+    LOAD64 r1, r11, S_QUEUED
+    CMPI r1, QUEUED_MOST
+    JNC deliver_return
+    CALL packet_new
+    JNZ deliver_return
+    CLEAR r1
+    STORE64 r0, P_NEXT, r1
+    STORE64 r0, P_LENGTH, r13
+    STORE64 r0, P_PORT, r14
+    LOAD32 r1, r10, IP_SOURCE
+    CALL swap32
+    STORE64 r0, P_ADDRESS, r1
+    LOAD64 r1, r11, S_QUEUE
+    TEST r1, r1
+    JZ deliver_first
+    LOAD64 r1, r11, S_QUEUE_LAST
+    STORE64 r1, P_NEXT, r0
+    JMP deliver_last
+deliver_first:
+    STORE64 r11, S_QUEUE, r0
+deliver_last:
+    STORE64 r11, S_QUEUE_LAST, r0
+    LOAD64 r1, r11, S_QUEUED
+    INC r1
+    STORE64 r11, S_QUEUED, r1
+    ADDI r1, r0, P_DATA
+    MOV r2, r12
+    MOV r3, r13
+    CALL copy_bytes
+    MOV r1, r11
+    CALL wakeup
+deliver_return:
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    RET
+
+; ---- What the calls share ----
+; In them r10 = process and r12 = socket. Those with other things in r10 say so.
+
+; get_socket(r1 = descriptor) -> r12 = its socket. Zero flag set if it is one, otherwise r0 =
+; the error.
+get_socket:
+    CALL fd_file
+    JNZ get_return
+    LOAD64 r1, r0, FILE_KIND
+    LOAD64 r12, r0, FILE_OBJECT
+    LIT r0, -ENOTSOCK
+    CMPI r1, KIND_SOCKET
+get_return:
+    RET
+
+; get_address(r1 = user address, r2 = length) -> r1 = the host and r2 = the port there. Zero
+; flag set on success, otherwise r0 = the error.
+get_address:
+    LIT r0, -EINVAL
+    CMPI r2, ADDRESS_BYTES
+    JC address_bad
+    MOV r3, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LEA r2, word
+    LIT r4, 8
+    CALL copy_in
+    JNZ address_return
+    LEA r9, word
+    LOAD32 r1, r9, ADDRESS_HOST
+    LOAD32 r2, r9, ADDRESS_PORT
+    LIT r3, 0xffff
+    LIT r0, -EINVAL
+    CMP r3, r2
+    JC address_bad
+    CMP r0, r0
+address_return:
+    RET
+address_bad:
+    CMPI r0, 0
+    RET
+
+; put_address(r1 = user address or 0, r2 = length, r3 = host, r4 = port): flags and r0 as
+; copy_out.
+put_address:
+    CLEAR r0
+    TEST r1, r1
+    JZ address_return
+    LIT r0, -EINVAL
+    CMPI r2, ADDRESS_BYTES
+    JC address_bad
+    MOV r2, r1
+    LIT r5, 32
+    SHL r4, r4, r5
+    OR r3, r3, r4
+    LEA r9, word
+    STORE64 r9, 0, r3
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LEA r3, word
+    LIT r4, 8
+    JMP copy_out
+
+; pending(r12 = socket) -> r0 = minus the error that waits there, once. Zero flag set if
+; there is none.
+pending:
+    LOAD64 r0, r12, S_ERROR
+    CLEAR r1
+    STORE64 r12, S_ERROR, r1
+    NEG r0, r0
+    RET
+
+; wait(r3 = flags, r12 = socket): the end of a call that has to wait for the other side.
+wait:
+    LIT r0, -EAGAIN
+    LIT r1, DONT_WAIT
+    TEST r3, r1
+    JNZ syscall_return
+    LOAD64 r1, r12, S_TIMEOUT
+    TEST r1, r1
+    JZ wait_now
+    CLOCK_READ r2
+    LOAD64 r4, r12, S_UNTIL
+    TEST r4, r4
+    JNZ wait_until
+    ADD r4, r1, r2
+    STORE64 r12, S_UNTIL, r4
+    CALL net_soon
+wait_until:
+    CMP r2, r4
+    JC wait_now
+    CLEAR r1
+    STORE64 r12, S_UNTIL, r1
+    JMP syscall_return
+wait_now:
+    LIT r0, WOULD_BLOCK
+    MOV r1, r12
+    JMP syscall_return
+
+; ---- The calls ----
+
+; socket(domain, type, protocol) -> a descriptor
+sys_socket:
+    LIT r0, -EPROTONOSUPPORT
+    CMPI r1, NETWORK
+    JNZ syscall_return
+    TEST r3, r3
+    JNZ syscall_return
+    DEC r2
+    CMPI r2, SOCKET_ECHO
+    JNC syscall_return
+    ADDI r1, r2, 1
+    CALL socket_new
+    JNZ syscall_return
+    MOV r12, r0
+give_socket:                    ; r12 = a new socket
+    LIT r1, KIND_SOCKET
+    MOV r2, r12
+    LIT r3, 3                   ; O_READ and O_WRITE
+    CALL file_open
+    JZ syscall_return
+    MOV r11, r0
+    MOV r1, r12
+    CALL socket_close
+    MOV r0, r11
+    JMP syscall_return
+
+; bind(fd, address, length)
+sys_bind:
+    MOV r11, r2
+    MOV r13, r3
+    CALL get_socket
+    JNZ syscall_return
+    MOV r1, r11
+    MOV r2, r13
+    CALL get_address
+    JNZ syscall_return
+    MOV r11, r1
+    MOV r13, r2
+    LIT r0, -EINVAL
+    LOAD64 r1, r12, S_LOCAL_PORT
+    TEST r1, r1
+    JNZ syscall_return          ; it has one already
+    TEST r11, r11
+    JZ bind_port
+    MOV r1, r11
+    CALL is_loopback
+    LIT r0, -EADDRNOTAVAIL
+    JNZ syscall_return
+bind_port:
+    TEST r13, r13
+    JZ bind_any
+    LIT r1, ROOT_PORTS
+    CMP r13, r1
+    JNC bind_free
+    CALL is_root
+    LIT r0, -EACCES
+    JNZ syscall_return
+bind_free:
+    LOAD64 r1, r12, S_TYPE
+    MOV r2, r13
+    CALL port_used
+    LIT r0, -EADDRINUSE
+    JNZ syscall_return
+    STORE64 r12, S_LOCAL_PORT, r13
+bind_any:
+    STORE64 r12, S_LOCAL, r11
+    MOV r10, r12
+    CALL port_choose
+    CLEAR r0
+    JMP syscall_return
+
+; listen(fd, backlog)
+sys_listen:
+    MOV r11, r2
+    CALL get_socket
+    JNZ syscall_return
+    LIT r0, -EOPNOTSUPP
+    LOAD64 r1, r12, S_TYPE
+    CMPI r1, SOCKET_STREAM
+    JNZ syscall_return
+    LIT r0, -EINVAL
+    LOAD64 r1, r12, S_STATE
+    CMPI r1, STATE_LISTEN
+    JZ listen_backlog
+    LOAD64 r2, r12, S_REMOTE
+    OR r1, r1, r2
+    JNZ syscall_return
+    MOV r10, r12
+    CALL port_choose
+    LIT r1, STATE_LISTEN
+    STORE64 r12, S_STATE, r1
+listen_backlog:
+    TEST r11, r11
+    JNZ backlog_least
+    LIT r11, 1
+backlog_least:
+    CMPI r11, 16
+    JBE backlog_most
+    LIT r11, 16
+backlog_most:
+    STORE64 r12, S_BACKLOG, r11
+    CLEAR r0
+    JMP syscall_return
+
+; accept(fd, address, length) -> a descriptor for the connection that waits longest
+sys_accept:                     ; runs again after each wakeup, like recvfrom
+    MOV r11, r2
+    MOV r13, r3
+    CALL get_socket
+    JNZ syscall_return
+    LIT r0, -EINVAL
+    LOAD64 r1, r12, S_STATE
+    CMPI r1, STATE_LISTEN
+    JNZ syscall_return
+    LEA r9, sockets             ; the list starts with the newest
+    LOAD64 r9, r9, 0
+    CLEAR r14
+accept_look:
+    TEST r9, r9
+    JZ accept_looked
+    LOAD64 r1, r9, S_LISTENER
+    CMP r1, r12
+    JNZ accept_next
+    LOAD64 r1, r9, S_STATE
+    CMPI r1, STATE_OPEN
+    JNZ accept_next
+    MOV r14, r9
+accept_next:
+    LOAD64 r9, r9, S_NEXT
+    JMP accept_look
+accept_looked:
+    CLEAR r3
+    TEST r14, r14
+    JZ wait
+    CLEAR r1
+    STORE64 r12, S_UNTIL, r1
+    MOV r1, r11
+    MOV r2, r13
+    LOAD64 r3, r14, S_REMOTE
+    LOAD64 r4, r14, S_REMOTE_PORT
+    CALL put_address
+    JNZ syscall_return
+    CLEAR r1
+    STORE64 r14, S_LISTENER, r1
+    MOV r12, r14
+    JMP give_socket
+
+; connect(fd, address, length)
+sys_connect:
+    MOV r11, r2
+    MOV r13, r3
+    CALL get_socket
+    JNZ syscall_return
+    LOAD64 r1, r12, S_TYPE
+    CMPI r1, SOCKET_STREAM
+    JNZ connect_datagram
+    LOAD64 r14, r12, S_FLAGS
+    LIT r15, FLAG_CONNECTING
+    LOAD64 r2, r12, S_STATE
+    TEST r14, r15
+    JNZ connect_again
+    LIT r0, -EISCONN
+    CMPI r2, STATE_OPEN
+    JZ syscall_return
+    LIT r0, -EINVAL
+    TEST r2, r2
+    JNZ syscall_return
+    LOAD64 r1, r12, S_REMOTE
+    TEST r1, r1
+    JNZ syscall_return          ; a socket has one connection in its life
+    MOV r1, r11
+    MOV r2, r13
+    CALL get_address
+    JNZ syscall_return
+    LIT r0, -EINVAL
+    TEST r2, r2
+    JZ syscall_return
+    MOV r11, r1
+    MOV r13, r2
+    CALL ip_source
+    JNZ syscall_return
+    LOAD64 r1, r12, S_LOCAL
+    TEST r1, r1
+    JNZ connect_rings
+    STORE64 r12, S_LOCAL, r0
+connect_rings:
+    MOV r10, r12
+    CALL rings_new
+    JNZ syscall_return
+    CALL port_choose
+    STORE64 r10, S_REMOTE, r11
+    STORE64 r10, S_REMOTE_PORT, r13
+    OR r14, r14, r15
+    STORE64 r10, S_FLAGS, r14
+    CALL tcp_connect
+    JMP connect_wait
+connect_again:                  ; after a wakeup
+    CMPI r2, STATE_CALLING
+    JNZ connect_done
+connect_wait:
+    LIT r0, WOULD_BLOCK
+    MOV r1, r12
+    JMP syscall_return
+connect_done:
+    XOR r14, r14, r15
+    STORE64 r12, S_FLAGS, r14
+    CALL pending
+    JMP syscall_return
+connect_datagram:
+    MOV r1, r11
+    MOV r2, r13
+    CALL get_address
+    JNZ syscall_return
+    STORE64 r12, S_REMOTE, r1
+    STORE64 r12, S_REMOTE_PORT, r2
+    MOV r10, r12
+    CALL port_choose
+    CLEAR r0
+    JMP syscall_return
+
+; sendto(fd, buffer, length, flags, address, address length) -> how many bytes
+sys_sendto:
+    MOV r11, r2
+    MOV r13, r3
+    MOV r14, r4
+    MOV r15, r5
+    MOV r16, r6
+    CALL get_socket
+    JNZ syscall_return
+    LOAD64 r1, r12, S_TYPE
+    CMPI r1, SOCKET_STREAM
+    JZ stream_send
+    CALL pending                ; about an earlier one
+    JNZ syscall_return
+    LOAD64 r1, r12, S_REMOTE
+    LOAD64 r2, r12, S_REMOTE_PORT
+    TEST r15, r15
+    JZ send_target
+    MOV r1, r15
+    MOV r2, r16
+    CALL get_address
+    JNZ syscall_return
+send_target:
+    MOV r15, r1
+    MOV r16, r2
+    LIT r0, -EDESTADDRREQ
+    TEST r15, r15
+    JZ syscall_return
+    LIT r14, 1472               ; room in a frame
+    LOAD64 r1, r12, S_TYPE
+    CMPI r1, SOCKET_ECHO
+    JZ send_size
+    TEST r16, r16
+    JZ syscall_return
+send_size:
+    LIT r0, -EMSGSIZE
+    CMP r14, r13
+    JC syscall_return
+    LEA r14, out
+    ADDI r2, r14, 42            ; after the UDP header
+    LOAD64 r1, r12, S_TYPE
+    CMPI r1, SOCKET_ECHO
+    JNZ send_copy
+    LIT r0, -EINVAL
+    CMPI r13, 8
+    JC syscall_return
+    ADDI r2, r14, BODY
+send_copy:
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r3, r11
+    MOV r4, r13
+    CALL copy_in
+    JNZ syscall_return
+    MOV r10, r12
+    CALL port_choose
+    LOAD64 r1, r12, S_LOCAL_PORT
+    CALL swap16
+    LOAD64 r2, r12, S_TYPE
+    CMPI r2, SOCKET_ECHO
+    JZ send_echo
+    STORE16 r14, 34, r1
+    MOV r1, r16
+    CALL swap16
+    STORE16 r14, 36, r1
+    ADDI r1, r13, 8
+    CALL swap16
+    STORE16 r14, 38, r1
+    CLEAR r1
+    STORE16 r14, 40, r1
+    LIT r2, PROTOCOL_UDP
+    ADDI r3, r13, 8
+    JMP send_now
+send_echo:                      ; only a question, with the socket's own identifier
+    STORE16 r14, 38, r1
+    LIT r1, 8
+    STORE32 r14, BODY, r1
+    LIT r2, PROTOCOL_ICMP
+    MOV r3, r13
+send_now:
+    MOV r1, r15
+    LOAD64 r4, r12, S_LOCAL
+    CALL ip_send
+    TEST r0, r0
+    JNZ syscall_return
+    MOV r0, r13
+    JMP syscall_return
+
+; write on a socket: r11 = buffer, r12 = length, r14 = socket
+socket_write:
+    MOV r13, r12
+    MOV r12, r14
+    CLEAR r14
+    CLEAR r15
+    LOAD64 r1, r12, S_TYPE
+    CMPI r1, SOCKET_STREAM
+    JZ stream_send
+    LIT r0, -EOPNOTSUPP         ; a datagram needs sendto
+    JMP syscall_return
+
+; r11 = buffer, r13 = length, r14 = flags
+stream_send:
+    CALL pending
+    JNZ syscall_return
+    LOAD64 r1, r12, S_STATE
+    LIT r0, -ENOTCONN
+    LOAD64 r2, r12, S_REMOTE
+    TEST r2, r2
+    JZ syscall_return
+    CMPI r1, STATE_OPEN
+    JNZ send_broken
+    LOAD64 r1, r12, S_FLAGS
+    LIT r2, FLAG_OUT_CLOSED
+    TEST r1, r2
+    JNZ send_broken
+    CLEAR r0
+    TEST r13, r13
+    JZ syscall_return
+    LOAD64 r15, r12, S_OUT_COUNT
+    LIT r1, RING_SIZE
+    SUB r1, r1, r15             ; room
+    JZ send_wait
+    CMP r13, r1
+    JC send_fits
+    MOV r13, r1
+send_fits:
+    LOAD64 r2, r12, S_OUT_START
+    ADD r2, r2, r15
+    CALL ring_part              ; r2 = where, r16 = up to the end
+    LOAD64 r3, r12, S_OUT
+    ADD r2, r2, r3
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r3, r11
+    MOV r4, r16
+    CALL copy_in
+    JNZ syscall_return
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LOAD64 r2, r12, S_OUT
+    ADD r3, r11, r16
+    SUB r4, r13, r16
+    CALL copy_in
+    JNZ syscall_return
+    ADD r15, r15, r13
+    STORE64 r12, S_OUT_COUNT, r15
+    MOV r10, r12
+    CALL tcp_output
+    MOV r0, r13
+    JMP syscall_return
+send_wait:
+    LIT r0, -EAGAIN
+    LIT r1, DONT_WAIT
+    TEST r14, r1
+    JNZ syscall_return
+    LIT r0, WOULD_BLOCK
+    MOV r1, r12
+    JMP syscall_return
+send_broken:
+    GET_CONTROL r1, CR_CONTEXT
+    LIT r2, SIGPIPE
+    CALL signal_send
+    LIT r0, -EPIPE
+    JMP syscall_return
+
+; ring_part(r2 = a position in a ring, not yet cut off, r13 = length) -> r2 = the position,
+; r16 = how much of the length is before the ring's end.
+ring_part:
+    LIT r3, RING_MASK
+    AND r2, r2, r3
+    LIT r3, RING_SIZE
+    SUB r16, r3, r2
+    CMP r13, r16
+    JNC part_return
+    MOV r16, r13
+part_return:
+    RET
+
+; recvfrom(fd, buffer, length, flags, address, address length) -> how many bytes
+sys_recvfrom:
+    MOV r11, r2
+    MOV r13, r3
+    MOV r14, r4
+    MOV r15, r5
+    MOV r16, r6
+    CALL get_socket
+    JNZ syscall_return
+receive:
+    CALL pending
+    JNZ receive_error
+    LOAD64 r1, r12, S_TYPE
+    CMPI r1, SOCKET_STREAM
+    JZ stream_receive
+    MOV r3, r14
+    LOAD64 r17, r12, S_QUEUE
+    TEST r17, r17
+    JZ wait
+    CLEAR r1
+    STORE64 r12, S_UNTIL, r1
+    LOAD64 r1, r17, P_LENGTH    ; what doesn't fit is lost
+    CMP r13, r1
+    JC receive_fits
+    MOV r13, r1
+receive_fits:
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    ADDI r3, r17, P_DATA
+    MOV r4, r13
+    CALL copy_out
+    JNZ syscall_return
+    MOV r1, r15
+    MOV r2, r16
+    LOAD64 r3, r17, P_ADDRESS
+    LOAD64 r4, r17, P_PORT
+    CALL put_address
+    JNZ syscall_return
+    LOAD64 r1, r17, P_NEXT
+    STORE64 r12, S_QUEUE, r1
+    LOAD64 r1, r12, S_QUEUED
+    DEC r1
+    STORE64 r12, S_QUEUED, r1
+    MOV r1, r17
+    CALL packet_free
+    MOV r0, r13
+    JMP syscall_return
+receive_error:
+    CLEAR r1
+    STORE64 r12, S_UNTIL, r1
+    JMP syscall_return
+
+; read on a socket: r11 = buffer, r12 = length, r14 = socket
+socket_read:
+    MOV r13, r12
+    MOV r12, r14
+    CLEAR r14
+    CLEAR r15
+    JMP receive
+
+stream_receive:
+    LOAD64 r3, r12, S_REMOTE
+    LIT r0, -ENOTCONN
+    TEST r3, r3
+    JZ syscall_return
+    MOV r1, r15
+    MOV r2, r16
+    LOAD64 r4, r12, S_REMOTE_PORT
+    CALL put_address
+    JNZ syscall_return
+    CLEAR r0
+    TEST r13, r13
+    JZ syscall_return
+    LOAD64 r1, r12, S_FLAGS
+    LIT r2, FLAG_IN_REFUSED
+    TEST r1, r2
+    JNZ syscall_return
+    LOAD64 r15, r12, S_IN_COUNT
+    TEST r15, r15
+    JNZ stream_take
+    LIT r2, FLAG_IN_CLOSED
+    TEST r1, r2
+    JNZ receive_error           ; the end: 0
+    LOAD64 r2, r12, S_STATE
+    TEST r2, r2
+    JZ receive_error
+    MOV r3, r14
+    JMP wait
+stream_take:
+    CLEAR r1
+    STORE64 r12, S_UNTIL, r1
+    CMP r13, r15
+    JC stream_fits
+    MOV r13, r15
+stream_fits:
+    LOAD64 r2, r12, S_IN_START
+    CALL ring_part
+    LOAD64 r3, r12, S_IN
+    ADD r3, r3, r2
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    MOV r4, r16
+    CALL copy_out
+    JNZ syscall_return
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    ADD r2, r11, r16
+    LOAD64 r3, r12, S_IN
+    SUB r4, r13, r16
+    CALL copy_out
+    JNZ syscall_return
+    LOAD64 r1, r12, S_IN_START
+    ADD r1, r1, r13
+    LIT r2, RING_MASK
+    AND r1, r1, r2
+    STORE64 r12, S_IN_START, r1
+    SUB r15, r15, r13
+    STORE64 r12, S_IN_COUNT, r15
+    LIT r1, RING_SIZE           ; say so when there is much more room than it knows
+    SUB r1, r1, r15
+    LOAD64 r2, r12, S_OFFERED
+    SUB r1, r1, r2
+    LIT r2, 2920
+    CMP r1, r2
+    JL stream_taken
+    MOV r10, r12
+    CALL tcp_answer
+stream_taken:
+    MOV r0, r13
+    JMP syscall_return
+
+; shutdown(fd, how)
+sys_shutdown:
+    MOV r11, r2
+    CALL get_socket
+    JNZ syscall_return
+    LIT r0, -EINVAL
+    CMPI r11, SHUT_BOTH
+    JA syscall_return
+    LIT r0, -ENOTCONN
+    LOAD64 r1, r12, S_STATE
+    CMPI r1, STATE_OPEN
+    JNZ syscall_return
+    LOAD64 r1, r12, S_FLAGS
+    CMPI r11, SHUT_WRITE
+    JZ shut_write
+    LIT r2, FLAG_IN_REFUSED
+    OR r1, r1, r2
+    CLEAR r2
+    STORE64 r12, S_IN_COUNT, r2
+    TEST r11, r11
+    JZ shut_store
+shut_write:
+    LIT r2, FLAG_OUT_CLOSED
+    OR r1, r1, r2
+shut_store:
+    STORE64 r12, S_FLAGS, r1
+    MOV r10, r12
+    CALL tcp_output
+    MOV r1, r12                 ; another thread may wait in it
+    CALL wakeup
+    CLEAR r0
+    JMP syscall_return
+
+; getsockopt and setsockopt(fd, level, name, value, length)
+sys_getsockopt:
+    CALL option_place
+    JNZ syscall_return
+    CMPI r11, OPTION_TIMEOUT
+    JNZ option_error
+    LOAD64 r3, r12, S_TIMEOUT
+    JMP option_give
+option_error:
+    CMPI r11, OPTION_ERROR
+    JNZ option_address
+    LOAD64 r3, r12, S_ERROR
+    CLEAR r1
+    STORE64 r12, S_ERROR, r1
+option_give:
+    MOV r1, r13
+    MOV r2, r14
+    CLEAR r4                    ; it fits in an address, which is also 8 bytes
+    CALL put_address
+    JMP syscall_return
+option_address:
+    LOAD64 r3, r12, S_LOCAL
+    LOAD64 r4, r12, S_LOCAL_PORT
+    CMPI r11, OPTION_LOCAL
+    JZ option_put
+    LOAD64 r3, r12, S_REMOTE
+    LOAD64 r4, r12, S_REMOTE_PORT
+    LIT r0, -EINVAL
+    CMPI r11, OPTION_REMOTE
+    JNZ syscall_return
+option_put:
+    MOV r1, r13
+    MOV r2, r14
+    CALL put_address
+    JMP syscall_return
+sys_setsockopt:
+    CALL option_place
+    JNZ syscall_return
+    LIT r0, -EINVAL
+    CMPI r11, OPTION_TIMEOUT
+    JNZ syscall_return
+    CMPI r14, 8
+    JC syscall_return
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LEA r2, word
+    MOV r3, r13
+    LIT r4, 8
+    CALL copy_in
+    JNZ syscall_return
+    LEA r9, word
+    LOAD64 r1, r9, 0
+    LIT r0, -EINVAL
+    LIT r2, 1_000_000_000_000_000   ; so that no time overflows
+    CMP r1, r2
+    JNC syscall_return
+    STORE64 r12, S_TIMEOUT, r1
+    CLEAR r0
+    STORE64 r12, S_UNTIL, r0
+    JMP syscall_return
+option_place:                   ; r11 = name, r12 = socket, r13 = value, r14 = length
+    MOV r11, r3
+    MOV r13, r4
+    MOV r14, r5
+    MOV r15, r2
+    CALL get_socket
+    JNZ option_return
+    LIT r0, -EINVAL
+    TEST r15, r15
+option_return:
+    RET
+
+; socket_close(r1 = socket): the last descriptor of it was closed.
+socket_close:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    LOAD64 r1, r10, S_TYPE
+    CMPI r1, SOCKET_STREAM
+    JNZ close_free
+    LOAD64 r1, r10, S_STATE
+    CMPI r1, STATE_LISTEN
+    JNZ close_stream
+    MOV r11, r10                ; nobody will take its connections
+close_waiting:
+    LEA r9, sockets
+    LOAD64 r10, r9, 0
+close_look:
+    TEST r10, r10
+    JZ close_waited
+    LOAD64 r1, r10, S_LISTENER
+    CMP r1, r11
+    JZ close_one
+    LOAD64 r10, r10, S_NEXT
+    JMP close_look
+close_one:
+    CALL tcp_reset
+    JMP close_waiting
+close_waited:
+    MOV r10, r11
+close_free:
+    CALL socket_free
+    JMP close_return
+close_stream:
+    CALL tcp_close
+close_return:
+    POP r11
+    POP r10
+    RET

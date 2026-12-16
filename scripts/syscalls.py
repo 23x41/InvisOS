@@ -43,10 +43,10 @@ def load():
             fail(f"{name}: more than six arguments")
         seen_numbers.add(number)
         seen_names.add(name)
-    for kind in ("errors", "signals"):
+    for kind, most in (("errors", 255), ("signals", 63)):  # signals are bits in a word
         numbers = [e["number"] for e in data[kind]]
-        if len(set(numbers)) != len(numbers) or not all(0 < n < 64 for n in numbers):
-            fail(f"{kind}: numbers must be unique and 1-63")
+        if len(set(numbers)) != len(numbers) or not all(0 < n <= most for n in numbers):
+            fail(f"{kind}: numbers must be unique and 1-{most}")
     names = [name for group in data["constants"] for name in group["values"]]
     if len(set(names)) != len(names):
         fail("constants: names must be unique")

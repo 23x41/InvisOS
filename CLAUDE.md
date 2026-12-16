@@ -8,14 +8,15 @@ one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second gro
 a disk to an invisible shell: system calls, pipes, signals, InvisFS and file utilities.
 **Phase 4 is in progress** in the order of Q28: users and login, the assembler and
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
-scheduler) and loadable kernel modules are done; next is networking.
+scheduler), loadable kernel modules and networking between VMs are done; next are the internet
+(Q29) and the compiler (Q30).
 
 ## Start here
 
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q28 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q30 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
@@ -80,6 +81,7 @@ scheduler) and loadable kernel modules are done; next is networking.
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
 | `tests/system/` | User programs booted under the kernel, with expected output |
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
+| `scripts/net_test.py` | Two VMs joined by a cable that damages frames; part of `make test` |
 | `tests/disk/` | Sessions that boot several times from one disk, checked after each |
 | `docs/manual/` | Manual chapters, figures and style (Markdown) |
 | `MANUAL/` | The generated manual, committed |

@@ -8,6 +8,7 @@
     .extern buddy_free, buddy_order, slab_init, slab_alloc, slab_free
     .extern frame_alloc, frame_unref, now, signal_send, find_process
     .extern device_register
+    .extern net_attach, net_detach, net_input
 
 exports:
     .string "print"
@@ -72,5 +73,14 @@ exports:
     RET
     .string "device_register"
     LEA r0, device_register
+    RET
+    .string "net_attach"
+    LEA r0, net_attach
+    RET
+    .string "net_detach"
+    LEA r0, net_detach
+    RET
+    .string "net_input"
+    LEA r0, net_input
     RET
     .string ""

@@ -2,7 +2,7 @@
 
 ## The layers
 
-{{figure:layers|The system as planned. Everything but the network and applications exists today.}}
+{{figure:layers|The system as planned. Everything but applications exists today.}}
 
 Everything above the VM is loaded from invisible `.i` files. The VM's core (decoding,
 executing, memory and traps) is kept apart from the code that talks to the screen and

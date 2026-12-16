@@ -1,0 +1,171 @@
+; net [ADDRESS/BITS [GATEWAY] | boot]: the network. Alone, it shows this machine's address. With
+; one it sets it, only for root: BITS is how many bits of the address belong to the network,
+; and GATEWAY passes on what goes to others. "net boot", which init runs, sets what
+; /etc/network says, if there is such a file.
+
+    .include "../lib/lib.inc"
+    .global main
+
+.equ SETTINGS, 0x100_0000
+.equ WORD, 0x100_0100
+
+main:
+    MOV r11, r1
+    MOV r12, r2
+    LIT r1, NETWORK
+    LIT r2, SOCKET_DATAGRAM
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    TEST r10, r10
+    JL failed
+    CMPI r11, 1
+    JZ show
+    CMPI r11, 3
+    JA usage
+    LOAD64 r13, r12, 8
+    LEA r1, boot_word
+    LIT r2, WORD
+    CALL decode
+    LIT r1, WORD
+    MOV r2, r13
+    CALL strcmp
+    JNZ set
+    CALL network_file           ; its first words are the same as the arguments
+    JNZ no_file
+    MOV r13, r0
+    MOV r1, r0
+    CALL next_word
+    MOV r14, r1
+    JMP set_words
+no_file:
+    CMPI r0, -ENOENT
+    JNZ failed
+    CLEAR r0
+    RET
+set:
+    LOAD64 r14, r12, 16         ; or 0
+set_words:
+    MOV r1, r13
+    CALL parse_host
+    JNZ usage
+    LIT r13, SETTINGS
+    STORE64 r13, NETWORK_ADDRESS, r0
+    LOAD8 r2, r1, 0
+    CMPI r2, '/'
+    JNZ usage
+    LOAD8 r2, r1, 1
+    ADDI r2, r2, -48
+    CMPI r2, 10
+    JNC usage
+    LOAD8 r3, r1, 2
+    ADDI r3, r3, -48
+    CMPI r3, 10
+    JNC one_digit
+    LIT r4, 10
+    MUL r2, r2, r4
+    ADD r2, r2, r3
+    LOAD8 r3, r1, 3
+    ADDI r3, r3, -48
+one_digit:
+    CMPI r3, -16                ; the word ends there
+    JZ bits_end
+    CMPI r3, -38
+    JZ bits_end
+    CMPI r3, -48
+    JNZ usage
+bits_end:
+    CMPI r2, 32
+    JA usage
+    LIT r3, 0xffff_ffff_0000_0000
+    SHR r3, r3, r2
+    LIT r4, 0xffff_ffff
+    AND r3, r3, r4
+    STORE64 r13, NETWORK_MASK, r3
+    CLEAR r0
+    TEST r14, r14
+    JZ set_gateway
+    MOV r1, r14
+    LOAD8 r2, r1, 0
+    TEST r2, r2
+    JZ set_gateway
+    CALL parse_host
+    JNZ usage
+set_gateway:
+    STORE64 r13, NETWORK_GATEWAY, r0
+    MOV r1, r10
+    LIT r2, SET_NETWORK
+    MOV r3, r13
+    CALL ioctl
+    TEST r0, r0
+    JNZ failed
+    RET
+
+show:
+    MOV r1, r10
+    LIT r2, GET_NETWORK
+    LIT r3, SETTINGS
+    CALL ioctl
+    TEST r0, r0
+    JNZ failed
+    LIT r13, SETTINGS
+    LOAD64 r14, r13, NETWORK_CARD
+    LEA r2, no_card
+    TEST r14, r14
+    JZ show_card
+    LEA r2, card_text
+show_card:
+    LIT r1, STDOUT
+    CALL put_string
+    LOAD64 r11, r13, NETWORK_ADDRESS
+    TEST r11, r11
+    JZ show_end
+    LIT r1, STDOUT
+    LEA r2, address_text
+    CALL put_string
+    LIT r1, STDOUT
+    MOV r2, r11
+    CALL put_host
+    LIT r1, STDOUT
+    LIT r2, '/'
+    CALL put_char
+    LIT r1, STDOUT
+    LOAD64 r2, r13, NETWORK_MASK
+    POPCNT r2, r2
+    CALL put_number
+    LOAD64 r11, r13, NETWORK_GATEWAY
+    TEST r11, r11
+    JZ show_end
+    LIT r1, STDOUT
+    LEA r2, gateway_text
+    CALL put_string
+    LIT r1, STDOUT
+    MOV r2, r11
+    CALL put_host
+show_end:
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    CLEAR r0
+    RET
+failed:
+    NEG r3, r0
+    LEA r1, me
+    CLEAR r2
+    CALL error
+    LIT r0, 1
+    RET
+usage:
+    LIT r1, STDERR
+    LEA r2, usage_text
+    CALL put_string
+    LIT r0, 2
+    RET
+
+me:           .string "net"
+boot_word:    .string "boot"
+card_text:    .string "network card"
+no_card:      .string "no network card"
+address_text: .string ", address "
+gateway_text: .string ", gateway "
+usage_text:   .string "usage: net [ADDRESS/BITS [GATEWAY] | boot], such as net 10.0.0.2/24 10.0.0.1\n"

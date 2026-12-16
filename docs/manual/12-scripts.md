@@ -10,6 +10,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `userspace.sh` | `make userspace`, `test.sh` | Links each program with the library |
 | `boot.sh` | `make run` | Links everything, makes or updates the disk image, and boots InvisOS from it; passes other arguments to the VM |
 | `install.sh` | `boot.sh`, `test.sh` | Boots InvisOS's own installer to put the programs on a disk image |
+| `net_test.py` | `test.sh` | Joins two machines with a bad cable and checks that they can talk |
 | `sources.sh` | `boot.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
 | `check_disk.py` | `test.sh`, or by hand | Checks the file system in a disk image. `--list` shows its files |
 | `stop_test.py` | `test.sh` | Stops a session after every number of disk writes and sees that it recovers |

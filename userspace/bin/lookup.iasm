@@ -1,0 +1,28 @@
+; lookup NAME: asks the name server in /etc/network for a machine's address.
+
+    .include "../lib/lib.inc"
+    .global main
+
+main:
+    CMPI r1, 2
+    JNZ usage
+    LOAD64 r1, r2, 8
+    LEA r2, me
+    CALL find_host
+    LIT r1, STDOUT
+    MOV r2, r0
+    CALL put_host
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    CLEAR r0
+    RET
+usage:
+    LIT r1, STDERR
+    LEA r2, usage_text
+    CALL put_string
+    LIT r0, 2
+    RET
+
+me:         .string "lookup"
+usage_text: .string "usage: lookup NAME\n"

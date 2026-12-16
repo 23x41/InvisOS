@@ -1,6 +1,6 @@
 # Testing {#testing}
 
-`make test` runs everything. It needs no network and takes three or four minutes once the tools are built.
+`make test` runs everything. It needs no network connection and takes about four minutes once the tools are built.
 
 ## What is tested
 
@@ -14,6 +14,7 @@
 | System tests | `tests/system/` | The kernel runs the programs with exactly the expected output, the same way twice |
 | Session tests | `tests/session/` | Typed at the shell, the keys give exactly the expected screen, the same way twice |
 | Disk tests | `tests/disk/` | The same for systems that boot several times from a disk; after each boot an independent checker finds no error on it |
+| Network test | `scripts/net_test.py` | Two machines find each other, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
 | Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `errors.iasm` and `opcodes.iasm` in `userspace/lib/` | They match `syscalls.yaml` and `opcodes.yaml` |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
 | Manual | `MANUAL/`, `docs/manual/` | The PDF was built from the current sources |

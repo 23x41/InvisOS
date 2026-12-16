@@ -1,0 +1,1246 @@
+; Checks sockets on the loopback: pings, datagrams and streams. Each check compares a
+; result with what it should be, and says so only if it is wrong. They are numbered in the
+; order they run, from 1 again in each part.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ LOOPBACK, 0x7f00_0001
+.equ BUFFER, 0x200_0000
+.equ STATUS, 0x210_0000
+.equ ADDRESS, 0x210_0100
+.equ FROM, 0x210_0200
+.equ BIG, 0x220_0000            ; what is sent through a stream
+.equ BIG_IN, 0x240_0000
+.equ BIG_SIZE, 100_000
+.equ MILLISECOND, 1_000_000
+
+number: .zero 8
+wrong:  .zero 8
+total:  .zero 8
+
+main:
+    LEA r1, echo_text
+    LEA r2, echoes
+    CALL part
+    LEA r1, datagram_text
+    LEA r2, datagrams
+    CALL part
+    LEA r1, stream_text
+    LEA r2, streams
+    CALL part
+    LEA r1, big_text
+    LEA r2, big
+    CALL part
+    LEA r1, closing_text
+    LEA r2, closing
+    CALL part
+    LIT r1, STDOUT
+    LEA r2, total
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LEA r2, checks_text
+    LIT r1, STDOUT
+    CALL put_string
+    LEA r2, wrong
+    LOAD64 r2, r2, 0
+    LIT r1, STDOUT
+    CALL put_number
+    LEA r2, wrong_text
+    LIT r1, STDOUT
+    CALL put_string
+    CLEAR r0
+    RET
+
+; part(r1 = its name, r2 = function)
+part:
+    PUSH r2
+    MOV r2, r1
+    LIT r1, STDOUT
+    CALL put_string
+    LEA r1, number
+    CLEAR r2
+    STORE64 r1, 0, r2
+    POP r2
+    CALLR r2
+    RET
+
+; child(r1 = function) -> r0 = the id of a new process that calls it, and ends with what it
+; returns as its status.
+child:
+    PUSH r1
+    CALL fork
+    POP r1
+    TEST r0, r0
+    JZ child_runs
+    RET
+child_runs:
+    CALLR r1
+    MOV r1, r0
+    CALL exit
+
+; ended(r0 = process) -> r0 = its status, once it has ended
+ended:
+    MOV r1, r0
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    TEST r0, r0
+    JL ended_return
+    LIT r2, STATUS
+    LOAD64 r0, r2, 0
+ended_return:
+    RET
+
+echoes:
+    PUSH r10
+    ; 1-2: what kinds there are
+    LIT r1, 3
+    LIT r2, 1
+    CLEAR r3
+    CALL socket
+    LIT r1, -EPROTONOSUPPORT
+    CALL check
+    LIT r1, NETWORK
+    LIT r2, 4
+    CLEAR r3
+    CALL socket
+    LIT r1, -EPROTONOSUPPORT
+    CALL check
+    LIT r1, NETWORK
+    LIT r2, SOCKET_ECHO
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    ; 3-5: too short, not a question is made one, and the answer
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 0
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 7
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 0x1122_3344_5566_7788
+    STORE64 r1, 8, r2
+    LIT r2, 0x0100
+    STORE16 r1, 6, r2
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 60
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    LIT r1, 60
+    CALL check
+    MOV r1, r10
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CLEAR r4
+    LIT r5, FROM
+    LIT r6, 8
+    CALL recvfrom
+    LIT r1, 60
+    CALL check
+    ; 6-10: an answer, the same number and bytes, and who sent it
+    LIT r1, BIG_IN
+    LOAD16 r0, r1, 0
+    LIT r1, 0
+    CALL check
+    LIT r1, BIG_IN
+    LOAD16 r0, r1, 6
+    LIT r1, 0x0100
+    CALL check
+    LIT r1, BIG_IN
+    LOAD64 r0, r1, 8
+    LIT r1, 0x1122_3344_5566_7788
+    CALL check
+    LIT r1, FROM
+    LOAD32 r0, r1, 0
+    LIT r1, LOOPBACK
+    CALL check
+    LIT r1, 153
+    LIT r2, BUFFER
+    LIT r3, 1
+    CALL read
+    LIT r1, -EBADF
+    CALL check
+    ; 11-12: it gives up after a while, or at once
+    LIT r1, BUFFER
+    LIT r2, MILLISECOND
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_TIMEOUT
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL setsockopt
+    LIT r1, 0
+    CALL check
+    CALL clock
+    LIT r1, STATUS
+    STORE64 r1, 0, r0
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 100
+    CLEAR r4
+    CLEAR r5
+    CLEAR r6
+    CALL recvfrom
+    LIT r1, -EAGAIN
+    CALL check
+    CALL clock
+    LIT r1, STATUS
+    LOAD64 r1, r1, 0
+    SUB r0, r0, r1
+    LIT r1, MILLISECOND
+    DIVU r0, r0, r1
+    LIT r1, 1
+    CALL check
+    ; 14-15: no network but this machine
+    LIT r2, ADDRESS
+    LIT r1, 0x0a00_0001
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 0
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 60
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    LIT r1, -ENETUNREACH
+    CALL check
+    MOV r1, r10
+    CALL close
+    LIT r1, 0
+    CALL check
+    POP r10
+    RET
+
+datagrams:
+    PUSH r10
+    PUSH r11
+    LIT r1, NETWORK
+    LIT r2, SOCKET_DATAGRAM
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    LIT r1, NETWORK
+    LIT r2, SOCKET_DATAGRAM
+    CLEAR r3
+    CALL socket
+    MOV r11, r0
+    ; 1-5: binding
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 5000
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r10
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL bind
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL bind
+    LIT r1, -EADDRINUSE
+    CALL check
+    MOV r1, r10
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL bind
+    LIT r1, -EINVAL
+    CALL check
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 7
+    CALL bind
+    LIT r1, -EINVAL
+    CALL check
+    LIT r2, ADDRESS
+    LIT r1, 0x0a00_0001
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 5001
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL bind
+    LIT r1, -EADDRNOTAVAIL
+    CALL check
+    ; 6-9: without an address, too long, and with one
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 5
+    CLEAR r4
+    CLEAR r5
+    CLEAR r6
+    CALL sendto
+    LIT r1, -EDESTADDRREQ
+    CALL check
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 5000
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 1473
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    LIT r1, -EMSGSIZE
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 0x6f6c_6c65_68
+    STORE64 r1, 0, r2
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 5
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    LIT r1, 5
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    CLEAR r3
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    LIT r1, 0
+    CALL check
+    ; 10-13: received, with the sender; then the empty one
+    MOV r1, r10
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CLEAR r4
+    LIT r5, FROM
+    LIT r6, 8
+    CALL recvfrom
+    LIT r1, 5
+    CALL check
+    LIT r1, BIG_IN
+    LOAD8 r0, r1, 0
+    LIT r1, 'h'
+    CALL check
+    MOV r1, r11
+    CLEAR r2
+    LIT r3, OPTION_LOCAL
+    LIT r4, STATUS
+    LIT r5, 8
+    CALL getsockopt
+    LIT r1, 0
+    CALL check
+    LIT r1, STATUS
+    LOAD32 r0, r1, 4
+    LIT r1, FROM
+    LOAD32 r1, r1, 4
+    CALL check
+    MOV r1, r10
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CLEAR r4
+    LIT r5, FROM
+    LIT r6, 8
+    CALL recvfrom
+    LIT r1, 0
+    CALL check
+    ; 15-16: an answer goes back, to a connected one; what is too long is cut
+    LIT r1, FROM
+    LOAD32 r5, r1, 4
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    STORE32 r2, ADDRESS_PORT, r5
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 100
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    LIT r1, 100
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 3
+    CALL read
+    LIT r1, 3
+    CALL check
+    ; 17-20: nobody has that port
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 5009
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 1
+    CLEAR r4
+    CLEAR r5
+    CLEAR r6
+    CALL sendto
+    LIT r1, 1
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 3
+    CALL read
+    LIT r1, -ECONNREFUSED
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 3
+    LIT r4, DONT_WAIT
+    CLEAR r5
+    CLEAR r6
+    CALL recvfrom
+    LIT r1, -EAGAIN
+    CALL check
+    ; 21-22: no more than 8 wait, and the rest is lost
+    CLEAR r11
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 5000
+    STORE32 r2, ADDRESS_PORT, r1
+    LIT r1, NETWORK
+    LIT r2, SOCKET_DATAGRAM
+    CLEAR r3
+    CALL socket
+    PUSH r0
+flood:
+    GETSP r1
+    LOAD64 r1, r1, 0
+    LIT r2, BUFFER
+    LIT r3, 1400
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    INC r11
+    CMPI r11, 20
+    JNZ flood
+    LIT r1, MILLISECOND
+    CALL sleep
+    CLEAR r11
+drain:
+    MOV r1, r10
+    LIT r2, BIG_IN
+    LIT r3, 2000
+    LIT r4, DONT_WAIT
+    CLEAR r5
+    CLEAR r6
+    CALL recvfrom
+    INC r11
+    LIT r1, 1400
+    CMP r0, r1
+    JZ drain
+    LIT r1, -EAGAIN
+    CALL check
+    MOV r0, r11
+    LIT r1, 9
+    CALL check
+    ; 23: a child receives what its parent sends
+    LEA r1, receives
+    CALL child
+    MOV r11, r0
+    LIT r1, MILLISECOND
+    CALL sleep
+    GETSP r1
+    LOAD64 r1, r1, 0
+    LIT r2, BUFFER
+    LIT r3, 7
+    CLEAR r4
+    LIT r5, ADDRESS
+    LIT r6, 8
+    CALL sendto
+    MOV r0, r11
+    CALL ended
+    LIT r1, 0x700
+    CALL check
+    ; 24-25: calls for streams
+    MOV r1, r10
+    LIT r2, 1
+    CALL listen
+    LIT r1, -EOPNOTSUPP
+    CALL check
+    LIT r1, 1
+    LIT r2, 1
+    CALL listen
+    LIT r1, -ENOTSOCK
+    CALL check
+    POP r1
+    CALL close
+    MOV r1, r10
+    CALL close
+    POP r11
+    POP r10
+    RET
+receives:
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 100
+    CALL read
+    RET
+
+streams:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    ; 1-4: before there is a connection
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 1
+    CALL read
+    LIT r1, -ENOTCONN
+    CALL check
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 1
+    CALL write
+    LIT r1, -ENOTCONN
+    CALL check
+    MOV r1, r10
+    LIT r2, 1
+    CALL shutdown
+    LIT r1, -ENOTCONN
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL accept
+    LIT r1, -EINVAL
+    CALL check
+    ; 5-6: refused, and the socket is used up
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 6000
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r10
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    LIT r1, -ECONNREFUSED
+    CALL check
+    MOV r1, r10
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    LIT r1, -EINVAL
+    CALL check
+    MOV r1, r10
+    CALL close
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    LIT r2, ADDRESS
+    LIT r1, 0
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 6000
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r10
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL bind
+    ; 7-8: listening; the connection is there before it is accepted
+    MOV r1, r10
+    LIT r2, 2
+    CALL listen
+    LIT r1, 0
+    CALL check
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r11, r0
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 6000
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    LIT r1, -EISCONN
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 5
+    CALL write
+    LIT r1, 5
+    CALL check
+    MOV r1, r10
+    LIT r2, FROM
+    LIT r3, 8
+    CALL accept
+    MOV r12, r0
+    MOV r1, r11
+    CLEAR r2
+    LIT r3, OPTION_LOCAL
+    LIT r4, STATUS
+    LIT r5, 8
+    CALL getsockopt
+    ; 11-13: both see the same addresses
+    LIT r1, STATUS
+    LOAD64 r0, r1, 0
+    LIT r1, FROM
+    LOAD64 r1, r1, 0
+    CALL check
+    MOV r1, r12
+    CLEAR r2
+    LIT r3, OPTION_REMOTE
+    LIT r4, STATUS
+    LIT r5, 8
+    CALL getsockopt
+    LIT r1, STATUS
+    LOAD64 r0, r1, 0
+    LIT r1, FROM
+    LOAD64 r1, r1, 0
+    CALL check
+    MOV r1, r12
+    CLEAR r2
+    LIT r3, OPTION_LOCAL
+    LIT r4, STATUS
+    LIT r5, 8
+    CALL getsockopt
+    LIT r1, STATUS
+    LOAD32 r0, r1, 4
+    LIT r1, 6000
+    CALL check
+    ; 14-17: there and back
+    MOV r1, r12
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CALL read
+    LIT r1, 5
+    CALL check
+    LIT r1, BIG_IN
+    LOAD32 r0, r1, 0
+    LIT r1, 0x6c6c_6568
+    CALL check
+    MOV r1, r12
+    LIT r2, BUFFER
+    LIT r3, 3
+    CALL write
+    LIT r1, 3
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 2
+    CALL read
+    LIT r1, 2
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 2
+    CALL read
+    LIT r1, 1
+    CALL check
+    ; 19: nothing more
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 2
+    LIT r4, DONT_WAIT
+    CLEAR r5
+    CLEAR r6
+    CALL recvfrom
+    LIT r1, -EAGAIN
+    CALL check
+    ; 20-24: one side closes, the other can still write
+    MOV r1, r11
+    LIT r2, 1
+    CALL shutdown
+    LIT r1, 0
+    CALL check
+    MOV r1, r12
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CALL read
+    LIT r1, 0
+    CALL check
+    MOV r1, r12
+    LIT r2, BUFFER
+    LIT r3, 4
+    CALL write
+    LIT r1, 4
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CALL read
+    LIT r1, 4
+    CALL check
+    LIT r1, SIGPIPE
+    LIT r2, SIG_IGNORE
+    CALL signal
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 1
+    CALL write
+    LIT r1, -EPIPE
+    CALL check
+    MOV r1, r12
+    CALL close
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CALL read
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    CALL close
+    ; 27-28: a third connection doesn't fit; DONT_WAIT is not for accept, a timeout is
+    LIT r1, BUFFER
+    LIT r2, MILLISECOND
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_TIMEOUT
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL setsockopt
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL accept
+    LIT r1, -EAGAIN
+    CALL check
+    ; 28: a child accepts, the parent connects
+    LEA r1, accepts
+    CALL child
+    MOV r12, r0
+    MOV r1, r10
+    CALL close
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r11, r0
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 6000
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CALL read
+    LIT r1, 6
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 100
+    CALL read
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    CALL close
+    MOV r0, r12
+    CALL ended
+    LIT r1, 0x200
+    CALL check
+    POP r12
+    POP r11
+    POP r10
+    RET
+accepts:
+    LIT r1, BUFFER
+    CLEAR r2
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_TIMEOUT
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL setsockopt
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL accept
+    MOV r11, r0
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 6
+    CALL write
+    LIT r0, 2
+    RET
+
+big:
+    ; A child sends BIG_SIZE bytes to a child that sends them back.
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    LIT r1, BIG
+    LIT r2, 12_500
+    LIT r3, 0x1234_5678_9abc_def1
+    LIT r4, 1
+big_fill:
+    STORE64 r1, 0, r4
+    MUL r4, r4, r3
+    ADDI r4, r4, 7
+    ADDI r1, r1, 8
+    DEC r2
+    JNZ big_fill
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 6001
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r10
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL bind
+    MOV r1, r10
+    LIT r2, 1
+    CALL listen
+    LEA r1, sends_back
+    CALL child
+    MOV r12, r0
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r11, r0
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    LIT r1, 0
+    CALL check
+    LEA r1, sends_big
+    CALL child
+    MOV r13, r0
+    CLEAR r10
+big_read:
+    MOV r1, r11
+    LIT r2, BIG_IN
+    ADD r2, r2, r10
+    LIT r3, 7001
+    CALL read
+    TEST r0, r0
+    JLE big_end
+    ADD r10, r10, r0
+    JMP big_read
+big_end:
+    LIT r1, 0
+    CALL check
+    MOV r0, r10
+    LIT r1, BIG_SIZE
+    CALL check
+    LIT r1, BIG
+    LIT r2, BIG_IN
+    LIT r3, 12_500
+big_compare:
+    LOAD64 r4, r1, 0
+    LOAD64 r5, r2, 0
+    CMP r4, r5
+    JNZ big_compared
+    ADDI r1, r1, 8
+    ADDI r2, r2, 8
+    DEC r3
+    JNZ big_compare
+big_compared:
+    MOV r0, r3
+    LIT r1, 0
+    CALL check
+    MOV r0, r12
+    CALL ended
+    LIT r1, 0
+    CALL check
+    MOV r0, r13
+    CALL ended
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    CALL close
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+sends_big:
+    MOV r1, r11
+    LIT r2, BIG
+    LIT r3, BIG_SIZE
+    CALL write_all
+    PUSH r0
+    MOV r1, r11
+    LIT r2, SHUT_WRITE
+    CALL shutdown
+    POP r0
+    LIT r1, BIG_SIZE
+    SUB r0, r0, r1
+    RET
+sends_back:
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL accept
+    MOV r11, r0
+back_next:
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 3000
+    CALL read
+    TEST r0, r0
+    JLE back_done
+    MOV r3, r0
+    MOV r1, r11
+    LIT r2, BIG_IN
+    CALL write_all
+    TEST r0, r0
+    JG back_next
+back_done:
+    RET
+
+closing:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    LIT r2, ADDRESS
+    LIT r1, LOOPBACK
+    STORE32 r2, ADDRESS_HOST, r1
+    LIT r1, 6002
+    STORE32 r2, ADDRESS_PORT, r1
+    MOV r1, r10
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL bind
+    MOV r1, r10
+    LIT r2, 5
+    CALL listen
+    ; 1-2: closed with something unread: the other side sees that it broke
+    CALL pair
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 10
+    CALL write
+    LIT r1, MILLISECOND
+    CALL sleep
+    MOV r1, r12
+    CALL close
+    LIT r1, MILLISECOND
+    CALL sleep
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 10
+    CALL read
+    LIT r1, -ECONNRESET
+    CALL check
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 10
+    CALL read
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    CALL close
+    ; 3-4: the listener goes before it accepts
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r11, r0
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    LIT r1, 0
+    CALL check
+    MOV r1, r10
+    CALL close
+    LIT r1, MILLISECOND
+    CALL sleep
+    MOV r1, r11
+    LIT r2, BIG_IN
+    LIT r3, 10
+    CALL read
+    LIT r1, -ECONNRESET
+    CALL check
+    MOV r1, r11
+    CALL close
+    ; 5: the port is free again at once, although connections on it linger
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    MOV r1, r10
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL bind
+    LIT r1, 0
+    CALL check
+    MOV r1, r10
+    LIT r2, 5
+    CALL listen
+    ; 6-8: a process ends: its connections are closed, after what it wrote
+    LEA r1, writes_and_ends
+    CALL child
+    PUSH r0
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL accept
+    MOV r12, r0
+    POP r0
+    CALL ended
+    LIT r1, 0
+    CALL check
+    MOV r1, r12
+    LIT r2, BIG_IN
+    LIT r3, 10000
+    CALL read
+    LIT r1, 8192
+    CALL check
+    MOV r1, r12
+    LIT r2, BIG_IN
+    LIT r3, 10000
+    CALL read
+    LIT r1, 0
+    CALL check
+    MOV r1, r12
+    CALL close
+    ; 9: a signal ends waiting
+    LIT r1, SIGALRM
+    LIT r2, 0
+    CALL signal
+    LIT r1, SIGALRM
+    LEA r2, nothing
+    CALL signal
+    LIT r1, MILLISECOND
+    CALL alarm
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL accept
+    LIT r1, -EINTR
+    CALL check
+    LIT r1, SIGALRM
+    LIT r2, SIG_DEFAULT
+    CALL signal
+    ; 10-11: a closed window opens again
+    CALL pair
+    CLEAR r13
+stuff:
+    MOV r1, r11
+    LIT r2, BIG
+    LIT r3, 4096
+    LIT r4, DONT_WAIT
+    CLEAR r5
+    CLEAR r6
+    CALL sendto
+    TEST r0, r0
+    JL stuffed
+    ADD r13, r13, r0
+    LIT r1, 100_000
+    CALL sleep
+    JMP stuff
+stuffed:
+    MOV r0, r13
+    LIT r1, 16384
+    CALL check
+    LEA r1, writes_more
+    CALL child
+    PUSH r0
+    LIT r1, 2_000_000_000
+    CALL sleep
+    CLEAR r13
+unstuff:
+    LIT r1, 26384
+    CMP r13, r1
+    JZ unstuffed
+    MOV r1, r12
+    LIT r2, BIG_IN
+    LIT r3, 1000
+    CALL read
+    ADD r13, r13, r0
+    TEST r0, r0
+    JG unstuff
+unstuffed:
+    MOV r0, r13
+    LIT r1, 26384
+    CALL check
+    POP r0
+    CALL ended
+    LIT r1, 0
+    CALL check
+    MOV r1, r11
+    CALL close
+    MOV r1, r12
+    CALL close
+    MOV r1, r10
+    CALL close
+    POP r12
+    POP r11
+    POP r10
+    RET
+nothing:
+    RET
+pair:
+    ; r11 and r12 = the ends of a new connection
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r11, r0
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    MOV r1, r10
+    CLEAR r2
+    CLEAR r3
+    CALL accept
+    MOV r12, r0
+    RET
+writes_more:
+    MOV r1, r11
+    LIT r2, BIG
+    LIT r3, 10000
+    CALL write_all
+    LIT r1, 10000
+    SUB r0, r0, r1
+    RET
+writes_and_ends:
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r11, r0
+    MOV r1, r11
+    LIT r2, ADDRESS
+    LIT r3, 8
+    CALL connect
+    MOV r1, r11
+    LIT r2, BIG
+    LIT r3, 10000
+    CALL write
+    LIT r1, 8192
+    SUB r0, r0, r1
+    RET
+
+; check(r0 = result, r1 = what it should be)
+check:
+    LEA r2, total
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    LEA r2, number
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    CMP r0, r1
+    JZ check_good
+    PUSH r1
+    PUSH r0
+    LEA r2, wrong
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    LIT r1, STDOUT
+    LEA r2, check_text
+    CALL put_string
+    LIT r1, STDOUT
+    LEA r2, number
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LIT r1, STDOUT
+    LEA r2, got_text
+    CALL put_string
+    POP r1
+    CALL put_signed
+    LIT r1, STDOUT
+    LEA r2, not_text
+    CALL put_string
+    POP r1
+    CALL put_signed
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+check_good:
+    RET
+
+; put_signed(r1 = number)
+put_signed:
+    MOV r2, r1
+    TEST r2, r2
+    JGE signed_number
+    NEG r2, r2
+    PUSH r2
+    LIT r1, STDOUT
+    LIT r2, '-'
+    CALL put_char
+    POP r2
+signed_number:
+    LIT r1, STDOUT
+    JMP put_number
+
+echo_text:     .string "pings\n"
+datagram_text: .string "datagrams\n"
+stream_text:   .string "streams\n"
+big_text:      .string "a lot\n"
+closing_text:  .string "closing\n"
+checks_text:   .string " checks, "
+wrong_text:    .string " wrong\n"
+check_text:    .string "  check "
+got_text:      .string ": "
+not_text:      .string ", not "

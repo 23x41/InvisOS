@@ -217,6 +217,21 @@ and the compiler.
 
 **Decided (2026-12-16):** as recommended.
 
+### Q29. How far does networking go? (Phase 4)
+The plan has a stub network driver, "with a simple TCP/IP stack later".
+**Recommend:** a virtual network card, then ARP, IP, ping, UDP and TCP with sockets, between
+InvisOS machines on one computer only.
+
+**Decided (2026-12-16):** further than recommended: the VM also passes traffic on to the real
+network, with DNS and a small download program.
+
+### Q30. Which language does the compiler accept? (Phase 4)
+Section 10 allows a subset of C or a custom systems language.
+**Recommend:** a subset of C.
+
+**Decided (2026-12-16):** a custom language. Its design must be settled before the compiler
+is built.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.
