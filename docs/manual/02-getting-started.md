@@ -17,7 +17,7 @@ make test       # every test
 make hooks      # once per clone: check each commit automatically
 ```
 
-`make test` ends with a line such as `test: 229 passed, 0 failed`. If it doesn't, see
+`make test` ends with a line such as `test: 244 passed, 0 failed`. If it doesn't, see
 [Troubleshooting](#troubleshooting).
 
 ## Run the first program

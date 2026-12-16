@@ -21,3 +21,4 @@
     .extern record_find, record_replace, name_of_id, account_groups
     .extern account_find, account_become, account_make, name_good, ask, ask_new_password
     .extern start_shell, check_descriptors, password_line, password_check
+    .extern read_file, load_groups, save_groups, encode_number, read_number, checksum, opcodes

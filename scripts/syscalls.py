@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Check syscalls.yaml and write the files made from it:
+"""Check syscalls.yaml and write the files made from it and from opcodes.yaml:
 
   include/syscalls.inc         SYS_, errno, signal and other numbers, for the kernel and programs
   kernel/syscall_table.inc     the kernel's dispatcher, for the calls built so far
   userspace/lib/calls.iasm     a function for each call built so far, for programs
   userspace/lib/errors.iasm    what each error number means, for programs
+  userspace/lib/opcodes.iasm   the opcode table, for InvisOS's own assembler
 
 With --check, only report whether those files are current.
 """
@@ -126,12 +127,28 @@ def error_texts(data):
     return "".join(out)
 
 
+def opcodes():
+    """The opcode table, for the assembler that runs inside InvisOS."""
+    kinds = {"reg": 1, "num": 2, "label": 3}
+    out = [HEADER.replace("syscalls.yaml", "opcodes.yaml"),
+           "; For each opcode: its name, the code divided by 80 and the rest, how many operands,\n"
+           "; and the kind of each: 1 a register, 2 a number, 3 a label. An empty name ends it.\n\n"
+           "    .global opcodes\n\nopcodes:\n"]
+    for op in yaml.safe_load((ROOT / "opcodes.yaml").read_text())["opcodes"]:
+        operands = [kinds[kind] for kind in op["operands"]]
+        groups = [*divmod(op["code"], 80), len(operands), *operands]
+        out.append(f"    .string \"{op['mnemonic']}\"\n    .group {', '.join(map(str, groups))}\n")
+    out.append("    .string \"\"\n")
+    return "".join(out)
+
+
 def main():
     data = load()
     files = {ROOT / "include/syscalls.inc": include(data),
              ROOT / "kernel/syscall_table.inc": table(data),
              ROOT / "userspace/lib/calls.iasm": wrappers(data),
-             ROOT / "userspace/lib/errors.iasm": error_texts(data)}
+             ROOT / "userspace/lib/errors.iasm": error_texts(data),
+             ROOT / "userspace/lib/opcodes.iasm": opcodes()}
     if sys.argv[1:] == ["--check"]:
         stale = [str(p.relative_to(ROOT)) for p, text in files.items()
                  if not p.exists() or p.read_text() != text]

@@ -15,8 +15,9 @@ library, then boots from the disk image `images/invisos.img`. `userspace/bin/sh.
 
 The first time, there is no image. The script makes an empty one of 64 MiB, and InvisOS installs
 itself: it boots with the programs as boot modules and `/sbin/install` as its init, which runs
-`mkfs`, mounts the disk and copies the programs. When programs have changed, the next `make run`
-installs the new ones. **Your own files stay.** To start afresh, delete the image.
+`mkfs`, mounts the disk and copies the programs, and their source to `/src`. When either has
+changed, the next `make run` installs the new ones. **Your own files stay**, but changes that you
+made in `/src`, `/bin` or `/sbin` are then replaced. To start afresh, delete the image.
 
 `INVISOS_DISK=FILE make run` uses another image. `scripts/boot.sh` takes more: `--disk FILE` for a
 second disk, and `NAME=FILE` for a boot module, which appears as `/boot/NAME`.
@@ -131,6 +132,7 @@ A new disk has these directories. `install` makes them.
 | `/tmp` | Temporary files. Everyone can make them, and remove only their own |
 | `/etc` | The accounts |
 | `/mnt` | Nothing: a place to mount a second disk |
+| `/src` | The source of the programs and their library, laid out as in the repository |
 
 To use a second disk, give the VM one of whole 4096-byte blocks, then, as root, make a file
 system and attach it:
@@ -176,6 +178,10 @@ $ umount /mnt
 | `mkdir DIRECTORY...`, `rmdir DIRECTORY...` | Makes directories; removes empty ones |
 | `pwd` | Writes the working directory |
 | `mount DEVICE DIRECTORY`, `umount DIRECTORY...` | Attaches and detaches the file system of a disk |
+| `cmp FILE1 FILE2` | Says where two files start to differ. Status 0: they are the same |
+| `asm PROGRAM.iasm -o PROGRAM.i` | The assembler |
+| `ld [--base ADDRESS] MODULE.i... [--library MODULE.i...] -o IMAGE.i` | The linker |
+| `rebuild [-r ROOT] [NAME...]` | Makes programs again from `/src` |
 | `wc` | Counts lines, words and bytes |
 | `head [-n N]` | Copies the first N lines, 10 if N is left out |
 | `yes [WORD]` | Writes WORD, or `y`, until something stops it |
@@ -209,8 +215,52 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `records.iasm` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
 | `accounts.iasm` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
 | `password.iasm` | `password_check` and `password_line`: hashing |
+| `groups.iasm` | `read_file`, `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
+| `opcodes.iasm` | The opcode table, for `asm`. Generated from `opcodes.yaml` |
 
 Text from `.string` is stored as groups, two for each byte, so a program turns it into bytes
 with `decode` before passing it to the kernel; `put_string` does that itself.
 
 To add a program, put `NAME.iasm` in `userspace/bin`, run `make invis`, then `make run`.
+
+## Rebuilding InvisOS {#rebuild}
+
+InvisOS can make its own programs. As root:
+
+```text
+$ rebuild
+```
+
+This assembles the library and every program in `/src/userspace`, links them, and puts them in
+`/bin` and `/sbin`, where they replace the ones in use. `rebuild cat ls` makes only those two, and
+`rebuild -r /tmp` puts them in `/tmp/bin` and `/tmp/sbin` instead. Everything together takes about
+20 seconds. It stops at the first mistake, and each program is replaced only when its new file is
+whole. If a program you need no longer works, `make run` can't tell, because the files on your
+Linux system have not changed: delete `images/invisos.img.programs` and the next `make run` installs
+them all again.
+
+Every program comes out byte for byte the same as the Rust tools make it. The test
+`tests/disk/rebuild/` checks that, and then rebuilds with the rebuilt tools. The kernel is not
+rebuilt, as it isn't on the disk: the VM loads it from `build/kernel.i`.
+
+There is no editor yet, but `cat > FILE`, ended by Ctrl-D, is enough for a small program:
+
+```text
+$ cat > /tmp/hello.iasm
+    .include "/src/userspace/lib/lib.inc"
+    .global main
+main:
+    LIT r1, STDOUT
+    LEA r2, text
+    CALL put_string
+    CLEAR r0
+    RET
+text: .string "Made inside InvisOS\n"
+$ asm /tmp/hello.iasm -o /tmp/hello.i
+$ cd /src/userspace/lib
+$ ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i -o /tmp/hello
+$ /tmp/hello
+Made inside InvisOS
+```
+
+The library's `.i` files are there once root has run `rebuild`.

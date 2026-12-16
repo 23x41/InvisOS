@@ -216,7 +216,7 @@
 .equ ARGS_POINTERS, 2560               ; where the pointer arrays are built
 .equ ARGS_PATH, 3840                   ; the path, up to PATH_MAX bytes
 .equ PATH_MAX, 256
-.equ MAX_FILES_BOOT, 64                ; named boot modules
+.equ MAX_FILES_BOOT, 256               ; named boot modules
 .equ BOOT_FILE_SIZE, 32                ; name, name length, text, text length
 
 ; Boot information from the loader

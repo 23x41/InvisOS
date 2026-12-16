@@ -1,0 +1,6 @@
+rebuild -r /tmp
+/test/same /tmp/bin /bin
+/test/same /tmp/sbin /sbin
+cmp /tmp/bin/cat /tmp/bin/cp
+rebuild asm ld sh init
+ls -l /bin/sh /sbin/init

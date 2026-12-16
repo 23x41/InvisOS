@@ -99,11 +99,14 @@ fn quoted(text: &str, quote: char) -> Result<Vec<u8>, String> {
                     continue;
                 }
                 Some('u') => {
-                    let code: String = chars.by_ref().take_while(|&c| c != '}').collect();
+                    let bad = "bad \\u{...} escape";
+                    let (code, rest) = chars.as_str().split_once('}').ok_or(bad)?;
+                    chars = rest.chars();
                     code.strip_prefix('{')
+                        .filter(|hex| !hex.starts_with('+'))
                         .and_then(|hex| u32::from_str_radix(hex, 16).ok())
                         .and_then(char::from_u32)
-                        .ok_or("bad \\u{...} escape")?
+                        .ok_or(bad)?
                 }
                 _ => return Err("unknown escape".into()),
             },
@@ -449,6 +452,8 @@ mod tests {
             ("\nBAD r1", "2: unknown instruction BAD"),
             ("MOV r1", "1: MOV takes 2 operands, found 1"),
             ("PUSH r32", "1: expected a register r0-r31, found r32"),
+            (".string \"\\u{41\"", "1: bad \\u{...} escape"),
+            (".string \"\\u{+41}\"", "1: bad \\u{...} escape"),
             ("JMP away", "1: unknown label away"),
             ("a:\na:", "2: label a is already defined"),
             ("LIT r1, 18446744073709551616", "1: bad number: 18446744073709551616"),

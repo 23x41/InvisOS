@@ -1,0 +1,36 @@
+rebuild su cmp
+ls -l /bin/su
+echo .include "/src/userspace/lib/lib.inc" > /tmp/hello.iasm
+cat /tmp/hello.iasm
+echo .global main, text >> /tmp/hello.iasm
+echo main: LIT r1, STDOUT >> /tmp/hello.iasm
+echo LEA r2, text >> /tmp/hello.iasm
+echo CALL put_string >> /tmp/hello.iasm
+echo CLEAR r0 >> /tmp/hello.iasm
+echo RET >> /tmp/hello.iasm
+echo text: .string "Made inside InvisOS\n" >> /tmp/hello.iasm
+asm /tmp/hello.iasm -o /tmp/hello.i
+cd /src/userspace/lib
+ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i -o /tmp/hello
+/tmp/hello
+ld --base 0x1_0000 /tmp/hello.i start.i calls.i -o /tmp/hello
+echo $?
+ld /tmp/hello -o /tmp/x
+ld /tmp/hello.iasm -o /tmp/x
+ld --base 1x /tmp/hello.i -o /tmp/x
+ld start.i start.i -o /tmp/x
+asm
+echo LIT r1, NOTHING >> /tmp/hello.iasm
+asm /tmp/hello.iasm -o /tmp/hello.i
+echo $?
+echo JMP nowhere > /tmp/bad.iasm
+asm /tmp/bad.iasm -o /tmp/bad.i
+echo .include "bad.iasm" > /tmp/bad.iasm
+asm /tmp/bad.iasm -o /tmp/bad.i
+echo .string "\q" > /tmp/bad.iasm
+asm /tmp/bad.iasm -o /tmp/bad.i
+echo LIT r32, 5 > /tmp/bad.iasm
+asm /tmp/bad.iasm -o /tmp/bad.i
+asm /tmp/none.iasm -o /tmp/bad.i
+rebuild nothing
+ls /tmp

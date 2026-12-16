@@ -1,6 +1,6 @@
 # Testing {#testing}
 
-`make test` runs everything. It needs no network and takes two or three minutes once the tools are built.
+`make test` runs everything. It needs no network and takes three or four minutes once the tools are built.
 
 ## What is tested
 
@@ -14,7 +14,7 @@
 | System tests | `tests/system/` | The kernel runs the programs with exactly the expected output, the same way twice |
 | Session tests | `tests/session/` | Typed at the shell, the keys give exactly the expected screen, the same way twice |
 | Disk tests | `tests/disk/` | The same for systems that boot several times from a disk; after each boot an independent checker finds no error on it |
-| Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm` and `errors.iasm` in `userspace/lib/` | They match `syscalls.yaml` |
+| Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `errors.iasm` and `opcodes.iasm` in `userspace/lib/` | They match `syscalls.yaml` and `opcodes.yaml` |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
 | Manual | `MANUAL/`, `docs/manual/` | The PDF was built from the current sources |
 
@@ -77,6 +77,7 @@ it. These files in the directory are optional:
 | `PROGRAM.iasm` | Linked with the library and installed as `/test/PROGRAM` |
 | `blocks` | The size of disk 0 in blocks; 1024 if there is no such file |
 | `accounts` | Boot to the first-boot questions and `login`. Without it there is a root shell at once |
+| `sources` | The source of the programs is on the disk too, in `/src` |
 | `everywhere` | Also stop the first session after every possible number of disk writes. What the file holds is typed at the next boot, and must lead to `echo alive` |
 
 After each boot, `scripts/check_disk.py` checks the disk. It is written apart from the kernel and
@@ -94,6 +95,7 @@ runs twice, and must leave two identical disks.
 | `users` | About 160 checks of what root and an ordinary user may do with files and processes |
 | `accounts` | Logging in and out, `su`, `passwd`, `adduser`, restarting, and what is refused |
 | `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
+| `rebuild` | InvisOS makes all its programs again, the same as the Rust tools; what `asm` and `ld` say about mistakes |
 | `together` | Four processes use the disk at once |
 
 ## Adding a debugger test

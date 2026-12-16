@@ -41,7 +41,13 @@ readable file holds invisible characters, or the manual is out of date.
 6. If it touches flags or devices, describe that in `docs/ISA.md`.
 7. Run `make invis`, `make manual`, `make check` and `make test`.
 
-The assembler and disassembler need no changes.
+The assemblers and the disassembler need no changes.
+
+## Changing the assembly language or the linker
+
+There are two of each: the Rust ones and [the ones inside InvisOS](#own-tools). Change both, and see
+that `tests/disk/rebuild` still passes. A directive also needs an entry in the two tables of
+`userspace/bin/asm.iasm`, in the same place in both.
 
 ## Adding a system call
 

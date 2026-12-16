@@ -1,0 +1,72 @@
+; same DIRECTORY1 DIRECTORY2: runs cmp on each file in the first one and the one with that
+; name in the second, and says how many were the same.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ ENTRIES, 0x100_0000
+.equ ENTRIES_ROOM, 0x1_0000
+.equ FIRST, 0x102_0000          ; paths
+.equ OTHER, 0x102_1000
+.equ COMMAND, 0x102_2000
+.equ ARGV, 0x102_3000
+
+main:
+    LOAD64 r10, r2, 8
+    LOAD64 r11, r2, 16
+    CLEAR r12                   ; the same
+    MOV r1, r10
+    LIT r2, O_READ
+    CALL open
+    MOV r1, r0
+    LIT r2, ENTRIES
+    LIT r3, ENTRIES_ROOM
+    CALL getdents
+    LIT r13, ENTRIES
+    ADD r14, r13, r0
+entry:
+    CMP r13, r14
+    JNC done
+    ADDI r15, r13, ENTRY_NAME
+    LOAD32 r1, r13, ENTRY_LENGTH
+    ADD r13, r13, r1
+    LOAD8 r1, r15, 0
+    CMPI r1, '.'
+    JZ entry
+    MOV r1, r10
+    MOV r2, r15
+    LIT r3, FIRST
+    CALL join_path
+    MOV r1, r11
+    MOV r2, r15
+    LIT r3, OTHER
+    CALL join_path
+    LEA r1, cmp_path
+    LIT r2, COMMAND
+    CALL decode
+    LIT r1, COMMAND
+    LIT r2, ARGV
+    STORE64 r2, 0, r1
+    LIT r3, FIRST
+    STORE64 r2, 8, r3
+    LIT r3, OTHER
+    STORE64 r2, 16, r3
+    CLEAR r3
+    STORE64 r2, 24, r3
+    CALL run_program
+    TEST r0, r0
+    JNZ entry
+    INC r12
+    JMP entry
+done:
+    LIT r1, STDOUT
+    MOV r2, r12
+    CALL put_number
+    LIT r1, STDOUT
+    LEA r2, text
+    CALL put_string
+    CLEAR r0
+    RET
+
+cmp_path: .string "/bin/cmp"
+text:     .string " files are the same\n"

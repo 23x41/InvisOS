@@ -6,8 +6,9 @@ one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second gro
 
 **Status: Phases 0-3 are done.** The tools and VM work, and an invisible kernel boots from
 a disk to an invisible shell: system calls, pipes, signals, InvisFS and file utilities.
-**Phase 4 is in progress** in the order of Q28: users and login are done; next is the
-assembler that runs inside InvisOS.
+**Phase 4 is in progress** in the order of Q28: users and login, and the
+assembler and linker that run inside InvisOS, are done; next are processes (threads, shared
+memory, mailboxes, the scheduler).
 
 ## Start here
 
@@ -37,12 +38,15 @@ assembler that runs inside InvisOS.
 - Keep the VM's core (decode, execute, memory, traps) separate from the code that
   talks to the screen, keyboard, disk and clock. The core must not depend on a host
   operating system (`no_std`), so that InvisOS can later boot without Linux.
-- `opcodes.yaml` is the only place opcodes are defined. The assembler and VM must
-  both derive from it; never copy the table by hand.
+- `opcodes.yaml` is the only place opcodes are defined. The assemblers and the VM must
+  all derive from it; never copy the table by hand.
+- There are two assemblers and two linkers: `crates/invis-asm` and `invis-ld`, and
+  `userspace/bin/asm.iasm` and `ld.iasm`, which run inside InvisOS. They must accept the same
+  source and write the same bytes (`tests/disk/rebuild`). Change both together.
 - `syscalls.yaml` is the only place system calls, errors and signals are defined.
   `scripts/syscalls.py` (run by `make invis`) generates `include/syscalls.inc`,
-  `kernel/syscall_table.inc`, `userspace/lib/calls.iasm` and `errors.iasm`; never edit
-  those. It also has the constants that calls use. Numbers
+  `kernel/syscall_table.inc`, `userspace/lib/calls.iasm` and `errors.iasm`, and from
+  `opcodes.yaml` `userspace/lib/opcodes.iasm`; never edit those. It also has the constants that calls use. Numbers
   never change. A call's `phase` says when it is built, `built` the last built phase, and
   `early` the calls of the next one that are built already.
 - The machine may stop between any two disk writes (Q25). Keep the order of writes in
@@ -108,7 +112,8 @@ A session test `tests/session/NAME.input` is typed at the shell, a line whenever
 machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
 A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
 Optional: programs (installed as `/test/FILE`), `blocks` (disk size), `accounts` (boot to
-`login`; otherwise the boot module `single` gives a root shell) and `everywhere` (also stop
+`login`; otherwise the boot module `single` gives a root shell), `sources` (the programs'
+source is in `/src`) and `everywhere` (also stop
 the first boot after every disk write, then type this file). `NAME.expected` is all the output.
 Shared assembly goes in `.inc` files, never `.iasm`, so it isn't assembled on its own.
 

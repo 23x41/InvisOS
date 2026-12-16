@@ -1,0 +1,891 @@
+; ld [--base ADDRESS] MODULE.i... [--library MODULE.i...] -o IMAGE.i: the linker. It joins
+; objects into a program, which is exactly the file that the one in Rust (crates/invis-ld)
+; makes. Of the modules after --library it only takes those that are needed. docs/ISA.md
+; describes objects and images.
+;
+; The lists in an object stay as they are in the file: the linker walks through them each
+; time that it needs them.
+
+    .include "../lib/lib.inc"
+    .include "../lib/groups.inc"
+    .global main
+
+; Memory, from HEAP on. Each page is only there once it is used.
+.equ BUCKETS, 0x100_0000        ; hash table of symbols: 1024 pointers
+.equ BUCKETS_SIZE, 0x2000
+.equ BUCKET_MASK, 1023
+.equ MODULES, 0x101_0000
+.equ MODULES_END, 0x102_0000
+.equ NAME, 0x102_0000           ; a label to show
+.equ SYMBOLS, 0x110_0000
+.equ GROUPS, 0x200_0000         ; the modules, one after the other
+.equ GROUPS_END, 0x300_0000
+.equ BODY, 0x300_0000           ; of the image
+.equ TEXT, 0x400_0000           ; a module as it is in its file
+.equ TEXT_ROOM, 0x300_0000
+
+; A module
+.equ M_PATH, 0
+.equ M_KEPT, 8                  ; 0 if it is not needed, 1 if it is, 2 once that is seen to
+.equ M_CODE, 16                 ; where its code is, and how much
+.equ M_LENGTH, 24
+.equ M_GLOBALS, 32              ; its lists, each starting with a count
+.equ M_LOCAL, 40
+.equ M_EXTERNAL, 48
+.equ M_END, 56
+.equ M_PLACE, 64                ; where its code is in the image, from the first address
+.equ MODULE_SIZE, 72
+
+; A symbol: a label that a module defines. Names stay two groups for each byte.
+.equ S_NEXT, 0                  ; the next one in its bucket
+.equ S_NAME, 8
+.equ S_LENGTH, 16               ; in groups
+.equ S_ADDRESS, 24              ; from the start of its module
+.equ S_MODULE, 32
+.equ SYMBOL_SIZE, 40
+
+; These registers keep their meaning everywhere:
+;   r16 = the first address   r17 = after the last module   r18 = after the last symbol
+;   r19 = the free part of GROUPS   r20 = the first module of the library
+;   r21 = where the image's code is
+
+main:
+    MOV r10, r2
+    LIT r3, 3
+    SHL r1, r1, r3
+    ADD r11, r10, r1            ; after the last argument
+    ADDI r10, r10, 8
+    CLEAR r16
+    LIT r17, MODULES
+    LIT r18, SYMBOLS
+    LIT r19, GROUPS
+    CLEAR r20
+    LOAD64 r1, r10, 0
+    TEST r1, r1
+    JZ usage
+    LEA r2, text_base
+    CALL same
+    JNZ no_base
+    LOAD64 r1, r10, 8
+    TEST r1, r1
+    JZ usage
+    CALL parse_address
+    JNZ bad_base
+    MOV r16, r0
+    ADDI r10, r10, 16
+no_base:
+    ADDI r11, r11, -16          ; the last two are -o IMAGE.i, after at least one module
+    CMP r10, r11
+    JNC usage
+    LOAD64 r1, r11, 0
+    LEA r2, text_o
+    CALL same
+    JNZ usage
+    MOV r12, r10
+input_check:
+    LOAD64 r1, r12, 0
+    LOAD64 r2, r11, 8
+    CALL strcmp
+    JZ usage                    ; not onto a module
+    ADDI r12, r12, 8
+    CMP r12, r11
+    JNZ input_check
+input:
+    LOAD64 r1, r10, 0
+    LEA r2, text_library
+    CALL same
+    JNZ input_module
+    MOV r20, r17
+    JMP input_next
+input_module:
+    LOAD64 r1, r10, 0
+    CALL load_module
+input_next:
+    ADDI r10, r10, 8
+    CMP r10, r11
+    JNZ input
+    TEST r20, r20
+    JNZ input_done
+    MOV r20, r17
+input_done:
+    LOAD64 r10, r11, 8
+    CALL keep_needed
+    CALL place_modules
+    CALL find_start             ; r0 = its address
+    LIT r1, BODY
+    PUSH r0
+    MOV r2, r16
+    CLEAR r3
+    CALL encode_number
+    MOV r1, r0
+    POP r2
+    CLEAR r3
+    CALL encode_number
+    MOV r21, r0
+    CALL fill
+    MOV r1, r10
+    LIT r2, KIND_IMAGE
+    LIT r3, BODY
+    SUB r4, r21, r3
+    ADD r4, r4, r0
+    LIT r5, 0x1ff               ; a program: all may do everything, but for the umask
+    CALL save_groups
+    TEST r0, r0
+    JZ main_done
+    MOV r2, r10
+file_error:                     ; r0 = minus an error, r2 = path
+    NEG r3, r0
+    LEA r1, me
+    CALL error
+fail_exit:
+    LIT r1, 1
+    CALL exit
+main_done:
+    RET
+usage:
+    LEA r2, usage_text
+    LIT r1, STDERR
+    CALL put_string
+    LIT r1, 2
+    CALL exit
+bad_base:
+    CALL say_me
+    LEA r2, text_bad_base
+    CALL say
+    LOAD64 r2, r10, 8
+    CALL say_cstr
+    JMP fail_line
+
+; same(r1 = C string, r2 = .string) -> zero flag set if they are the same.
+same:
+    PUSH r1
+    MOV r1, r2
+    LIT r2, NAME
+    CALL decode
+    POP r1
+    LIT r2, NAME
+    JMP strcmp
+
+; parse_address(r1 = C string) -> r0 = the number, decimal or 0x hex, which may have _ in
+; it. Zero flag set if it is one below 2^48.
+parse_address:
+    CLEAR r0
+    LIT r5, 10
+    LIT r6, 48
+    LOAD16 r2, r1, 0
+    LIT r3, 0x7830              ; 0x
+    CMP r2, r3
+    JNZ address_first
+    LIT r5, 16
+    ADDI r1, r1, 2
+address_first:
+    CLEAR r7                    ; digits
+address_digit:
+    LOAD8 r2, r1, 0
+    INC r1
+    TEST r2, r2
+    JZ address_end
+    CMPI r2, '_'
+    JZ address_digit
+    ADDI r2, r2, -48            ; '0'
+    CMPI r2, 10
+    JC address_add
+    LIT r3, 32
+    OR r2, r2, r3               ; a letter: 'a' - '0' is 49
+    ADDI r2, r2, -49
+    CMPI r2, 6
+    JNC address_bad
+    ADDI r2, r2, 10
+address_add:
+    CMP r2, r5
+    JNC address_bad
+    MUL r0, r0, r5
+    ADD r0, r0, r2
+    INC r7
+    SHR r2, r0, r6
+    TEST r2, r2
+    JZ address_digit
+    RET
+address_end:
+    TEST r7, r7
+    JZ address_bad
+    CMP r7, r7
+    RET
+address_bad:
+    CMPI r5, 0                  ; r5 is 10 or 16: clears the zero flag
+    RET
+
+; ---- Modules ----
+
+; load_module(r1 = path): reads it and checks every list in it.
+load_module:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    LIT r2, MODULES_END
+    ADDI r3, r17, MODULE_SIZE
+    CMP r2, r3
+    JC too_many
+    STORE64 r17, M_PATH, r1
+    MOV r2, r19
+    LIT r3, GROUPS_END
+    SUB r3, r3, r19
+    LIT r4, TEXT
+    CALL load_groups
+    LEA r11, text_damaged
+    CMPI r0, -EINVAL
+    JZ module_bad
+    LOAD64 r2, r17, M_PATH
+    TEST r0, r0
+    JL file_error
+    ADD r10, r19, r0            ; its end
+    MOV r1, r19
+    MOV r19, r10
+    LEA r11, text_not_object
+    CMP r1, r10
+    JZ module_bad
+    LOAD8 r2, r1, 0             ; group 0, then the kind, length and checksum
+    TEST r2, r2
+    JNZ module_bad
+    LEA r11, text_damaged
+    INC r1
+    CMP r1, r10
+    JZ module_bad
+    LOAD8 r12, r1, 0
+    INC r1
+    CMPI r12, KIND_OBJECT
+    JZ module_kind
+    CMPI r12, KIND_IMAGE
+    JNZ module_bad
+module_kind:
+    MOV r2, r10
+    CALL read_number
+    JNZ module_bad
+    MOV r13, r0
+    CALL read_number
+    JNZ module_bad
+    SUB r3, r10, r1
+    CMP r3, r13
+    JNZ module_bad
+    PUSH r0
+    PUSH r1
+    MOV r2, r1
+    MOV r1, r12
+    CALL checksum
+    POP r1
+    POP r2
+    CMP r0, r2
+    JNZ module_bad
+    LEA r11, text_linked
+    CMPI r12, KIND_OBJECT
+    JNZ module_bad
+
+    LEA r11, text_bad_object
+    STORE64 r17, M_END, r10
+    MOV r2, r10
+    CALL read_number
+    JNZ module_bad
+    SUB r3, r10, r1
+    CMP r3, r0
+    JC module_bad
+    STORE64 r17, M_CODE, r1
+    STORE64 r17, M_LENGTH, r0
+    MOV r12, r0
+    ADD r1, r1, r0
+    STORE64 r17, M_GLOBALS, r1
+    CALL read_number
+    JNZ module_bad
+    MOV r13, r0
+module_global:
+    TEST r13, r13
+    JZ module_local
+    CALL read_name
+    JNZ module_bad
+    PUSH r3
+    PUSH r4
+    CALL read_number
+    POP r4
+    POP r3
+    JNZ module_bad
+    CMP r12, r0
+    JC module_bad
+    STORE64 r18, S_NAME, r3
+    STORE64 r18, S_LENGTH, r4
+    STORE64 r18, S_ADDRESS, r0
+    STORE64 r18, S_MODULE, r17
+    ADDI r18, r18, SYMBOL_SIZE
+    DEC r13
+    JMP module_global
+module_local:
+    STORE64 r17, M_LOCAL, r1
+    CALL read_number
+    JNZ module_bad
+    MOV r13, r0
+module_position:
+    TEST r13, r13
+    JZ module_external
+    CALL read_position
+    JNZ module_bad
+    DEC r13
+    JMP module_position
+module_external:
+    STORE64 r17, M_EXTERNAL, r1
+    CALL read_number
+    JNZ module_bad
+    MOV r13, r0
+module_use:
+    TEST r13, r13
+    JZ module_end
+    CALL read_position
+    JNZ module_bad
+    CALL read_name
+    JNZ module_bad
+    DEC r13
+    JMP module_use
+module_end:
+    CMP r1, r10
+    JNZ module_bad
+    ADDI r17, r17, MODULE_SIZE
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+module_bad:                     ; r11 = what is wrong
+    CALL say_me
+    LOAD64 r2, r17, M_PATH
+    CALL say_cstr
+    LEA r2, colon
+    CALL say
+    MOV r2, r11
+    CALL say
+fail_line:
+    LIT r1, STDERR
+    LIT r2, '\n'
+    CALL put_char
+    JMP fail_exit
+too_many:
+    CALL say_me
+    LEA r2, text_too_many
+    CALL say
+    JMP fail_line
+
+; read_position(r1 = in a list, r2 = its end, r12 = length of the code) -> r0 = the
+; position, r1 = after it. Zero flag set if an address fits there.
+read_position:
+    CALL read_number
+    JNZ position_done
+    ADDI r3, r0, SLOT
+    CMP r3, r0
+    JC position_bad             ; past 2^64
+    CMP r12, r3
+    JC position_bad
+    CMP r3, r3
+position_done:
+    RET
+position_bad:
+    CMPI r2, 0                  ; an address: clears the zero flag
+    RET
+
+; read_name(r1 = in a list, r2 = its end) -> r3 = a name there, r4 = how many groups it
+; has, r1 = after it. Zero flag set if it is whole.
+read_name:
+    CALL read_number
+    JNZ name_done
+    SUB r4, r2, r1
+    LIT r5, 1
+    SHR r3, r4, r5
+    CMP r3, r0
+    JC position_bad
+    SHL r4, r0, r5
+    MOV r3, r1
+    ADD r1, r1, r4
+    LIT r5, 27
+    MOV r6, r3
+name_byte:                      ; every byte is high * 27 + low, at most 255
+    CMP r6, r1
+    JZ name_done
+    LOAD8 r7, r6, 0
+    LOAD8 r8, r6, 1
+    ADDI r6, r6, 2
+    CMP r8, r5
+    JNC position_bad
+    MUL r7, r7, r5
+    ADD r7, r7, r8
+    CMPI r7, 256
+    JC name_byte
+    JMP position_bad
+name_done:
+    RET
+
+; ---- Symbols ----
+
+; find(r3 = name, r4 = its groups) -> r0 = the newest symbol with it, or 0, r5 = its
+; bucket. Changes r5-r9.
+find:
+    CLEAR r5
+    LIT r6, 31
+    ADD r8, r3, r4
+    MOV r7, r3
+find_hash:
+    CMP r7, r8
+    JZ find_bucket
+    LOAD8 r9, r7, 0
+    MUL r5, r5, r6
+    ADD r5, r5, r9
+    INC r7
+    JMP find_hash
+find_bucket:
+    LIT r6, BUCKET_MASK
+    AND r5, r5, r6
+    LIT r6, 3
+    SHL r5, r5, r6
+    LIT r6, BUCKETS
+    ADD r5, r5, r6
+    LOAD64 r0, r5, 0
+find_compare:                   ; r0 = a symbol or 0, r8 = end of the name
+    TEST r0, r0
+    JZ find_done
+    LOAD64 r6, r0, S_LENGTH
+    CMP r6, r4
+    JNZ find_next
+    LOAD64 r6, r0, S_NAME
+    MOV r7, r3
+find_group:
+    CMP r7, r8
+    JZ find_done
+    LOAD8 r9, r7, 0
+    INC r7
+    LOAD8 r1, r6, 0
+    INC r6
+    CMP r1, r9
+    JZ find_group
+find_next:
+    LOAD64 r0, r0, S_NEXT
+    JMP find_compare
+find_done:
+    RET
+
+; enter(r1 = symbol): puts it in its bucket.
+enter:
+    MOV r2, r1
+    LOAD64 r3, r1, S_NAME
+    LOAD64 r4, r1, S_LENGTH
+    CALL find
+    LOAD64 r1, r5, 0
+    STORE64 r2, S_NEXT, r1
+    STORE64 r5, 0, r2
+    RET
+
+; keep_needed(): marks the modules to link: those before the library, and each of the
+; library that has start or a label that a marked one uses.
+keep_needed:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    LIT r10, SYMBOLS
+keep_enter:
+    CMP r10, r18
+    JZ keep_first
+    MOV r1, r10
+    CALL enter
+    ADDI r10, r10, SYMBOL_SIZE
+    JMP keep_enter
+keep_first:
+    LIT r10, MODULES
+    LIT r1, 1
+keep_given:
+    CMP r10, r20
+    JZ keep_start
+    STORE64 r10, M_KEPT, r1
+    ADDI r10, r10, MODULE_SIZE
+    JMP keep_given
+keep_start:
+    CALL start_name
+    CALL keep
+keep_pass:
+    CLEAR r13                   ; set if a module was looked at
+    LIT r10, MODULES
+keep_module:
+    CMP r10, r17
+    JZ keep_passed
+    LOAD64 r1, r10, M_KEPT
+    CMPI r1, 1
+    JNZ keep_next
+    LIT r13, 2
+    STORE64 r10, M_KEPT, r13
+    LOAD64 r1, r10, M_EXTERNAL
+    LOAD64 r2, r10, M_END
+    CALL read_number
+    MOV r11, r0
+    MOV r12, r1
+keep_use:
+    TEST r11, r11
+    JZ keep_next
+    MOV r1, r12
+    LOAD64 r2, r10, M_END
+    CALL read_number
+    CALL read_name
+    MOV r12, r1
+    CALL keep
+    DEC r11
+    JMP keep_use
+keep_next:
+    ADDI r10, r10, MODULE_SIZE
+    JMP keep_module
+keep_passed:
+    TEST r13, r13
+    JNZ keep_pass
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; keep(r3 = name, r4 = its groups): marks every module that defines it.
+keep:
+    CALL find
+keep_symbol:
+    TEST r0, r0
+    JZ keep_done
+    LOAD64 r1, r0, S_MODULE
+    LOAD64 r2, r1, M_KEPT
+    TEST r2, r2
+    JNZ keep_other
+    LIT r2, 1
+    STORE64 r1, M_KEPT, r2
+keep_other:
+    CALL find_next
+    JMP keep_symbol
+keep_done:
+    RET
+
+; start_name() -> r3 = the name "start", r4 = how many groups it has
+start_name:
+    LEA r3, text_start
+    ADDI r3, r3, 2              ; after its length
+    LIT r4, 10
+    RET
+
+; place_modules(): gives the marked modules their places, and makes the table of symbols
+; again with theirs only, which must all be different.
+place_modules:
+    PUSH r10
+    PUSH r11
+    LIT r1, BUCKETS
+    ADDI r2, r1, BUCKETS_SIZE
+    CLEAR r3
+place_clear:
+    STORE64 r1, 0, r3
+    ADDI r1, r1, 8
+    CMP r1, r2
+    JNZ place_clear
+    LIT r10, MODULES
+    CLEAR r1
+place_module:
+    CMP r10, r17
+    JZ place_symbols
+    LOAD64 r2, r10, M_KEPT
+    TEST r2, r2
+    JZ place_next
+    STORE64 r10, M_PLACE, r1
+    LOAD64 r2, r10, M_LENGTH
+    ADD r1, r1, r2
+place_next:
+    ADDI r10, r10, MODULE_SIZE
+    JMP place_module
+place_symbols:                  ; they are in the order of the modules
+    LIT r10, SYMBOLS
+place_symbol:
+    CMP r10, r18
+    JZ place_done
+    LOAD64 r1, r10, S_MODULE
+    LOAD64 r1, r1, M_KEPT
+    TEST r1, r1
+    JZ place_symbol_next
+    LOAD64 r3, r10, S_NAME
+    LOAD64 r4, r10, S_LENGTH
+    CALL find
+    TEST r0, r0
+    JNZ place_twice
+    MOV r1, r10
+    CALL enter
+place_symbol_next:
+    ADDI r10, r10, SYMBOL_SIZE
+    JMP place_symbol
+place_done:
+    POP r11
+    POP r10
+    RET
+place_twice:
+    MOV r11, r0
+    CALL say_me
+    LOAD64 r3, r10, S_NAME
+    LOAD64 r4, r10, S_LENGTH
+    CALL say_name
+    LEA r2, text_twice
+    CALL say
+    LOAD64 r2, r11, S_MODULE
+    LOAD64 r2, r2, M_PATH
+    CALL say_cstr
+    LEA r2, text_and
+    CALL say
+    LOAD64 r2, r10, S_MODULE
+    LOAD64 r2, r2, M_PATH
+    CALL say_cstr
+    JMP fail_line
+
+; find_start() -> r0 = the address of start, or 0 if there is none: fill complains later,
+; after the labels that are missing.
+find_start:
+    CALL start_name
+    CALL find
+    TEST r0, r0
+    JZ start_done
+    LOAD64 r1, r0, S_ADDRESS
+    LOAD64 r2, r0, S_MODULE
+    LOAD64 r2, r2, M_PLACE
+    ADD r0, r1, r2
+    ADD r0, r0, r16
+start_done:
+    RET
+
+; fill() -> r0 = groups of code: copies the code of the marked modules to r21 and fills in
+; the addresses.
+fill:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    PUSH r22
+    PUSH r23
+    CLEAR r14                   ; length
+    CLEAR r15                   ; set once a label is missing
+    LIT r10, MODULES
+fill_module:
+    CMP r10, r17
+    JZ fill_end
+    LOAD64 r1, r10, M_KEPT
+    TEST r1, r1
+    JZ fill_next
+    LOAD64 r1, r10, M_CODE
+    LOAD64 r2, r10, M_LENGTH
+    ADD r13, r21, r14           ; where its code goes
+    ADD r14, r14, r2
+    ADD r2, r2, r1
+    MOV r3, r13
+fill_copy:
+    CMP r1, r2
+    JNC fill_copied
+    LOAD64 r4, r1, 0
+    STORE64 r3, 0, r4
+    ADDI r1, r1, 8
+    ADDI r3, r3, 8
+    JMP fill_copy
+fill_copied:
+    LOAD64 r1, r10, M_LOCAL
+    LOAD64 r2, r10, M_END
+    CALL read_number
+    MOV r11, r0
+    MOV r12, r1
+fill_local:
+    TEST r11, r11
+    JZ fill_externals
+    MOV r1, r12
+    LOAD64 r2, r10, M_END
+    CALL read_number
+    MOV r12, r1
+    ADD r22, r13, r0            ; the address there counts from the module's start
+    MOV r1, r22
+    ADDI r2, r1, SLOT
+    CALL read_number
+    JNZ fill_bad
+    LOAD64 r2, r10, M_LENGTH
+    CMP r2, r0
+    JC fill_bad
+    LOAD64 r2, r10, M_PLACE
+    ADD r2, r2, r0
+    CALL fill_address
+    DEC r11
+    JMP fill_local
+fill_externals:
+    LOAD64 r1, r10, M_EXTERNAL
+    LOAD64 r2, r10, M_END
+    CALL read_number
+    MOV r11, r0
+    MOV r12, r1
+    CLEAR r23                   ; the last label of this module that was missing
+fill_external:
+    TEST r11, r11
+    JZ fill_next
+    MOV r1, r12
+    LOAD64 r2, r10, M_END
+    CALL read_number
+    ADD r22, r13, r0
+    CALL read_name
+    MOV r12, r1
+    CALL find
+    TEST r0, r0
+    JZ fill_missing
+    LOAD64 r1, r0, S_ADDRESS
+    LOAD64 r2, r0, S_MODULE
+    LOAD64 r2, r2, M_PLACE
+    ADD r2, r2, r1
+    CALL fill_address
+fill_external_next:
+    DEC r11
+    JMP fill_external
+fill_next:
+    ADDI r10, r10, MODULE_SIZE
+    JMP fill_module
+fill_missing:
+    LIT r15, 1
+    TEST r23, r23               ; say it once if it is the same again
+    JZ fill_say
+    MOV r1, r23
+    ADD r2, r3, r4
+    MOV r5, r3
+fill_same:
+    CMP r5, r2
+    JZ fill_external_next
+    LOAD8 r6, r5, 0
+    LOAD8 r7, r1, 0
+    INC r5
+    INC r1
+    CMP r6, r7
+    JZ fill_same
+fill_say:
+    MOV r23, r3
+    MOV r22, r4
+    CALL say_me
+    LOAD64 r2, r10, M_PATH
+    CALL say_cstr
+    LEA r2, colon
+    CALL say
+    MOV r3, r23
+    MOV r4, r22
+    CALL say_name
+    LEA r2, text_missing
+    CALL say
+    LIT r1, STDERR
+    LIT r2, '\n'
+    CALL put_char
+    JMP fill_external_next
+fill_bad:
+    CALL say_me
+    LOAD64 r2, r10, M_PATH
+    CALL say_cstr
+    LEA r2, colon
+    CALL say
+    LEA r2, text_bad_object
+    JMP fill_fail
+fill_end:
+    TEST r15, r15
+    JNZ fail_exit
+    CALL start_name
+    CALL find
+    TEST r0, r0
+    JZ fill_no_start
+    CALL find_start
+    SUB r1, r0, r16
+    CMP r1, r14
+    JNC fill_empty_start
+    ADD r1, r16, r14
+    LIT r2, 48
+    SHR r1, r1, r2
+    TEST r1, r1
+    JNZ fill_high
+    MOV r0, r14
+    POP r23
+    POP r22
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+fill_no_start:
+    CALL say_me
+    LEA r2, text_no_start
+    JMP fill_fail
+fill_empty_start:
+    CALL start_name
+    CALL find
+    MOV r10, r0
+    CALL say_me
+    LOAD64 r2, r10, S_MODULE
+    LOAD64 r2, r2, M_PATH
+    CALL say_cstr
+    LEA r2, text_empty_start
+    JMP fill_fail
+fill_high:
+    CALL say_me
+    LEA r2, text_high
+fill_fail:
+    CALL say
+    JMP fail_line
+
+; fill_address(r22 = where, r2 = address from the first one)
+fill_address:
+    MOV r1, r22
+    ADD r2, r2, r16
+    LIT r3, LABEL_DIGITS
+    JMP encode_number
+
+; ---- Messages ----
+
+say_me:
+    LEA r2, me
+    CALL say
+    LEA r2, colon
+say:                            ; say(r2 = .string)
+    LIT r1, STDERR
+    JMP put_string
+say_cstr:                       ; say_cstr(r2 = C string)
+    LIT r1, STDERR
+    JMP put_cstr
+say_name:                       ; say_name(r3 = name, r4 = its groups)
+    ADD r4, r3, r4
+    LIT r1, NAME
+    MOV r2, r1
+    LIT r5, 27
+say_byte:
+    CMP r3, r4
+    JZ say_end
+    LOAD8 r6, r3, 0
+    LOAD8 r7, r3, 1
+    MUL r6, r6, r5
+    ADD r6, r6, r7
+    STORE8 r1, 0, r6
+    INC r1
+    ADDI r3, r3, 2
+    JMP say_byte
+say_end:
+    CLEAR r6
+    STORE8 r1, 0, r6
+    JMP say_cstr
+
+me:           .string "ld"
+colon:        .string ": "
+text_base:    .string "--base"
+text_library: .string "--library"
+text_o:       .string "-o"
+text_start:   .string "start"
+usage_text:   .string "usage: ld [--base ADDRESS] MODULE.i... [--library MODULE.i...] -o IMAGE.i\n"
+text_bad_base:   .string "bad base address: "
+text_not_object: .string "not an object file; its source needs a .global or .extern line"
+text_damaged:    .string "the file is damaged"
+text_linked:     .string "already linked"
+text_bad_object: .string "bad object file"
+text_too_many:   .string "too many modules"
+text_twice:      .string " is defined in both "
+text_and:        .string " and "
+text_missing:    .string " is not defined in any module"
+text_no_start:   .string "no module has a .global start"
+text_empty_start: .string ": there is no code at start"
+text_high:       .string "the image does not fit below address 2^48"

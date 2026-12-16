@@ -73,7 +73,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 - [x] Users and login (Q10): the disk tests `users` (who may do what), `accounts` (login,
       `su`, `passwd`, `adduser`) and `setup` (the first boot, stopped after every write)
 - [ ] Compiler for a C subset or custom language
-- [ ] Assembler that runs inside InvisOS (Q11)
+- [x] Assembler that runs inside InvisOS (Q11), and a linker: the disk test `rebuild`
+      makes every program again from `/src`, byte for byte the same as the Rust tools do
 - [ ] VirtualBox, option 1: an image where a minimal Linux starts the VM full screen.
       Possible any time after Phase 2. Test: it boots to the InvisOS shell unattended
 - [ ] Floating-point opcodes in the VM
@@ -85,8 +86,9 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 
 Stages are defined in `PLAN.md` section 15. Stage 1 is Phases 0-4.
 
-- [ ] Stage 2: assembler, finishing the one started in Phase 4
-- [ ] Stage 2: linker, debugger, compiler and test runner
+- [ ] Stage 2: assembler and linker, finishing those started in Phase 4 (the disassembler,
+      and the kernel built inside InvisOS)
+- [ ] Stage 2: debugger, compiler and test runner
 - [ ] Stage 3: VM in the invisible language, running on the Rust VM
 - [ ] Stage 4: translator from invisible programs to x86-64 machine code
 - [ ] Stage 4: translated VM boots InvisOS without the Rust VM

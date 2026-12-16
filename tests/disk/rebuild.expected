@@ -1,0 +1,125 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3752 frames free
+[kernel] disk 0 is the root file system
+$ rebuild -r /tmp
+bin/asm
+bin/cat
+bin/chmod
+bin/chown
+bin/cmp
+bin/cp
+bin/echo
+bin/false
+bin/head
+bin/id
+bin/kill
+bin/ld
+bin/ln
+bin/ls
+bin/mkdir
+bin/mount
+bin/mv
+bin/passwd
+bin/pwd
+bin/rebuild
+bin/rm
+bin/rmdir
+bin/sh
+bin/sleep
+bin/su
+bin/true
+bin/umount
+bin/uname
+bin/wc
+bin/yes
+sbin/adduser
+sbin/fsck
+sbin/halt
+sbin/init
+sbin/install
+sbin/login
+sbin/mkfs
+sbin/setup
+$ /test/same /tmp/bin /bin
+30 files are the same
+$ /test/same /tmp/sbin /sbin
+8 files are the same
+$ cmp /tmp/bin/cat /tmp/bin/cp
+/tmp/bin/cat /tmp/bin/cp differ: byte 42
+$ rebuild asm ld sh init
+bin/asm
+bin/ld
+bin/sh
+sbin/init
+$ ls -l /bin/sh /sbin/init
+-r-xr-xr-x 1 0 0 118584 /bin/sh
+-r-xr-xr-x 1 0 0 106032 /sbin/init
+$ exit
+[kernel] every process has ended; 3752 frames free
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3752 frames free
+[kernel] disk 0 is the root file system
+$ rebuild su cmp
+bin/cmp
+bin/su
+$ ls -l /bin/su
+-r-sr-xr-x 1 0 0 191376 /bin/su
+$ echo .include "/src/userspace/lib/lib.inc" > /tmp/hello.iasm
+$ cat /tmp/hello.iasm
+.include "/src/userspace/lib/lib.inc"
+$ echo .global main, text >> /tmp/hello.iasm
+$ echo main: LIT r1, STDOUT >> /tmp/hello.iasm
+$ echo LEA r2, text >> /tmp/hello.iasm
+$ echo CALL put_string >> /tmp/hello.iasm
+$ echo CLEAR r0 >> /tmp/hello.iasm
+$ echo RET >> /tmp/hello.iasm
+$ echo text: .string "Made inside InvisOS\n" >> /tmp/hello.iasm
+$ asm /tmp/hello.iasm -o /tmp/hello.i
+$ cd /src/userspace/lib
+$ ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i -o /tmp/hello
+$ /tmp/hello
+Made inside InvisOS
+$ ld --base 0x1_0000 /tmp/hello.i start.i calls.i -o /tmp/hello
+ld: /tmp/hello.i: put_string is not defined in any module
+$ echo $?
+1
+$ ld /tmp/hello -o /tmp/x
+ld: /tmp/hello: already linked
+$ ld /tmp/hello.iasm -o /tmp/x
+ld: /tmp/hello.iasm: not an object file; its source needs a .global or .extern line
+$ ld --base 1x /tmp/hello.i -o /tmp/x
+ld: bad base address: 1x
+$ ld start.i start.i -o /tmp/x
+ld: signal is defined in both start.i and start.i
+$ asm
+usage: asm PROGRAM.iasm -o PROGRAM.i
+$ echo LIT r1, NOTHING >> /tmp/hello.iasm
+$ asm /tmp/hello.iasm -o /tmp/hello.i
+asm: /tmp/hello.iasm:9: unknown constant NOTHING
+$ echo $?
+1
+$ echo JMP nowhere > /tmp/bad.iasm
+$ asm /tmp/bad.iasm -o /tmp/bad.i
+asm: /tmp/bad.iasm:1: unknown label nowhere
+$ echo .include "bad.iasm" > /tmp/bad.iasm
+$ asm /tmp/bad.iasm -o /tmp/bad.i
+asm: /tmp/bad.iasm:1: bad or too deeply nested .include
+$ echo .string "\q" > /tmp/bad.iasm
+$ asm /tmp/bad.iasm -o /tmp/bad.i
+asm: /tmp/bad.iasm:1: unknown escape
+$ echo LIT r32, 5 > /tmp/bad.iasm
+$ asm /tmp/bad.iasm -o /tmp/bad.i
+asm: /tmp/bad.iasm:1: expected a register r0-r31, found r32
+$ asm /tmp/none.iasm -o /tmp/bad.i
+asm: /tmp/none.iasm: no such file
+$ rebuild nothing
+rebuild: nothing: no such file
+$ ls /tmp
+bad.iasm
+bin
+hello
+hello.i
+hello.iasm
+sbin
+$ exit
+[kernel] every process has ended; 3752 frames free

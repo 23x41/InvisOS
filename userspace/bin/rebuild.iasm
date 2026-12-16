@@ -1,0 +1,431 @@
+; rebuild [-r ROOT] [NAME...]: makes the programs of InvisOS again from their source in
+; /src, with asm and ld: first the library, then each program of /src/userspace/bin and
+; sbin, or only those named. They replace the ones in /bin and /sbin, or go in ROOT/bin and
+; ROOT/sbin. It says which program it is at, and stops at the first mistake. Nothing is
+; replaced by half a program: ld puts each in its place when it is whole.
+
+    .include "../lib/lib.inc"
+    .global main
+
+; Memory, from HEAP on
+.equ ENTRIES, 0x100_0000        ; of the directory
+.equ ENTRIES_ROOM, 0x1_0000
+.equ STRINGS, 0x102_0000        ; names of files
+.equ MODULES, 0x110_0000        ; pointers to the modules of the library, sorted
+.equ PROGRAMS, 0x111_0000       ; the same for programs
+.equ ARGV, 0x112_0000
+.equ SOURCE, 0x113_0000         ; paths for the program at hand
+.equ OBJECT, 0x113_1000
+.equ RESULT, 0x113_2000
+.equ ROOT_MOST, 2048
+.equ SUFFIX_LENGTH, 5           ; .iasm
+
+; These registers keep their meaning everywhere:
+;   r17 = after the last string   r18 = after the last in MODULES
+;   r19, r20 = the names that were asked for, and their end
+;   r21 = ROOT            r22 = how many programs were made
+
+main:
+    LIT r17, STRINGS
+    CLEAR r22
+    LIT r4, 3
+    SHL r1, r1, r4
+    ADD r20, r2, r1
+    ADDI r19, r2, 8
+    MOV r21, r17                ; ROOT is empty without -r
+    CLEAR r1
+    STORE8 r17, 0, r1
+    INC r17
+    CMP r19, r20
+    JZ rooted
+    LOAD64 r1, r19, 0
+    LOAD8 r2, r1, 0
+    CMPI r2, '-'
+    JNZ rooted
+    LOAD32 r2, r1, 0
+    LIT r1, 0xff_ffff
+    AND r2, r2, r1
+    LIT r1, 0x722d              ; "-r"
+    CMP r2, r1
+    JNZ usage
+    LOAD64 r21, r19, 8
+    TEST r21, r21
+    JZ usage
+    ADDI r19, r19, 16
+    LOAD8 r1, r21, 0            ; a full path, because this changes its directory
+    CMPI r1, '/'
+    JNZ usage
+    MOV r1, r21
+    CALL strlen
+    LIT r1, ROOT_MOST
+    CMP r1, r0
+    JC usage
+rooted:
+    LEA r1, source_path
+    LIT r2, SOURCE
+    CALL decode
+    LIT r1, SOURCE
+    CALL chdir
+    LIT r2, SOURCE
+    TEST r0, r0
+    JNZ failed
+    LEA r1, lib
+    LIT r2, MODULES
+    CALL list
+    MOV r18, r0
+    LIT r10, MODULES
+module:
+    CMP r10, r18
+    JZ programs
+    LOAD64 r1, r10, 0
+    CALL assemble
+    ADDI r10, r10, 8
+    JMP module
+programs:
+    LEA r1, bin
+    CALL directory
+    LEA r1, sbin
+    CALL directory
+    CLEAR r0
+    TEST r22, r22
+    JNZ main_done
+    LEA r1, me                  ; none has that name
+    LOAD64 r2, r19, 0
+    LIT r3, ENOENT
+    CMP r19, r20
+    JNZ main_error
+    CLEAR r2
+main_error:
+    CALL error
+    LIT r0, 1
+main_done:
+    RET
+usage:
+    LIT r1, STDERR
+    LEA r2, usage_text
+    CALL put_string
+    LIT r0, 2
+    RET
+failed:                         ; r0 = minus an error, r2 = the path it is about
+    NEG r3, r0
+    LEA r1, me
+    CALL error
+    LIT r1, 1
+    CALL exit
+
+; directory(r1 = bin or sbin, a .string): makes the programs there that are wanted.
+directory:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r12, r1
+    LIT r2, PROGRAMS
+    CALL list
+    MOV r11, r0
+    LOAD8 r1, r21, 0
+    TEST r1, r1
+    JZ directory_there
+    LIT r1, RESULT              ; ROOT/bin, unless it is there
+    MOV r2, r21
+    CALL append
+    MOV r1, r0
+    LEA r2, slash
+    CALL append_text
+    MOV r1, r0
+    MOV r2, r12
+    CALL append_text
+    LIT r1, RESULT
+    LIT r2, 0x1ed
+    CALL mkdir
+    LIT r2, RESULT
+    TEST r0, r0
+    JZ directory_there
+    CMPI r0, -EEXIST
+    JNZ failed
+directory_there:
+    LIT r10, PROGRAMS
+program:
+    CMP r10, r11
+    JZ directory_done
+    LOAD64 r1, r10, 0
+    CALL wanted
+    JNZ program_next
+    INC r22
+    LIT r1, STDOUT
+    LOAD64 r2, r10, 0
+    CALL put_cstr
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+    LOAD64 r1, r10, 0
+    CALL assemble
+    LOAD64 r1, r10, 0
+    CALL link_program
+program_next:
+    ADDI r10, r10, 8
+    JMP program
+directory_done:
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; wanted(r1 = bin/NAME) -> zero flag set if NAME was asked for, or no name was.
+wanted:
+    CMP r19, r20
+    JZ wanted_done
+    PUSH r10
+    PUSH r11
+    CALL base_name
+    MOV r11, r0
+    MOV r10, r19
+wanted_name:
+    MOV r1, r11
+    LOAD64 r2, r10, 0
+    CALL strcmp
+    JZ wanted_return
+    ADDI r10, r10, 8
+    CMP r10, r20
+    JNZ wanted_name
+    CMPI r10, 0                 ; an address: clears the zero flag
+wanted_return:
+    POP r11                     ; POP keeps the flags
+    POP r10
+wanted_done:
+    RET
+
+; list(r1 = directory, a .string, r2 = room for pointers) -> r0 = after the last pointer.
+; Finds every .iasm file there and points to DIRECTORY/NAME without .iasm, in the order of
+; the names.
+list:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    MOV r11, r2
+    MOV r12, r2                 ; after the last pointer
+    MOV r14, r1
+    MOV r2, r17
+    MOV r13, r17                ; the directory's name
+    CALL decode
+    ADDI r17, r2, 1
+    MOV r1, r13
+    LIT r2, O_READ
+    CALL open
+    MOV r2, r13
+    TEST r0, r0
+    JL failed
+    MOV r13, r0
+list_more:
+    MOV r1, r13
+    LIT r2, ENTRIES
+    LIT r3, ENTRIES_ROOM
+    CALL getdents
+    MOV r2, r17
+    TEST r0, r0
+    JL failed
+    JZ list_done
+    LIT r10, ENTRIES
+    ADD r15, r10, r0
+list_entry:
+    CMP r10, r15
+    JNC list_more
+    LOAD32 r1, r10, ENTRY_NAME_LENGTH
+    ADDI r2, r10, ENTRY_NAME
+    LOAD32 r3, r10, ENTRY_LENGTH
+    ADD r10, r10, r3
+    CMPI r1, 6
+    JC list_entry
+    ADD r3, r2, r1              ; does it end in .iasm?
+    LOAD32 r4, r3, -4
+    LIT r5, 0x6d73_6169         ; "iasm"
+    CMP r4, r5
+    JNZ list_entry
+    ADDI r3, r3, -SUFFIX_LENGTH
+    LOAD8 r4, r3, 0
+    CMPI r4, '.'
+    JNZ list_entry
+    CLEAR r4
+    STORE8 r3, 0, r4
+    PUSH r2
+    PUSH r17
+    MOV r1, r17
+    MOV r2, r14
+    CALL append_text
+    MOV r1, r0
+    LEA r2, slash
+    CALL append_text
+    MOV r1, r0
+    POP r3
+    POP r2
+    PUSH r3
+    CALL append
+    ADDI r17, r0, 1
+    POP r3                      ; put it after the last one that comes before it
+    MOV r4, r12
+    ADDI r12, r12, 8
+list_up:
+    CMP r4, r11
+    JZ list_place
+    LOAD64 r5, r4, -8
+    MOV r6, r3
+    MOV r7, r5
+list_byte:
+    LOAD8 r8, r6, 0
+    LOAD8 r9, r7, 0
+    INC r6
+    INC r7
+    CMP r8, r9
+    JZ list_byte                ; names in a directory differ
+    JNC list_place
+    STORE64 r4, 0, r5
+    ADDI r4, r4, -8
+    JMP list_up
+list_place:
+    STORE64 r4, 0, r3
+    JMP list_entry
+list_done:
+    MOV r1, r13
+    CALL close
+    MOV r0, r12
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; object_path(r1 = bin/NAME): puts bin/NAME.i in OBJECT.
+object_path:
+    MOV r2, r1
+    LIT r1, OBJECT
+    CALL append
+    MOV r1, r0
+    LEA r2, object_suffix
+    JMP append_text
+
+; assemble(r1 = bin/NAME): runs asm bin/NAME.iasm -o bin/NAME.i
+assemble:
+    PUSH r1
+    CALL object_path
+    POP r2
+    LIT r1, SOURCE
+    CALL append
+    MOV r1, r0
+    LEA r2, source_suffix
+    CALL append_text
+    LIT r4, ARGV
+    LIT r1, SOURCE
+    STORE64 r4, 8, r1
+    ADDI r4, r4, 16
+    LIT r5, OBJECT
+    LEA r1, asm_path
+    JMP run
+
+; link_program(r1 = bin/NAME): runs ld --base 0x1_0000 bin/NAME.i --library lib/*.i -o
+; ROOT/bin/NAME
+link_program:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    CALL object_path
+    LIT r1, RESULT
+    MOV r2, r21
+    CALL append
+    MOV r1, r0
+    LEA r2, slash
+    CALL append_text
+    MOV r1, r0
+    MOV r2, r10
+    CALL append
+    LIT r11, ARGV
+    LEA r1, base_option
+    CALL word
+    STORE64 r11, 8, r0
+    LEA r1, base_address
+    CALL word
+    STORE64 r11, 16, r0
+    LIT r1, OBJECT
+    STORE64 r11, 24, r1
+    LEA r1, library_option
+    CALL word
+    STORE64 r11, 32, r0
+    ADDI r11, r11, 40
+    LIT r10, MODULES
+link_module:
+    CMP r10, r18
+    JZ link_run
+    MOV r1, r17
+    LOAD64 r2, r10, 0
+    CALL append
+    MOV r1, r0
+    LEA r2, object_suffix
+    CALL append_text
+    STORE64 r11, 0, r17
+    ADDI r17, r0, 1
+    ADDI r10, r10, 8
+    ADDI r11, r11, 8
+    JMP link_module
+link_run:
+    MOV r4, r11
+    LIT r5, RESULT
+    LEA r1, ld_path
+    POP r11
+    POP r10
+
+; run(r1 = program, a .string, r4 = after its arguments so far, r5 = its output): adds -o
+; and the output, runs it, and ends this program if it fails.
+run:
+    PUSH r17                    ; the words above are only needed until it has run
+    PUSH r1
+    PUSH r4
+    PUSH r5
+    LEA r1, output_option
+    CALL word
+    POP r5
+    POP r4
+    STORE64 r4, 0, r0
+    STORE64 r4, 8, r5
+    CLEAR r5
+    STORE64 r4, 16, r5
+    POP r1
+    CALL word
+    MOV r1, r0
+    LIT r2, ARGV
+    STORE64 r2, 0, r1
+    CALL run_program
+    POP r17
+    TEST r0, r0
+    JNZ run_failed
+    RET
+run_failed:                     ; it has said why
+    LIT r1, 1
+    CALL exit
+
+; word(r1 = .string) -> r0 = it as a string
+word:
+    PUSH r17
+    MOV r2, r17
+    CALL decode
+    ADDI r17, r2, 1
+    POP r0
+    RET
+
+me:             .string "rebuild"
+source_path:    .string "/src/userspace"
+lib:            .string "lib"
+bin:            .string "bin"
+sbin:           .string "sbin"
+slash:          .string "/"
+source_suffix:  .string ".iasm"
+object_suffix:  .string ".i"
+asm_path:       .string "/bin/asm"
+ld_path:        .string "/bin/ld"
+output_option:  .string "-o"
+base_option:    .string "--base"
+base_address:   .string "0x1_0000"
+library_option: .string "--library"
+usage_text:     .string "usage: rebuild [-r /ROOT] [NAME...]\n"

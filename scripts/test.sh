@@ -174,6 +174,7 @@ done
 # shell at once, unless there is a file NAME/accounts. With a file NAME/everywhere, the
 # first session is also stopped after every number of disk writes (see stop_test.py),
 # and what the file holds is typed at the next boot; it must lead to "echo alive".
+# With a file NAME/sources the source of the programs is on the disk too, in /src.
 disk_session() { # directory, output, image
     rm -f "$3" "$3.second"
     truncate -s "$((blocks * 4096))" "$3"
@@ -184,7 +185,7 @@ disk_session() { # directory, output, image
     single=(/single=/dev/null)
     [ ! -f "$1accounts" ] || single=()
     for input in "$1"*.input; do
-        timeout 60 "$vm" --deterministic --disk "$3" --disk "$3.second" \
+        timeout 120 "$vm" --deterministic --disk "$3" --disk "$3.second" \
             "$tmp/kernel.i" "${single[@]}" <"$input" 2>&1 || return
         python3 scripts/check_disk.py "$3" 2>&1 || return
     done >"$2"
@@ -199,6 +200,9 @@ for dir in tests/disk/*/; do
             fail "$program does not link"
         programs+=("/test/$(basename "$program" .i)=$image")
     done
+    if [ -f "$dir/sources" ]; then
+        mapfile -t -O "${#programs[@]}" programs < <(./scripts/sources.sh)
+    fi
     blocks=1024
     [ ! -f "$dir/blocks" ] || blocks=$(cat "$dir/blocks")
     if ! disk_session "$dir" "$tmp/out1" "$tmp/disk1" || ! cmp "$tmp/out1" "$name.expected"; then

@@ -12,7 +12,7 @@
     .extern file_system_mount, process_exit, schedule, path_walk, inode_put, inode_load
     .extern root, device_kind, files_close_exec, allowed, program_owner
 
-boot_files: .zero 2048          ; MAX_FILES_BOOT entries of BOOT_FILE_SIZE bytes
+boot_files: .zero 8192          ; MAX_FILES_BOOT entries of BOOT_FILE_SIZE bytes
 file_count: .zero 8
 
 ; exec_register(r1 = name, r2 = name length, r3 = text, r4 = text length), all

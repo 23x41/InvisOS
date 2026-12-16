@@ -1,5 +1,6 @@
 ; install: puts InvisOS on disk 0. It is booted as /sbin/init, with the files to
-; install as boot modules under /new: /new/bin/sh becomes /bin/sh. If the disk holds
+; install as boot modules under /new: /new/bin/sh becomes /bin/sh. Those under /src are
+; text, the others programs. If the disk holds
 ; no file system it makes one. Other files on the disk stay as they are, and each
 ; file is replaced by renaming, so that stopping halfway leaves the old or the new one.
 
@@ -119,13 +120,19 @@ module:
     LIT r3, SOURCE
     CALL join_path
     ADDI r14, r14, 3            ; the path to install it as
-    CALL make_parent
+    CALL make_parents
     LIT r1, SOURCE
     LIT r2, NEW_FILE
     CALL copy_file
     TEST r0, r0
     JNZ failed_file
+    LIT r13, 0x1a4              ; source: all may read it, and the owner write
+    LOAD32 r1, r14, 0
+    LIT r2, 0x6372_732f         ; "/src"
+    CMP r1, r2
+    JZ module_mode
     LIT r13, 0x16d              ; all may read and execute
+module_mode:
     LEA r1, su_path
     CALL is_this
     LEA r1, passwd_path
@@ -202,14 +209,17 @@ device:
     JNZ failed
     JMP next_string
 
-; make_parent(r14 = path): makes the directory it is in. Only one level is needed.
-make_parent:
+; make_parents(r14 = path): makes the directories it is in, if they are not there yet.
+make_parents:
     PUSH r10
-    MOV r1, r14
-    CALL base_name
-    ADDI r10, r0, -1            ; its last slash
-    CMP r10, r14
-    JZ parent_done              ; it goes in the root
+    MOV r10, r14
+parent_next:
+    INC r10                     ; past the slash it starts with, or the last one
+    LOAD8 r1, r10, 0
+    TEST r1, r1
+    JZ parents_done
+    CMPI r1, '/'
+    JNZ parent_next
     CLEAR r1
     STORE8 r10, 0, r1
     MOV r1, r14
@@ -217,7 +227,8 @@ make_parent:
     CALL mkdir
     LIT r1, '/'
     STORE8 r10, 0, r1
-parent_done:
+    JMP parent_next
+parents_done:
     POP r10
     RET
 

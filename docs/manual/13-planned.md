@@ -41,7 +41,7 @@ the kernel, because modules are loaded from the disk (question 9).
 | Stage | What happens |
 | --- | --- |
 | 1. Seed | The Rust VM and tools bring up InvisOS. These are Phases 0-4 |
-| 2. Tools | Assembler, linker, debugger, compiler and test runner are rewritten and run inside InvisOS |
+| 2. Tools | Assembler, linker, debugger, compiler and test runner are rewritten and run inside InvisOS. The first two exist already |
 | 3. VM | The VM is rewritten, and first runs on top of the Rust VM |
 | 4. Translator | An invisible program turns invisible programs into x86-64 machine code. Applied to the VM, it makes one that a processor runs directly |
 | 5. Rust retired | InvisOS rebuilds all of itself without Rust |

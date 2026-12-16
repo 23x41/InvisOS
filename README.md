@@ -7,7 +7,8 @@ file looks empty.
 > **Status: early development.** The assembler, linker, debugger and VM work, and an
 > invisible kernel boots from a disk to an invisible shell, with files, pipes, signals and
 > the usual small utilities. Phase 4 has begun: there are users, with passwords and file
-> permissions. There is no networking or compiler yet.
+> permissions, and InvisOS can rebuild its own programs from source with its own assembler
+> and linker. There is no networking or compiler yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -200,7 +201,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
 | 2 | System calls, console, shell | 4 weeks | Done |
 | 3 | File system, disk driver, utilities | 6 weeks | Done |
-| 4 | Networking, modules, users, compiler | Ongoing | In progress: users are done |
+| 4 | Networking, modules, users, compiler | Ongoing | In progress: users and the assembler are done |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
 
 ### Phase 5: removing Rust

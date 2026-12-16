@@ -311,6 +311,9 @@ invis-asm -d program.i          # disassemble; data may show up as instructions
 invis-vm program.i
 ```
 
+Inside InvisOS, `asm program.iasm -o program.i` does the same, and `ld` is the linker
+(`userspace/bin/asm.iasm` and `ld.iasm`). Both pairs must write the same bytes.
+
 Constants and included files leave no trace in the `.i` file, so the disassembler shows
 plain numbers.
 
