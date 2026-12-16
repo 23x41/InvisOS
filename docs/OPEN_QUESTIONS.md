@@ -90,6 +90,10 @@ ownership or permissions.
 **Recommend:** reserve uid, gid and mode fields in the inode format in Phase 3, then
 add login in Phase 4.
 
+**Decided (2026-12-16):** classic Unix users: user and group ids, checked file permissions,
+login with hashed passwords in `/etc`, root, and programs such as `login`, `su`, `passwd`,
+`chmod` and `chown`. There is one console, so one person at a time.
+
 ### Q11. How does the system recompile its own utilities? (Phase 4)
 Section 14 requires it, but the assembler is a host program.
 **Recommend:** a small assembler in the invisible language as a Phase 4 item.
@@ -198,6 +202,19 @@ Writing later in batches is faster, but a sudden stop could damage the file syst
 **Recommend:** InvisOS itself, with invisible `mkfs` and `fsck` programs: it boots from boot
 modules once, formats the disk and copies its programs there. A small Python script checks
 images independently, for tests only. A Rust tool would be one more to rewrite in Phase 5.
+**Decided (2026-12-16):** as recommended.
+
+### Q27. How are the first accounts made? (Phase 4)
+**Recommend:** the first boot asks for a root password and for a first user's name and
+password, so that there is never a default password. Automated tests supply the answers.
+
+**Decided (2026-12-16):** as recommended.
+
+### Q28. In what order is Phase 4 built? (Phase 4)
+**Recommend:** users and login, then the assembler that runs inside InvisOS, which together
+meet the last success criteria of `PLAN.md` section 14. Then processes, modules, networking
+and the compiler.
+
 **Decided (2026-12-16):** as recommended.
 
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)

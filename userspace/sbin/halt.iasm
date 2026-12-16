@@ -1,0 +1,32 @@
+; halt [-r]: stops the machine at once, or with -r boots it again. Only for root.
+
+    .include "../lib/lib.inc"
+    .global main
+
+main:
+    LIT r3, EINVAL
+    CMPI r1, 2
+    JA failed
+    LIT r0, STOP_MACHINE
+    JC stop
+    LOAD64 r1, r2, 8
+    LOAD16 r2, r1, 0
+    LIT r4, 0x722d              ; "-r"
+    CMP r2, r4
+    JNZ failed
+    LOAD8 r2, r1, 2
+    TEST r2, r2
+    JNZ failed
+    LIT r0, RESTART_MACHINE
+stop:
+    MOV r1, r0
+    CALL reboot                 ; comes back only if it fails
+    NEG r3, r0
+failed:
+    LEA r1, me
+    CLEAR r2
+    CALL error
+    LIT r0, 1
+    RET
+
+me: .string "halt"

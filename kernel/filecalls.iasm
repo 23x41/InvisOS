@@ -5,6 +5,7 @@
 
     .include "kernel.inc"
     .global file_read, file_write, set_status_of, device_kind
+    .global begin, finish, fail, path_a_get
     .global sys_open, sys_seek, sys_stat, sys_fstat, sys_mkdir, sys_rmdir
     .global sys_unlink, sys_link, sys_symlink, sys_readlink, sys_rename, sys_chdir
     .global sys_getcwd, sys_getdents, sys_truncate, sys_fsync, sys_mknod, sys_mount
@@ -16,9 +17,13 @@
     .extern directory_empty, directory_start, directory_set, check_entry, file_system_mount
     .extern file_system_unmount, file_open, fd_file, block_read, block_new, block_write
     .extern boot_lookup, boot_name, boot_module, disk_size, disk_mounted, inodes_reload
+    .extern allowed, may_remove, owns, is_root, masked, drop_special
+
+.equ RANDOM_MOST, 4096
 
 entry_space: .zero 280          ; an entry for getdents from the list of boot modules
 information: .zero 72           ; what stat fills in
+random:      .zero 8
 
 ; begin(): see above.
 begin:
@@ -145,14 +150,21 @@ new_name:
     MOV r13, r1
     MOV r14, r2
     MOV r1, r16
+    LIT r2, MAY_EXECUTE
+    CALL allowed
+    JNZ new_name_return
     MOV r2, r13
     MOV r3, r14
     CALL directory_find
     JZ new_name_taken
     CMPI r0, -ENOENT
-    JZ new_name_return
+    JZ new_name_free
     CMPI r0, 0
     RET
+new_name_free:
+    MOV r1, r16
+    LIT r2, MAY_CHANGE
+    JMP allowed
 new_name_taken:
     LIT r0, -EEXIST
     CMPI r0, 0
@@ -195,8 +207,13 @@ device_kind:
     JMP kind_found
 kind_null:
     CMPI r1, DEVICE_NULL
-    JNZ kind_disk
+    JNZ kind_random
     LIT r1, KIND_NULL
+    JMP kind_found
+kind_random:
+    CMPI r1, DEVICE_RANDOM
+    JNZ kind_disk
+    LIT r1, KIND_RANDOM
     JMP kind_found
 kind_disk:
     ADDI r2, r1, -DEVICE_DISK
@@ -243,13 +260,14 @@ sys_open:
     JNZ fail
     LIT r2, MODE_PERMISSIONS
     AND r2, r12, r2
+    CALL masked
     LIT r3, MODE_FILE
     OR r2, r2, r3
     CALL new_inode
     JNZ fail
     CALL give_name
     JNZ fail
-    JMP open_inode
+    JMP open_inode              ; its maker may use it, whatever its permissions
 open_found:
     MOV r17, r0
     LIT r0, -EEXIST
@@ -257,6 +275,20 @@ open_found:
     AND r2, r11, r1
     CMP r2, r1
     JZ fail
+    CLEAR r2                    ; may it be used like this?
+    LIT r1, O_READ
+    TEST r11, r1
+    JZ open_writing
+    LIT r2, MAY_READ
+open_writing:
+    LIT r1, O_WRITE
+    TEST r11, r1
+    JZ open_allowed
+    ADDI r2, r2, MAY_WRITE
+open_allowed:
+    MOV r1, r17
+    CALL allowed
+    JNZ fail
 open_inode:                     ; r17 = what to open
     MOV r1, r17
     CALL type_of
@@ -316,6 +348,12 @@ open_boot:                      ; r0 = the name of a boot module or device
     MOV r1, r0
     CALL boot_lookup
     JNZ fail
+    CMPI r1, KIND_DISK          ; these names have no permissions of their own
+    JNZ open_boot_file
+    CALL is_root
+    JNZ fail
+    JMP open_kind
+open_boot_file:
     CMPI r1, KIND_BOOT
     JC open_kind
     LIT r0, -EROFS
@@ -342,6 +380,8 @@ file_read:
     JZ read_disk
     CMPI r1, KIND_BOOT
     JZ read_boot
+    CMPI r1, KIND_RANDOM
+    JZ read_random
     CLEAR r0
     CMPI r1, KIND_NULL
     JZ syscall_return
@@ -391,6 +431,33 @@ advance:
     STORE64 r13, FILE_OFFSET, r1
     MOV r15, r0
     JMP finish
+read_random:                    ; no more than RANDOM_MOST at a time
+    LIT r1, RANDOM_MOST
+    CMP r12, r1
+    JC random_begin
+    MOV r12, r1
+random_begin:
+    CLEAR r15                   ; done
+random_loop:
+    SUB r4, r12, r15
+    JZ random_done
+    LIT r1, RANDOM
+    IN r1, r1
+    LEA r3, random
+    STORE64 r3, 0, r1
+    CMPI r4, 8
+    JC random_copy
+    LIT r4, 8
+random_copy:
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    ADD r2, r11, r15
+    ADD r15, r15, r4
+    CALL copy_out
+    JZ random_loop
+    JMP syscall_return          ; r0 is -EFAULT
+random_done:
+    MOV r0, r12
+    JMP syscall_return
 read_disk:
     CLEAR r19                   ; not writing
     JMP whole_disk
@@ -422,6 +489,9 @@ write_inode:
     LOAD64 r1, r14, I_SIZE
     STORE64 r13, FILE_OFFSET, r1
 write_there:
+    MOV r1, r14
+    CALL drop_special
+    JNZ fail
     MOV r1, r14
     LOAD64 r2, r13, FILE_OFFSET
     LOAD64 r3, r10, CTX_PAGE_TABLE
@@ -664,7 +734,7 @@ status_inode:
     STORE64 r9, STAT_LINKS, r4
     LOAD32 r4, r12, I_OWNER
     STORE64 r9, STAT_USER, r4
-    LOAD32 r4, r12, 52          ; the group is the other half of I_OWNER
+    LOAD32 r4, r12, I_GROUP
     STORE64 r9, STAT_GROUP, r4
     LOAD64 r4, r12, I_SIZE
     STORE64 r9, STAT_SIZE, r4
@@ -744,6 +814,7 @@ sys_mkdir:
     JNZ make_failed
     LIT r2, MODE_PERMISSIONS
     AND r2, r11, r2
+    CALL masked
     LIT r3, MODE_DIRECTORY
     OR r2, r2, r3
     CALL new_inode
@@ -780,7 +851,7 @@ make_failed:                    ; the root has no name to make: it exists
     JMP fail
 
 ; find_named(r2 = a program's path) -> r16 = the directory, r17 = the inode, r13 and
-; r14 = the name and its length. Zero flag set on success, otherwise r0 = an error.
+; r14 = the name and its length, for calls that take the name away: checks that too. Zero flag set on success, otherwise r0 = an error.
 find_named:
     CALL path_a_get
     JNZ named_return
@@ -790,6 +861,9 @@ find_named:
     MOV r13, r1
     MOV r14, r2
     MOV r1, r16
+    LIT r2, MAY_EXECUTE
+    CALL allowed
+    JNZ named_return
     MOV r2, r13
     MOV r3, r14
     CALL directory_find
@@ -799,6 +873,10 @@ find_named:
     CALL inode_get
     JNZ named_return
     MOV r17, r0
+    MOV r1, r16
+    MOV r2, r17
+    CALL may_remove
+    JNZ named_return
     LIT r0, -EBUSY              ; not while something is mounted on it
     LOAD64 r1, r17, I_MOUNTED
     CMPI r1, 0
@@ -880,6 +958,9 @@ sys_link:
     LIT r0, -EPERM
     CMPI r1, MODE_DIRECTORY
     JZ fail
+    MOV r1, r17                 ; only its owner may give a file more names: others
+    CALL owns                   ; could keep a program that its owner removes
+    JNZ fail
     MOV r2, r11
     CALL path_a_get
     JNZ fail
@@ -1020,11 +1101,21 @@ rename_keep:
     LOAD64 r2, r18, I_FS
     CMP r1, r2
     JNZ fail
+    MOV r1, r18
+    LIT r2, MAY_CHANGE
+    CALL allowed
+    JNZ fail
     MOV r1, r17
     CALL type_of
     MOV r12, r1                 ; its type
     CMPI r12, MODE_DIRECTORY
     JNZ rename_target
+    CMP r16, r18
+    JZ rename_target
+    MOV r1, r17                 ; its .. will change
+    LIT r2, MAY_WRITE
+    CALL allowed
+    JNZ fail
     CALL rename_inside          ; a directory can't go into itself
     JNZ fail
 rename_target:
@@ -1044,6 +1135,10 @@ rename_replace:
     MOV r22, r0
     CMP r22, r17
     JZ rename_same              ; two names for one file: nothing to do
+    MOV r1, r18
+    MOV r2, r22
+    CALL may_remove
+    JNZ rename_fail
     LIT r0, -EBUSY
     LOAD64 r1, r22, I_MOUNTED
     TEST r1, r1
@@ -1209,6 +1304,8 @@ sys_mknod:
     CMPI r2, MODE_BLOCK
     JNZ syscall_return
 mknod_make:
+    CALL is_root
+    JNZ syscall_return
     MOV r2, r1
     CALL begin
     CALL path_a_get
@@ -1217,6 +1314,7 @@ mknod_make:
     JNZ fail
     LIT r2, 0xffff
     AND r2, r11, r2
+    CALL masked
     CALL new_inode
     JNZ fail
     STORE64 r17, I_EXTENTS, r12
@@ -1250,6 +1348,13 @@ sys_truncate:
     CMPI r1, MODE_FILE
     JNZ fail
     MOV r1, r16
+    LIT r2, MAY_WRITE
+    CALL allowed
+    JNZ fail
+    MOV r1, r16
+    CALL drop_special
+    JNZ fail
+    MOV r1, r16
     MOV r2, r11
     CALL inode_resize
     JMP fail                    ; r0 is 0 or the error
@@ -1270,6 +1375,10 @@ sys_chdir:
     CALL type_of
     LIT r0, -ENOTDIR
     CMPI r1, MODE_DIRECTORY
+    JNZ fail
+    MOV r1, r16
+    LIT r2, MAY_EXECUTE
+    CALL allowed
     JNZ fail
     LOAD64 r1, r10, PROC_CWD
     STORE64 r10, PROC_CWD, r16
@@ -1563,6 +1672,8 @@ entry_built: .zero 280
 ; mount(device, path, type): type must be 0. The first mount must be on "/".
 sys_mount:
     MOV r11, r2
+    CALL is_root
+    JNZ syscall_return
     LIT r0, -EINVAL
     TEST r3, r3
     JNZ syscall_return
@@ -1635,6 +1746,8 @@ mount_on:
 
 ; umount(path)
 sys_umount:
+    CALL is_root
+    JNZ syscall_return
     MOV r2, r1
     CALL begin
     CALL path_a_get

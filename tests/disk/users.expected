@@ -1,0 +1,23 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3754 frames free
+[kernel] disk 0 is the root file system
+$ cd /test
+$ /test/users
+44 checks, 0 wrong
+118 checks, 0 wrong
+$ cd /
+$ ls -l /test/u
+-rw-rw-rw- 1 0 0 0 all
+drwx------ 2 0 0 4096 closed
+-rwx------ 1 1000 1000 0 fresh
+drwx------ 2 1000 1000 4096 fresh_d
+-rw-r----- 1 0 50 0 group
+drwxr-xr-x 2 0 0 4096 locked
+-rwxr-xr-x 1 1000 1000 1 mine
+-rw----r-- 1 1001 1001 0 other
+-rw------- 1 0 0 0 own
+-rw-r--r-- 1 0 0 0 read
+----rw-rw- 1 1000 1000 0 shut
+drwxrwxrwt 2 0 0 4096 sticky
+$ exit
+[kernel] every process has ended; 3754 frames free

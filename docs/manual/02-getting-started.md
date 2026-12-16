@@ -17,7 +17,7 @@ make test       # every test
 make hooks      # once per clone: check each commit automatically
 ```
 
-`make test` ends with a line such as `test: 196 passed, 0 failed`. If it doesn't, see
+`make test` ends with a line such as `test: 229 passed, 0 failed`. If it doesn't, see
 [Troubleshooting](#troubleshooting).
 
 ## Run the first program
@@ -95,18 +95,23 @@ make run
 ```
 
 The first time, this makes a disk image, `images/invisos.img`, and installs InvisOS on it. Then
-the kernel starts, then the shell, and you can type commands:
+the kernel starts and asks for a password for root, the user who may do anything, and for the
+name and password of a first user. Passwords don't show as you type. Then you can log in, and
+type commands:
 
 ```text
-$ echo hello > /home/note
-$ cat /home/note | wc
+login: ann
+Password:
+$ echo hello > note
+$ cat note | wc
 1 1 6
 $ exit
 ```
 
 The file is still there the next time.
 
-`exit` or Ctrl-D ends the shell, and with it the machine. Ctrl-] stops the VM at any time.
+`exit` or Ctrl-D ends the shell, and you can log in again. Ctrl-] stops the VM at any time,
+which is safe; root can also type `halt`.
 [The shell and programs](#shell) lists the commands, and [The kernel](#kernel) explains what
 runs them.
 

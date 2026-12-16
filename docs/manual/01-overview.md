@@ -11,8 +11,9 @@ including the assembler, linker, debugger, compiler and the virtual machine that
 
 > **Where the project is today.** Phases 0 to 3 are done: the language, the tools, a
 > virtual machine, and an invisible kernel that boots from a disk to an invisible shell, with
-> files, pipes, signals and the usual small utilities. Users, networking, loadable drivers and
-> a compiler are still plans, described in chapter 13.
+> files, pipes, signals and the usual small utilities. Phase 4 has begun: there are users, with
+> passwords and file permissions. Networking, loadable drivers and a compiler are still plans,
+> described in chapter 13.
 
 ## Who this manual is for
 
@@ -45,7 +46,8 @@ coming back after a break, and an AI agent starting a fresh session.
 | Console driver | Works: line editing, echo, Ctrl-C, raw mode |
 | Shell and utilities | Work: pipelines, redirection, `cd`, `$?`, and programs such as `ls`, `cp`, `mv` and `cat`. See [The shell and programs](#shell) |
 | Disk, file system | Work: files, directories, links, device nodes, mounting. A sudden stop does no harm. See [The file system](#filesystem) |
-| Users, modules, networking, compiler | Not built: Phase 4 |
+| Users | Work: login, passwords, permissions, `su`. See [Users](#users) |
+| Modules, networking, compiler | Not built: Phase 4 |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
 
 ## Why there is a virtual machine

@@ -6,8 +6,10 @@
     .global sigreturn, sigprocmask, pause, setpgid, getpgid, yield, read, write
     .global open, close, dup, dup2, pipe, seek, stat, fstat
     .global mkdir, rmdir, unlink, link, symlink, readlink, rename, chdir
-    .global getcwd, getdents, truncate, fsync, ioctl, mknod, mount, umount
-    .global fcntl, brk, mmap, munmap, mprotect, clock, sleep, kernel_info
+    .global getcwd, getdents, chmod, chown, truncate, fsync, ioctl, mknod
+    .global mount, umount, fcntl, umask, brk, mmap, munmap, mprotect
+    .global clock, sleep, time, settime, getuid, geteuid, getgid, getegid
+    .global setuid, setgid, getgroups, setgroups, kernel_info, reboot
     .include "../../include/syscalls.inc"
 
 ; exit(status): End the calling process; its parent's wait gets the status
@@ -214,6 +216,18 @@ getdents:
     SYSCALL
     RET
 
+; chmod(path, mode): Change a file's permissions
+chmod:
+    LIT r0, SYS_CHMOD
+    SYSCALL
+    RET
+
+; chown(path, user, group): Change a file's owner
+chown:
+    LIT r0, SYS_CHOWN
+    SYSCALL
+    RET
+
 ; truncate(path, length): Change a file's length
 truncate:
     LIT r0, SYS_TRUNCATE
@@ -256,6 +270,12 @@ fcntl:
     SYSCALL
     RET
 
+; umask(mask): Set the permissions new files leave out
+umask:
+    LIT r0, SYS_UMASK
+    SYSCALL
+    RET
+
 ; brk(address): Move the end of the heap
 brk:
     LIT r0, SYS_BRK
@@ -292,8 +312,74 @@ sleep:
     SYSCALL
     RET
 
+; time(): Seconds since 1970, from the real-time clock
+time:
+    LIT r0, SYS_TIME
+    SYSCALL
+    RET
+
+; settime(seconds): Set the real-time clock
+settime:
+    LIT r0, SYS_SETTIME
+    SYSCALL
+    RET
+
+; getuid(): The real user id
+getuid:
+    LIT r0, SYS_GETUID
+    SYSCALL
+    RET
+
+; geteuid(): The effective user id
+geteuid:
+    LIT r0, SYS_GETEUID
+    SYSCALL
+    RET
+
+; getgid(): The real group id
+getgid:
+    LIT r0, SYS_GETGID
+    SYSCALL
+    RET
+
+; getegid(): The effective group id
+getegid:
+    LIT r0, SYS_GETEGID
+    SYSCALL
+    RET
+
+; setuid(user): Set the user id
+setuid:
+    LIT r0, SYS_SETUID
+    SYSCALL
+    RET
+
+; setgid(group): Set the group id
+setgid:
+    LIT r0, SYS_SETGID
+    SYSCALL
+    RET
+
+; getgroups(buffer, count): The supplementary groups
+getgroups:
+    LIT r0, SYS_GETGROUPS
+    SYSCALL
+    RET
+
+; setgroups(buffer, count): Set the supplementary groups
+setgroups:
+    LIT r0, SYS_SETGROUPS
+    SYSCALL
+    RET
+
 ; kernel_info(buffer, length): Write the kernel's name and version as text; returns its length
 kernel_info:
     LIT r0, SYS_KERNEL_INFO
+    SYSCALL
+    RET
+
+; reboot(how): Stop or restart the machine
+reboot:
+    LIT r0, SYS_REBOOT
     SYSCALL
     RET

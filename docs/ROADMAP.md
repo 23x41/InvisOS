@@ -65,11 +65,13 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 
 ## Phase 4: growth (ongoing)
 
+- [x] Settle Q10, Q27 and Q28 in `OPEN_QUESTIONS.md` with the owner; Q28 gives the order
 - [ ] Loadable kernel modules
 - [ ] Network stub driver, then a simple TCP/IP stack
 - [ ] Shared memory, mailboxes, threads
 - [ ] Multilevel feedback queue with real-time priorities
-- [ ] Users and login (Q10)
+- [x] Users and login (Q10): the disk tests `users` (who may do what), `accounts` (login,
+      `su`, `passwd`, `adduser`) and `setup` (the first boot, stopped after every write)
 - [ ] Compiler for a C subset or custom language
 - [ ] Assembler that runs inside InvisOS (Q11)
 - [ ] VirtualBox, option 1: an image where a minimal Linux starts the VM full screen.

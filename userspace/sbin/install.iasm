@@ -52,7 +52,7 @@ main:
     JNZ failed
 directories:
     LEA r11, directory_list
-    LIT r12, 7
+    LIT r12, 8
 directory_next:
     MOV r1, r11
     CALL string
@@ -63,11 +63,18 @@ directory_next:
     CALL next_string
     DEC r12
     JNZ directory_next
+    LEA r1, tmp_path            ; anyone may make files there, but only remove their own
+    CALL string
+    LIT r2, 0x3ff
+    CALL chmod
     LEA r11, device_list
     LIT r12, 0x21b6             ; MODE_CHARACTER; all may read and write
     LIT r13, DEVICE_CONSOLE
     CALL device
     LIT r13, DEVICE_NULL
+    CALL device
+    LIT r12, 0x2124             ; all may read
+    LIT r13, DEVICE_RANDOM
     CALL device
     LIT r12, 0x6180             ; MODE_BLOCK; the owner may
     LIT r13, DEVICE_DISK
@@ -95,9 +102,9 @@ disk_next:
     JL failed
     CLEAR r12                   ; how many are done
     LIT r10, ENTRIES
-    ADD r13, r10, r0
+    ADD r15, r10, r0
 module:
-    CMP r10, r13
+    CMP r10, r15
     JNC done
     ADDI r14, r10, ENTRY_NAME
     LOAD32 r1, r10, ENTRY_LENGTH
@@ -116,6 +123,16 @@ module:
     LIT r1, SOURCE
     LIT r2, NEW_FILE
     CALL copy_file
+    TEST r0, r0
+    JNZ failed_file
+    LIT r13, 0x16d              ; all may read and execute
+    LEA r1, su_path
+    CALL is_this
+    LEA r1, passwd_path
+    CALL is_this
+    LIT r1, NEW_FILE
+    MOV r2, r13
+    CALL chmod
     TEST r0, r0
     JNZ failed_file
     LIT r1, NEW_FILE
@@ -143,6 +160,17 @@ string:
     LIT r2, STRING
     CALL decode
     LIT r1, STRING
+    RET
+
+; is_this(r1 = path, a .string): if it is r14, the mode r13 gets MODE_SET_USER.
+is_this:
+    CALL string
+    MOV r2, r14
+    CALL strcmp
+    JNZ is_other
+    LIT r1, MODE_SET_USER
+    OR r13, r13, r1
+is_other:
     RET
 
 ; next_string(): r11 goes to the .string after this one. They are shorter than 27
@@ -216,6 +244,9 @@ root_path:      .string "/"
 disk_path:      .string "/dev/disk0"
 boot_path:      .string "/boot"
 mkfs_path:      .string "/new/sbin/mkfs"
+tmp_path:       .string "/tmp"
+su_path:        .string "/bin/su"
+passwd_path:    .string "/bin/passwd"
 new_file:       .string "/.new"
 installed:      .string "install: "
 files_text:     .string " files are on disk 0\n"
@@ -226,8 +257,10 @@ directory_list: .string "/bin"
                 .string "/home"
                 .string "/mnt"
                 .string "/tmp"
+                .string "/root"
 device_list:    .string "/dev/console"
                 .string "/dev/null"
+                .string "/dev/random"
                 .string "/dev/disk0"
                 .string "/dev/disk1"
                 .string "/dev/disk2"

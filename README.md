@@ -6,7 +6,8 @@ file looks empty.
 
 > **Status: early development.** The assembler, linker, debugger and VM work, and an
 > invisible kernel boots from a disk to an invisible shell, with files, pipes, signals and
-> the usual small utilities (Phase 3). There are no users, networking or compiler yet.
+> the usual small utilities. Phase 4 has begun: there are users, with passwords and file
+> permissions. There is no networking or compiler yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the
@@ -137,18 +138,21 @@ make check
 | `make build` | Builds the crates |
 | `make clean` | Removes build output |
 
-To boot InvisOS and try its shell:
+To boot InvisOS and try its shell. The first time, it asks for a password for root and for a
+first user:
 
 ```sh
 make run
 ```
 
 ```text
-$ echo one two three > /home/note
-$ wc < /home/note
+login: ann
+Password:
+$ echo one two three > note
+$ wc < note
 1 3 14
-$ ls -l /home
--rw-r--r-- 1 14 note
+$ ls -l
+-rw-r--r-- 1 ann ann 14 note
 ```
 
 To run the invisible Hello World, without the kernel:
@@ -196,10 +200,8 @@ target/debug/invis-vm tests/acceptance/hello.i
 | 1 | Virtual memory, processes, basic scheduler | 4 weeks | Done |
 | 2 | System calls, console, shell | 4 weeks | Done |
 | 3 | File system, disk driver, utilities | 6 weeks | Done |
-| 4 | Networking, modules, users, compiler | Ongoing | Next |
+| 4 | Networking, modules, users, compiler | Ongoing | In progress: users are done |
 | 5 | Everything rewritten in the invisible language | Not estimated | Not started |
-
-Phase 4 needs question 10, what "multi-user" includes, to be settled first.
 
 ### Phase 5: removing Rust
 

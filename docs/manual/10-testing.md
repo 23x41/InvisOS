@@ -1,6 +1,6 @@
 # Testing {#testing}
 
-`make test` runs everything. It needs no network and takes about a minute once the tools are built.
+`make test` runs everything. It needs no network and takes two or three minutes once the tools are built.
 
 ## What is tested
 
@@ -76,7 +76,8 @@ it. These files in the directory are optional:
 | --- | --- |
 | `PROGRAM.iasm` | Linked with the library and installed as `/test/PROGRAM` |
 | `blocks` | The size of disk 0 in blocks; 1024 if there is no such file |
-| `everywhere` | Also stop the first session after every possible number of disk writes |
+| `accounts` | Boot to the first-boot questions and `login`. Without it there is a root shell at once |
+| `everywhere` | Also stop the first session after every possible number of disk writes. What the file holds is typed at the next boot, and must lead to `echo alive` |
 
 After each boot, `scripts/check_disk.py` checks the disk. It is written apart from the kernel and
 `fsck`, with its own copy of the layout, so that one mistake can't hide in both. The whole test
@@ -90,6 +91,9 @@ runs twice, and must leave two identical disks.
 | `calls` | About 200 checks of the file and memory calls and their errors |
 | `mount` | A second disk: `mkfs`, mounting, and what isn't allowed |
 | `repair` | `fsck` finds and repairs damage |
+| `users` | About 160 checks of what root and an ordinary user may do with files and processes |
+| `accounts` | Logging in and out, `su`, `passwd`, `adduser`, restarting, and what is refused |
+| `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
 | `together` | Four processes use the disk at once |
 
 ## Adding a debugger test

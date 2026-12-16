@@ -100,6 +100,11 @@ pub mod device {
     pub const CONSOLE: u64 = 0;
     /// Read only: what the console has for reading now.
     pub const CONSOLE_STATUS: u64 = 1;
+    /// Read only: seconds since 1970, from the host's clock. A deterministic host
+    /// always gives the same.
+    pub const REAL_TIME: u64 = 2;
+    /// Read only: 64 random bits. A deterministic host gives the same row of numbers.
+    pub const RANDOM: u64 = 3;
     /// Read only: register DISK_SIZE + N is how many blocks disk N has, 0 if there
     /// is no such disk.
     pub const DISK_SIZE: u64 = 16;
@@ -221,6 +226,8 @@ pub enum Trap {
     Unimplemented(&'static str),
     /// SYSCALL in kernel mode, or with no handler.
     Syscall,
+    /// REBOOT: whoever runs the machine should boot it again.
+    Reboot,
     /// PANIC, with the address and length of its message.
     Panic(u64, u64),
     /// WAIT_IRQ when no interrupt can ever come.
@@ -239,7 +246,7 @@ impl Trap {
             Trap::DeviceFault(_) => Some(cause::DEVICE),
             Trap::Unimplemented(_) => Some(cause::UNIMPLEMENTED),
             Trap::Syscall => Some(cause::SYSCALL),
-            Trap::Panic(..) | Trap::Deadlock => None,
+            Trap::Panic(..) | Trap::Reboot | Trap::Deadlock => None,
         }
     }
 }
@@ -256,6 +263,7 @@ impl fmt::Display for Trap {
             Trap::Unimplemented(name) => write!(f, "{name} is not implemented yet"),
             Trap::Syscall => write!(f, "SYSCALL with no handler"),
             Trap::Panic(..) => write!(f, "kernel panic"),
+            Trap::Reboot => write!(f, "reboot"),
             Trap::Deadlock => write!(f, "WAIT_IRQ with no interrupt to wait for"),
         }
     }
@@ -1038,6 +1046,7 @@ impl<'m> Vm<'m> {
             }
 
             op::HALT => return Ok(Some(r!(a))),
+            op::REBOOT => return Err(Trap::Reboot),
             op::PANIC => return Err(Trap::Panic(r!(a), r!(b))),
             op::LOAD_MODULE => {
                 let (to, from, len) = (r!(b), r!(c), r!(d));

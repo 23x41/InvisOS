@@ -1,0 +1,1042 @@
+; Checks what other users may do with files, processes and the machine. Root makes some
+; files, and then the program carries on as user 1000. Like tests/disk/calls it says only
+; what is wrong. Run as /test/other, it ends with its effective user as status.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ PATHS, 0x200_0000
+.equ SECOND_PATH, 0x200_0100
+.equ STATUS, 0x200_0200
+.equ ARGV, 0x200_0300
+.equ COPY, 0x200_0400
+.equ GROUP, 0x200_0500
+
+number: .zero 8
+wrong:  .zero 8
+
+main:
+    LOAD64 r10, r2, 0
+    MOV r1, r10
+    CALL base_name
+    LOAD8 r1, r0, 0
+    CMPI r1, 'o'
+    JZ geteuid
+    LEA r1, copy_text           ; the same program, but it belongs to user 1001
+    LIT r2, COPY
+    CALL decode
+    MOV r1, r10
+    LIT r2, COPY
+    CALL copy_file
+    CLEAR r1
+    CALL check
+    LIT r1, COPY
+    LIT r2, 1001
+    LIT r3, -1
+    CALL chown
+    CLEAR r1
+    CALL check
+    LIT r1, COPY
+    LIT r2, 0x9ed
+    CALL chmod
+    CLEAR r1
+    CALL check
+    CALL as_root
+    CALL report
+    CALL fork
+    TEST r0, r0
+    JZ child
+    LIT r1, -1
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    LIT r1, STATUS
+    LOAD64 r0, r1, 0
+    RET
+child:
+    LIT r1, GROUP
+    LIT r2, 50
+    STORE64 r1, 0, r2
+    LIT r2, 1
+    CALL setgroups
+    CLEAR r1
+    CALL check
+    LIT r1, 1000
+    CALL setgid
+    CLEAR r1
+    CALL check
+    LIT r1, 1000
+    CALL setuid
+    CLEAR r1
+    CALL check
+    CALL as_user
+    CALL report
+    LEA r1, wrong
+    LOAD64 r0, r1, 0
+    RET
+
+as_root:
+    ; umask: init set it
+    CLEAR r1
+    CLEAR r2
+    CALL umask
+    LIT r1, 18
+    CALL check
+    ; mkdir u
+    LEA r1, text_1
+    LIT r2, 511
+    CLEAR r3
+    LEA r4, mkdir
+    LIT r5, 0
+    CALL try
+    ; chdir u
+    LEA r1, text_1
+    CLEAR r2
+    CLEAR r3
+    LEA r4, chdir
+    LIT r5, 0
+    CALL try
+    ; make own
+    LEA r1, text_2
+    LEA r2, 0x180
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown own
+    LEA r1, text_2
+    CLEAR r2
+    CLEAR r3
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod own
+    LEA r1, text_2
+    LEA r2, 0x180
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; make all
+    LEA r1, text_3
+    LEA r2, 0x1b6
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown all
+    LEA r1, text_3
+    CLEAR r2
+    CLEAR r3
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod all
+    LEA r1, text_3
+    LEA r2, 0x1b6
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; make read
+    LEA r1, text_4
+    LEA r2, 0x1a4
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown read
+    LEA r1, text_4
+    CLEAR r2
+    CLEAR r3
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod read
+    LEA r1, text_4
+    LEA r2, 0x1a4
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; make mine
+    LEA r1, text_5
+    LEA r2, 0x180
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown mine
+    LEA r1, text_5
+    LIT r2, 1000
+    LIT r3, 1000
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod mine
+    LEA r1, text_5
+    LEA r2, 0x180
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; make group
+    LEA r1, text_6
+    LEA r2, 0x1a0
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown group
+    LEA r1, text_6
+    CLEAR r2
+    LIT r3, 50
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod group
+    LEA r1, text_6
+    LEA r2, 0x1a0
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; make other
+    LEA r1, text_7
+    LEA r2, 0x184
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown other
+    LEA r1, text_7
+    LIT r2, 1001
+    LIT r3, 1001
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod other
+    LEA r1, text_7
+    LEA r2, 0x184
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; make shut
+    LEA r1, text_8
+    LEA r2, 0x36
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown shut
+    LEA r1, text_8
+    LIT r2, 1000
+    LIT r3, 1000
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod shut
+    LEA r1, text_8
+    LEA r2, 0x36
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; mkdir closed
+    LEA r1, text_9
+    LIT r2, 448
+    CLEAR r3
+    LEA r4, mkdir
+    LIT r5, 0
+    CALL try
+    ; make closed/x
+    LEA r1, text_10
+    LEA r2, 0x1b6
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown closed/x
+    LEA r1, text_10
+    CLEAR r2
+    CLEAR r3
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod closed/x
+    LEA r1, text_10
+    LEA r2, 0x1b6
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; mkdir locked
+    LEA r1, text_11
+    LIT r2, 493
+    CLEAR r3
+    LEA r4, mkdir
+    LIT r5, 0
+    CALL try
+    ; make locked/x
+    LEA r1, text_12
+    LEA r2, 0x1b6
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown locked/x
+    LEA r1, text_12
+    CLEAR r2
+    CLEAR r3
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod locked/x
+    LEA r1, text_12
+    LEA r2, 0x1b6
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; mkdir sticky
+    LEA r1, text_13
+    LIT r2, 511
+    CLEAR r3
+    LEA r4, mkdir
+    LIT r5, 0
+    CALL try
+    ; chmod sticky
+    LEA r1, text_13
+    LIT r2, 1023
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; make sticky/x
+    LEA r1, text_14
+    LEA r2, 0x1b6
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; chown sticky/x
+    LEA r1, text_14
+    CLEAR r2
+    CLEAR r3
+    LEA r4, chown
+    LIT r5, 0
+    CALL try
+    ; chmod sticky/x
+    LEA r1, text_14
+    LEA r2, 0x1b6
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; chown sticky/x: numbers have 32 bits
+    LEA r1, text_14
+    LIT r2, 4294967296
+    CLEAR r3
+    LEA r4, chown
+    LIT r5, -EINVAL
+    CALL try
+    ; open_it shut: root may
+    LEA r1, text_8
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; run own: but not run what is no program
+    LEA r1, text_2
+    CLEAR r2
+    CLEAR r3
+    LEA r4, run
+    LIT r5, -EACCES
+    CALL try
+    ; mode_of sticky
+    LEA r1, text_13
+    CLEAR r2
+    CLEAR r3
+    LEA r4, mode_of
+    LIT r5, 17407
+    CALL try
+    RET
+
+; User 1000, in group 1000 and also in 50.
+as_user:
+    ; open_it own
+    LEA r1, text_2
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it own
+    LEA r1, text_2
+    LEA r2, O_WRITE
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it all
+    LEA r1, text_3
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; open_it all
+    LEA r1, text_3
+    LEA r2, O_WRITE
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; open_it read
+    LEA r1, text_4
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; open_it read
+    LEA r1, text_4
+    LEA r2, O_WRITE
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it mine
+    LEA r1, text_5
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; open_it mine
+    LEA r1, text_5
+    LEA r2, O_WRITE
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; open_it group
+    LEA r1, text_6
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; open_it group
+    LEA r1, text_6
+    LEA r2, O_WRITE
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it other
+    LEA r1, text_7
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; open_it other
+    LEA r1, text_7
+    LEA r2, O_WRITE
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it shut
+    LEA r1, text_8
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it shut
+    LEA r1, text_8
+    LEA r2, O_WRITE
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it all: both
+    LEA r1, text_3
+    LIT r2, 3
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; open_it read
+    LEA r1, text_4
+    LIT r2, 3
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it closed/x
+    LEA r1, text_10
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; mode_of closed/x
+    LEA r1, text_10
+    CLEAR r2
+    CLEAR r3
+    LEA r4, mode_of
+    LIT r5, -EACCES
+    CALL try
+    ; chdir closed
+    LEA r1, text_9
+    CLEAR r2
+    CLEAR r3
+    LEA r4, chdir
+    LIT r5, -EACCES
+    CALL try
+    ; open_it closed
+    LEA r1, text_9
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it closed/none: nor learn what is there
+    LEA r1, text_15
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; unlink closed/x
+    LEA r1, text_10
+    CLEAR r2
+    CLEAR r3
+    LEA r4, unlink
+    LIT r5, -EACCES
+    CALL try
+    ; open_it locked/x
+    LEA r1, text_12
+    LIT r2, 3
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, 0
+    CALL try
+    ; unlink locked/x
+    LEA r1, text_12
+    CLEAR r2
+    CLEAR r3
+    LEA r4, unlink
+    LIT r5, -EACCES
+    CALL try
+    ; mkdir locked/d
+    LEA r1, text_16
+    LIT r2, 511
+    CLEAR r3
+    LEA r4, mkdir
+    LIT r5, -EACCES
+    CALL try
+    ; make locked/y
+    LEA r1, text_17
+    LIT r2, 438
+    CLEAR r3
+    LEA r4, make
+    LIT r5, -EACCES
+    CALL try
+    ; rmdir locked: u is open to all
+    LEA r1, text_11
+    CLEAR r2
+    CLEAR r3
+    LEA r4, rmdir
+    LIT r5, -ENOTEMPTY
+    CALL try
+    ; rename locked/x taken
+    LEA r1, text_12
+    LEA r2, text_18
+    LEA r4, rename
+    LIT r5, -EACCES
+    CALL try_two
+    ; rename all locked/all
+    LEA r1, text_3
+    LEA r2, text_19
+    LEA r4, rename
+    LIT r5, -EACCES
+    CALL try_two
+    ; symlink all locked/s
+    LEA r1, text_3
+    LEA r2, text_20
+    LEA r4, symlink
+    LIT r5, -EACCES
+    CALL try_two
+    ; link mine locked/m
+    LEA r1, text_5
+    LEA r2, text_21
+    LEA r4, link
+    LIT r5, -EACCES
+    CALL try_two
+    ; unlink sticky/x
+    LEA r1, text_14
+    CLEAR r2
+    CLEAR r3
+    LEA r4, unlink
+    LIT r5, -EPERM
+    CALL try
+    ; rename sticky/x sticky/y
+    LEA r1, text_14
+    LEA r2, text_22
+    LEA r4, rename
+    LIT r5, -EPERM
+    CALL try_two
+    ; make sticky/mine
+    LEA r1, text_23
+    LIT r2, 438
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; rename sticky/mine sticky/x
+    LEA r1, text_23
+    LEA r2, text_14
+    LEA r4, rename
+    LIT r5, -EPERM
+    CALL try_two
+    ; unlink sticky/mine
+    LEA r1, text_23
+    CLEAR r2
+    CLEAR r3
+    LEA r4, unlink
+    LIT r5, 0
+    CALL try
+    ; link all all2
+    LEA r1, text_3
+    LEA r2, text_24
+    LEA r4, link
+    LIT r5, -EPERM
+    CALL try_two
+    ; link mine mine2
+    LEA r1, text_5
+    LEA r2, text_25
+    LEA r4, link
+    LIT r5, 0
+    CALL try_two
+    ; unlink mine2
+    LEA r1, text_25
+    CLEAR r2
+    CLEAR r3
+    LEA r4, unlink
+    LIT r5, 0
+    CALL try
+    ; chmod all
+    LEA r1, text_3
+    LIT r2, 511
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, -EPERM
+    CALL try
+    ; chown mine
+    LEA r1, text_5
+    LIT r2, 1001
+    LIT r3, -1
+    LEA r4, chown
+    LIT r5, -EPERM
+    CALL try
+    ; truncate read
+    LEA r1, text_4
+    CLEAR r2
+    CLEAR r3
+    LEA r4, truncate
+    LIT r5, -EACCES
+    CALL try
+    ; truncate all
+    LEA r1, text_3
+    CLEAR r2
+    CLEAR r3
+    LEA r4, truncate
+    LIT r5, 0
+    CALL try
+    ; mknod device
+    LEA r1, text_26
+    LIT r2, 8630
+    LEA r3, DEVICE_CONSOLE
+    LEA r4, mknod
+    LIT r5, -EPERM
+    CALL try
+    ; mount /dev/disk1
+    LEA r1, text_27
+    CLEAR r2
+    CLEAR r3
+    LEA r4, mount
+    LIT r5, -EPERM
+    CALL try
+    ; umount /mnt
+    LEA r1, text_28
+    CLEAR r2
+    CLEAR r3
+    LEA r4, umount
+    LIT r5, -EPERM
+    CALL try
+    ; open_it /dev/disk0
+    LEA r1, text_29
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EACCES
+    CALL try
+    ; open_it /boot/dev/disk0: its other name
+    LEA r1, text_30
+    LEA r2, O_READ
+    CLEAR r3
+    LEA r4, open_it
+    LIT r5, -EPERM
+    CALL try
+    ; chmod mine
+    LEA r1, text_5
+    LIT r2, 3565
+    CLEAR r3
+    LEA r4, chmod
+    LIT r5, 0
+    CALL try
+    ; mode_of mine
+    LEA r1, text_5
+    CLEAR r2
+    CLEAR r3
+    LEA r4, mode_of
+    LIT r5, 36333
+    CALL try
+    ; write_it mine
+    LEA r1, text_5
+    CLEAR r2
+    CLEAR r3
+    LEA r4, write_it
+    LIT r5, 1
+    CALL try
+    ; mode_of mine: changed: no longer special
+    LEA r1, text_5
+    CLEAR r2
+    CLEAR r3
+    LEA r4, mode_of
+    LIT r5, 33261
+    CALL try
+    ; umask
+    LIT r1, 63
+    CLEAR r2
+    CALL umask
+    LIT r1, 0
+    CALL check
+    ; make fresh
+    LEA r1, text_31
+    LIT r2, 511
+    CLEAR r3
+    LEA r4, make
+    LIT r5, 0
+    CALL try
+    ; mode_of fresh
+    LEA r1, text_31
+    CLEAR r2
+    CLEAR r3
+    LEA r4, mode_of
+    LIT r5, 33216
+    CALL try
+    ; mkdir fresh_d
+    LEA r1, text_32
+    LIT r2, 511
+    CLEAR r3
+    LEA r4, mkdir
+    LIT r5, 0
+    CALL try
+    ; mode_of fresh_d
+    LEA r1, text_32
+    CLEAR r2
+    CLEAR r3
+    LEA r4, mode_of
+    LIT r5, 16832
+    CALL try
+    ; owner_of fresh
+    LEA r1, text_31
+    CLEAR r2
+    CLEAR r3
+    LEA r4, owner_of
+    LIT r5, 1000
+    CALL try
+    ; getuid
+    CLEAR r1
+    CLEAR r2
+    CALL getuid
+    LIT r1, 1000
+    CALL check
+    ; getegid
+    CLEAR r1
+    CLEAR r2
+    CALL getegid
+    LIT r1, 1000
+    CALL check
+    ; setuid
+    CLEAR r1
+    CLEAR r2
+    CALL setuid
+    LIT r1, -EPERM
+    CALL check
+    ; setgid
+    LIT r1, 50
+    CLEAR r2
+    CALL setgid
+    LIT r1, -EPERM
+    CALL check
+    ; setuid
+    LIT r1, 1000
+    CLEAR r2
+    CALL setuid
+    LIT r1, 0
+    CALL check
+    ; setgroups
+    CLEAR r1
+    CLEAR r2
+    CALL setgroups
+    LIT r1, -EPERM
+    CALL check
+    ; settime
+    CLEAR r1
+    CLEAR r2
+    CALL settime
+    LIT r1, -EPERM
+    CALL check
+    ; reboot
+    CLEAR r1
+    CLEAR r2
+    CALL reboot
+    LIT r1, -EPERM
+    CALL check
+    ; kill: root's
+    LIT r1, 1
+    CLEAR r2
+    CALL kill
+    LIT r1, -EPERM
+    CALL check
+    ; kill
+    LIT r1, 1
+    LEA r2, SIGKILL
+    CALL kill
+    LIT r1, -EPERM
+    CALL check
+    ; kill: nobody it may
+    LIT r1, -1
+    LEA r2, SIGKILL
+    CALL kill
+    LIT r1, -ESRCH
+    CALL check
+    ; run /test/other: the last 8 bits of 1001, whose file that is
+    LEA r1, text_33
+    CLEAR r2
+    CLEAR r3
+    LEA r4, run
+    LIT r5, 233
+    CALL try
+    ; run mine
+    LEA r1, text_5
+    CLEAR r2
+    CLEAR r3
+    LEA r4, run
+    LIT r5, -ENOEXEC
+    CALL try
+    RET
+
+; try(r1 = path, a .string, r2, r3 = more arguments, r4 = function, r5 = what it should
+; return), and try_two, where r2 is a path too.
+try_two:
+    PUSH r1
+    PUSH r4
+    PUSH r5
+    MOV r1, r2
+    LIT r2, SECOND_PATH
+    CALL decode
+    POP r5
+    POP r4
+    POP r1
+    LIT r2, SECOND_PATH
+try:
+    PUSH r5
+    PUSH r4
+    PUSH r3
+    PUSH r2
+    LIT r2, PATHS
+    CALL decode
+    LIT r1, PATHS
+    POP r2
+    POP r3
+    POP r4
+    CALLR r4
+    POP r1
+
+; check(r0 = result, r1 = what it should be)
+check:
+    LEA r2, number
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    CMP r0, r1
+    JZ check_good
+    PUSH r1
+    PUSH r0
+    LEA r2, wrong
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    LEA r2, check_text
+    CALL say
+    LEA r2, number
+    LOAD64 r1, r2, 0
+    CALL put_signed
+    LEA r2, got_text
+    CALL say
+    POP r1
+    CALL put_signed
+    LEA r2, not_text
+    CALL say
+    POP r1
+    CALL put_signed
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+check_good:
+    RET
+
+report:
+    LEA r2, number
+    LOAD64 r1, r2, 0
+    CALL put_signed
+    LEA r2, checks_text
+    CALL say
+    LEA r2, wrong
+    LOAD64 r1, r2, 0
+    CALL put_signed
+    LEA r2, wrong_text
+say:
+    LIT r1, STDOUT
+    JMP put_string
+
+; put_signed(r1 = number)
+put_signed:
+    MOV r2, r1
+    TEST r2, r2
+    JGE signed_number
+    NEG r2, r2
+    PUSH r2
+    LIT r1, STDOUT
+    LIT r2, '-'
+    CALL put_char
+    POP r2
+signed_number:
+    LIT r1, STDOUT
+    JMP put_number
+
+; Functions for try. The path is in r1; each returns 0 or more, or minus an error.
+make:                           ; r2 = permissions
+    MOV r3, r2
+    LIT r2, 38                  ; O_WRITE, O_CREATE and O_EXCLUSIVE
+open_it:                        ; r2 = flags; 0 if it can be opened
+    CALL open
+    TEST r0, r0
+    JL open_failed
+    MOV r1, r0
+    JMP close
+open_failed:
+    RET
+write_it:                       ; a byte; how many were written
+    LIT r2, O_WRITE
+    CALL open
+    PUSH r0
+    MOV r1, r0
+    LIT r2, PATHS
+    LIT r3, 1
+    CALL write
+    POP r1
+    PUSH r0
+    CALL close
+    POP r0
+    RET
+mode_of:
+    LIT r2, STATUS
+    CALL stat
+    TEST r0, r0
+    JL stat_failed
+    LIT r1, STATUS
+    LOAD64 r0, r1, STAT_MODE
+stat_failed:
+    RET
+owner_of:
+    LIT r2, STATUS
+    CALL stat
+    LIT r1, STATUS
+    LOAD64 r0, r1, STAT_USER
+    RET
+run:                            ; its exit status, or the error of exec
+    LIT r2, ARGV
+    STORE64 r2, 0, r1
+    CALL fork
+    TEST r0, r0
+    JNZ run_wait
+    LIT r1, PATHS
+    LIT r2, ARGV
+    CLEAR r3
+    CALL exec
+    MOV r1, r0                  ; as 256 - the error
+    CALL exit
+run_wait:
+    LIT r1, -1
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    LIT r1, STATUS
+    LOAD64 r0, r1, 0
+    LIT r1, 8
+    SHR r0, r0, r1
+    CMPI r0, 240
+    JC run_done
+    ADDI r0, r0, -256
+run_done:
+    RET
+
+copy_text:   .string "/test/other"
+check_text:  .string "check "
+got_text:    .string " gave "
+not_text:    .string ", not "
+checks_text: .string " checks, "
+wrong_text:  .string " wrong\n"
+text_1:      .string "u"
+text_2:      .string "own"
+text_3:      .string "all"
+text_4:      .string "read"
+text_5:      .string "mine"
+text_6:      .string "group"
+text_7:      .string "other"
+text_8:      .string "shut"
+text_9:      .string "closed"
+text_10:     .string "closed/x"
+text_11:     .string "locked"
+text_12:     .string "locked/x"
+text_13:     .string "sticky"
+text_14:     .string "sticky/x"
+text_15:     .string "closed/none"
+text_16:     .string "locked/d"
+text_17:     .string "locked/y"
+text_18:     .string "taken"
+text_19:     .string "locked/all"
+text_20:     .string "locked/s"
+text_21:     .string "locked/m"
+text_22:     .string "sticky/y"
+text_23:     .string "sticky/mine"
+text_24:     .string "all2"
+text_25:     .string "mine2"
+text_26:     .string "device"
+text_27:     .string "/dev/disk1"
+text_28:     .string "/mnt"
+text_29:     .string "/dev/disk0"
+text_30:     .string "/boot/dev/disk0"
+text_31:     .string "fresh"
+text_32:     .string "fresh_d"
+text_33:     .string "/test/other"

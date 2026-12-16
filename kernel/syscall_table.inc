@@ -1,15 +1,18 @@
 ; Generated from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.
-; Included by kernel/syscall.iasm: jumps to sys_NAME for each call built by
-; Phase 3, with the call's number in r9, or to sys_none for any other.
+; Included by kernel/syscall.iasm: jumps to sys_NAME for each call built so
+; far, with the call's number in r9, or to sys_none for any other.
 
     .extern sys_exit, sys_fork, sys_exec, sys_wait, sys_getpid, sys_getppid
     .extern sys_kill, sys_sigaction, sys_sigreturn, sys_sigprocmask, sys_pause, sys_setpgid
     .extern sys_getpgid, sys_yield, sys_read, sys_write, sys_open, sys_close
     .extern sys_dup, sys_dup2, sys_pipe, sys_seek, sys_stat, sys_fstat
     .extern sys_mkdir, sys_rmdir, sys_unlink, sys_link, sys_symlink, sys_readlink
-    .extern sys_rename, sys_chdir, sys_getcwd, sys_getdents, sys_truncate, sys_fsync
-    .extern sys_ioctl, sys_mknod, sys_mount, sys_umount, sys_fcntl, sys_brk
-    .extern sys_mmap, sys_munmap, sys_mprotect, sys_clock, sys_sleep, sys_kernel_info
+    .extern sys_rename, sys_chdir, sys_getcwd, sys_getdents, sys_chmod, sys_chown
+    .extern sys_truncate, sys_fsync, sys_ioctl, sys_mknod, sys_mount, sys_umount
+    .extern sys_fcntl, sys_umask, sys_brk, sys_mmap, sys_munmap, sys_mprotect
+    .extern sys_clock, sys_sleep, sys_time, sys_settime, sys_getuid, sys_geteuid
+    .extern sys_getgid, sys_getegid, sys_setuid, sys_setgid, sys_getgroups, sys_setgroups
+    .extern sys_kernel_info, sys_reboot
 
 syscall_dispatch:
     CMPI r9, SYS_EXIT
@@ -80,6 +83,10 @@ syscall_dispatch:
     JZ sys_getcwd
     CMPI r9, SYS_GETDENTS
     JZ sys_getdents
+    CMPI r9, SYS_CHMOD
+    JZ sys_chmod
+    CMPI r9, SYS_CHOWN
+    JZ sys_chown
     CMPI r9, SYS_TRUNCATE
     JZ sys_truncate
     CMPI r9, SYS_FSYNC
@@ -94,6 +101,8 @@ syscall_dispatch:
     JZ sys_umount
     CMPI r9, SYS_FCNTL
     JZ sys_fcntl
+    CMPI r9, SYS_UMASK
+    JZ sys_umask
     CMPI r9, SYS_BRK
     JZ sys_brk
     CMPI r9, SYS_MMAP
@@ -106,6 +115,28 @@ syscall_dispatch:
     JZ sys_clock
     CMPI r9, SYS_SLEEP
     JZ sys_sleep
+    CMPI r9, SYS_TIME
+    JZ sys_time
+    CMPI r9, SYS_SETTIME
+    JZ sys_settime
+    CMPI r9, SYS_GETUID
+    JZ sys_getuid
+    CMPI r9, SYS_GETEUID
+    JZ sys_geteuid
+    CMPI r9, SYS_GETGID
+    JZ sys_getgid
+    CMPI r9, SYS_GETEGID
+    JZ sys_getegid
+    CMPI r9, SYS_SETUID
+    JZ sys_setuid
+    CMPI r9, SYS_SETGID
+    JZ sys_setgid
+    CMPI r9, SYS_GETGROUPS
+    JZ sys_getgroups
+    CMPI r9, SYS_SETGROUPS
+    JZ sys_setgroups
     CMPI r9, SYS_KERNEL_INFO
     JZ sys_kernel_info
+    CMPI r9, SYS_REBOOT
+    JZ sys_reboot
     JMP sys_none

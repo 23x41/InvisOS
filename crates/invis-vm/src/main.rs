@@ -10,7 +10,7 @@ use std::os::unix::fs::FileExt;
 use std::process::{Command, ExitCode, Stdio};
 use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, TryRecvError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use std::{env, fs, thread};
 
 /// Exit status when the program traps.
@@ -149,8 +149,13 @@ impl Disk {
     }
 }
 
+/// What the real-time clock says in deterministic mode: 2026-01-01, 00:00 UTC.
+const FIXED_TIME: u64 = 1_767_225_600;
+
 struct Host {
     disks: Vec<Disk>,
+    /// Deterministic mode: the state of the random numbers.
+    random: Option<u64>,
     /// Stop the machine after this many more disk writes, as if the power failed.
     writes_left: Option<u64>,
     console: Console,
@@ -178,6 +183,27 @@ fn cause_name(cause: u64) -> String {
 }
 
 impl Host {
+    fn real_time(&self) -> u64 {
+        match SystemTime::now().duration_since(UNIX_EPOCH) {
+            Ok(now) if self.random.is_none() => now.as_secs(),
+            _ => FIXED_TIME,
+        }
+    }
+
+    /// From the host's own source, or in deterministic mode the splitmix64 sequence.
+    fn random(&mut self) -> Option<u64> {
+        let Some(state) = &mut self.random else {
+            let mut bytes = [0; 8];
+            fs::File::open("/dev/urandom").ok()?.read_exact(&mut bytes).ok()?;
+            return Some(u64::from_le_bytes(bytes));
+        };
+        *state = state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut mixed = *state;
+        mixed = (mixed ^ mixed >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        mixed = (mixed ^ mixed >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
+        Some(mixed ^ mixed >> 31)
+    }
+
     fn disk(&self, disk: u64, block: u64) -> Option<&Disk> {
         self.disks.get(disk as usize).filter(|d| block < d.blocks)
     }
@@ -210,6 +236,8 @@ impl Devices for Host {
                 Some(self.console.read())
             }
             device::CONSOLE_STATUS => Some(self.console.status()),
+            device::REAL_TIME => Some(self.real_time()),
+            device::RANDOM => self.random(),
             _ => {
                 let disk = register.checked_sub(device::DISK_SIZE).filter(|&n| n < device::DISKS)?;
                 Some(self.disks.get(disk as usize).map_or(0, |d| d.blocks))
@@ -324,13 +352,19 @@ fn run(args: &[String]) -> Result<u8, String> {
     }
     let mut host = Host {
         disks,
+        random: deterministic.then_some(0),
         writes_left,
         console: Console::new(deterministic),
         output: io::stdout().lock(),
         started: Instant::now(),
         trace,
     };
-    let result = vm.run(&mut host);
+    let mut result = vm.run(&mut host);
+    while let Err(Trap::Reboot) = result {
+        vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}"))?;
+        host.started = Instant::now();
+        result = vm.run(&mut host);
+    }
     terminal_restore();
     host.output.flush().map_err(|e| format!("console: {e}"))?;
     if let Some(trace) = &mut host.trace {

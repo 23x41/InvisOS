@@ -6,14 +6,15 @@ one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second gro
 
 **Status: Phases 0-3 are done.** The tools and VM work, and an invisible kernel boots from
 a disk to an invisible shell: system calls, pipes, signals, InvisFS and file utilities.
-Next: Phase 4, when the owner says to start; it needs Q10 settled first.
+**Phase 4 is in progress** in the order of Q28: users and login are done; next is the
+assembler that runs inside InvisOS.
 
 ## Start here
 
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q9, Q11-Q13 and Q16-Q26 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q28 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
@@ -42,7 +43,8 @@ Next: Phase 4, when the owner says to start; it needs Q10 settled first.
   `scripts/syscalls.py` (run by `make invis`) generates `include/syscalls.inc`,
   `kernel/syscall_table.inc`, `userspace/lib/calls.iasm` and `errors.iasm`; never edit
   those. It also has the constants that calls use. Numbers
-  never change. A call's `phase` says when it is built, and `built` the last built phase.
+  never change. A call's `phase` says when it is built, `built` the last built phase, and
+  `early` the calls of the next one that are built already.
 - The machine may stop between any two disk writes (Q25). Keep the order of writes in
   `docs/ISA.md`; `tests/disk/stop` checks it. The layout is in `include/invisfs.inc`, and on
   purpose also, separately, in `scripts/check_disk.py`.
@@ -68,7 +70,7 @@ Next: Phase 4, when the owner says to start; it needs Q10 settled first.
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | The kernel; `kernel.inc` holds the numbers its modules share |
 | `drivers/` | Console and disk drivers, linked into the kernel |
-| `userspace/` | `sbin/` (init, mkfs, fsck, install), `bin/` programs and `lib/`, the library each links with |
+| `userspace/` | `sbin/` (init, login, setup, mkfs, fsck and more), `bin/` programs and `lib/`, the library each links with |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
 | `tests/system/` | User programs booted under the kernel, with expected output |
@@ -90,8 +92,8 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make invis`: regenerate every `.i` from its `.iasm`
 - `make kernel`: link the kernel into `build/kernel.i`
 - `make userspace`: link each program with the library into `build/root`
-- `make run`: boot InvisOS from `images/invisos.img` to the shell, installing it there if
-  need be; Ctrl-] stops the VM
+- `make run`: boot InvisOS from `images/invisos.img` to `login`, installing it there if
+  need be; Ctrl-] stops the VM. `scripts/boot.sh single=/dev/null` gives a root shell
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates
@@ -105,8 +107,9 @@ name order) and `tests/system/NAME.expected`; it runs twice and the traces must 
 A session test `tests/session/NAME.input` is typed at the shell, a line whenever the
 machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
 A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
-Optional: programs (installed as `/test/FILE`), `blocks` (disk size) and `everywhere` (also
-stop the first boot after every disk write). `NAME.expected` is all the output.
+Optional: programs (installed as `/test/FILE`), `blocks` (disk size), `accounts` (boot to
+`login`; otherwise the boot module `single` gives a root shell) and `everywhere` (also stop
+the first boot after every disk write, then type this file). `NAME.expected` is all the output.
 Shared assembly goes in `.inc` files, never `.iasm`, so it isn't assembled on its own.
 
 ## Environment

@@ -146,7 +146,7 @@ for input in tests/session/*.input; do
     if [ -d "$name" ]; then
         for program in "$name"/*.i; do
             image=$tmp/test-$(basename "$program")
-            "$ld" --base "$user_base" "$program" userspace/lib/*.i -o "$image" ||
+            "$ld" --base "$user_base" "$program" --library userspace/lib/*.i -o "$image" ||
                 fail "$program does not link"
             modules+=("/test/$(basename "$program" .i)=$image")
         done
@@ -170,8 +170,10 @@ done
 # that disk once for each NAME/N.input, which is typed at its console, with an empty
 # second disk of 256 blocks. NAME.expected holds the output of all the boots. After
 # each, check_disk.py must find nothing wrong. Doing it twice must give identical
-# disks. With a file NAME/everywhere, the first session is also stopped after every
-# number of disk writes (see stop_test.py).
+# disks. There are no accounts, and a boot module named /boot/single makes init start a
+# shell at once, unless there is a file NAME/accounts. With a file NAME/everywhere, the
+# first session is also stopped after every number of disk writes (see stop_test.py),
+# and what the file holds is typed at the next boot; it must lead to "echo alive".
 disk_session() { # directory, output, image
     rm -f "$3" "$3.second"
     truncate -s "$((blocks * 4096))" "$3"
@@ -179,9 +181,11 @@ disk_session() { # directory, output, image
     ./scripts/install.sh "$3" "$tmp/kernel.i" "$tmp/root" "${programs[@]}" || return
     cp "$3" "$3.new"
     local input
+    single=(/single=/dev/null)
+    [ ! -f "$1accounts" ] || single=()
     for input in "$1"*.input; do
-        timeout 60 "$vm" --deterministic --disk "$3" --disk "$3.second" "$tmp/kernel.i" \
-            <"$input" 2>&1 || return
+        timeout 60 "$vm" --deterministic --disk "$3" --disk "$3.second" \
+            "$tmp/kernel.i" "${single[@]}" <"$input" 2>&1 || return
         python3 scripts/check_disk.py "$3" 2>&1 || return
     done >"$2"
 }
@@ -191,7 +195,7 @@ for dir in tests/disk/*/; do
     for program in "$dir"*.i; do
         [ -f "$program" ] || continue
         image=$tmp/disk-$(basename "$program")
-        "$ld" --base "$user_base" "$program" userspace/lib/*.i -o "$image" ||
+        "$ld" --base "$user_base" "$program" --library userspace/lib/*.i -o "$image" ||
             fail "$program does not link"
         programs+=("/test/$(basename "$program" .i)=$image")
     done
@@ -203,7 +207,8 @@ for dir in tests/disk/*/; do
         ! cmp -s "$tmp/disk1" "$tmp/disk2"; then
         fail "$dir: two deterministic runs differ"
     elif [ -f "$dir/everywhere" ] &&
-        ! python3 scripts/stop_test.py "$vm" "$tmp/kernel.i" "$tmp/disk1.new" "${dir}1.input"; then
+        ! python3 scripts/stop_test.py "$vm" "$tmp/kernel.i" "$tmp/disk1.new" "${dir}1.input" \
+            "${dir}everywhere" "${single[@]}"; then
         fail "$dir: a sudden stop did harm"
     else
         ok "$dir runs, the same way twice"

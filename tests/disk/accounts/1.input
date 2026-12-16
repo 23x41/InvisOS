@@ -1,0 +1,71 @@
+rootpass
+rootpass
+ann
+annpass
+annpass
+ann
+annpass
+id
+id root
+pwd
+cat /etc/shadow
+echo mine > note
+chmod 600 note
+ls -l
+adduser bob
+chown root note
+halt
+cat /dev/disk0
+passwd bob
+passwd
+wrong
+passwd
+annpass
+newpass
+newpass
+su bob
+bobpass
+su
+rootpass
+id
+adduser bob
+bobpass
+bobpass
+adduser bob
+adduser Bob
+adduser bob team
+adduser ann team
+adduser ann team
+adduser nobody team
+adduser ann bob
+id ann
+cat /etc/group
+su bob
+id
+cat /home/ann/note
+cd /home/ann
+cd
+pwd
+echo hers > /tmp/bob
+exit
+ls -l /etc /home /tmp
+chown bob:team /tmp/bob
+chown ann /home/ann/note
+chown who /tmp/bob
+chmod 4711 /tmp/bob
+chmod 9 /tmp/bob
+ls -l /tmp
+exit
+id
+rm /tmp/bob
+exit
+ann
+annpass
+ann
+newpass
+id
+cd /
+su -x
+rootpass
+su
+bad

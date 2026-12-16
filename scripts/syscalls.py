@@ -49,7 +49,12 @@ def load():
     names = [name for group in data["constants"] for name in group["values"]]
     if len(set(names)) != len(names):
         fail("constants: names must be unique")
-    return data, built
+    early = data["early"]
+    if unknown := set(early) - seen_names:
+        fail(f"early: no call {', '.join(unknown)}")
+    for call in data["calls"]:
+        call["built"] = call["phase"] <= built or call["name"] in early
+    return data
 
 
 def include(data):
@@ -77,10 +82,10 @@ def include(data):
     return "".join(out)
 
 
-def table(data, built):
-    calls = [c for c in data["calls"] if c["phase"] <= built]
-    out = [HEADER, f"; Included by kernel/syscall.iasm: jumps to sys_NAME for each call built by\n"
-           f"; Phase {built}, with the call's number in r9, or to sys_none for any other.\n\n"]
+def table(data):
+    calls = [c for c in data["calls"] if c["built"]]
+    out = [HEADER, f"; Included by kernel/syscall.iasm: jumps to sys_NAME for each call built so\n"
+           f"; far, with the call's number in r9, or to sys_none for any other.\n\n"]
     names = [f"sys_{c['name']}" for c in calls]
     for i in range(0, len(names), 6):
         out.append("    .extern " + ", ".join(names[i:i + 6]) + "\n")
@@ -91,8 +96,8 @@ def table(data, built):
     return "".join(out)
 
 
-def wrappers(data, built):
-    calls = [c for c in data["calls"] if c["phase"] <= built]
+def wrappers(data):
+    calls = [c for c in data["calls"] if c["built"]]
     out = [HEADER, "; One function per system call built so far, named after the call. Arguments\n"
            "; go in r1-r6 as for the call itself; the result comes back in r0. Changes only r0.\n\n"]
     names = [c["name"] for c in calls]
@@ -122,10 +127,10 @@ def error_texts(data):
 
 
 def main():
-    data, built = load()
+    data = load()
     files = {ROOT / "include/syscalls.inc": include(data),
-             ROOT / "kernel/syscall_table.inc": table(data, built),
-             ROOT / "userspace/lib/calls.iasm": wrappers(data, built),
+             ROOT / "kernel/syscall_table.inc": table(data),
+             ROOT / "userspace/lib/calls.iasm": wrappers(data),
              ROOT / "userspace/lib/errors.iasm": error_texts(data)}
     if sys.argv[1:] == ["--check"]:
         stale = [str(p.relative_to(ROOT)) for p, text in files.items()

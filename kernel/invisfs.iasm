@@ -13,7 +13,7 @@
     .global inodes_init, inode_get, inode_ref, inode_put, inode_new, inode_write
     .global inode_block, inode_append, inode_resize, inode_read, inode_store
     .global inode_load, inode_blocks, inodes_of, inodes_reload
-    .extern buddy_alloc, block_read, block_new, block_write, copy_in, copy_out
+    .extern now, new_owner, buddy_alloc, block_read, block_new, block_write, copy_in, copy_out
 
 inodes: .zero 8                 ; INODES_IN_USE entries of INODE_IN_USE_SIZE bytes
 
@@ -407,6 +407,10 @@ new_clear:
     TEST r1, r1
     JNZ new_clear
     STORE64 r12, I_MODE, r11
+    CALL new_owner
+    STORE64 r12, I_OWNER, r0
+    CALL now
+    STORE64 r12, I_TIME, r0
     LIT r1, 1
     STORE64 r12, I_LINKS, r1
     MOV r1, r12
@@ -742,6 +746,8 @@ inode_resize:
     PUSH r15
     MOV r10, r1
     MOV r11, r2
+    CALL now
+    STORE64 r10, I_TIME, r0
     LOAD64 r12, r10, I_SIZE
     CMP r12, r11
     JC resize_grow
@@ -1058,10 +1064,16 @@ store_failed:                   ; keep what was written before
     CMPI r0, 0
     JMP store_return
 store_done:
+    CALL now
+    LOAD64 r1, r10, I_TIME
+    STORE64 r10, I_TIME, r0
+    CMP r1, r0
+    JNZ store_inode
     LOAD64 r1, r10, I_SIZE
     CMP r1, r17
     JZ store_result
-    MOV r1, r10                 ; the new size, now that the data is there
+store_inode:
+    MOV r1, r10                 ; the new size and time, now that the data is there
     CALL inode_write
     JNZ store_return
 store_result:

@@ -9,7 +9,8 @@
 ;   >> FILE   its output is added to the end of the file
 ;   $?        a word that is exactly $? becomes the last pipeline's status: the
 ;             exit status of its last command, or 128 + the signal that ended it
-;   cd [DIR]  changes the shell's working directory, to / if DIR is left out
+;   cd [DIR]  changes the shell's working directory, to $HOME, or / without one, if
+;             DIR is left out
 ;   exit [N]  ends the shell, with status N or $?
 ;
 ; At the end of input the shell says exit and ends with status $?.
@@ -34,6 +35,7 @@ status_text: .zero 24           ; what $? becomes
 last:        .zero 8            ; $? as a number
 status:      .zero 8
 self:        .zero 8            ; the shell's process group
+environment: .zero 8            ; as main got it; commands get the same
 exit_word:   .zero 8
 cd_word:     .zero 8
 root_path:   .group 47, 0       ; a slash and a 0, as bytes
@@ -42,6 +44,8 @@ bin:         .zero 8
 sbin:        .zero 8
 
 main:
+    LEA r1, environment
+    STORE64 r1, 0, r3
     LEA r1, exit_text
     LEA r2, exit_word
     CALL decode
@@ -75,6 +79,14 @@ main:
     CALL signal
 
 prompt:
+    LIT r1, STDIN               ; a command may have left these otherwise
+    LIT r2, SET_RAW
+    CLEAR r3
+    CALL ioctl
+    LIT r1, STDIN
+    LIT r2, SET_ECHO
+    LIT r3, 1
+    CALL ioctl
     LIT r1, STDOUT
     LEA r2, prompt_text
     CALL put_string
@@ -128,6 +140,23 @@ change_directory:
     TEST r10, r10
     JNZ change_to
     LEA r10, root_path
+    LEA r1, environment
+    LOAD64 r1, r1, 0
+    TEST r1, r1
+    JZ change_to
+find_home:
+    LOAD64 r2, r1, 0
+    ADDI r1, r1, 8
+    TEST r2, r2
+    JZ change_to
+    LOAD32 r3, r2, 0
+    LIT r4, 0x454d_4f48         ; "HOME"
+    CMP r3, r4
+    JNZ find_home
+    LOAD8 r3, r2, 4
+    CMPI r3, '='
+    JNZ find_home
+    ADDI r10, r2, 5
 change_to:
     MOV r1, r10
     CALL chdir
@@ -277,7 +306,8 @@ child_exec:
     CALL find_path
     LEA r1, path
     MOV r2, r10
-    CLEAR r3
+    LEA r3, environment
+    LOAD64 r3, r3, 0
     CALL exec
     CMPI r0, -ENOENT
     JNZ child_failed
@@ -286,7 +316,8 @@ child_exec:
     CALL find_path
     LEA r1, path
     MOV r2, r10
-    CLEAR r3
+    LEA r3, environment
+    LOAD64 r3, r3, 0
     CALL exec
 child_failed:
     NEG r12, r0                 ; exec came back: it failed

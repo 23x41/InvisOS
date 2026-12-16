@@ -206,6 +206,8 @@ clear it on failure; only that flag changes.
 - **`CHECK_CAPABILITY result, set, n`**: bit n of the bitmap at `set`.
 - **`LOG address, length`**: passes up to 256 bytes to the host, which prints them.
 - **`PANIC address, length`**: stops the machine with that message.
+- **`REBOOT`**: clears memory and boots the same kernel and modules again. The host does
+  this, since it has the files; the debugger just stops.
 
 ## Flags
 
@@ -230,11 +232,14 @@ For `IN` and `OUT`. Any other register traps.
 | --- | --- | --- |
 | 0 | Next console byte, waiting for one if need be; all ones at the end of input | Write the low byte to the console |
 | 1 | Console status: 0 nothing waiting, 1 a byte, 2 the end of input | – |
+| 2 | Seconds since 1970, from the host's clock | – |
+| 3 | 64 random bits from the host | – |
 | 16 + N | Number of blocks on disk N, 0-3; 0 if there is no such disk | – |
 
 Interrupt 1 is raised while the console status is not 0, and stays pending until
 `INTERRUPT_ACK`. Reading the end of input from register 0 takes it: the status goes back
-to 0, and register 0 gives all ones from then on.
+to 0, and register 0 gives all ones from then on. In deterministic mode register 2 always
+gives 2026-01-01, 00:00 UTC, and register 3 the same row of numbers in every run.
 
 ## InvisFS, the file system
 
@@ -256,11 +261,11 @@ directory.
 
 | Offset | Field |
 | --- | --- |
-| 0 | Mode: the type and permissions, as on Unix; 0 if the inode is free |
+| 0 | Mode: the type, special bits and permissions, as on Unix; 0 if the inode is free |
 | 8 | Links: how many directory entries name it, `.` and `..` included |
 | 16 | User id, then group id, 4 bytes each |
 | 24 | Size in bytes |
-| 32 | Time of the last change; 0 until there is a real-time clock |
+| 32 | Time its contents last changed, in seconds since 1970 |
 | 40 | A block with more extents, or 0 |
 | 48 | Five extents. A device node has its device's number here instead |
 
@@ -348,6 +353,7 @@ invis-ld main.i console.i -o program.i
 invis-vm program.i
 invis-ld --base 0x8000_0000_0000 kernel/*.i -o kernel.i   # the kernel
 invis-ld --base 0x1_0000 program.i -o user.i              # a user program
+invis-ld --base 0x1_0000 main.i --library lib/*.i -o main.i   # only what it needs of lib
 ```
 
 The linker places modules in the order given from the base, which is 0 if not given,

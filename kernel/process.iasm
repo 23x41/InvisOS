@@ -190,6 +190,15 @@ fork_handlers:
     ADDI r3, r3, 8
     CMPI r3, PROC_FILES
     JNZ fork_handlers
+    LIT r3, PROC_USER           ; who it is, and its umask
+fork_users:
+    ADD r4, r10, r3
+    LOAD64 r5, r4, 0
+    ADD r4, r0, r3
+    STORE64 r4, 0, r5
+    ADDI r3, r3, 8
+    CMPI r3, PROC_NEW_USER
+    JNZ fork_users
     MOV r11, r0
     LOAD64 r1, r10, PROC_BREAK
     STORE64 r11, PROC_BREAK, r1

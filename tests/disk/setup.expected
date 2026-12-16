@@ -1,0 +1,32 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3755 frames free
+[kernel] disk 0 is the root file system
+Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
+New password for root: 
+The same again: 
+Those are not the same.
+New password for root: 
+The same again: 
+Those are not the same.
+New password for root: 
+The same again: 
+Name of the first user: Ann
+Use 1 to 31 small letters, digits, - and _, starting with a letter; not root.
+Name of the first user: root
+Use 1 to 31 small letters, digits, - and _, starting with a letter; not root.
+Name of the first user: ann
+New password for ann: 
+The same again: 
+The accounts are ready.
+login: ann
+Password: 
+That name and password are not right.
+login: root
+Password: 
+$ ls -l /etc /home
+-rw-r--r-- 1 root root 22 group
+-rw-r--r-- 1 root root 68 passwd
+-rw------- 1 root root 343 shadow
+drwx------ 2 ann ann 4096 ann
+$ exit
+[kernel] every process has ended; 3755 frames free

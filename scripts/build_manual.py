@@ -71,7 +71,10 @@ def opcode_table():
 
 
 def syscalls():
-    return yaml.safe_load(read("syscalls.yaml"))
+    data = yaml.safe_load(read("syscalls.yaml"))
+    for call in data["calls"]:
+        call["built"] = call["phase"] <= data["built"] or call["name"] in data["early"]
+    return data
 
 
 def syscall_table():
@@ -82,7 +85,7 @@ def syscall_table():
         for call in table["calls"]:
             if call["group"] != group["id"]:
                 continue
-            built = "**built**" if call["phase"] <= table["built"] else str(call["phase"])
+            built = "**built**" if call["built"] else str(call["phase"])
             args = ", ".join(call["args"])
             out.append(f"| {call['number']} | `{call['name']}`({args}) | {built} | {call['summary']} |")
         out.append("")
@@ -160,7 +163,7 @@ def expand_one(match):
         "error-table": error_table,
         "signal-table": signal_table,
         "constant-tables": constant_tables,
-        "syscalls-built": lambda: sum(c["phase"] <= syscalls()["built"] for c in syscalls()["calls"]),
+        "syscalls-built": lambda: sum(c["built"] for c in syscalls()["calls"]),
         "syscalls-listed": lambda: len(syscalls()["calls"]),
     }
     return str(values[name]())

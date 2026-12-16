@@ -8,5 +8,5 @@ root=${1:-build/root}
 for source in userspace/bin/*.i userspace/sbin/*.i; do
     dir=$root/$(basename "$(dirname "$source")")
     mkdir -p "$dir"
-    target/debug/invis-ld --base 0x1_0000 "$source" userspace/lib/*.i -o "$dir/$(basename "$source")"
+    target/debug/invis-ld --base 0x1_0000 "$source" --library userspace/lib/*.i -o "$dir/$(basename "$source")"
 done

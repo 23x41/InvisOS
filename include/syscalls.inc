@@ -152,7 +152,7 @@
 .equ SEEK_CURRENT, 1
 .equ SEEK_END, 2
 
-; A file's mode: its type, then nine permission bits, which nothing checks before Phase 4
+; A file's mode: its type, three special bits, and nine permission bits for the owner, the group and others
 .equ MODE_TYPE, 0xf000
 .equ MODE_FILE, 0x8000
 .equ MODE_DIRECTORY, 0x4000
@@ -161,10 +161,15 @@
 .equ MODE_BLOCK, 0x6000
 .equ MODE_PERMISSIONS, 0x1ff
 .equ MODE_EXECUTE, 73
+.equ MODE_CHANGEABLE, 0xfff
+.equ MODE_SET_USER, 0x800
+.equ MODE_SET_GROUP, 0x400
+.equ MODE_STICKY, 0x200
 
 ; Device numbers, for mknod. DEVICE_DISK + N is disk N
 .equ DEVICE_CONSOLE, 1
 .equ DEVICE_NULL, 2
+.equ DEVICE_RANDOM, 3
 .equ DEVICE_DISK, 16
 
 ; What stat fills in: offsets of 8-byte fields
@@ -202,3 +207,9 @@
 .equ GET_FOREGROUND, 1
 .equ SET_FOREGROUND, 2
 .equ SET_RAW, 3
+.equ SET_ECHO, 4
+.equ INPUT_ENDED, 5
+
+; How reboot stops the machine
+.equ STOP_MACHINE, 0
+.equ RESTART_MACHINE, 1

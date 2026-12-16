@@ -1,0 +1,110 @@
+; passwd [NAME]: changes a password, one's own if NAME is left out. Root may change
+; anyone's; others have to give their old one first. Like su, it runs as root.
+
+    .include "../lib/lib.inc"
+    .include "../lib/accounts.inc"
+    .global main
+
+.equ PASSWORD, HEAP
+.equ NAME, 0x100_0100
+.equ LINE, 0x100_0200
+
+main:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    CALL check_descriptors
+    CALL getuid
+    MOV r12, r0
+    MOV r2, r0                  ; one's own name
+    LEA r1, passwd_path
+    CALL name_of_id
+    MOV r2, r0
+    LIT r1, NAME
+    CALL append
+    LIT r3, EINVAL
+    CMPI r10, 2
+    JA failed
+    JC own
+    LOAD64 r11, r11, 8
+    MOV r1, r11
+    LIT r2, NAME
+    CALL strcmp
+    JZ own
+    LIT r3, EPERM
+    TEST r12, r12
+    JNZ failed
+    JMP found
+own:
+    LIT r11, NAME
+found:
+    MOV r1, r11
+    CALL account_find
+    JNZ unknown
+    TEST r12, r12
+    JZ new
+    LEA r1, old_text
+    LIT r2, PASSWORD
+    LIT r3, PASSWORD_ROOM
+    LIT r4, 1
+    CALL ask
+    LIT r3, EACCES
+    TEST r0, r0
+    JL failed
+    LIT r1, ACCOUNT_NAME
+    LIT r2, PASSWORD
+    CALL password_check
+    JZ new
+    LIT r1, SECOND
+    CALL sleep
+    LIT r3, EACCES
+    JMP failed
+new:
+    LIT r1, ACCOUNT_NAME
+    LIT r2, PASSWORD
+    CALL ask_new_password
+    LIT r3, EINTR
+    TEST r0, r0
+    JL failed
+    CLEAR r1                    ; root for good: now nobody else can stop it halfway
+    CALL setuid
+    CLEAR r1
+    CALL umask
+    LIT r1, ACCOUNT_NAME
+    LIT r2, PASSWORD
+    LIT r3, LINE
+    CALL password_line
+    TEST r0, r0
+    JL unknown
+    LEA r1, shadow_path
+    LIT r2, ACCOUNT_NAME
+    LIT r3, LINE
+    LIT r4, 0x180
+    CALL record_replace
+    TEST r0, r0
+    JL unknown
+    CLEAR r0
+done:
+    POP r12
+    POP r11
+    POP r10
+    RET
+unknown:
+    NEG r3, r0
+failed:
+    LEA r1, me
+    MOV r2, r11
+    CMPI r10, 2
+    JZ failed_named
+    CLEAR r2
+failed_named:
+    CALL error
+    LIT r0, 1
+    JMP done
+
+me:          .string "passwd"
+old_text:    .string "Old password: "
+passwd_path: .string "/etc/passwd"
+shadow_path: .string "/etc/shadow"

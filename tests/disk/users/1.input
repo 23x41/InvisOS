@@ -1,0 +1,4 @@
+cd /test
+/test/users
+cd /
+ls -l /test/u

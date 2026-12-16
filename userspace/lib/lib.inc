@@ -12,8 +12,12 @@
     .extern dup2, pipe, ioctl, clock, sleep, kernel_info, open, seek, stat, fstat
     .extern mkdir, rmdir, unlink, link, symlink, readlink, rename, chdir, getcwd
     .extern getdents, truncate, fsync, mknod, mount, umount, fcntl, brk, mmap, munmap
-    .extern mprotect
+    .extern mprotect, chmod, chown, umask, time, settime, getuid, geteuid, getgid, getegid
+    .extern setuid, setgid, getgroups, setgroups, reboot
     .extern signal, strlen, strcmp, decode, parse_number, format_number
     .extern write_all, put_cstr, put_string, put_char, put_number, error, error_text
     .extern base_name, join_path, is_directory, copy_fd, copy_file, each_argument, run_program
-    .extern transfer
+    .extern transfer, append, append_text, append_number
+    .extern record_find, record_replace, name_of_id, account_groups
+    .extern account_find, account_become, account_make, name_good, ask, ask_new_password
+    .extern start_shell, check_descriptors, password_line, password_check

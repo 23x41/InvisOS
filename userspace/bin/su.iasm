@@ -1,0 +1,64 @@
+; su [NAME]: runs the shell of another user, root if NAME is left out, after asking for
+; that user's password. Root isn't asked. The working directory stays the same. The file
+; belongs to root and has MODE_SET_USER, so it runs as root whoever starts it.
+
+    .include "../lib/lib.inc"
+    .include "../lib/accounts.inc"
+    .global main
+
+.equ PASSWORD, HEAP
+.equ ROOT_NAME, 0x100_0100
+
+main:
+    PUSH r10
+    MOV r10, r2
+    CALL check_descriptors
+    LOAD64 r10, r10, 8
+    TEST r10, r10
+    JNZ named
+    LEA r1, root_text
+    LIT r2, ROOT_NAME
+    CALL decode
+    LIT r10, ROOT_NAME
+named:
+    CALL getuid
+    TEST r0, r0
+    JZ right
+    LEA r1, password_text
+    LIT r2, PASSWORD
+    LIT r3, PASSWORD_ROOM
+    LIT r4, 1
+    CALL ask
+    TEST r0, r0
+    JL refused
+    MOV r1, r10
+    LIT r2, PASSWORD
+    CALL password_check
+    JNZ wait_refused
+right:
+    MOV r1, r10
+    CALL account_find
+    JNZ unknown
+    LEA r1, me
+    CALL start_shell
+    JMP failed
+unknown:
+    NEG r3, r0
+    JMP report
+wait_refused:
+    LIT r1, SECOND              ; guessing takes time
+    CALL sleep
+refused:
+    LIT r3, EACCES
+report:
+    LEA r1, me
+    MOV r2, r10
+    CALL error
+failed:
+    LIT r0, 1
+    POP r10
+    RET
+
+me:            .string "su"
+root_text:     .string "root"
+password_text: .string "Password: "

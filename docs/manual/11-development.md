@@ -46,7 +46,8 @@ The assembler and disassembler need no changes.
 ## Adding a system call
 
 1. In `syscalls.yaml`, find the call, or add it with a free number in its group. Set its
-   `phase` to the one being built, and raise `built` when that phase's calls are done.
+   `phase` to the one being built. Add its name to `early` when it is built before the rest of
+   its phase; when all are done, raise `built` and empty `early`.
 2. Write `sys_NAME` in the kernel module where it belongs, and make it `.global`. It starts
    with the caller in `r10` and the arguments in `r1`-`r6`, and ends with a jump to
    `syscall_return`. To wait, return `WOULD_BLOCK` with the channel in `r1`.

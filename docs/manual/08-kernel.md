@@ -57,6 +57,8 @@ leaked.
 | `syscall.iasm` | Entry from `SYSCALL`, and the return |
 | `syscall_table.inc` | Generated from `syscalls.yaml`: sends each call to its function |
 | `calls.iasm` | The calls about processes and time |
+| `users.iasm` | Who a process is, what it may do, and the calls about users and permissions |
+| `machine.iasm` | The time of day, and stopping or restarting the machine |
 | `traps.iasm` | What happens on a fault, a system call, the timer, console input or a disk |
 | `drivers/console.iasm` | The console driver: line editing, echo, Ctrl-C |
 | `drivers/disk.iasm` | The disk driver: one transfer at a time |
@@ -266,6 +268,33 @@ A program starts with its argument count in `r1`, the address of its argument li
 and of its environment in `r3`. Each list is an array of string addresses that ends in 0, as
 in C.
 
+## Users {#kernel-users}
+
+Every process has a user, a group and up to 8 more groups, all numbers; the names are only in
+files that programs read. User 0, root, may do anything. A child gets them from its parent, and
+only root can change them. Like Unix, a process has two users: the *real* one is who started it,
+and the *effective* one decides what it may do. They differ only in a program whose file has the
+mode `MODE_SET_USER`: it runs with the effective user that owns the file. That is how `passwd` can
+change a file that only root may write.
+
+`allowed` in `users.iasm` makes the decision for files. It takes the three permission bits for
+the owner, for the group, or for others, the first of these that fits the process. These are
+checked:
+
+| To do this | A process needs |
+| --- | --- |
+| Follow a path through a directory | Execute on that directory |
+| Open a file | Read or write on it, as it asks. After that, nothing is checked again |
+| Make, remove or rename a file | Write and execute on the directory, not on the file |
+| The same in a *sticky* directory, such as `/tmp` | Also to own the file or the directory |
+| Run a program | Execute on it |
+| Change a file's mode, or give it another link | To own it |
+| Send a signal | The same user as the receiver |
+| Change a file's owner, make devices, mount, set the clock, stop the machine | To be root |
+
+A program that others may change doesn't stay special: when anyone but root writes to it, it
+loses `MODE_SET_USER`. New files belong to their maker, without the permissions in its *umask*.
+
 ## The drivers
 
 Both drivers are linked into the kernel. The console's can become a module in Phase 4 (question
@@ -278,14 +307,14 @@ line is ready. Output goes to the terminal unchanged, so programs can use ANSI e
 sequences.
 
 Ctrl-C sends `SIGINT` to the console's *foreground process group*, which the shell sets with
-`ioctl`. In *raw mode*, also set with `ioctl`, bytes go to the reader as they come.
+`ioctl`. In *raw mode*, also set with `ioctl`, bytes go to the reader as they come. Echo can be
+turned off, which hides passwords. The shell puts all this back before each prompt.
 
 ## Limits for now
 
 - At most 32 processes run at once, 96 inodes are in use at once, and 4 file systems are mounted.
 - The kernel runs with interrupts held back, and a fault in the kernel stops the machine
   (question 18).
-- Permissions are stored and shown but not checked, except that `exec` needs one to execute:
-  there are no users until Phase 4. Files have no times until there is a real-time clock.
+- A file has only one time, when its contents last changed, and `ls` doesn't show it.
 - A program's whole text is read before it starts, so it must fit in memory beside the rest.
 - Every page of a program's image is writable.

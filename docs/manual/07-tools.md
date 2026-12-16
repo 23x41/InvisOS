@@ -62,6 +62,9 @@ text often shows up as odd instructions. The number after each `;` is the addres
 
 The kernel is linked at `0x8000_0000_0000` and user programs at `0x1_0000`.
 
+After `--library`, modules are linked only if something before needs a label from them. So a
+program that uses no passwords doesn't carry the code for them.
+
 ## The file formats
 
 {{figure:image|The layout shared by images and objects. Everything is in groups.}}

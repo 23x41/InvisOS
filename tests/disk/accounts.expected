@@ -1,0 +1,148 @@
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3755 frames free
+[kernel] disk 0 is the root file system
+Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
+New password for root: 
+The same again: 
+Name of the first user: ann
+New password for ann: 
+The same again: 
+The accounts are ready.
+login: ann
+Password: 
+$ id
+user=1000(ann) group=1000(ann)
+$ id root
+user=0(root) group=0(root)
+$ pwd
+/home/ann
+$ cat /etc/shadow
+cat: /etc/shadow: permission denied
+$ echo mine > note
+$ chmod 600 note
+$ ls -l
+-rw------- 1 ann ann 5 note
+$ adduser bob
+adduser: not allowed
+$ chown root note
+chown: note: not allowed
+$ halt
+halt: not allowed
+$ cat /dev/disk0
+cat: /dev/disk0: permission denied
+$ passwd bob
+passwd: bob: not allowed
+$ passwd
+Old password: 
+passwd: permission denied
+$ passwd
+Old password: 
+New password for ann: 
+The same again: 
+$ su bob
+Password: 
+su: bob: permission denied
+$ su
+Password: 
+$ id
+user=0(root) group=0(root)
+$ adduser bob
+New password for bob: 
+The same again: 
+$ adduser bob
+adduser: bob: already exists
+$ adduser Bob
+adduser: Bob: invalid argument
+$ adduser bob team
+$ adduser ann team
+$ adduser ann team
+adduser: ann: already exists
+$ adduser nobody team
+adduser: nobody: no such file
+$ adduser ann bob
+$ id ann
+user=1000(ann) group=1000(ann) groups=1002(team),1001(bob)
+$ cat /etc/group
+ann:x:1000:
+root:x:0:
+team:x:1002:bob,ann
+bob:x:1001:ann
+$ su bob
+$ id
+user=1001(bob) group=1001(bob) groups=1002(team)
+$ cat /home/ann/note
+cat: /home/ann/note: permission denied
+$ cd /home/ann
+sh: /home/ann: permission denied
+$ cd
+$ pwd
+/home/bob
+$ echo hers > /tmp/bob
+$ exit
+$ ls -l /etc /home /tmp
+-rw-r--r-- 1 root root 57 group
+-rw-r--r-- 1 root root 106 passwd
+-rw------- 1 root root 514 shadow
+drwx------ 2 ann ann 4096 ann
+drwx------ 2 bob bob 4096 bob
+-rw-r--r-- 1 bob bob 5 bob
+$ chown bob:team /tmp/bob
+$ chown ann /home/ann/note
+$ chown who /tmp/bob
+chown: who: no such file
+$ chmod 4711 /tmp/bob
+$ chmod 9 /tmp/bob
+chmod: invalid argument
+$ ls -l /tmp
+-rws--x--x 1 bob team 5 bob
+$ exit
+$ id
+user=1000(ann) group=1000(ann)
+$ rm /tmp/bob
+rm: /tmp/bob: not allowed
+$ exit
+login: ann
+Password: 
+That name and password are not right.
+login: ann
+Password: 
+$ id
+user=1000(ann) group=1000(ann) groups=1002(team),1001(bob)
+$ cd /
+$ su -x
+Password: 
+su: -x: permission denied
+$ su
+Password: 
+su: root: permission denied
+$ exit
+[kernel] every process has ended; 3755 frames free
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3755 frames free
+[kernel] disk 0 is the root file system
+login: nobody
+Password: 
+That name and password are not right.
+login: 
+login: bob
+Password: 
+$ pwd
+/home/bob
+$ exit
+login: root
+Password: 
+$ passwd ann
+New password for ann: 
+The same again: 
+$ halt -r
+[kernel] InvisOS, 16384 KiB of memory
+[kernel] 3755 frames free
+[kernel] disk 0 is the root file system
+login: ann
+Password: 
+$ id
+user=1000(ann) group=1000(ann) groups=1002(team),1001(bob)
+$ exit
+login: root
+Password: 
+$ halt

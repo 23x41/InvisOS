@@ -20,7 +20,7 @@
 .equ D_LINKS, 8                        ; names it has, and for a directory its subdirectories
 .equ D_OWNER, 16                       ; user id, then group id, 32 bits each
 .equ D_SIZE, 24
-.equ D_TIME, 32                        ; 0 until there is a real-time clock (Phase 4)
+.equ D_TIME, 32                        ; of the last change to its contents: seconds since 1970
 .equ D_OVERFLOW, 40                    ; a block with more extents, or 0
 .equ D_EXTENTS, 48                     ; a device's number is where the first one starts
 .equ INODE_SIZE, 128

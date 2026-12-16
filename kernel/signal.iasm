@@ -11,7 +11,7 @@
     .include "kernel.inc"
     .global signal_send, signal_group, deliver_signals, kill_process
     .global sys_kill, sys_sigaction, sys_sigreturn, sys_sigprocmask
-    .extern find_process, process_at, process_exit, schedule, resume, syscall_return
+    .extern may_signal, find_process, process_at, process_exit, schedule, resume, syscall_return
     .extern copy_in, copy_out, print, print_decimal, print_hex
 
 saved: .zero 288                ; a frame read back by sigreturn
@@ -35,14 +35,20 @@ signal_send:
 send_done:
     RET
 
-; signal_group(r1 = process group, r2 = signal) -> r0 = how many processes got it.
+; signal_group(r1 = process group, r2 = signal, r3 = 1 if it is the running process
+; that sends it, 0 for the kernel) -> r0 = how many processes got it, r1 = 1 if the
+; process was not allowed to send it to some.
 signal_group:
     PUSH r10
     PUSH r11
     PUSH r12
     PUSH r13
+    PUSH r14
+    PUSH r15
     MOV r10, r1
     MOV r11, r2
+    MOV r14, r3
+    CLEAR r15
     CLEAR r12                   ; slot
     CLEAR r13                   ; count
 group_loop:
@@ -56,6 +62,16 @@ group_loop:
     LOAD64 r3, r0, PROC_PGID
     CMP r3, r10
     JNZ group_next
+    TEST r14, r14
+    JZ group_send
+    PUSH r0
+    MOV r1, r0
+    CALL may_signal
+    POP r0
+    JZ group_send
+    LIT r15, 1
+    JMP group_next
+group_send:
     INC r13
     TEST r11, r11               ; signal 0 only counts
     JZ group_next
@@ -67,6 +83,9 @@ group_next:
     CMPI r12, MAX_PROCS
     JNZ group_loop
     MOV r0, r13
+    MOV r1, r15
+    POP r15
+    POP r14
     POP r13
     POP r12
     POP r11
@@ -268,9 +287,11 @@ kill_checked:
     MOV r1, r11
     CALL find_process
     JNZ kill_none
+    MOV r1, r0
+    CALL may_signal
+    JNZ syscall_return
     TEST r12, r12
     JZ kill_ok
-    MOV r1, r0
     MOV r2, r12
     CALL signal_send
 kill_ok:
@@ -280,14 +301,51 @@ kill_own_group:
     LOAD64 r11, r10, PROC_PGID
     NEG r11, r11
 kill_group:
+    CMPI r11, -1
+    JZ kill_everyone
     NEG r1, r11
     MOV r2, r12
+    LIT r3, 1
     CALL signal_group
     TEST r0, r0
     JNZ kill_ok
+    LIT r0, -EPERM
+    TEST r1, r1
+    JNZ syscall_return
 kill_none:
     LIT r0, -ESRCH
     JMP syscall_return
+kill_everyone:                  ; but the caller and the first process
+    CLEAR r13                   ; slot
+    CLEAR r14                   ; how many
+everyone_next:
+    MOV r1, r13
+    CALL process_at
+    TEST r0, r0
+    JZ everyone_done
+    CMP r0, r10
+    JZ everyone_done
+    LOAD64 r1, r0, CTX_ID
+    CMPI r1, 1
+    JZ everyone_done
+    LOAD64 r1, r0, PROC_STATE
+    CMPI r1, ZOMBIE
+    JZ everyone_done
+    MOV r1, r0
+    CALL may_signal
+    JNZ everyone_done
+    INC r14
+    TEST r12, r12
+    JZ everyone_done
+    MOV r2, r12
+    CALL signal_send
+everyone_done:
+    INC r13
+    CMPI r13, MAX_PROCS
+    JNZ everyone_next
+    TEST r14, r14
+    JNZ kill_ok
+    JMP kill_none
 kill_invalid:
     LIT r0, -EINVAL
     JMP syscall_return

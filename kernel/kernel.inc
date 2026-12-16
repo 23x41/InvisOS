@@ -61,6 +61,8 @@
 .equ CONSOLE_STATUS, 1                 ; what is waiting:
 .equ STATUS_BYTE, 1                    ;   a byte
 .equ STATUS_END, 2                     ;   the end of input
+.equ REAL_TIME, 2                      ; read: seconds since 1970
+.equ RANDOM, 3                         ; read: 64 random bits
 .equ DISK_SIZE, 16                     ; DISK_SIZE + N: blocks on disk N, 0 if none
 .equ MAX_DISKS, 4
 
@@ -102,7 +104,22 @@
 .equ PROC_CWD, 824                     ; the inode of its working directory, 0 = the root
 .equ PROC_CLOEXEC, 832                 ; descriptors that exec closes, one bit each
 .equ PROC_BREAK, 840                   ; the end of its heap, for brk
+.equ PROC_USER, 848                    ; its real user, then its effective one
+.equ PROC_EUSER, 856
+.equ PROC_GROUP, 864                   ; the same for its group
+.equ PROC_EGROUP, 872
+.equ PROC_UMASK, 880                   ; permissions that new files don't get
+.equ PROC_GROUP_COUNT, 888             ; how many more groups it is in
+.equ PROC_GROUPS, 896                  ; MAX_GROUPS of them
+.equ PROC_NEW_USER, 960                ; during exec: the effective ids that the
+.equ PROC_NEW_GROUP, 968               ; program's file gives, or NO_CHANGE
 .equ PROC_SIZE, 1024
+.equ MAX_GROUPS, 8
+.equ NO_CHANGE, -1
+.equ MAY_READ, 4                       ; what `allowed` is asked about
+.equ MAY_WRITE, 2
+.equ MAY_EXECUTE, 1                    ; or look for a name in a directory
+.equ MAY_CHANGE, 3                     ; add or remove a name in a directory
 .equ MAX_PROCS, 32
 .equ LAST_SLOT, 31
 .equ MAX_FILES, 16
@@ -137,8 +154,9 @@
 .equ KIND_INODE, 4                     ; an inode: a file or directory on a disk
 .equ KIND_DISK, 5                      ; a whole disk, by number
 .equ KIND_NULL, 6                      ; reads nothing and swallows writes
-.equ KIND_BOOT, 7                      ; a named boot module: its entry in boot_files
-.equ KIND_BOOT_DIRECTORY, 8            ; the list of them
+.equ KIND_RANDOM, 7                    ; reads random bytes
+.equ KIND_BOOT, 8                      ; a named boot module: its entry in boot_files
+.equ KIND_BOOT_DIRECTORY, 9            ; the list of them
 
 ; Inodes in use: where one comes from, and a copy of what is on the disk
 .equ I_FS, 0                           ; its file system
@@ -148,6 +166,7 @@
 .equ I_MODE, 32                        ; I_MODE + an offset from invisfs.inc
 .equ I_LINKS, 40
 .equ I_OWNER, 48
+.equ I_GROUP, 52                       ; its upper half
 .equ I_SIZE, 56
 .equ I_TIME, 64
 .equ I_OVERFLOW, 72

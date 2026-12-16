@@ -4,7 +4,8 @@
 # makes one of 64 MiB; if the programs have changed it puts the new ones on it, and
 # leaves the other files alone. Other arguments go to the VM, such as --deterministic,
 # --trace FILE or --disk FILE for a second disk; a NAME=FILE argument adds a boot
-# module, which InvisOS shows as /boot/NAME. Ctrl-] stops the VM.
+# module, which InvisOS shows as /boot/NAME. single=/dev/null gives a root shell without
+# a login, to repair things. Ctrl-] stops the VM.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 make --quiet kernel userspace >&2
@@ -25,7 +26,7 @@ options=()
 modules=()
 for arg in "$@"; do
     case $arg in
-        *=*) modules+=("$arg") ;;
+        *=*) modules+=("/${arg#/}") ;; # the kernel wants names that start with /
         *) options+=("$arg") ;;
     esac
 done

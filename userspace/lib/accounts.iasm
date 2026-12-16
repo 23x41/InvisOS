@@ -1,0 +1,442 @@
+; Accounts (Q10). /etc/passwd has a line for each, NAME:x:USER:GROUP:ABOUT:HOME:SHELL, and
+; /etc/group one for each group, NAME:x:GROUP:MEMBER,MEMBER... All may read those. The
+; passwords are in /etc/shadow, which only root may read (password.iasm).
+
+    .include "sys.inc"
+    .include "accounts.inc"
+    .global account_find, account_become, account_make, name_good, ask, ask_new_password
+    .global start_shell, check_descriptors
+    .extern record_find, record_replace, account_groups, password_line, decode, strcmp
+    .extern parse_number, append, append_text, append_number, strlen, put_string, put_cstr
+    .extern put_char, ioctl, read, exit, fstat, mkdir, chown, chmod, chdir, umask, exec, error
+    .extern setuid, setgid, setgroups, base_name
+
+.equ TYPED, 0x701_0900          ; a byte read
+.equ LINE, 0x701_0a00           ; being built
+.equ AGAIN, 0x701_0c00          ; the password typed a second time
+.equ ENVIRONMENT, 0x701_0d00    ; 3 pointers, then argv's 2
+.equ HOME_TEXT, 0x701_0e00
+.equ USER_TEXT, 0x701_1000
+.equ STATUS, 0x701_1200
+
+; account_find(r1 = name): fills in ACCOUNT_USER and the rest. Zero flag set if there is
+; such an account; otherwise r0 = minus an error.
+account_find:
+    PUSH r10
+    MOV r3, r1
+    LEA r1, passwd_path
+    CLEAR r2
+    CALL record_find
+    JNZ account_return
+    MOV r10, r0
+    LOAD64 r1, r10, 16
+    CALL parse_number
+    JNZ account_bad
+    LIT r1, ACCOUNT_USER
+    STORE64 r1, 0, r0
+    LOAD64 r1, r10, 24
+    CALL parse_number
+    JNZ account_bad
+    LIT r1, ACCOUNT_GROUP
+    STORE64 r1, 0, r0
+    LOAD64 r2, r10, 0
+    LIT r1, ACCOUNT_NAME
+    CALL keep
+    LOAD64 r2, r10, 40
+    LIT r1, ACCOUNT_HOME
+    CALL keep
+    LOAD64 r2, r10, 48
+    LIT r1, ACCOUNT_SHELL
+    CALL keep
+    CMP r1, r1
+account_return:
+    POP r10
+    RET
+account_bad:
+    LIT r0, -EINVAL
+    CMPI r0, 0
+    JMP account_return
+
+; keep(r1 = TEXT_ROOM bytes, r2 = string): copies it there, cut to fit.
+keep:
+    LIT r4, 255
+keep_byte:
+    LOAD8 r3, r2, 0
+    TEST r3, r3
+    JZ keep_end
+    STORE8 r1, 0, r3
+    INC r1
+    INC r2
+    DEC r4
+    JNZ keep_byte
+keep_end:
+    CLEAR r3
+    STORE8 r1, 0, r3
+    RET
+
+; account_become() -> r0 = 0 when the program runs as the account found, for good, or
+; minus an error. Only root can do this.
+account_become:
+    LIT r1, ACCOUNT_NAME
+    CALL account_groups
+    MOV r2, r0
+    LIT r1, GROUPS
+    CALL setgroups
+    TEST r0, r0
+    JL become_return
+    LIT r1, ACCOUNT_GROUP
+    LOAD64 r1, r1, 0
+    CALL setgid
+    TEST r0, r0
+    JL become_return
+    LIT r1, ACCOUNT_USER        ; last: after this nothing else is allowed
+    LOAD64 r1, r1, 0
+    CALL setuid
+become_return:
+    RET
+
+; start_shell(r1 = the program's name as a .string): becomes the account found and runs
+; its shell, with HOME and USER. Returns only if that fails, after saying why.
+start_shell:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    LIT r11, ACCOUNT_NAME
+    CALL account_become
+    TEST r0, r0
+    JL shell_failed
+    LIT r1, 18                  ; new files: only the owner may write
+    CALL umask
+    LIT r1, HOME_TEXT
+    LEA r2, home_text
+    CALL append_text
+    MOV r1, r0
+    LIT r2, ACCOUNT_HOME
+    CALL append
+    LIT r1, USER_TEXT
+    LEA r2, user_text
+    CALL append_text
+    MOV r1, r0
+    LIT r2, ACCOUNT_NAME
+    CALL append
+    LIT r3, ENVIRONMENT
+    LIT r1, HOME_TEXT
+    STORE64 r3, 0, r1
+    LIT r1, USER_TEXT
+    STORE64 r3, 8, r1
+    CLEAR r1
+    STORE64 r3, 16, r1
+    STORE64 r3, 32, r1
+    LIT r11, ACCOUNT_SHELL
+    MOV r1, r11
+    CALL base_name
+    LIT r3, ENVIRONMENT
+    ADDI r2, r3, 24
+    STORE64 r2, 0, r0
+    MOV r1, r11
+    CALL exec
+shell_failed:
+    NEG r3, r0
+    MOV r1, r10
+    MOV r2, r11
+    CALL error
+    POP r11
+    POP r10
+    RET
+
+; name_good(r1 = name) -> zero flag set if an account can have it: 1 to NAME_MOST small
+; letters, digits, - and _, starting with a letter.
+name_good:
+    LOAD8 r3, r1, 0
+    CMPI r3, 'a'
+    JC name_bad
+    CLEAR r2
+name_byte:
+    ADD r3, r1, r2
+    LOAD8 r3, r3, 0
+    TEST r3, r3
+    JZ name_done
+    INC r2
+    CMPI r2, NAME_MOST
+    JA name_bad
+    CMPI r3, '-'
+    JZ name_byte
+    CMPI r3, '_'
+    JZ name_byte
+    CMPI r3, '0'
+    JC name_bad
+    CMPI r3, 58                 ; after '9'
+    JC name_byte
+    CMPI r3, 'a'
+    JC name_bad
+    CMPI r3, 123                ; after 'z'
+    JC name_byte
+name_bad:
+    CMPI r1, 0                  ; an address: clears the zero flag
+name_done:
+    RET
+
+; account_make(r1 = name, r2 = password, r3 = its user and group number) -> r0 = 0, or
+; minus an error. Makes or replaces the account, its group and its home directory. The
+; line in /etc/passwd comes last, so that a sudden stop leaves no half account.
+account_make:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    LIT r1, LINE                ; NAME:x:GROUP:
+    MOV r2, r10
+    CALL append
+    MOV r1, r0
+    LEA r2, no_password
+    CALL append_text
+    MOV r1, r0
+    MOV r2, r12
+    CALL append_number
+    MOV r1, r0
+    LEA r2, colon
+    CALL append_text
+    LEA r1, group_path
+    LIT r4, 0x1a4
+    CALL replace_line
+    JL make_return
+    LIT r1, ACCOUNT_HOME
+    LEA r2, root_home
+    TEST r12, r12
+    JZ make_home
+    LEA r2, home_start
+make_home:
+    CALL append_text
+    TEST r12, r12
+    JZ make_directory
+    MOV r1, r0
+    MOV r2, r10
+    CALL append
+make_directory:
+    LIT r1, ACCOUNT_HOME
+    LIT r2, 0x1c0               ; only the owner
+    CALL mkdir
+    TEST r0, r0
+    JZ make_own
+    CMPI r0, -EEXIST
+    JNZ make_return
+make_own:                       ; also if it was there
+    LIT r1, ACCOUNT_HOME
+    LIT r2, 0x1c0
+    CALL chmod
+    TEST r0, r0
+    JL make_return
+    LIT r1, ACCOUNT_HOME
+    MOV r2, r12
+    MOV r3, r12
+    CALL chown
+    TEST r0, r0
+    JL make_return
+    MOV r1, r10
+    MOV r2, r11
+    LIT r3, LINE
+    CALL password_line
+    TEST r0, r0
+    JL make_return
+    LEA r1, shadow_path
+    LIT r4, 0x180
+    CALL replace_line
+    JL make_return
+    LIT r1, LINE                ; NAME:x:USER:GROUP:NAME:HOME:/bin/sh
+    MOV r2, r10
+    CALL append
+    MOV r1, r0
+    LEA r2, no_password
+    CALL append_text
+    MOV r1, r0
+    MOV r2, r12
+    CALL append_number
+    MOV r1, r0
+    LEA r2, colon
+    CALL append_text
+    MOV r1, r0
+    MOV r2, r12
+    CALL append_number
+    MOV r1, r0
+    LEA r2, colon
+    CALL append_text
+    MOV r1, r0
+    MOV r2, r10
+    CALL append
+    MOV r1, r0
+    LEA r2, colon
+    CALL append_text
+    MOV r1, r0
+    LIT r2, ACCOUNT_HOME
+    CALL append
+    MOV r1, r0
+    LEA r2, shell_end
+    CALL append_text
+    LEA r1, passwd_path
+    LIT r4, 0x1a4
+    CALL replace_line
+make_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+replace_line:                   ; of r10 in the file r1, with LINE and permissions r4
+    MOV r2, r10
+    LIT r3, LINE
+    CALL record_replace
+    TEST r0, r0
+    RET
+
+; ask(r1 = prompt, a .string, r2 = room, r3 = its size, r4 = 1 to hide what is typed) ->
+; r0 = the length of the line typed, without its newline, or -1 at the end of input. A
+; line that doesn't fit becomes an empty one.
+ask:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    TEST r13, r13
+    JZ ask_prompt
+    LIT r1, STDIN
+    LIT r2, SET_ECHO
+    CLEAR r3
+    CALL ioctl
+ask_prompt:
+    LIT r1, STDOUT
+    MOV r2, r10
+    CALL put_string
+    CLEAR r14
+ask_byte:
+    LIT r1, STDIN
+    LIT r2, TYPED
+    LIT r3, 1
+    CALL read
+    CMPI r0, 1
+    JNZ ask_ended
+    LIT r1, TYPED
+    LOAD8 r1, r1, 0
+    CMPI r1, '\n'
+    JZ ask_line
+    CMP r14, r12
+    JNC ask_byte                ; too long already
+    ADD r2, r11, r14
+    STORE8 r2, 0, r1
+    INC r14
+    JMP ask_byte
+ask_ended:
+    LIT r14, -1
+    JMP ask_done
+ask_line:
+    CMP r14, r12
+    JNZ ask_end_string
+    CLEAR r14
+ask_end_string:
+    ADD r2, r11, r14
+    CLEAR r1
+    STORE8 r2, 0, r1
+ask_done:
+    TEST r13, r13
+    JZ ask_return
+    LIT r1, STDIN
+    LIT r2, SET_ECHO
+    LIT r3, 1
+    CALL ioctl
+ask_return:
+    MOV r0, r14
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; ask_new_password(r1 = name, r2 = PASSWORD_ROOM bytes) -> r0 = its length, or -1 at the
+; end of input. Asks twice, until both are the same and not empty.
+ask_new_password:
+    PUSH r10
+    PUSH r11
+    MOV r10, r1
+    MOV r11, r2
+new_ask:
+    LIT r1, STDOUT
+    LEA r2, new_for
+    CALL put_string
+    LIT r1, STDOUT
+    MOV r2, r10
+    CALL put_cstr
+    LEA r1, new_end
+    MOV r2, r11
+    LIT r3, PASSWORD_ROOM
+    LIT r4, 1
+    CALL ask
+    TEST r0, r0
+    JL new_return
+    JZ new_empty
+    LEA r1, again_text
+    LIT r2, AGAIN
+    LIT r3, PASSWORD_ROOM
+    LIT r4, 1
+    CALL ask
+    TEST r0, r0
+    JL new_return
+    MOV r1, r11
+    LIT r2, AGAIN
+    CALL strcmp
+    LEA r2, different
+    JNZ new_again
+    MOV r1, r11
+    CALL strlen
+new_return:
+    POP r11
+    POP r10
+    RET
+new_empty:
+    LEA r2, too_short
+new_again:
+    LIT r1, STDOUT
+    CALL put_string
+    JMP new_ask
+
+; check_descriptors(): for programs that run as root for anyone. Ends the program if one
+; of descriptors 0-2 isn't open, because a file it opens would get that number, and
+; messages would go into it.
+check_descriptors:
+    PUSH r10
+    CLEAR r10
+descriptor_next:
+    MOV r1, r10
+    LIT r2, STATUS
+    CALL fstat
+    TEST r0, r0
+    JL descriptor_closed
+    INC r10
+    CMPI r10, 3
+    JNZ descriptor_next
+    POP r10
+    RET
+descriptor_closed:
+    LIT r1, 1
+    CALL exit
+
+passwd_path: .string "/etc/passwd"
+group_path:  .string "/etc/group"
+shadow_path: .string "/etc/shadow"
+no_password: .string ":x:"
+colon:       .string ":"
+shell_end:   .string ":/bin/sh"
+root_home:   .string "/root"
+home_start:  .string "/home/"
+home_text:   .string "HOME="
+user_text:   .string "USER="
+new_for:     .string "New password for "
+new_end:     .string ": "
+again_text:  .string "The same again: "
+different:   .string "Those are not the same.\n"
+too_short:   .string "It can't be empty, or longer than 127 bytes.\n"

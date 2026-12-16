@@ -22,9 +22,22 @@ installs the new ones. **Your own files stay.** To start afresh, delete the imag
 second disk, and `NAME=FILE` for a boot module, which appears as `/boot/NAME`.
 
 `/sbin/init` starts first, with the console as its input and output. It runs `fsck -r` on the
-root file system, which is silent if nothing is wrong, then `/bin/sh`, and waits for it. There
-are no logins and no way to shut down yet, so init ends when the shell does; then no process is
-left and the kernel stops the machine.
+root file system, which is silent if nothing is wrong. If there are no accounts yet, it runs
+`/sbin/setup`, which asks for them. Then it runs `/sbin/login`, and again each time someone logs
+out. Before that it ends every program that user left running, so that none can read what the
+next one types.
+
+Root stops the machine with `halt`. In a scripted run, init ends at the end of the input; then no
+process is left and the kernel stops the machine.
+
+Without a disk there are no accounts, and init starts a root shell. A boot module named `single`
+asks for the same with a disk, for repairs, or if root's password is lost:
+
+```sh
+scripts/boot.sh single=/dev/null
+```
+
+This is no hole in the system: whoever can start the VM can also read the disk image.
 
 This session is the test `tests/session/tour.input`, typed line by line. It runs without a disk,
 from boot modules only:
@@ -55,8 +68,7 @@ one's output goes into the next one's input. A command without a `/` is looked f
 - `< FILE` makes a command read the file instead of the console.
 - `> FILE` puts its output in the file, which is made, or emptied first if it exists.
 - `>> FILE` adds its output to the end of the file.
-- `cd [DIRECTORY]` changes the working directory, to `/` if it is left out.
-
+- `cd [DIRECTORY]` changes the working directory, to your home directory if it is left out.
 - `$?`, as a word of its own, becomes the status of the last pipeline: the exit status of its
   last command, or 128 plus the signal that ended it. So 130 means Ctrl-C.
 - A missing command gives 127, and one that isn't a program 126.
@@ -68,6 +80,37 @@ foreground group while it runs. So Ctrl-C ends the pipeline and not the shell, w
 it.
 
 There are no quotes, variables, patterns such as `*`, or background commands yet.
+
+## Users {#users}
+
+There is one console, so one person uses InvisOS at a time, but each has an account. These files
+hold them, a line for each, as on Unix:
+
+| File | A line | Who may read it |
+| --- | --- | --- |
+| `/etc/passwd` | `NAME:x:USER:GROUP:ABOUT:HOME:SHELL` | Everyone |
+| `/etc/group` | `NAME:x:GROUP:MEMBER,MEMBER...` | Everyone |
+| `/etc/shadow` | `NAME:COUNT$SALT$HASH` | Root |
+
+Passwords are never stored. `/etc/shadow` has what PBKDF2 with HMAC-SHA-512 makes of a password and
+16 random bytes, the *salt*. It is computed in invisible code (`userspace/lib/password.iasm`), and
+gives the same as any other implementation. It repeats the hash 1000 times, which takes up to a
+second on this VM. That is far fewer than is advised for real systems, so don't use a
+password here that you use anywhere else. The count is stored with each password, so that it can
+go up later.
+
+Programs change these files by writing a new one and renaming it, so a sudden stop leaves the old
+file or the new one. `NAME.new` also keeps two programs from doing it at once; init removes what is
+left of one.
+
+`su` and `passwd` belong to root and have the mode `MODE_SET_USER`, shown by `ls -l` as an `s`: they
+run as root, whoever starts them, and decide themselves what they do for whom.
+
+This is the test `tests/disk/accounts/`:
+
+```text
+{{file:tests/disk/accounts.expected}}
+```
 
 ## Files
 
@@ -84,11 +127,13 @@ A new disk has these directories. `install` makes them.
 | --- | --- |
 | `/bin`, `/sbin` | Programs for everyone, and for running the system |
 | `/dev` | Device nodes |
-| `/home`, `/tmp`, `/etc` | Nothing yet: your files, temporary files, settings |
+| `/home`, `/root` | Home directories, which only their owners can open; root's is `/root` |
+| `/tmp` | Temporary files. Everyone can make them, and remove only their own |
+| `/etc` | The accounts |
 | `/mnt` | Nothing: a place to mount a second disk |
 
-To use a second disk, give the VM one of whole 4096-byte blocks, then make a file system and
-attach it:
+To use a second disk, give the VM one of whole 4096-byte blocks, then, as root, make a file
+system and attach it:
 
 ```sh
 truncate -s 8M /tmp/second.img
@@ -106,14 +151,24 @@ $ umount /mnt
 
 | Program | What it does |
 | --- | --- |
-| `/sbin/init` | The first process: checks the disk and runs the shell |
+| `/sbin/init` | The first process: checks the disk and runs `login` |
+| `/sbin/setup` | Asks for the first accounts. init runs it on the first boot |
+| `/sbin/login` | Asks for a name and a password, and runs that user's shell |
+| `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
+| `/sbin/adduser NAME GROUP` | Puts an account in a group, and makes the group if needed |
+| `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
 | `/sbin/mkfs DEVICE` | Makes an empty file system. **Erases the disk** |
 | `/sbin/fsck [-r] DEVICE` | Checks a file system, and with `-r` repairs it. Status 0: no errors; 1: repaired; 4: errors left; 8: can't check it |
 | `/sbin/install` | Puts InvisOS on disk 0. Only for `scripts/install.sh`, which boots it as init |
 | `/bin/sh` | The shell |
+| `su [NAME]` | A shell as another user, root if NAME is left out. Asks for that user's password, except from root |
+| `passwd [NAME]` | Changes your password; root can change anyone's |
+| `id [NAME]` | Shows your user and groups, or those of an account |
+| `chmod MODE FILE...` | Sets permissions, as an octal number such as 644 |
+| `chown USER[:GROUP] FILE...` | Gives files to a user and a group. Only for root |
 | `echo [WORD...]` | Writes its words and a newline |
 | `cat [FILE...]` | Writes the files, or its input if none is named |
-| `ls [-l] [PATH...]` | Lists directories. `-l` adds type and permissions, links, and size or device number |
+| `ls [-l] [PATH...]` | Lists directories. `-l` adds type and permissions, links, owner, group, and size or device number |
 | `cp OLD NEW`, `cp OLD... DIRECTORY` | Copies files |
 | `mv OLD NEW`, `mv OLD... DIRECTORY` | Renames or moves files and directories |
 | `ln [-s] OLD NEW` | Gives a file another name; with `-s`, makes a symbolic link |
@@ -148,9 +203,12 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `calls.iasm` | A function for each system call built so far. Generated from `syscalls.yaml` |
 | `errors.iasm` | `error_text`, the words for each error. Also generated |
 | `start.iasm` | `start`, and `signal`, which sets a handler |
-| `string.iasm` | `strlen`, `strcmp`, `decode` (a `.string` into bytes), `parse_number`, `format_number` |
+| `string.iasm` | `strlen`, `strcmp`, `decode` (a `.string` into bytes), `parse_number`, `format_number`, and `append` to build strings |
 | `io.iasm` | `write_all`, `put_cstr`, `put_string`, `put_char`, `put_number`, `error` |
 | `files.iasm` | `copy_file`, `join_path`, `base_name`, `is_directory`, `run_program`, and `each_argument` and `transfer`, the main loops of programs like `rm` and `cp` |
+| `records.iasm` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
+| `accounts.iasm` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
+| `password.iasm` | `password_check` and `password_line`: hashing |
 
 Text from `.string` is stored as groups, two for each byte, so a program turns it into bytes
 with `decode` before passing it to the kernel; `put_string` does that itself.

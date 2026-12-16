@@ -1,0 +1,359 @@
+; Files of records, such as /etc/passwd: a line each, with fields between colons, of
+; which the first is a name. Files over RECORDS_MOST bytes are an error.
+
+    .include "sys.inc"
+    .include "accounts.inc"
+    .global record_find, record_replace, name_of_id, account_groups
+    .extern open, read, close, rename, unlink, chmod, write_all, strcmp, strlen, decode
+    .extern format_number, parse_number, append, append_text
+
+.equ PATH, 0x701_0600
+.equ NEW_PATH, 0x701_0700
+.equ NUMBER, 0x701_0800
+.equ RECORDS, 0x710_0000                ; a file, and a 0
+.equ RECORDS_MOST, 0xf_0000
+.equ OUTPUT, 0x720_0000                 ; what replaces it
+
+; load_records(r1 = path, a .string) -> r0 = 0 with the file in RECORDS, which ends in a
+; 0, or minus an error.
+load_records:
+    PUSH r10
+    PUSH r11
+    LIT r11, RECORDS
+    CLEAR r3
+    STORE8 r11, 0, r3
+    LIT r2, PATH
+    CALL decode
+    LIT r1, PATH
+    LIT r2, O_READ
+    CALL open
+    MOV r10, r0
+    TEST r0, r0
+    JL load_return
+load_more:
+    MOV r1, r10
+    MOV r2, r11
+    LIT r3, RECORDS
+    LIT r4, RECORDS_MOST
+    ADD r3, r3, r4
+    SUB r3, r3, r11
+    LIT r0, -E2BIG
+    JZ load_close
+    CALL read
+    TEST r0, r0
+    JL load_close
+    JZ load_close
+    ADD r11, r11, r0
+    JMP load_more
+load_close:
+    CLEAR r3
+    STORE8 r11, 0, r3
+    PUSH r0
+    MOV r1, r10
+    CALL close
+    POP r0
+load_return:
+    POP r11
+    POP r10
+    RET
+
+; split(r1 = a line) -> r1 = the next one. Cuts the line into FIELDS; those it doesn't
+; have are empty.
+split:
+    LIT r2, FIELDS
+    LIT r3, MAX_FIELDS
+    STORE64 r2, 0, r1
+split_byte:
+    LOAD8 r4, r1, 0
+    TEST r4, r4
+    JZ split_end
+    INC r1
+    CMPI r4, '\n'
+    JZ split_line
+    CMPI r4, ':'
+    JNZ split_byte
+    CMPI r3, 1
+    JZ split_byte               ; the last field holds the rest
+    CLEAR r4
+    STORE8 r1, -1, r4
+    ADDI r2, r2, 8
+    STORE64 r2, 0, r1
+    DEC r3
+    JMP split_byte
+split_line:
+    CLEAR r4
+    STORE8 r1, -1, r4
+split_end:
+    MOV r5, r1                  ; where the others point: at a 0
+    LOAD8 r4, r1, 0
+    TEST r4, r4
+    JZ split_fill
+    ADDI r5, r1, -1
+split_fill:
+    DEC r3
+    JZ split_done
+    ADDI r2, r2, 8
+    STORE64 r2, 0, r5
+    JMP split_fill
+split_done:
+    RET
+
+; record_find(r1 = path, a .string, r2 = which field, from 0, r3 = its text) -> r0 =
+; FIELDS: a pointer to each field of the first line that has it, until the next call.
+; Zero flag set if there is one; otherwise r0 = minus an error.
+record_find:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    LIT r4, 8
+    MUL r10, r2, r4
+    LIT r4, FIELDS
+    ADD r10, r10, r4
+    MOV r11, r3
+    CALL load_records
+    TEST r0, r0
+    JNZ find_return             ; not zero: the flag is clear
+    LIT r12, RECORDS
+find_line:
+    LOAD8 r1, r12, 0
+    TEST r1, r1
+    JZ find_none
+    MOV r1, r12
+    CALL split
+    MOV r12, r1
+    LOAD64 r1, r10, 0
+    MOV r2, r11
+    CALL strcmp
+    JNZ find_line
+    LIT r0, FIELDS
+find_return:
+    POP r12
+    POP r11
+    POP r10
+    RET
+find_none:
+    LIT r0, -ENOENT
+    CMPI r0, 0
+    JMP find_return
+
+; name_of_id(r1 = path, a .string, r2 = the number in field 2) -> r0 = that line's
+; name, or the number as text if there is none; until the next call.
+name_of_id:
+    PUSH r10
+    MOV r10, r1
+    MOV r1, r2
+    LIT r2, NUMBER
+    CALL format_number
+    MOV r1, r10
+    LIT r2, 2
+    LIT r3, NUMBER
+    CALL record_find
+    LIT r0, NUMBER
+    JNZ name_return
+    LIT r0, FIELDS
+    LOAD64 r0, r0, 0
+name_return:
+    POP r10
+    RET
+
+; account_groups(r1 = name) -> r0 = how many groups in /etc/group list it as a member,
+; with their numbers in GROUPS; no more than MAX_GROUPS.
+account_groups:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    MOV r10, r1
+    CLEAR r11
+    LEA r1, group_path
+    CALL load_records
+    TEST r0, r0
+    JNZ groups_return
+    LIT r12, RECORDS
+groups_line:
+    CMPI r11, MAX_GROUPS
+    JZ groups_return
+    LOAD8 r1, r12, 0
+    TEST r1, r1
+    JZ groups_return
+    MOV r1, r12
+    CALL split
+    MOV r12, r1
+    LIT r1, FIELDS
+    LOAD64 r1, r1, 24
+groups_member:                  ; r1 = the members from here on
+    MOV r2, r10
+groups_byte:
+    LOAD8 r3, r1, 0
+    LOAD8 r4, r2, 0
+    TEST r4, r4
+    JZ groups_name_end
+    CMP r3, r4
+    JNZ groups_skip
+    INC r1
+    INC r2
+    JMP groups_byte
+groups_name_end:
+    TEST r3, r3
+    JZ groups_found
+    CMPI r3, ','
+    JZ groups_found
+groups_skip:
+    LOAD8 r3, r1, 0
+    TEST r3, r3
+    JZ groups_line
+    INC r1
+    CMPI r3, ','
+    JNZ groups_skip
+    JMP groups_member
+groups_found:
+    LIT r1, FIELDS
+    LOAD64 r1, r1, 16
+    CALL parse_number
+    JNZ groups_line
+    LIT r1, 8
+    MUL r1, r11, r1
+    LIT r2, GROUPS
+    ADD r1, r1, r2
+    STORE64 r1, 0, r0
+    INC r11
+    JMP groups_line
+groups_return:
+    MOV r0, r11
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+; record_replace(r1 = path, a .string, r2 = name, r3 = its new line, without a newline,
+; r4 = the file's permissions) -> r0 = 0, or minus an error. The new file is made as
+; PATH.new and takes the old one's place at once; while there is a PATH.new, somebody
+; else is doing this, which is -EBUSY. init removes what a sudden stop left.
+record_replace:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    MOV r10, r1
+    MOV r11, r2
+    MOV r12, r3
+    MOV r13, r4
+    LIT r2, NEW_PATH
+    CALL decode
+    LIT r1, NEW_PATH
+    ADD r1, r1, r0
+    LEA r2, new_text
+    CALL append_text
+    LIT r1, NEW_PATH
+    LIT r2, 38                  ; O_WRITE, O_CREATE and O_EXCLUSIVE
+    LIT r3, 0x180               ; only the owner, for now
+    CALL open
+    MOV r14, r0
+    CMPI r0, -EEXIST
+    JNZ replace_opened
+    LIT r0, -EBUSY
+replace_opened:
+    TEST r0, r0
+    JL replace_return
+    MOV r1, r10
+    CALL load_records
+    TEST r0, r0
+    JZ replace_start
+    CMPI r0, -ENOENT
+    JNZ replace_failed
+replace_start:
+    LIT r1, RECORDS
+    LIT r15, OUTPUT
+replace_line:
+    LOAD8 r3, r1, 0
+    TEST r3, r3
+    JZ replace_add
+    MOV r2, r11                 ; is it the name's?
+    MOV r4, r1
+replace_compare:
+    LOAD8 r3, r4, 0
+    LOAD8 r5, r2, 0
+    TEST r5, r5
+    JZ replace_name_end
+    CMP r3, r5
+    JNZ replace_keep
+    INC r4
+    INC r2
+    JMP replace_compare
+replace_name_end:
+    CMPI r3, ':'
+    JZ replace_skip
+replace_keep:
+    LOAD8 r3, r1, 0
+    TEST r3, r3
+    JZ replace_no_newline
+    STORE8 r15, 0, r3
+    INC r1
+    INC r15
+    CMPI r3, '\n'
+    JNZ replace_keep
+    JMP replace_line
+replace_no_newline:
+    LIT r3, '\n'
+    STORE8 r15, 0, r3
+    INC r15
+    JMP replace_add
+replace_skip:                   ; leave it out; the new line goes at the end
+    LOAD8 r3, r1, 0
+    TEST r3, r3
+    JZ replace_add
+    INC r1
+    CMPI r3, '\n'
+    JNZ replace_skip
+    JMP replace_line
+replace_add:
+    MOV r1, r15
+    MOV r2, r12
+    CALL append
+    LIT r3, '\n'
+    STORE8 r0, 0, r3
+    INC r0
+    LIT r2, OUTPUT
+    SUB r3, r0, r2
+    MOV r1, r14
+    CALL write_all
+    TEST r0, r0
+    JL replace_failed
+    LIT r1, NEW_PATH
+    MOV r2, r13
+    CALL chmod
+    TEST r0, r0
+    JL replace_failed
+    MOV r1, r14
+    CALL close
+    MOV r1, r10
+    LIT r2, PATH
+    CALL decode
+    LIT r1, NEW_PATH
+    LIT r2, PATH
+    CALL rename
+    TEST r0, r0
+    JZ replace_return
+    JMP replace_remove
+replace_failed:
+    PUSH r0
+    MOV r1, r14
+    CALL close
+    POP r0
+replace_remove:
+    PUSH r0
+    LIT r1, NEW_PATH
+    CALL unlink
+    POP r0
+replace_return:
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+group_path: .string "/etc/group"
+new_text:   .string ".new"

@@ -1,0 +1,49 @@
+; System calls about the machine: the time of day, and stopping or restarting.
+
+    .include "kernel.inc"
+    .global now, sys_time, sys_settime, sys_reboot
+    .extern syscall_return, is_root, fs_lock
+
+offset: .zero 8                 ; what settime has added to the machine's clock
+
+; now() -> r0 = the time, in seconds since 1970. Changes r9.
+now:
+    LIT r9, REAL_TIME
+    IN r0, r9
+    LEA r9, offset
+    LOAD64 r9, r9, 0
+    ADD r0, r0, r9
+    RET
+
+sys_time:
+    CALL now
+    JMP syscall_return
+
+; settime(seconds): until the machine stops; its own clock stays as it is.
+sys_settime:
+    CALL is_root
+    JNZ syscall_return
+    LIT r9, REAL_TIME
+    IN r0, r9
+    SUB r1, r1, r0
+    LEA r9, offset
+    STORE64 r9, 0, r1
+    CLEAR r0
+    JMP syscall_return
+
+; reboot(how): writes are on the disks before their calls return, so nothing is lost
+; but what programs have not written yet.
+sys_reboot:
+    MOV r11, r1
+    CALL is_root
+    JNZ syscall_return
+    LIT r0, -EINVAL
+    CMPI r11, RESTART_MACHINE
+    JA syscall_return
+    CALL fs_lock                ; not in the middle of somebody's call
+    CMPI r11, RESTART_MACHINE
+    JNZ stop
+    REBOOT
+stop:
+    CLEAR r0
+    HALT r0

@@ -10,7 +10,7 @@
     .extern files_console, copy_in, copy_out, copy_string_in, resume, syscall_return
     .extern decode_string, disk_size, process_start, fs_lock, fs_unlock, print
     .extern file_system_mount, process_exit, schedule, path_walk, inode_put, inode_load
-    .extern root, device_kind, files_close_exec
+    .extern root, device_kind, files_close_exec, allowed, program_owner
 
 boot_files: .zero 2048          ; MAX_FILES_BOOT entries of BOOT_FILE_SIZE bytes
 file_count: .zero 8
@@ -528,6 +528,10 @@ program_load:
     JNZ program_unlock
     MOV r10, r2
     CALL fs_unlock
+    GET_CONTROL r9, CR_CONTEXT  ; nobody owns it
+    LIT r1, NO_CHANGE
+    STORE64 r9, PROC_NEW_USER, r1
+    STORE64 r9, PROC_NEW_GROUP, r1
     LOAD64 r1, r10, 16
     LOAD64 r2, r10, 24
     CALL load_text
@@ -538,11 +542,14 @@ program_walk:
     CALL path_walk
     JNZ program_unlock
     MOV r10, r0                 ; the inode
+    MOV r1, r10
+    CALL program_owner
+    MOV r1, r10
+    LIT r2, MAY_EXECUTE
+    CALL allowed
     LIT r11, -EACCES
+    JNZ program_put
     LOAD64 r1, r10, I_MODE
-    LIT r2, MODE_EXECUTE
-    TEST r1, r2
-    JZ program_put
     LIT r2, MODE_TYPE
     AND r1, r1, r2
     CMPI r1, MODE_FILE
@@ -744,6 +751,16 @@ exec_commit:
     LOAD64 r22, r10, CTX_SIGNALS
     SPAWN r10, r18, r19, r17
     STORE64 r10, CTX_SIGNALS, r22
+    LOAD64 r1, r10, PROC_NEW_USER
+    CMPI r1, NO_CHANGE
+    JZ exec_group
+    STORE64 r10, PROC_EUSER, r1
+exec_group:
+    LOAD64 r1, r10, PROC_NEW_GROUP
+    CMPI r1, NO_CHANGE
+    JZ exec_arguments
+    STORE64 r10, PROC_EGROUP, r1
+exec_arguments:
     STORE64 r10, CTX_R1, r21
     STORE64 r10, CTX_R2, r19
     STORE64 r10, CTX_R3, r20

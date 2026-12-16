@@ -2,7 +2,7 @@
 
 use invis_isa::{ALPHABET, DecodeError, GROUP_LENGTH, Kind, LABEL_DIGITS, Reader};
 use invis_isa::{encode_container, encode_number, group_chars, load, parse_container};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::{env, fs, process::ExitCode};
 
 /// Where an image starts running.
@@ -69,6 +69,26 @@ fn parse(groups: &[u8]) -> Result<Object, String> {
     }
 }
 
+/// Drops the objects from `library` on that nothing needs: they define neither the entry
+/// point nor a label that a kept object uses.
+fn keep_needed(objects: Vec<(String, Object)>, library: usize) -> Vec<(String, Object)> {
+    let mut kept: Vec<bool> = (0..objects.len()).map(|i| i < library).collect();
+    loop {
+        let used: HashSet<&str> = (objects.iter().zip(&kept).filter(|(_, kept)| **kept))
+            .flat_map(|((_, object), _)| object.external.iter().map(|(_, label)| label.as_str()))
+            .chain([ENTRY])
+            .collect();
+        let needed = objects.iter().zip(&kept).position(|((_, object), kept)| {
+            !kept && object.globals.iter().any(|(label, _)| used.contains(label.as_str()))
+        });
+        match needed {
+            Some(i) => kept[i] = true,
+            None => break,
+        }
+    }
+    objects.into_iter().zip(kept).filter(|(_, kept)| *kept).map(|(object, _)| object).collect()
+}
+
 /// Links named objects, placed in the given order from address `origin`.
 fn link(objects: &[(String, Object)], origin: u64) -> Result<Vec<u8>, String> {
     let mut code = Vec::new();
@@ -124,7 +144,7 @@ fn link(objects: &[(String, Object)], origin: u64) -> Result<Vec<u8>, String> {
     Ok(image)
 }
 
-const USAGE: &str = "usage: invis-ld [--base ADDRESS] MODULE.i... -o IMAGE.i";
+const USAGE: &str = "usage: invis-ld [--base ADDRESS] MODULE.i... [--library MODULE.i...] -o IMAGE.i";
 
 /// A decimal or 0x hex address, which may contain `_`.
 fn address(text: &str) -> Option<u64> {
@@ -150,13 +170,19 @@ fn run(args: &[String]) -> Result<(), String> {
         return Err(USAGE.into());
     }
     let mut objects = Vec::new();
+    let mut library = inputs.len();
     for path in inputs {
+        if path == "--library" {
+            library = objects.len();
+            continue;
+        }
         let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
         let mut groups = vec![0; text.len() / (GROUP_LENGTH * ALPHABET[0].len_utf8())];
         let len = load(&text, &mut groups).map_err(|e| format!("{path}: {e}"))?;
         let object = parse(&groups[..len]).map_err(|e| format!("{path}: {e}"))?;
         objects.push((path.clone(), object));
     }
+    let objects = keep_needed(objects, library);
     let text: String = link(&objects, origin)?.into_iter().flat_map(group_chars).collect();
     fs::write(output, text).map_err(|e| format!("{output}: {e}"))
 }
@@ -210,6 +236,19 @@ mod tests {
             assert_eq!(read_address(code), origin + 16); // b: base 15, plus 1
             assert_eq!(read_address(&code[15..]), origin + 15); // address 0 of module b
         }
+    }
+
+    #[test]
+    fn unused_library_modules_are_dropped() {
+        let modules = vec![
+            module("a", 0, "main", Some("c")),
+            module("b", 0, "b", None),
+            module("c", 0, "c", Some("d")),
+            module("d", 0, "d", None),
+            module("e", 0, "start", Some("main")),
+        ];
+        let kept: Vec<String> = keep_needed(modules, 1).into_iter().map(|(name, _)| name).collect();
+        assert_eq!(kept, ["a", "c", "d", "e"]);
     }
 
     #[test]

@@ -6,7 +6,7 @@
     .global paths_init, path_walk, file_system_mount, file_system_unmount, root
     .global path_a, path_b, name_copy, disk_mounted
     .extern buddy_alloc, inode_get, inode_ref, inode_put, inodes_of, inode_block
-    .extern block_read, directory_find, disk_size
+    .extern block_read, directory_find, disk_size, allowed
 
 root:   .zero 8                 ; the root file system, or 0 before there is one
 mounts: .zero 288               ; MAX_MOUNTS entries of FS_SIZE bytes
@@ -157,6 +157,10 @@ walk_up:                        ; .. from the top of a mounted file system
     CALL inode_put
     MOV r10, r16
 walk_find:
+    MOV r1, r10
+    LIT r2, MAY_EXECUTE
+    CALL allowed
+    JNZ walk_failed
     MOV r1, r10
     MOV r2, r11
     MOV r3, r14

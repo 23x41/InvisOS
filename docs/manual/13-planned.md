@@ -2,8 +2,8 @@
 
 > **Nothing in this chapter is built yet.** It summarises `docs/PLAN.md` as changed by its
 > sections 15 and 16 and by the decisions made so far. Details will change when each phase
-> begins. Opcode and system call numbers are the exception: those are final. What Phases 1
-> to 3 built is in [The kernel](#kernel) and [The shell and programs](#shell).
+> begins. Opcode and system call numbers are the exception: those are final. What is built so
+> far is in [The kernel](#kernel) and [The shell and programs](#shell).
 
 ## The division of work
 
@@ -24,24 +24,17 @@ Phase 1 followed this rule; [The machine](#machine) says what each opcode does.
 ## System calls (Phase 4)
 
 Every call has its number already ([System calls](#syscalls)). Those not built yet fail with
-`ENOSYS`: users, threads, shared memory, modules and networking.
+`ENOSYS`: threads, shared memory, modules and networking.
 
 ## Files (Phase 4)
 
-Files already have an owner, a group and permissions, but nothing checks them until there are
-users. With a real-time clock they get times. Journaling is optional: InvisFS is safe without
-it, because of the order in which it writes.
+Journaling is optional: InvisFS is safe without it, because of the order in which it writes.
 
 ## Drivers (Phase 4)
 
 Drivers become kernel modules in the invisible language, loaded while the kernel runs: the
 console, and later a network stub and a simple TCP/IP stack. The disk driver stays linked into
 the kernel, because modules are loaded from the disk (question 9).
-
-## Starting up
-
-Today the VM's loader puts the kernel in memory, and the kernel mounts the root file system and
-starts `/sbin/init` from it, which runs a shell. From Phase 4 init starts a login shell.
 
 ## Everything invisible (Phase 5)
 

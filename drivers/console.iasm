@@ -11,7 +11,8 @@
 ;   ESC [ ...    escape sequences, such as the arrow keys, are dropped
 ;
 ; Typed characters are echoed. In raw mode (ioctl SET_RAW) bytes are passed on as
-; they come, without echo or editing. Output goes to the terminal unchanged, so
+; they come, without echo or editing. While SET_ECHO is 0, as for a password, only the
+; newline shows. Output goes to the terminal unchanged, so
 ; programs can use ANSI escape sequences for colour and cursor movement.
 
     .include "../kernel/kernel.inc"
@@ -28,6 +29,7 @@ editing:    .zero 8
 end_once:   .zero 8             ; Ctrl-D on an empty line: the next read gets 0
 ended:      .zero 8             ; the input has ended for good
 raw:        .zero 8
+quiet:      .zero 8             ; 1 while typed characters are not echoed
 escape:     .zero 8             ; 1 after ESC, 2 inside ESC [
 foreground: .zero 8             ; the process group that gets Ctrl-C
 scratch:    .zero 256
@@ -146,7 +148,12 @@ printable:
     STORE8 r6, 0, r1
     INC r4
     STORE64 r9, 0, r4
-    JMP echo
+echo_typed:                     ; like echo, if it is on
+    LEA r9, quiet
+    LOAD64 r2, r9, 0
+    TEST r2, r2
+    JZ echo
+    RET
 
 enter:
     LEA r9, ready
@@ -173,11 +180,11 @@ rub_out:
     DEC r4
     STORE64 r9, 0, r4
     LIT r1, 8                   ; back, blank, back
-    CALL echo
+    CALL echo_typed
     LIT r1, ' '
-    CALL echo
+    CALL echo_typed
     LIT r1, 8
-    JMP echo
+    JMP echo_typed
 
 rub_line:
     LEA r9, editing
@@ -202,6 +209,7 @@ interrupt:
     TEST r1, r1
     JZ byte_done
     LIT r2, SIGINT
+    CLEAR r3
     JMP signal_group
 
 end_of_input:
@@ -373,10 +381,34 @@ ioctl_set:
     RET
 ioctl_raw:
     CMPI r1, SET_RAW
-    JNZ ioctl_bad
+    JNZ ioctl_echo
     LEA r9, raw
     STORE64 r9, 0, r2
     CLEAR r0
+    RET
+ioctl_echo:                     ; 0 turns it off
+    CMPI r1, SET_ECHO
+    JNZ ioctl_ended
+    CLEAR r0
+    TEST r2, r2
+    JNZ ioctl_quiet
+    INC r0
+ioctl_quiet:
+    LEA r9, quiet
+    STORE64 r9, 0, r0
+    CLEAR r0
+    RET
+ioctl_ended:                    ; 1 if there will never be anything to read again
+    CMPI r1, INPUT_ENDED
+    JNZ ioctl_bad
+    CLEAR r0
+    LEA r9, ready
+    LOAD64 r1, r9, 0
+    TEST r1, r1
+    JNZ ioctl_return
+    LEA r9, ended
+    LOAD64 r0, r9, 0
+ioctl_return:
     RET
 ioctl_bad:
     LIT r0, -EINVAL

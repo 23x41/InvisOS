@@ -23,8 +23,10 @@
 
 version: 1
 
-# Calls whose phase is this or lower are built; the rest fail with ENOSYS.
+# Calls whose phase is this or lower are built, and so are those in `early`; the rest
+# fail with ENOSYS. When the whole phase is built, raise `built` and empty `early`.
 built: 3
+early: [chmod, chown, umask, time, settime, getuid, geteuid, getgid, getegid, setuid, setgid, getgroups, setgroups, reboot]
 
 groups:
   - { id: process, first: 1,  last: 19, title: Processes }
@@ -193,10 +195,10 @@ constants:
     values: { O_READ: 1, O_WRITE: 2, O_CREATE: 4, O_TRUNCATE: 8, O_APPEND: 16, O_EXCLUSIVE: 32, O_DIRECTORY: 64, O_CLOEXEC: 128 }
   - title: "Where seek counts from"
     values: { SEEK_START: 0, SEEK_CURRENT: 1, SEEK_END: 2 }
-  - title: "A file's mode: its type, then nine permission bits, which nothing checks before Phase 4"
-    values: { MODE_TYPE: 0xf000, MODE_FILE: 0x8000, MODE_DIRECTORY: 0x4000, MODE_LINK: 0xa000, MODE_CHARACTER: 0x2000, MODE_BLOCK: 0x6000, MODE_PERMISSIONS: 0x1ff, MODE_EXECUTE: 0x49 }
+  - title: "A file's mode: its type, three special bits, and nine permission bits for the owner, the group and others"
+    values: { MODE_TYPE: 0xf000, MODE_FILE: 0x8000, MODE_DIRECTORY: 0x4000, MODE_LINK: 0xa000, MODE_CHARACTER: 0x2000, MODE_BLOCK: 0x6000, MODE_PERMISSIONS: 0x1ff, MODE_EXECUTE: 0x49, MODE_CHANGEABLE: 0xfff, MODE_SET_USER: 0x800, MODE_SET_GROUP: 0x400, MODE_STICKY: 0x200 }
   - title: "Device numbers, for mknod. DEVICE_DISK + N is disk N"
-    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_DISK: 16 }
+    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_RANDOM: 3, DEVICE_DISK: 16 }
   - title: "What stat fills in: offsets of 8-byte fields"
     values: { STAT_INODE: 0, STAT_MODE: 8, STAT_LINKS: 16, STAT_USER: 24, STAT_GROUP: 32, STAT_SIZE: 40, STAT_TIME: 48, STAT_BLOCKS: 56, STAT_DEVICE: 64, STAT_BYTES: 72 }
   - title: "fcntl commands"
@@ -208,4 +210,6 @@ constants:
   - title: "Option for wait: return 0 if no child has ended"
     values: { WAIT_NO_HANG: 1 }
   - title: "Console requests for ioctl"
-    values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3 }
+    values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3, SET_ECHO: 4, INPUT_ENDED: 5 }
+  - title: "How reboot stops the machine"
+    values: { STOP_MACHINE: 0, RESTART_MACHINE: 1 }

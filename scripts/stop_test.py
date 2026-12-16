@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Stop InvisOS after every possible number of disk writes, and see that it recovers.
 
-  stop_test.py VM KERNEL IMAGE INPUT
+  stop_test.py VM KERNEL IMAGE INPUT AFTER [MODULE...]
 
 INPUT is typed at a system booted from a copy of IMAGE, which stops dead after 0 disk
 writes, then after 1, and so on until the session ends by itself. Each time the disk
 must be safe (check_disk.py --stopped), the system must boot from it again, and after
-the fsck at boot the disk must have no errors at all (check_disk.py).
+the fsck at boot the disk must have no errors at all (check_disk.py). AFTER is typed at
+that second boot, and must lead to "echo alive". MODULEs are boot modules for the VM.
 """
 
 import os
@@ -22,11 +23,12 @@ CHECK = Path(__file__).with_name("check_disk.py")
 
 
 def main():
-    vm, kernel, image, session = sys.argv[1:]
+    vm, kernel, image, session, after, *modules = sys.argv[1:]
     typed = Path(session).read_bytes()
+    typed_after = Path(after).read_bytes()
 
     def boot(disk, keys, *options):
-        return subprocess.run([vm, "--deterministic", "--disk", disk, *options, kernel],
+        return subprocess.run([vm, "--deterministic", "--disk", disk, *options, kernel, *modules],
                               input=keys, capture_output=True, timeout=60)
 
     def check(disk, *options):
@@ -45,8 +47,8 @@ def main():
             result = check(disk, "--stopped")
             if result.returncode:
                 return "the disk was not safe: " + result.stderr.decode()
-            result = boot(disk, b"echo alive\n")
-            if result.returncode or b"\nalive\n" not in result.stdout:
+            result = boot(disk, typed_after)
+            if result.returncode or b"alive\n" not in result.stdout:
                 return "it did not boot again: " + result.stdout.decode(errors="replace")
             result = check(disk)
             return "fsck left errors: " + result.stderr.decode() if result.returncode else ""

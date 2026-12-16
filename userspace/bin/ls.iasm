@@ -1,6 +1,7 @@
 ; ls [-l] [PATH...]: lists directories, or the working directory, by name. With -l
-; each line also has the type and permissions, the links, and the size, or a
-; device's number, and where a symbolic link points.
+; each line also has the type and permissions, the links, the owner, the group, and the
+; size, or a device's number. A symbolic link has no owner or group there, and the line
+; says where it points.
 
     .include "../lib/lib.inc"
     .global main
@@ -62,28 +63,29 @@ list:
     PUSH r12
     PUSH r13
     MOV r10, r1
-    LIT r2, O_READ
-    CALL open
+    LIT r2, STATUS
+    CALL stat
     MOV r11, r0
     TEST r0, r0
     JL list_failed
-    MOV r1, r11
-    LIT r2, STATUS
-    CALL fstat
     LIT r2, STATUS
     LOAD64 r1, r2, STAT_MODE
     LIT r2, MODE_TYPE
     AND r1, r1, r2
     CMPI r1, MODE_DIRECTORY
     JZ list_directory
-    MOV r1, r11                 ; just a file
-    CALL close
-    MOV r1, r10
+    MOV r1, r10                 ; just a file
     MOV r2, r10
     CALL show
     CLEAR r0
     JMP list_return
 list_directory:
+    MOV r1, r10
+    LIT r2, O_READ
+    CALL open
+    MOV r11, r0
+    TEST r0, r0
+    JL list_failed
     LIT r12, ENTRIES
 list_read:
     MOV r1, r11
@@ -252,6 +254,12 @@ show_status:
     LIT r1, STDOUT
     LIT r2, ' '
     CALL put_char
+    LEA r1, passwd_path
+    LOAD64 r2, r10, STAT_USER
+    CALL show_owner
+    LEA r1, group_path
+    LOAD64 r2, r10, STAT_GROUP
+    CALL show_owner
     LOAD64 r2, r10, STAT_DEVICE
     TEST r2, r2
     JNZ show_number
@@ -286,6 +294,16 @@ show_end:
     POP r11
     POP r10
     RET
+
+; show_owner(r1 = path, a .string, r2 = number): the name there, and a blank.
+show_owner:
+    CALL name_of_id
+    MOV r2, r0
+    LIT r1, STDOUT
+    CALL put_cstr
+    LIT r1, STDOUT
+    LIT r2, ' '
+    JMP put_char
 
 ; show_mode(r1 = mode): its type and permissions, such as drwxr-xr-x, and a blank.
 show_mode:
@@ -333,6 +351,18 @@ mode_store:
     JGE mode_bit
     LIT r2, ' '
     STORE16 r1, 1, r2
+    ADDI r1, r1, -9             ; the special bits are in place of the three x
+    LIT r2, MODE_SET_USER
+    LIT r3, 's'
+    ADDI r4, r1, 3
+    CALL mode_special
+    LIT r2, MODE_SET_GROUP
+    ADDI r4, r1, 6
+    CALL mode_special
+    LIT r2, MODE_STICKY
+    LIT r3, 't'
+    ADDI r4, r1, 9
+    CALL mode_special
     LIT r1, STDOUT
     LIT r2, PATH
     ADDI r2, r2, 1024
@@ -341,6 +371,22 @@ mode_store:
     POP r10
     RET
 
+; mode_special(r2 = bit, r3 = letter, r4 = where the x is): a capital if there is no x.
+mode_special:
+    TEST r10, r2
+    JZ special_done
+    LOAD8 r5, r4, 0
+    MOV r6, r3
+    CMPI r5, 'x'
+    JZ special_store
+    ADDI r6, r3, -32
+special_store:
+    STORE8 r4, 0, r6
+special_done:
+    RET
+
 link_text: .string "lrwxrwxrwx 1 "
 arrow:     .string " -> "
+passwd_path: .string "/etc/passwd"
+group_path:  .string "/etc/group"
 me:        .string "ls"
