@@ -1,25 +1,25 @@
-; System calls about processes and time. Each starts with r10 = the calling
+; System calls about processes. Each starts with r10 = the calling
 ; process and its arguments in r1-r6, and ends at syscall_return with the result
 ; in r0 (see syscall.iasm).
 
     .include "kernel.inc"
     .global sys_exit, sys_fork, sys_wait, sys_getpid, sys_getppid, sys_setpgid
-    .global sys_getpgid, sys_yield, sys_pause, sys_clock, sys_sleep, sys_kernel_info
-    .extern syscall_return, schedule, switch, resume, process_fork, process_exit, process_free
-    .extern process_at, find_process, copy_out, decode_string
+    .global sys_getpgid, sys_setsid, sys_kernel_info, sys_log
+    .extern syscall_return, process_fork, process_free, end_process
+    .extern process_at, find_process, copy_in, copy_out, decode_string, print_decimal
+    .extern put_char
 
-; exit(status): wait reports the status shifted left 8 bits, as on Unix.
+; exit(status): wait reports the status shifted left 8 bits, as on Unix. All the threads
+; of the process end.
 sys_exit:
     LIT r2, 255
     AND r2, r1, r2
     LIT r3, 8
-    SHL r2, r2, r3
-    MOV r1, r10
-    CALL process_exit
-    JMP schedule
+    SHL r1, r2, r3
+    JMP end_process
 
 sys_fork:
-    MOV r1, r10
+    GET_CONTROL r1, CR_CONTEXT
     CALL process_fork
     JNZ fork_failed
     LOAD64 r0, r0, CTX_ID       ; the parent gets the child's id
@@ -28,7 +28,8 @@ fork_failed:
     LIT r0, -ENOMEM
     JMP syscall_return
 
-; wait(pid, status, options): pid -1 means any child. Stores the status word at
+; wait(pid, status, options): pid -1 means any child; the id of a thread of the caller
+; means that thread. Stores the status word at
 ; the address given, unless it is 0. With WAIT_NO_HANG returns 0 if no child has
 ; ended yet.
 sys_wait:
@@ -46,7 +47,12 @@ wait_loop:
     CMP r1, r10
     JNZ wait_next
     CMPI r11, -1
+    JNZ wait_id
+    LOAD64 r1, r0, PROC_LEADER
+    CMP r1, r0
     JZ wait_match
+    JMP wait_next
+wait_id:
     LOAD64 r1, r0, CTX_ID
     CMP r1, r11
     JNZ wait_next
@@ -80,6 +86,16 @@ wait_found:
     CALL copy_out
     JNZ syscall_return          ; -EFAULT; the child stays to be waited for
 wait_reap:
+    LOAD64 r1, r14, PROC_LEADER ; the time that a thread took is counted already
+    CMP r1, r14
+    JNZ wait_free
+    LOAD64 r1, r10, PROC_CHILD_TIME
+    LOAD64 r2, r14, PROC_TIME
+    ADD r1, r1, r2
+    LOAD64 r2, r14, PROC_CHILD_TIME
+    ADD r1, r1, r2
+    STORE64 r10, PROC_CHILD_TIME, r1
+wait_free:
     LOAD64 r11, r14, CTX_ID
     MOV r1, r14
     CALL process_free
@@ -99,7 +115,8 @@ sys_getppid:
     JMP syscall_return
 
 ; setpgid(pid, pgid): the caller or one of its children joins a group; 0 means the
-; caller, and a pgid of 0 means the process's own id.
+; caller, and a pgid of 0 means the process's own id. Not out of its session, and not the
+; process that started that.
 sys_setpgid:
     MOV r11, r10
     MOV r12, r2
@@ -107,13 +124,21 @@ sys_setpgid:
     JZ setpgid_found
     CALL find_process
     JNZ setpgid_none
-    MOV r11, r0
+    LOAD64 r11, r0, PROC_LEADER
     CMP r11, r10
     JZ setpgid_found
     LOAD64 r1, r11, PROC_PARENT
     CMP r1, r10
     JNZ setpgid_none
 setpgid_found:
+    LIT r0, -EPERM
+    LOAD64 r1, r11, PROC_SESSION
+    LOAD64 r2, r10, PROC_SESSION
+    CMP r1, r2
+    JNZ syscall_return
+    LOAD64 r2, r11, CTX_ID
+    CMP r1, r2
+    JZ setpgid_leader
     TEST r12, r12
     JNZ setpgid_set
     LOAD64 r12, r11, CTX_ID
@@ -121,8 +146,29 @@ setpgid_set:
     STORE64 r11, PROC_PGID, r12
     CLEAR r0
     JMP syscall_return
+setpgid_leader:                 ; it has its own group already
+    TEST r12, r12
+    JZ setpgid_same
+    CMP r12, r2
+    JNZ syscall_return
+setpgid_same:
+    CLEAR r0
+    JMP syscall_return
 setpgid_none:
     LIT r0, -ESRCH
+    JMP syscall_return
+
+; setsid() -> its id: the caller starts a session and a process group, so that it has
+; nothing to do with the ones before. Not if it has a group named after it already.
+sys_setsid:
+    LOAD64 r1, r10, CTX_ID
+    LOAD64 r2, r10, PROC_PGID
+    LIT r0, -EPERM
+    CMP r1, r2
+    JZ syscall_return
+    STORE64 r10, PROC_PGID, r1
+    STORE64 r10, PROC_SESSION, r1
+    MOV r0, r1
     JMP syscall_return
 
 sys_getpgid:
@@ -131,42 +177,9 @@ sys_getpgid:
     JZ getpgid_found
     CALL find_process
     JNZ setpgid_none
-    MOV r11, r0
+    LOAD64 r11, r0, PROC_LEADER
 getpgid_found:
     LOAD64 r0, r11, PROC_PGID
-    JMP syscall_return
-
-sys_yield:
-    CLEAR r0
-    STORE64 r10, CTX_R0, r0
-    CALL switch
-    JMP resume
-
-; pause(): sleeps until a handled signal ends it with -EINTR.
-sys_pause:
-    LIT r0, WOULD_BLOCK
-    LIT r1, PAUSE_CHANNEL
-    JMP syscall_return
-
-sys_clock:
-    CLOCK_READ r0
-    JMP syscall_return
-
-; sleep(nanoseconds): the scheduler wakes the process when the time has come, and
-; finishes the call with 0.
-sys_sleep:
-    CLEAR r0
-    TEST r1, r1
-    JZ syscall_return
-    LOAD64 r2, r10, PROC_WAKE
-    TEST r2, r2
-    JNZ sleep_wait              ; run again after an ignored signal: same time
-    CLOCK_READ r2
-    ADD r2, r2, r1
-    STORE64 r10, PROC_WAKE, r2
-sleep_wait:
-    LIT r0, WOULD_BLOCK
-    LIT r1, SLEEP_CHANNEL
     JMP syscall_return
 
 ; kernel_info(buffer, length) -> the length of the text, which is cut to fit.
@@ -192,3 +205,46 @@ info_copy:
 
 info:       .string "InvisOS 0.3, Phase 3"
 info_bytes: .zero 32
+
+; log(buffer, length): writes the text on a line of its own on the console, with the id of
+; the process in front. Control characters in it become ?.
+sys_log:
+    MOV r11, r2
+    LIT r0, -EINVAL
+    LIT r2, LOG_MOST
+    CMP r11, r2
+    JA syscall_return
+    MOV r3, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LEA r2, log_bytes
+    MOV r4, r11
+    CALL copy_in
+    JNZ syscall_return
+    LIT r1, '['
+    CALL put_char
+    LOAD64 r1, r10, CTX_ID
+    CALL print_decimal
+    LIT r1, ']'
+    CALL put_char
+    LIT r1, ' '
+    CALL put_char
+    LEA r12, log_bytes
+log_next:
+    TEST r11, r11
+    JZ log_end
+    LOAD8 r1, r12, 0
+    CMPI r1, ' '
+    JNC log_put
+    LIT r1, '?'
+log_put:
+    CALL put_char
+    INC r12
+    DEC r11
+    JMP log_next
+log_end:
+    LIT r1, '\n'
+    CALL put_char
+    CLEAR r0
+    JMP syscall_return
+
+log_bytes: .zero 256

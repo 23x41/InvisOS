@@ -188,6 +188,8 @@ $ umount /mnt
 | `true`, `false` | End with status 0 and 1 |
 | `sleep SECONDS` | Waits that long |
 | `kill [-SIGNAL] PID...` | Sends a signal, by number; `SIGTERM` if left out |
+| `nice [-n N] [COMMAND...]` | Runs a command with its nice value N higher, 10 if left out, so that others go first. Only root can give a negative N. Without a command, shows the nice value |
+| `time COMMAND...` | Runs a command, then says how long it took and how much of that it ran |
 | `uname` | Names the kernel |
 
 ## Writing a program {#writing}
@@ -212,6 +214,8 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `string.iasm` | `strlen`, `strcmp`, `decode` (a `.string` into bytes), `parse_number`, `format_number`, and `append` to build strings |
 | `io.iasm` | `write_all`, `put_cstr`, `put_string`, `put_char`, `put_number`, `error` |
 | `files.iasm` | `copy_file`, `join_path`, `base_name`, `is_directory`, `run_program`, and `each_argument` and `transfer`, the main loops of programs like `rm` and `cp` |
+| `command.iasm` | `exec_command`, which finds a command in `/bin` or `/sbin` and becomes it |
+| `threads.iasm` | `thread_start`, `thread_wait`, `lock_take` and `lock_free`. See below |
 | `records.iasm` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
 | `accounts.iasm` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
 | `password.iasm` | `password_check` and `password_line`: hashing |
@@ -220,6 +224,13 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 
 Text from `.string` is stored as groups, two for each byte, so a program turns it into bytes
 with `decode` before passing it to the kernel; `put_string` does that itself.
+
+A program starts a thread with `thread_start`: a function in `r1` and its argument in `r2`. It gets
+a stack of 256 KiB, and at most 48 can exist at once. Wait for each with
+`thread_wait`, which also gives the stack back. A lock is an 8-byte word that starts as 0, and is
+aligned: between `lock_take` and `lock_free`, with its address in `r1`, no other thread has it.
+Functions that keep data in the library's own memory, such as `stat`'s helpers and
+`run_program`, are not for two threads at once. [Threads](#threads) says how the kernel sees them.
 
 To add a program, put `NAME.iasm` in `userspace/bin`, run `make invis`, then `make run`.
 

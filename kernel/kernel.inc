@@ -21,6 +21,7 @@
 .equ PTE_EXECUTE, 4
 .equ PTE_USER, 8
 .equ PTE_COW, 0x200                    ; the kernel's own bit: copy on write
+.equ PTE_SHARED, 0x800                 ; also its own: shared memory, never copied
 .equ PTE_PERMISSIONS, 0xe0e            ; the bits MAP_PAGE takes
 .equ PTE_NOT_WRITE_OR_COW, 0xffff_ffff_ffff_fdfd   ; clears PTE_WRITE and PTE_COW
 .equ PTE_USER_CODE, 0xe                ; user, write, execute: a program's own pages
@@ -79,6 +80,7 @@
 .equ CTX_FLAGS, 272
 .equ CTX_PAGE_TABLE, 288
 .equ CTX_ID, 296
+.equ CTX_PRIORITY, 304                 ; its level, see schedule.iasm
 .equ CTX_SIGNALS, 312                  ; pending signals, one bit each (SIGNAL sets them)
 .equ CTX_ENDED, 320
 .equ CTX_STATUS, 328
@@ -113,18 +115,32 @@
 .equ PROC_GROUPS, 896                  ; MAX_GROUPS of them
 .equ PROC_NEW_USER, 960                ; during exec: the effective ids that the
 .equ PROC_NEW_GROUP, 968               ; program's file gives, or NO_CHANGE
-.equ PROC_SIZE, 1024
+.equ PROC_LEADER, 976                  ; the process it is a thread of, or itself
+.equ PROC_THREADS, 984                 ; a leader: how many threads run besides it
+.equ PROC_ENDING, 992                  ; 1: it ends before it goes back to its program
+.equ PROC_EXIT_STATUS, 1000            ; with this status
+.equ PROC_SESSION, 1008
+.equ PROC_NICE, 1016                   ; -20 to 19
+.equ PROC_LEFT, 1024                   ; nanoseconds left of its share on this level
+.equ PROC_STARTED, 1032                ; when it was last charged for its time
+.equ PROC_TIME, 1040                   ; how long it has run, and for a leader its threads
+.equ PROC_CHILD_TIME, 1048             ; the same for children that it waited for
+.equ PROC_ALARM, 1056                  ; the clock time of its SIGALRM, or 0
+.equ PROC_MAIL, 1064                   ; its mailbox: the first message and the last
+.equ PROC_MAIL_LAST, 1072
+.equ PROC_MAIL_COUNT, 1080
+.equ PROC_HOLD, 1088                   ; an open file that this call uses, or 0
+.equ PROC_SIZE, 1096
 .equ MAX_GROUPS, 8
 .equ NO_CHANGE, -1
 .equ MAY_READ, 4                       ; what `allowed` is asked about
 .equ MAY_WRITE, 2
 .equ MAY_EXECUTE, 1                    ; or look for a name in a directory
 .equ MAY_CHANGE, 3                     ; add or remove a name in a directory
-.equ MAX_PROCS, 32
-.equ LAST_SLOT, 31
+.equ MAX_PROCS, 64                     ; not more: the scheduler has a bit for each in a word
+.equ LAST_SLOT, 63
 .equ MAX_FILES, 16
 .equ FILES_BYTES, 128                  ; MAX_FILES words
-.equ DEFAULT_PRIORITY, 1
 .equ RUNNABLE, 1
 .equ SLEEPING, 2                       ; a signal wakes it
 .equ ZOMBIE, 3
@@ -235,4 +251,8 @@
 .equ PTE_NONE, 0x400                   ; not present, but unmapped: a touch is a fault
 
 ; Scheduling
+.equ LEVELS, 8
+.equ FIRST_SHARED, 4                   ; levels above it are for real-time processes
+.equ LAST_LEVEL, 7
 .equ TIME_SLICE, 200_000               ; nanoseconds: 2000 instructions when deterministic
+.equ BOOST_TIME, 50_000_000

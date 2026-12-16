@@ -22,3 +22,6 @@
     .extern account_find, account_become, account_make, name_good, ask, ask_new_password
     .extern start_shell, check_descriptors, password_line, password_check
     .extern read_file, load_groups, save_groups, encode_number, read_number, checksum, opcodes
+    .extern setsid, nice, thread_create, thread_exit, alarm, shmget, shmat, shmdt, times
+    .extern send, receive, log, wait_word, wake_word, realtime
+    .extern thread_start, thread_wait, lock_take, lock_free, exec_command

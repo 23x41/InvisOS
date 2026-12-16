@@ -153,6 +153,7 @@ run_one:
     JMP run_program
 
 child:
+    CALL setsid
     LEA r1, shell_path
     LEA r2, shell_argv
     CLEAR r3

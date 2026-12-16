@@ -6,9 +6,9 @@ one group: opcodes 0-79 take one group, 80-159 take `>>>>` and then a second gro
 
 **Status: Phases 0-3 are done.** The tools and VM work, and an invisible kernel boots from
 a disk to an invisible shell: system calls, pipes, signals, InvisFS and file utilities.
-**Phase 4 is in progress** in the order of Q28: users and login, and the
-assembler and linker that run inside InvisOS, are done; next are processes (threads, shared
-memory, mailboxes, the scheduler).
+**Phase 4 is in progress** in the order of Q28: users and login, the assembler and
+linker that run inside InvisOS, and processes (threads, shared memory, mailboxes, the
+scheduler) are done; next are loadable kernel modules.
 
 ## Start here
 

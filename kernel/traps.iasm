@@ -86,7 +86,8 @@ fault_send:
     CALL signal_send
     LIT r1, 8                   ; is there a handler, and may it run now?
     MUL r1, r12, r1
-    ADD r1, r1, r10
+    LOAD64 r2, r10, PROC_LEADER
+    ADD r1, r1, r2
     LOAD64 r1, r1, PROC_HANDLERS
     CMPI r1, SIG_IGNORE
     JBE fault_kill

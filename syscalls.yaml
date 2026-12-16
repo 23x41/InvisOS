@@ -26,7 +26,7 @@ version: 1
 # Calls whose phase is this or lower are built, and so are those in `early`; the rest
 # fail with ENOSYS. When the whole phase is built, raise `built` and empty `early`.
 built: 3
-early: [chmod, chown, umask, time, settime, getuid, geteuid, getgid, getegid, setuid, setgid, getgroups, setgroups, reboot]
+early: [setsid, nice, thread_create, thread_exit, alarm, shmget, shmat, shmdt, times, send, receive, log, wait_word, wake_word, realtime, chmod, chown, umask, time, settime, getuid, geteuid, getgid, getegid, setuid, setgid, getgroups, setgroups, reboot]
 
 groups:
   - { id: process, first: 1,  last: 19, title: Processes }
@@ -52,12 +52,12 @@ calls:
   - { number: 11, name: pause, group: process, args: [], phase: 2, summary: "Sleep until a signal is handled; returns -EINTR" }
   - { number: 12, name: setpgid, group: process, args: [pid, pgid], phase: 2, summary: "Put a process (0 = the caller) in a process group (0 = its own id)" }
   - { number: 13, name: getpgid, group: process, args: [pid], phase: 2, summary: "A process's group (0 = the caller)" }
-  - { number: 14, name: setsid, group: process, args: [], phase: 4, summary: "Start a new session, for logins" }
+  - { number: 14, name: setsid, group: process, args: [], phase: 4, summary: "Start a new session and process group; returns its id" }
   - { number: 15, name: yield, group: process, args: [], phase: 2, summary: "Let another process run" }
-  - { number: 16, name: nice, group: process, args: [change], phase: 4, summary: "Change the caller's priority" }
-  - { number: 17, name: thread_create, group: process, args: [entry, stack, argument], phase: 4, summary: "Start a thread in the caller's address space" }
-  - { number: 18, name: thread_exit, group: process, args: [status], phase: 4, summary: "End the calling thread" }
-  - { number: 19, name: alarm, group: process, args: [nanoseconds], phase: 4, summary: "Send SIGALRM to the caller after a time" }
+  - { number: 16, name: nice, group: process, args: [change], phase: 4, summary: "Add to the caller's nice value, -20 to 19; returns the new one plus 20" }
+  - { number: 17, name: thread_create, group: process, args: [entry, stack, argument], phase: 4, summary: "Start a thread of the calling process; returns its id, for wait" }
+  - { number: 18, name: thread_exit, group: process, args: [status], phase: 4, summary: "End only the calling thread; wait gives its status" }
+  - { number: 19, name: alarm, group: process, args: [nanoseconds], phase: 4, summary: "Send SIGALRM to the caller after a time, or 0 for never; returns what was left of the last one" }
 
   # Files and devices
   - { number: 20, name: read, group: file, args: [fd, buffer, length], phase: 2, summary: "Read up to length bytes; 0 means the end" }
@@ -96,8 +96,8 @@ calls:
   - { number: 51, name: mmap, group: memory, args: [address, length, protection, flags, fd, offset], phase: 3, summary: "Map memory or a file" }
   - { number: 52, name: munmap, group: memory, args: [address, length], phase: 3, summary: "Unmap memory" }
   - { number: 53, name: mprotect, group: memory, args: [address, length, protection], phase: 3, summary: "Change memory permissions" }
-  - { number: 54, name: shmget, group: memory, args: [key, length], phase: 4, summary: "Make or find shared memory" }
-  - { number: 55, name: shmat, group: memory, args: [id, address], phase: 4, summary: "Map shared memory" }
+  - { number: 54, name: shmget, group: memory, args: [key, length], phase: 4, summary: "Make or find shared memory; a key of 0 always makes it" }
+  - { number: 55, name: shmat, group: memory, args: [id, address], phase: 4, summary: "Map shared memory at an address, or anywhere (0); returns the address" }
   - { number: 56, name: shmdt, group: memory, args: [address], phase: 4, summary: "Unmap shared memory" }
 
   # Time
@@ -105,7 +105,7 @@ calls:
   - { number: 58, name: sleep, group: time, args: [nanoseconds], phase: 2, summary: "Sleep for a time; -EINTR if a signal is handled first" }
   - { number: 59, name: time, group: time, args: [], phase: 4, summary: "Seconds since 1970, from the real-time clock" }
   - { number: 60, name: settime, group: time, args: [seconds], phase: 4, summary: "Set the real-time clock" }
-  - { number: 61, name: times, group: time, args: [buffer], phase: 4, summary: "Time the caller and its children have used" }
+  - { number: 61, name: times, group: time, args: [buffer], phase: 4, summary: "Nanoseconds that the caller has run, then its children, 8 bytes each" }
 
   # Users
   - { number: 62, name: getuid, group: user, args: [], phase: 4, summary: "The real user id" }
@@ -122,9 +122,12 @@ calls:
   - { number: 71, name: load_module, group: invisos, args: [path], phase: 4, summary: "Load a kernel module" }
   - { number: 72, name: unload_module, group: invisos, args: [name], phase: 4, summary: "Unload a kernel module" }
   - { number: 73, name: reboot, group: invisos, args: [how], phase: 4, summary: "Stop or restart the machine" }
-  - { number: 74, name: send, group: invisos, args: [pid, buffer, length], phase: 4, summary: "Put a message in a process's mailbox" }
-  - { number: 75, name: receive, group: invisos, args: [buffer, length], phase: 4, summary: "Take a message from the caller's mailbox" }
-  - { number: 76, name: log, group: invisos, args: [buffer, length], phase: 4, summary: "Write a line to the kernel log" }
+  - { number: 74, name: send, group: invisos, args: [pid, buffer, length], phase: 4, summary: "Put a message in a process's mailbox; waits while that is full" }
+  - { number: 75, name: receive, group: invisos, args: [buffer, length], phase: 4, summary: "Take a message from the caller's mailbox, or wait for one; returns its length with the sender's id and user in front" }
+  - { number: 76, name: log, group: invisos, args: [buffer, length], phase: 4, summary: "Write a line of text to the console, as the kernel does" }
+  - { number: 77, name: wait_word, group: invisos, args: [address, value], phase: 4, summary: "Sleep while an 8-byte word has this value, until wake_word" }
+  - { number: 78, name: wake_word, group: invisos, args: [address], phase: 4, summary: "Let those who wait for a word look at it again" }
+  - { number: 79, name: realtime, group: invisos, args: [pid, priority], phase: 4, summary: "Give a process (0 = the caller) a real-time priority 1-4, or 0 for none; returns the old one" }
 
   # Networking
   - { number: 80, name: socket, group: network, args: [domain, type, protocol], phase: 4, summary: "Make a socket" }
@@ -209,6 +212,8 @@ constants:
     values: { SIG_DEFAULT: 0, SIG_IGNORE: 1 }
   - title: "Option for wait: return 0 if no child has ended"
     values: { WAIT_NO_HANG: 1 }
+  - title: "What receive stores: the sender's id and effective user, then the text. Most bytes of text, and of a log line"
+    values: { MESSAGE_SENDER: 0, MESSAGE_USER: 8, MESSAGE_TEXT: 16, MESSAGE_MOST: 1024, LOG_MOST: 256 }
   - title: "Console requests for ioctl"
     values: { GET_FOREGROUND: 1, SET_FOREGROUND: 2, SET_RAW: 3, SET_ECHO: 4, INPUT_ENDED: 5 }
   - title: "How reboot stops the machine"

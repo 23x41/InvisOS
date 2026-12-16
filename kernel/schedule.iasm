@@ -1,0 +1,744 @@
+; The scheduler: who runs next, and for how long; sleeping and waking; the clock.
+;
+; There are LEVELS queues, and the first one that is not empty goes first. Levels 0 to
+; FIRST_SHARED - 1 are for real-time processes, which keep their level. The others share
+; what is left as a multilevel feedback queue: a process starts at the top, and goes a
+; level down each time it has used up its share there, which is twice as long on each
+; level. So programs that mostly wait, such as a shell, go before those that compute.
+; Every BOOST_TIME all of them go back to the top, so that none waits forever. Its nice
+; value decides how high and how low a process can be between those times.
+;
+; A queue is a word with a bit for each slot of the process table; its processes take
+; turns by slot. The one that is running is in no queue.
+
+    .include "kernel.inc"
+    .global schedule_init, runnable, set_level, charge, block, sleep, switch, wakeup
+    .global schedule, resume, timed_add, timed_remove, start_user
+    .global sys_nice, sys_realtime, sys_times, sys_alarm, sys_yield, sys_pause, sys_clock
+    .global sys_sleep
+    .extern process_at, process_free, process_count, print, print_decimal, frames_free
+    .extern deliver_signals, console_interrupt, disk_interrupt, signal_send, thread_end
+    .extern syscall_return, find_process, is_root, copy_out
+
+queues:     .zero 64            ; LEVELS words
+turns:      .zero 64            ; the slot of the last one that ran, for each queue
+asleep:     .zero 8             ; a bit for each process that is SLEEPING or WAITING
+timed:      .zero 8             ; one for each that has a PROC_WAKE or PROC_ALARM
+running:    .zero 8             ; the process that runs, or 0
+preempt:    .zero 8             ; 1: one of a higher level can run
+next_boost: .zero 8
+idle_stack: .zero 8             ; the stack pointer the scheduler starts with
+
+schedule_init:
+    GET_CONTROL r1, CR_KERNEL_STACK
+    LEA r9, idle_stack
+    STORE64 r9, 0, r1
+    LIT r1, LAST_SLOT           ; so that slot 0 runs first
+    LEA r9, turns
+    LIT r2, LEVELS
+init_turn:
+    STORE64 r9, 0, r1
+    ADDI r9, r9, 8
+    DEC r2
+    JNZ init_turn
+    LIT r1, BOOST_TIME
+    LEA r9, next_boost
+    STORE64 r9, 0, r1
+    RET
+
+; bit_of(r1 = process) -> r8 = its bit in the queues. Changes r9.
+bit_of:
+    LOAD64 r9, r1, PROC_SLOT
+    LIT r8, 1
+    SHL r8, r8, r9
+    RET
+
+; queue_of(r1 = process) -> r9 = the address of its queue. Changes r7.
+queue_of:
+    LOAD64 r9, r1, CTX_PRIORITY
+    LIT r7, 3
+    SHL r9, r9, r7
+    LEA r7, queues
+    ADD r9, r9, r7
+    RET
+
+; runnable(r1 = process): it can run from now on. Not for the running one. Changes only
+; r7-r9 and the flags.
+runnable:
+    LIT r9, RUNNABLE
+    STORE64 r1, PROC_STATE, r9
+    CALL bit_of
+    LEA r9, asleep
+    LOAD64 r7, r9, 0
+    OR r7, r7, r8
+    XOR r7, r7, r8
+    STORE64 r9, 0, r7
+    CALL queue_of
+    LOAD64 r7, r9, 0
+    OR r7, r7, r8
+    STORE64 r9, 0, r7
+    LEA r9, running
+    LOAD64 r9, r9, 0
+    TEST r9, r9
+    JZ runnable_done
+    LOAD64 r9, r9, CTX_PRIORITY
+    LOAD64 r7, r1, CTX_PRIORITY
+    CMP r7, r9
+    JNC runnable_done
+    LEA r9, preempt
+    LIT r7, 1
+    STORE64 r9, 0, r7
+runnable_done:
+    RET
+
+; set_level(r1 = process, r2 = level): and its share there begins. Changes only r3 and
+; r7-r9 besides.
+set_level:
+    CALL bit_of
+    CALL queue_of
+    LOAD64 r3, r9, 0
+    TEST r3, r8
+    JZ level_set                ; it is in no queue
+    XOR r3, r3, r8
+    STORE64 r9, 0, r3
+    SET_PRIORITY r1, r2
+    CALL level_share
+    JMP runnable
+level_set:
+    SET_PRIORITY r1, r2
+level_share:                    ; r1 = process, r2 = its level
+    LIT r3, TIME_SLICE
+    ADDI r9, r2, -FIRST_SHARED
+    JL level_store              ; real time: a slice, and then the next one's turn
+    SHL r3, r3, r9
+level_store:
+    STORE64 r1, PROC_LEFT, r3
+    RET
+
+; nice_range(r1 = process) -> r2 = the highest level for its nice value, r3 = the lowest.
+; From 0 to 19 the highest goes down, from 0 to -20 the lowest goes up.
+nice_range:
+    LIT r2, FIRST_SHARED
+    LIT r3, LAST_LEVEL
+    LOAD64 r4, r1, PROC_NICE
+    LIT r5, 7                   ; nice values for each level
+    TEST r4, r4
+    JL nice_high
+    ADDI r4, r4, 6
+    DIVU r4, r4, r5
+    ADD r2, r2, r4
+    RET
+nice_high:
+    LIT r6, 6
+    SUB r4, r6, r4
+    DIVU r4, r4, r5
+    SUB r3, r3, r4
+    RET
+
+; charge(): the running process pays for the time since it was last charged.
+charge:
+    LEA r9, running
+    LOAD64 r1, r9, 0
+    TEST r1, r1
+    JZ charge_done
+    CLOCK_READ r2
+    LOAD64 r3, r1, PROC_STARTED
+    STORE64 r1, PROC_STARTED, r2
+    SUB r3, r2, r3
+    LOAD64 r4, r1, PROC_TIME
+    ADD r4, r4, r3
+    STORE64 r1, PROC_TIME, r4
+    LOAD64 r4, r1, PROC_LEFT
+    SUB r4, r4, r3
+    STORE64 r1, PROC_LEFT, r4
+    JZ charge_used
+    JGE charge_done
+charge_used:                    ; its share is used up: a level down, if there is one
+    CALL nice_range
+    MOV r6, r2
+    LOAD64 r2, r1, CTX_PRIORITY
+    CMPI r2, FIRST_SHARED
+    JC level_share
+    CMP r2, r3
+    JNC charge_lowest
+    INC r2
+    CMP r2, r6                  ; after a boost it can be above its highest
+    JNC set_level
+    MOV r2, r6
+    JMP set_level
+charge_lowest:
+    MOV r2, r3
+    JMP set_level
+charge_done:
+    RET
+
+; boost(): every process that shares goes back to the top.
+boost:
+    PUSH r10
+    CLEAR r10
+boost_process:
+    MOV r1, r10
+    CALL process_at
+    TEST r0, r0
+    JZ boost_next
+    LOAD64 r2, r0, CTX_PRIORITY
+    CMPI r2, FIRST_SHARED
+    JC boost_next
+    MOV r1, r0
+    LIT r2, FIRST_SHARED
+    CALL set_level
+boost_next:
+    INC r10
+    CMPI r10, MAX_PROCS
+    JNZ boost_process
+    POP r10
+    RET
+
+; ---- Sleeping and waking ----
+
+; block(r1 = channel): the running process sleeps on the channel and will run its
+; system call again when woken. Jump here; it goes on to resume.
+block:
+    GET_CONTROL r2, CR_CONTEXT
+    LIT r3, 1
+    STORE64 r2, PROC_BLOCKED, r3
+    LOAD64 r3, r2, CTX_PC
+    ADDI r3, r3, -SYSCALL_LENGTH
+    STORE64 r2, CTX_PC, r3
+    LIT r3, SLEEPING
+    CALL sleep_on
+start_user:                     ; a new process starts here
+    GET_CONTROL r10, CR_CONTEXT
+    JMP resume
+
+; sleep(r1 = channel): waits, in the middle of a system call, until something wakes
+; the channel. Check again what was waited for: others may have been woken too.
+sleep:
+    GET_CONTROL r2, CR_CONTEXT
+    LIT r3, WAITING
+sleep_on:
+    STORE64 r2, PROC_CHANNEL, r1
+    STORE64 r2, PROC_STATE, r3
+    MOV r1, r2
+    CALL bit_of
+    LEA r9, asleep
+    LOAD64 r3, r9, 0
+    OR r3, r3, r8
+    STORE64 r9, 0, r3
+
+; switch(): lets other processes run, and returns when the scheduler picks this one
+; again. Keeps r10-r29.
+switch:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    PUSH r16
+    PUSH r17
+    PUSH r18
+    PUSH r19
+    PUSH r20
+    PUSH r21
+    PUSH r22
+    PUSH r23
+    PUSH r24
+    PUSH r25
+    PUSH r26
+    PUSH r27
+    PUSH r28
+    PUSH r29
+    GET_CONTROL r1, CR_CONTEXT
+    GETSP r2
+    STORE64 r1, PROC_SP, r2
+    LOAD64 r3, r1, PROC_STACK
+    LOAD64 r4, r3, 0
+    LIT r5, STACK_GUARD
+    CMP r4, r5
+    JZ schedule
+    LEA r1, overflow
+    CALL print
+    LIT r1, 1
+    HALT r1
+
+; wakeup(r1 = channel): every process sleeping on it can run again. Keeps r1.
+wakeup:
+    MOV r5, r1
+    LEA r9, asleep
+    LOAD64 r6, r9, 0            ; those still to look at
+wakeup_next:
+    TEST r6, r6
+    JZ wakeup_done
+    CTZ r1, r6
+    ADDI r4, r6, -1
+    AND r6, r6, r4              ; without the lowest
+    CALL process_at
+    LOAD64 r4, r0, PROC_CHANNEL
+    CMP r4, r5
+    JNZ wakeup_next
+    MOV r1, r0
+    CALL runnable
+    JMP wakeup_next
+wakeup_done:
+    MOV r1, r5
+    RET
+
+; timed_add(r1 = process): the clock has something to do for it. timed_remove(r1): it
+; has not any more.
+timed_add:
+    CALL bit_of
+    LEA r9, timed
+    LOAD64 r7, r9, 0
+    OR r7, r7, r8
+    STORE64 r9, 0, r7
+    RET
+timed_remove:
+    CALL timed_add
+    XOR r7, r7, r8
+    STORE64 r9, 0, r7
+    RET
+
+; wake_sleepers() -> r0 = the earliest time that a process waits for, or 0. A SYS_SLEEP
+; whose time has come ends with 0, and its process can run. An alarm whose time has come
+; sends its signal.
+wake_sleepers:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    CLOCK_READ r11
+    CLEAR r12                   ; earliest
+    LEA r9, timed
+    LOAD64 r13, r9, 0
+sleepers_next:
+    TEST r13, r13
+    JZ sleepers_done
+    CTZ r1, r13
+    ADDI r4, r13, -1
+    AND r13, r13, r4
+    CALL process_at
+    MOV r10, r0
+    LOAD64 r4, r10, PROC_ALARM
+    TEST r4, r4
+    JZ sleepers_sleep
+    CMP r11, r4
+    JC sleepers_alarm
+    CLEAR r4
+    STORE64 r10, PROC_ALARM, r4
+    MOV r1, r10
+    LIT r2, SIGALRM
+    CALL signal_send
+    JMP sleepers_sleep
+sleepers_alarm:
+    CALL earlier
+sleepers_sleep:
+    LOAD64 r4, r10, PROC_WAKE
+    TEST r4, r4
+    JZ sleepers_clean
+    LOAD64 r3, r10, PROC_STATE
+    CMPI r3, SLEEPING
+    JNZ sleepers_next           ; it will run the call again
+    CMP r11, r4
+    JC sleepers_later
+    CLEAR r4
+    STORE64 r10, PROC_WAKE, r4
+    STORE64 r10, PROC_BLOCKED, r4
+    STORE64 r10, CTX_R0, r4
+    LOAD64 r4, r10, CTX_PC
+    ADDI r4, r4, SYSCALL_LENGTH
+    STORE64 r10, CTX_PC, r4
+    MOV r1, r10
+    CALL runnable
+sleepers_clean:
+    LOAD64 r4, r10, PROC_ALARM
+    TEST r4, r4
+    JNZ sleepers_next
+    MOV r1, r10
+    CALL timed_remove
+    JMP sleepers_next
+sleepers_later:
+    CALL earlier
+    JMP sleepers_next
+sleepers_done:
+    MOV r0, r12
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET
+earlier:                        ; r12 = the earlier of r4 and r12
+    TEST r12, r12
+    JZ earlier_take
+    CMP r4, r12
+    JNC earlier_done
+earlier_take:
+    MOV r12, r4
+earlier_done:
+    RET
+
+; ---- Choosing ----
+
+; schedule(): runs the first process of the first queue that has one, until it has used
+; up its share of that level or something must be woken. When every process is asleep,
+; waits for an interrupt. When no process is left, stops the machine with status 0. The
+; process that was running has called switch, or has ended and jumps here.
+schedule:
+    LEA r9, idle_stack
+    LOAD64 r1, r9, 0
+    SETSP r1
+    CALL charge
+    LEA r9, running
+    LOAD64 r1, r9, 0
+    CLEAR r2
+    STORE64 r9, 0, r2
+    TEST r1, r1
+    JZ schedule_clock
+    LOAD64 r3, r1, PROC_STATE
+    CMPI r3, RUNNABLE
+    JNZ schedule_ended
+    CALL runnable               ; back in its queue
+    JMP schedule_clock
+schedule_ended:
+    CMPI r3, ZOMBIE
+    JNZ schedule_clock
+    LOAD64 r3, r1, PROC_PARENT
+    TEST r3, r3
+    JNZ schedule_clock
+    CALL process_free           ; nobody will wait for it
+schedule_clock:
+    CALL wake_sleepers
+    MOV r12, r0                 ; the next wake-up, or 0
+    CLOCK_READ r13
+    LEA r9, next_boost
+    LOAD64 r1, r9, 0
+    CMP r13, r1
+    JC schedule_pick
+    LIT r1, BOOST_TIME
+    ADD r1, r1, r13
+    STORE64 r9, 0, r1
+    CALL boost
+schedule_pick:
+    LEA r10, queues
+    CLEAR r11                   ; level
+pick_level:
+    LOAD64 r2, r10, 0
+    TEST r2, r2
+    JNZ pick_process
+    ADDI r10, r10, 8
+    INC r11
+    CMPI r11, LEVELS
+    JNZ pick_level
+    LEA r9, process_count
+    LOAD64 r1, r9, 0
+    TEST r1, r1
+    JNZ schedule_idle
+    LEA r1, all_ended
+    CALL print
+    CALL frames_free
+    MOV r1, r0
+    CALL print_decimal
+    LEA r1, frames_text
+    CALL print
+    CLEAR r0
+    HALT r0
+
+pick_process:                   ; the next slot in this queue after the last one's
+    LOAD64 r3, r10, 64          ; turns comes after queues
+    INC r3
+    LIT r4, LAST_SLOT
+    AND r3, r3, r4
+    ROR r5, r2, r3
+    CTZ r5, r5
+    ADD r1, r5, r3
+    AND r1, r1, r4
+    STORE64 r10, 64, r1
+    CALL process_at
+    MOV r1, r0
+    CALL bit_of
+    LOAD64 r2, r10, 0
+    XOR r2, r2, r8
+    STORE64 r10, 0, r2
+    MOV r10, r1
+    LEA r9, running
+    STORE64 r9, 0, r10
+    LEA r9, preempt
+    CLEAR r1
+    STORE64 r9, 0, r1
+    LIT r1, TIMER_IRQ
+    INTERRUPT_ACK r1
+    CLOCK_READ r2
+    STORE64 r10, PROC_STARTED, r2
+    LOAD64 r1, r10, PROC_LEFT
+    TEST r12, r12
+    JZ run_timer
+    LIT r3, 1                   ; a sleeper may have to wake before that
+    SUB r2, r12, r2
+    JBE run_soon
+    MOV r3, r2
+run_soon:
+    CMP r1, r3
+    JC run_timer
+    MOV r1, r3
+run_timer:
+    TIMER_SET r1
+    SET_CONTROL CR_CONTEXT, r10
+    LOAD64 r1, r10, PROC_STACK  ; traps from its program start on its own stack
+    LIT r2, PAGE_SIZE
+    ADD r1, r1, r2
+    SET_CONTROL CR_KERNEL_STACK, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    SET_PAGE_TABLE r1
+    LOAD64 r1, r10, PROC_SP
+    SETSP r1
+    POP r29
+    POP r28
+    POP r27
+    POP r26
+    POP r25
+    POP r24
+    POP r23
+    POP r22
+    POP r21
+    POP r20
+    POP r19
+    POP r18
+    POP r17
+    POP r16
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET                         ; from its call to switch
+
+; Every process is asleep: wait for input, or for the next one to wake.
+schedule_idle:
+    LIT r1, TIMER_IRQ
+    INTERRUPT_ACK r1
+    CLEAR r1                    ; no timer, unless one sleeps until a time
+    TEST r12, r12
+    JZ idle_wait
+    CLOCK_READ r2
+    SUB r1, r12, r2
+    JA idle_wait
+    LIT r1, 1
+idle_wait:
+    TIMER_SET r1
+    WAIT_IRQ
+    GET_CONTROL r1, CR_PENDING
+    LIT r2, CONSOLE_IRQ_BIT
+    TEST r1, r2
+    JZ idle_disk
+    CALL console_interrupt
+idle_disk:
+    GET_CONTROL r1, CR_PENDING
+    LIT r2, DISK_IRQ_BIT
+    TEST r1, r2
+    JZ idle_timer
+    CALL disk_interrupt
+idle_timer:
+    LIT r1, TIMER_IRQ
+    INTERRUPT_ACK r1
+    JMP schedule
+
+; resume(r10 = the running process): lets a higher level go first, ends it if its process
+; is ending, delivers its signals, then runs it. Does not return.
+resume:
+    LEA r9, preempt
+    LOAD64 r1, r9, 0
+    TEST r1, r1
+    JZ resume_now
+    CALL switch
+resume_now:
+    LOAD64 r1, r10, PROC_ENDING
+    TEST r1, r1
+    JNZ thread_end
+    MOV r1, r10
+    CALL deliver_signals        ; returns only if it may run
+    CONTEXT_RESTORE r10
+
+all_ended:
+    .string "[kernel] every process has ended; "
+frames_text:
+    .string " frames free\n"
+overflow:
+    .string "[kernel] a kernel stack overflowed\n"
+
+; ---- The calls ----
+
+; yield(): the others on its level have their turn first.
+sys_yield:
+    GET_CONTROL r10, CR_CONTEXT
+    CLEAR r0
+    STORE64 r10, CTX_R0, r0
+    CALL switch
+    JMP resume
+
+; pause(): sleeps until a handled signal ends it with -EINTR.
+sys_pause:
+    LIT r0, WOULD_BLOCK
+    LIT r1, PAUSE_CHANNEL
+    JMP syscall_return
+
+sys_clock:
+    CLOCK_READ r0
+    JMP syscall_return
+
+; sleep(nanoseconds): the scheduler wakes the process when the time has come, and
+; finishes the call with 0.
+sys_sleep:
+    CLEAR r0
+    TEST r1, r1
+    JZ syscall_return
+    GET_CONTROL r10, CR_CONTEXT
+    LOAD64 r2, r10, PROC_WAKE
+    TEST r2, r2
+    JNZ sleep_wait              ; run again after an ignored signal: same time
+    CLOCK_READ r2
+    ADD r2, r2, r1
+    STORE64 r10, PROC_WAKE, r2
+    MOV r1, r10
+    CALL timed_add
+sleep_wait:
+    LIT r0, WOULD_BLOCK
+    LIT r1, SLEEP_CHANNEL
+    JMP syscall_return
+
+; alarm(nanoseconds): the process gets SIGALRM after that time. 0 cancels an alarm.
+; -> what was left of the one before, or 0.
+sys_alarm:
+    LOAD64 r0, r10, PROC_ALARM
+    CLOCK_READ r2
+    TEST r0, r0
+    JZ alarm_set
+    SUB r0, r0, r2
+    JA alarm_set
+    LIT r0, 1                   ; its time has just come
+alarm_set:
+    TEST r1, r1
+    JZ alarm_store
+    ADD r1, r1, r2
+alarm_store:
+    STORE64 r10, PROC_ALARM, r1
+    MOV r1, r10
+    CALL timed_add
+    JMP syscall_return
+
+; nice(change) -> the new nice value plus 20, so 0 to 39. Only root can lower it.
+sys_nice:
+    GET_CONTROL r10, CR_CONTEXT
+    TEST r1, r1
+    JGE nice_allowed
+    CALL is_root
+    JNZ syscall_return
+nice_allowed:
+    LOAD64 r2, r10, PROC_NICE
+    LIT r3, 40                  ; keep large changes from wrapping
+    CMP r1, r3
+    JL nice_not_large
+    MOV r1, r3
+nice_not_large:
+    NEG r3, r3
+    CMP r1, r3
+    JGE nice_add
+    MOV r1, r3
+nice_add:
+    ADD r2, r2, r1
+    LIT r3, 19
+    CMP r2, r3
+    JLE nice_most
+    MOV r2, r3
+nice_most:
+    LIT r3, -20
+    CMP r2, r3
+    JGE nice_least
+    MOV r2, r3
+nice_least:
+    ADDI r11, r2, 20
+    LOAD64 r3, r10, PROC_NICE
+    CMP r2, r3
+    JZ nice_done                ; its share doesn't begin again for nothing
+    STORE64 r10, PROC_NICE, r2
+    MOV r1, r10
+    LOAD64 r4, r10, CTX_PRIORITY
+    CMPI r4, FIRST_SHARED
+    JC nice_done                ; real time: for later
+    CALL nice_range
+    CALL set_level              ; from the top
+nice_done:
+    MOV r0, r11
+    JMP syscall_return
+
+; realtime(pid, priority) -> the old priority. pid 0 is the caller. Priorities 1 to
+; FIRST_SHARED go before all processes without one, the highest first; 0 ends that. Only
+; for root.
+sys_realtime:
+    MOV r12, r2
+    MOV r11, r1
+    CALL is_root
+    JNZ syscall_return
+    LIT r0, -EINVAL
+    CMPI r12, FIRST_SHARED
+    JA syscall_return
+    GET_CONTROL r0, CR_CONTEXT
+    TEST r11, r11
+    JZ realtime_found
+    MOV r1, r11
+    CALL find_process
+    JZ realtime_found
+    LIT r0, -ESRCH
+    JMP syscall_return
+realtime_found:
+    MOV r1, r0
+    LOAD64 r11, r1, CTX_PRIORITY
+    LIT r4, FIRST_SHARED
+    SUB r11, r4, r11
+    JGE realtime_old
+    CLEAR r11
+realtime_old:
+    SUB r2, r4, r12
+    TEST r12, r12
+    JNZ realtime_set
+    CALL nice_range
+realtime_set:
+    CALL set_level
+    MOV r0, r11
+    JMP syscall_return
+
+; times(buffer): stores the nanoseconds that the caller has run, with its threads, and
+; those of its children that it has waited for.
+sys_times:
+    MOV r12, r1
+    CALL charge
+    LOAD64 r11, r10, PROC_CHILD_TIME
+    PUSH r11
+    CLEAR r11
+    CLEAR r13
+times_process:
+    MOV r1, r13
+    CALL process_at
+    TEST r0, r0
+    JZ times_next
+    LOAD64 r1, r0, PROC_LEADER
+    CMP r1, r10
+    JNZ times_next
+    LOAD64 r1, r0, PROC_STATE
+    CMPI r1, ZOMBIE             ; the leader has the time of threads that ended
+    JZ times_next
+    LOAD64 r1, r0, PROC_TIME
+    ADD r11, r11, r1
+times_next:
+    INC r13
+    CMPI r13, MAX_PROCS
+    JNZ times_process
+    PUSH r11
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r12
+    GETSP r3
+    LIT r4, 16
+    CALL copy_out
+    POP r1
+    POP r1
+    JMP syscall_return

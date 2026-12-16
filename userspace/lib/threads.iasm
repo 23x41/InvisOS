@@ -1,0 +1,118 @@
+; Threads, and locks that they can wait for.
+
+    .include "sys.inc"
+    .global thread_start, thread_wait, lock_take, lock_free
+    .extern thread_create, thread_exit, wait, wait_word, wake_word
+
+; Each thread has a part of this memory for its stack. The table says who has which: 0 is
+; free, CLAIMED is about to be used, and otherwise it is the thread's id.
+.equ STACKS, 0xe00_0000
+.equ STACK_SHIFT, 18                    ; of 256 KiB each
+.equ STACKS_MOST, 48
+.equ TABLE, 0x705_0000
+.equ CLAIMED, -1
+
+; thread_start(r1 = function, r2 = argument) -> r0 = the id of a new thread, or minus an
+; error. It calls the function with the argument in r1, and ends with what that returns in
+; r0 as its status, 0-255. Every thread must be waited for with thread_wait, or it stays
+; until the program ends.
+thread_start:
+    PUSH r10
+    PUSH r11
+    LIT r10, TABLE
+    CLEAR r11
+start_claim:
+    CLEAR r0
+    LIT r3, CLAIMED
+    ATOMIC_CAS r0, r10, r3
+    JZ start_claimed
+    ADDI r10, r10, 8
+    INC r11
+    CMPI r11, STACKS_MOST
+    JNZ start_claim
+    LIT r0, -EAGAIN
+    JMP start_return
+start_claimed:
+    INC r11                     ; the end of its part
+    LIT r3, STACK_SHIFT
+    SHL r11, r11, r3
+    LIT r3, STACKS
+    ADD r11, r11, r3
+    STORE64 r11, -8, r2
+    STORE64 r11, -16, r1
+    ADDI r2, r11, -16
+    LEA r1, first
+    CLEAR r3
+    CALL thread_create
+    TEST r0, r0
+    JGE start_made
+    CLEAR r3
+    STORE64 r10, 0, r3
+    JMP start_return
+start_made:
+    STORE64 r10, 0, r0
+start_return:
+    POP r11
+    POP r10
+    RET
+
+first:                          ; where a thread starts
+    POP r2
+    POP r1
+    CALLR r2
+    MOV r1, r0
+    CALL thread_exit
+
+; thread_wait(r1 = id, r2 = where its status goes, as wait gives it, or 0) -> r0 = the id,
+; or minus an error. Its stack can then be used for another thread.
+thread_wait:
+    PUSH r10
+    MOV r10, r1
+wait_again:
+    MOV r1, r10
+    CLEAR r3
+    CALL wait
+    CMPI r0, -EINTR
+    JZ wait_again
+    TEST r0, r0
+    JL wait_return
+    LIT r3, TABLE
+    LIT r5, STACKS_MOST
+wait_find:
+    LOAD64 r4, r3, 0
+    CMP r4, r10
+    JZ wait_found
+    ADDI r3, r3, 8
+    DEC r5
+    JNZ wait_find
+    JMP wait_return             ; not from thread_start: it has no stack here
+wait_found:
+    CLEAR r4
+    STORE64 r3, 0, r4
+wait_return:
+    POP r10
+    RET
+
+; lock_take(r1 = lock) and lock_free(r1 = lock): only one thread at a time has the lock, a
+; word that starts as 0. The others sleep. In shared memory it works between processes. The
+; word is 0 if it is free, 1 if it is taken, and 2 if others may be waiting.
+lock_take:
+    CLEAR r0
+    LIT r2, 1
+    ATOMIC_CAS r0, r1, r2
+    JZ lock_done
+    LIT r2, 2
+lock_more:
+    ATOMIC_XCHG r0, r1, r2
+    TEST r0, r0
+    JZ lock_done
+    CALL wait_word              ; while it is 2
+    JMP lock_more
+lock_done:
+    RET
+lock_free:
+    CLEAR r2
+    ATOMIC_XCHG r0, r1, r2
+    CMPI r0, 2
+    JZ wake_word
+    RET

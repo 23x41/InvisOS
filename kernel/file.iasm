@@ -9,7 +9,7 @@
 
     .include "kernel.inc"
     .global files_init, files_console, files_fork, files_close_all, files_close_exec
-    .global fd_file, file_open
+    .global fd_file, file_open, file_unref
     .global sys_read, sys_write, sys_close, sys_dup, sys_dup2, sys_pipe, sys_ioctl
     .extern slab_init, slab_alloc, slab_free, buddy_alloc, buddy_free, copy_in
     .extern copy_out, wakeup, signal_send, syscall_return, console_read
@@ -270,7 +270,8 @@ clear_cloexec:
     RET
 
 ; fd_file(r10 = process, r1 = descriptor) -> r0 = its open file. Zero flag set if
-; there is one; otherwise r0 = -EBADF.
+; there is one; otherwise r0 = -EBADF. If the process has threads, another one may close
+; it while this one waits for the disk, so it counts as used until syscall_return.
 fd_file:
     CMPI r1, MAX_FILES
     JNC fd_file_bad
@@ -280,8 +281,20 @@ fd_file:
     LOAD64 r0, r2, PROC_FILES
     TEST r0, r0
     JZ fd_file_bad
+    LOAD64 r2, r10, PROC_THREADS
+    TEST r2, r2
+    JNZ fd_file_hold
+fd_file_found:
     CMP r0, r0
     RET
+fd_file_hold:
+    GET_CONTROL r2, CR_CONTEXT
+    STORE64 r2, PROC_HOLD, r0
+    PUSH r1
+    MOV r1, r0
+    CALL file_ref
+    POP r1
+    JMP fd_file_found
 fd_file_bad:
     LIT r0, -EBADF
     CMPI r0, 0                  ; clears the zero flag

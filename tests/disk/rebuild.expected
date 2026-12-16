@@ -1,5 +1,5 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3752 frames free
+[kernel] 3750 frames free
 [kernel] disk 0 is the root file system
 $ rebuild -r /tmp
 bin/asm
@@ -19,6 +19,7 @@ bin/ls
 bin/mkdir
 bin/mount
 bin/mv
+bin/nice
 bin/passwd
 bin/pwd
 bin/rebuild
@@ -27,6 +28,7 @@ bin/rmdir
 bin/sh
 bin/sleep
 bin/su
+bin/time
 bin/true
 bin/umount
 bin/uname
@@ -41,29 +43,29 @@ sbin/login
 sbin/mkfs
 sbin/setup
 $ /test/same /tmp/bin /bin
-30 files are the same
+32 files are the same
 $ /test/same /tmp/sbin /sbin
 8 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
-/tmp/bin/cat /tmp/bin/cp differ: byte 42
+/tmp/bin/cat /tmp/bin/cp differ: byte 45
 $ rebuild asm ld sh init
 bin/asm
 bin/ld
 bin/sh
 sbin/init
 $ ls -l /bin/sh /sbin/init
--r-xr-xr-x 1 0 0 118584 /bin/sh
--r-xr-xr-x 1 0 0 106032 /sbin/init
+-r-xr-xr-x 1 0 0 114636 /bin/sh
+-r-xr-xr-x 1 0 0 107388 /sbin/init
 $ exit
-[kernel] every process has ended; 3752 frames free
+[kernel] every process has ended; 3750 frames free
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3752 frames free
+[kernel] 3750 frames free
 [kernel] disk 0 is the root file system
 $ rebuild su cmp
 bin/cmp
 bin/su
 $ ls -l /bin/su
--r-sr-xr-x 1 0 0 191376 /bin/su
+-r-sr-xr-x 1 0 0 192576 /bin/su
 $ echo .include "/src/userspace/lib/lib.inc" > /tmp/hello.iasm
 $ cat /tmp/hello.iasm
 .include "/src/userspace/lib/lib.inc"
@@ -122,4 +124,4 @@ hello.i
 hello.iasm
 sbin
 $ exit
-[kernel] every process has ended; 3752 frames free
+[kernel] every process has ended; 3750 frames free

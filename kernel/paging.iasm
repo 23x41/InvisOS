@@ -189,7 +189,10 @@ clone_entries:
     JZ clone_absent
     TEST r12, r12
     JNZ clone_lower
-    LIT r5, PTE_WRITE           ; a page: share it
+    LIT r5, PTE_SHARED          ; a page: share it
+    TEST r15, r5
+    JNZ clone_share
+    LIT r5, PTE_WRITE
     TEST r15, r5
     JZ clone_share
     LIT r5, PTE_NOT_WRITE_OR_COW

@@ -18,6 +18,7 @@
 ; is_root(): -EPERM if not.
 is_root:
     GET_CONTROL r9, CR_CONTEXT
+    LOAD64 r9, r9, PROC_LEADER
     LOAD64 r9, r9, PROC_EUSER
     LIT r0, -EPERM
     TEST r9, r9
@@ -28,6 +29,7 @@ owns:
     CALL is_root
     JZ owns_done
     GET_CONTROL r9, CR_CONTEXT
+    LOAD64 r9, r9, PROC_LEADER
     LOAD64 r9, r9, PROC_EUSER
     LOAD32 r0, r1, I_OWNER
     CMP r9, r0
@@ -42,6 +44,7 @@ allowed:
     PUSH r4
     PUSH r5
     GET_CONTROL r9, CR_CONTEXT
+    LOAD64 r9, r9, PROC_LEADER
     LOAD64 r3, r1, I_MODE
     LOAD64 r4, r9, PROC_EUSER
     TEST r4, r4
@@ -131,6 +134,7 @@ groups_none:
 ; new_owner() -> r0 = what a new inode of the process gets as I_OWNER.
 new_owner:
     GET_CONTROL r9, CR_CONTEXT
+    LOAD64 r9, r9, PROC_LEADER
     LOAD64 r0, r9, PROC_EGROUP
     PUSH r1
     LIT r1, 32
@@ -143,6 +147,7 @@ new_owner:
 ; masked(r2 = the mode a program asks for) -> r2 = the one a new file gets.
 masked:
     GET_CONTROL r9, CR_CONTEXT
+    LOAD64 r9, r9, PROC_LEADER
     LOAD64 r9, r9, PROC_UMASK
     NOT r9, r9
     AND r2, r2, r9
@@ -171,8 +176,10 @@ may_signal:
     CALL is_root
     JZ signal_answer
     PUSH r1
+    LOAD64 r1, r1, PROC_LEADER
     LOAD64 r1, r1, PROC_USER
     GET_CONTROL r9, CR_CONTEXT
+    LOAD64 r9, r9, PROC_LEADER
     LOAD64 r0, r9, PROC_EUSER
     CMP r0, r1
     JZ signal_compared
@@ -188,6 +195,7 @@ signal_answer:
 ; PROC_NEW_USER and PROC_NEW_GROUP: the ids its special bits give, or NO_CHANGE.
 program_owner:
     GET_CONTROL r9, CR_CONTEXT
+    LOAD64 r9, r9, PROC_LEADER
     LIT r2, NO_CHANGE
     STORE64 r9, PROC_NEW_USER, r2
     STORE64 r9, PROC_NEW_GROUP, r2

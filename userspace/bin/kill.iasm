@@ -38,9 +38,9 @@ number:
     CALL parse_number
     JNZ usage
     TEST r15, r15
-    JZ send
+    JZ send_to
     NEG r0, r0
-send:
+send_to:
     MOV r1, r0
     MOV r2, r12
     CALL kill

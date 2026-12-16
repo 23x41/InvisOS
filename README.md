@@ -7,8 +7,8 @@ file looks empty.
 > **Status: early development.** The assembler, linker, debugger and VM work, and an
 > invisible kernel boots from a disk to an invisible shell, with files, pipes, signals and
 > the usual small utilities. Phase 4 has begun: there are users, with passwords and file
-> permissions, and InvisOS can rebuild its own programs from source with its own assembler
-> and linker. There is no networking or compiler yet.
+> permissions, InvisOS can rebuild its own programs from source with its own assembler
+> and linker, and programs can use threads, shared memory and mailboxes. There is no networking or compiler yet.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the

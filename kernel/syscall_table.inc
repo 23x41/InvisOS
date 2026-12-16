@@ -4,15 +4,17 @@
 
     .extern sys_exit, sys_fork, sys_exec, sys_wait, sys_getpid, sys_getppid
     .extern sys_kill, sys_sigaction, sys_sigreturn, sys_sigprocmask, sys_pause, sys_setpgid
-    .extern sys_getpgid, sys_yield, sys_read, sys_write, sys_open, sys_close
-    .extern sys_dup, sys_dup2, sys_pipe, sys_seek, sys_stat, sys_fstat
-    .extern sys_mkdir, sys_rmdir, sys_unlink, sys_link, sys_symlink, sys_readlink
-    .extern sys_rename, sys_chdir, sys_getcwd, sys_getdents, sys_chmod, sys_chown
-    .extern sys_truncate, sys_fsync, sys_ioctl, sys_mknod, sys_mount, sys_umount
-    .extern sys_fcntl, sys_umask, sys_brk, sys_mmap, sys_munmap, sys_mprotect
-    .extern sys_clock, sys_sleep, sys_time, sys_settime, sys_getuid, sys_geteuid
-    .extern sys_getgid, sys_getegid, sys_setuid, sys_setgid, sys_getgroups, sys_setgroups
-    .extern sys_kernel_info, sys_reboot
+    .extern sys_getpgid, sys_setsid, sys_yield, sys_nice, sys_thread_create, sys_thread_exit
+    .extern sys_alarm, sys_read, sys_write, sys_open, sys_close, sys_dup
+    .extern sys_dup2, sys_pipe, sys_seek, sys_stat, sys_fstat, sys_mkdir
+    .extern sys_rmdir, sys_unlink, sys_link, sys_symlink, sys_readlink, sys_rename
+    .extern sys_chdir, sys_getcwd, sys_getdents, sys_chmod, sys_chown, sys_truncate
+    .extern sys_fsync, sys_ioctl, sys_mknod, sys_mount, sys_umount, sys_fcntl
+    .extern sys_umask, sys_brk, sys_mmap, sys_munmap, sys_mprotect, sys_shmget
+    .extern sys_shmat, sys_shmdt, sys_clock, sys_sleep, sys_time, sys_settime
+    .extern sys_times, sys_getuid, sys_geteuid, sys_getgid, sys_getegid, sys_setuid
+    .extern sys_setgid, sys_getgroups, sys_setgroups, sys_kernel_info, sys_reboot, sys_send
+    .extern sys_receive, sys_log, sys_wait_word, sys_wake_word, sys_realtime
 
 syscall_dispatch:
     CMPI r9, SYS_EXIT
@@ -41,8 +43,18 @@ syscall_dispatch:
     JZ sys_setpgid
     CMPI r9, SYS_GETPGID
     JZ sys_getpgid
+    CMPI r9, SYS_SETSID
+    JZ sys_setsid
     CMPI r9, SYS_YIELD
     JZ sys_yield
+    CMPI r9, SYS_NICE
+    JZ sys_nice
+    CMPI r9, SYS_THREAD_CREATE
+    JZ sys_thread_create
+    CMPI r9, SYS_THREAD_EXIT
+    JZ sys_thread_exit
+    CMPI r9, SYS_ALARM
+    JZ sys_alarm
     CMPI r9, SYS_READ
     JZ sys_read
     CMPI r9, SYS_WRITE
@@ -111,6 +123,12 @@ syscall_dispatch:
     JZ sys_munmap
     CMPI r9, SYS_MPROTECT
     JZ sys_mprotect
+    CMPI r9, SYS_SHMGET
+    JZ sys_shmget
+    CMPI r9, SYS_SHMAT
+    JZ sys_shmat
+    CMPI r9, SYS_SHMDT
+    JZ sys_shmdt
     CMPI r9, SYS_CLOCK
     JZ sys_clock
     CMPI r9, SYS_SLEEP
@@ -119,6 +137,8 @@ syscall_dispatch:
     JZ sys_time
     CMPI r9, SYS_SETTIME
     JZ sys_settime
+    CMPI r9, SYS_TIMES
+    JZ sys_times
     CMPI r9, SYS_GETUID
     JZ sys_getuid
     CMPI r9, SYS_GETEUID
@@ -139,4 +159,16 @@ syscall_dispatch:
     JZ sys_kernel_info
     CMPI r9, SYS_REBOOT
     JZ sys_reboot
+    CMPI r9, SYS_SEND
+    JZ sys_send
+    CMPI r9, SYS_RECEIVE
+    JZ sys_receive
+    CMPI r9, SYS_LOG
+    JZ sys_log
+    CMPI r9, SYS_WAIT_WORD
+    JZ sys_wait_word
+    CMPI r9, SYS_WAKE_WORD
+    JZ sys_wake_word
+    CMPI r9, SYS_REALTIME
+    JZ sys_realtime
     JMP sys_none

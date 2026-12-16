@@ -45,7 +45,11 @@ leaked.
 | `usercopy.iasm` | Reading and writing a program's memory safely, and fixing page faults |
 | `loader.iasm` | Checks a program image and builds an address space for it |
 | `exec.iasm` | Boot modules known by name, `exec`, a program's arguments, and starting init |
-| `process.iasm` | The process table, fork, exit, sleeping and waking, the scheduler |
+| `process.iasm` | The process table, fork, and how a process ends |
+| `threads.iasm` | Threads, how a process with threads ends, and waiting for a word of memory |
+| `schedule.iasm` | The scheduler, sleeping and waking, alarms, and the calls about priority and time |
+| `shared.iasm` | Shared memory |
+| `mail.iasm` | Mailboxes |
 | `signal.iasm` | Sending signals, running handlers, ending processes |
 | `file.iasm` | File descriptors, the console as a file, pipes |
 | `filecalls.iasm` | The calls about files, directories and mounting |
@@ -102,7 +106,7 @@ free too, they join again. The loader uses it for the decoded program, pipes for
 buffers, and the slab allocator for its pages.
 
 **The slab allocator** cuts a page into objects of one size and keeps the free ones on a list.
-There is one for processes (1024 bytes), open files (40) and pipes (40).
+There is one for processes (1096 bytes), messages (1056), open files (40) and pipes (40).
 
 **A user program's memory** has four kinds of place:
 
@@ -130,7 +134,7 @@ address makes the call fail with `EFAULT`.
 ## Processes
 
 A process is a context block, which the VM fills in on a trap, followed by the kernel's own
-fields: its state, parent, process group, signal state and open files. The table has 32
+fields: its state, parent, process group, signal state and open files. The table has 64
 slots. Each process has an id from 1 up, in the order they start.
 
 | State | Meaning |
@@ -140,15 +144,67 @@ slots. Each process has an id from 1 up, in the order they start.
 | Waiting | It waits in the middle of a call for the disk or a lock. Signals have to wait too |
 | Zombie | It has ended, and its parent has not yet waited for it |
 
-The scheduler is round robin: it runs the next runnable process after the current one, for a
-fresh time slice of 200 µs. That is 2000 instructions in deterministic mode. The timer
-interrupt, or `YIELD`, ends a slice. When every process is asleep, the kernel waits for an
+**The scheduler** is a multilevel feedback queue: it favours programs that use little time, such as
+a shell waiting for keys, over those that compute. There are eight levels, and the highest one
+with a runnable process goes first; those on the same level take turns.
+
+| Level | Who is there | Time slice |
+| --- | --- | --- |
+| 0-3 | Real-time processes, of priority 4 down to 1. They stay there | 200 µs |
+| 4 | Every new process | 200 µs |
+| 5, 6, 7 | Those that used up their slice on the level above | 400, 800 and 1600 µs |
+
+A slice can be used in parts: a process that keeps sleeping just before its slice ends goes down
+as well. Every 50 ms all processes go back up, so that none waits for ever and one that
+has stopped computing is quick again. A process that wakes on a higher level takes the processor
+from a lower one at once. The *nice* value, -20 to 19, limits the levels: above 0 a process
+can't go all the way up, and below 0 not all the way down. Only root can lower it, or
+give a process a real-time priority with `realtime`. A real-time process that never waits keeps
+everything else from running.
+
+The timer interrupt, or `YIELD`, ends a slice. In deterministic mode 200 µs is 2000
+instructions. When every process is asleep, the kernel waits for an
 interrupt: console input, the disk, or the time the next sleeper asked for. When no process is left, it
 prints how many frames are free and halts with status 0.
 
 A process that ends gives up its memory and files at once, and its children lose their parent.
 Its status stays in the table, and the parent gets `SIGCHLD`, until the parent calls `wait`. A
 process without a parent has nobody to wait for it, so it is freed straight away.
+
+## Threads {#threads}
+
+A thread is an entry in the process table like any other, with its own id, registers, kernel stack,
+blocked signals and priority. What the threads of a process share is kept by the first one, the
+*leader*: memory, open files, working directory, users, signal handlers, process group and mailbox.
+`getpid` gives the leader's id in every thread.
+
+- `thread_create` starts one, and `wait` with its id waits for it and gets its status. `wait` for
+  any child doesn't report threads.
+- `thread_exit` ends only the caller. `exit` in any thread, a return from `main`, or a signal that
+  ends a thread, ends the whole process. The others are not stopped in the middle of a system
+  call: each ends when it would go back to its program, and the last one frees the memory.
+- `fork` copies only the thread that calls it. `exec` fails with `EBUSY` while there are other threads.
+- A signal sent to the process goes to its leader; one sent to a thread's id, or caused by its own
+  fault, goes to that thread.
+
+Threads wait for each other with two calls. `wait_word` sleeps while a word in memory has a given
+value, and `wake_word` wakes those who wait for that word. The kernel compares and goes to sleep
+without a gap in between, so no wake-up gets lost. The library's locks use these only
+when a lock is taken, so a free lock costs no system call.
+
+## Shared memory and mailboxes {#sharing}
+
+**Shared memory** is a *segment* of up to 2 MiB, named by a key that programs agree on. `shmget` finds
+or makes it, `shmat` puts it in the caller's memory, and `shmdt` takes it out. After `fork` parent
+and child share it. Only the user that made it, and root, can use it. A segment goes away when
+the last process that had it attached has let go, and one that was never attached goes when its
+maker ends. `wait_word` and locks work in it between processes.
+
+**A mailbox** belongs to each process. `send` puts a message of up to 1024 bytes in one, and
+`receive` takes the oldest from the caller's own. Any process may send to any other, and the
+message starts with the sender's id and effective user, which the kernel fills in, so
+the receiver can decide whom to trust. A mailbox holds 8 messages; `send` waits while it is full, and
+`receive` while it is empty.
 
 ## System calls
 
@@ -246,7 +302,7 @@ says why:
 ```
 
 That is the test `tests/system/faults/`, where seven programs each break a rule while an eighth,
-the survivor, runs for twenty time slices. Kernel addresses, `HALT` and an executable jump into
+the survivor, computes for 4 ms. Kernel addresses, `HALT` and an executable jump into
 data all end only the program at fault. A memory fault can also be one the kernel fixes:
 
 - **A write to a copy-on-write page.** After a fork, parent and child share every page and
@@ -312,7 +368,7 @@ turned off, which hides passwords. The shell puts all this back before each prom
 
 ## Limits for now
 
-- At most 32 processes run at once, 96 inodes are in use at once, and 4 file systems are mounted.
+- At most 64 processes and threads exist at once, with 16 segments of shared memory. 96 inodes are in use at once, and 4 file systems are mounted.
 - The kernel runs with interrupts held back, and a fault in the kernel stops the machine
   (question 18).
 - A file has only one time, when its contents last changed, and `ls` doesn't show it.

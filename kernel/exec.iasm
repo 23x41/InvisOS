@@ -9,7 +9,7 @@
     .extern buddy_alloc, buddy_free, buddy_order, load_image, space_free, new_process
     .extern files_console, copy_in, copy_out, copy_string_in, resume, syscall_return
     .extern decode_string, disk_size, process_start, fs_lock, fs_unlock, print
-    .extern file_system_mount, process_exit, schedule, path_walk, inode_put, inode_load
+    .extern shared_sweep, file_system_mount, process_exit, schedule, path_walk, inode_put, inode_load
     .extern root, device_kind, files_close_exec, allowed, program_owner
 
 boot_files: .zero 8192          ; MAX_FILES_BOOT entries of BOOT_FILE_SIZE bytes
@@ -683,8 +683,13 @@ gather_return:
 
 ; exec(path, argv, envp): r10 = the calling process. On success the process runs
 ; the new program from its start, keeping its id, open files and pending signals;
-; handlers go back to the default, and ignored signals stay ignored.
+; handlers go back to the default, and ignored signals stay ignored. A process with
+; threads must wait for them first.
 sys_exec:
+    LIT r15, -EBUSY
+    LOAD64 r4, r10, PROC_THREADS
+    TEST r4, r4
+    JNZ exec_failed_early
     MOV r11, r1
     MOV r12, r2
     MOV r13, r3
@@ -748,6 +753,7 @@ exec_commit:
     FLUSH_TLB_ALL
     LOAD64 r1, r10, CTX_PAGE_TABLE
     CALL space_free
+    CALL shared_sweep           ; it may have been the last user of shared memory
     LOAD64 r22, r10, CTX_SIGNALS
     SPAWN r10, r18, r19, r17
     STORE64 r10, CTX_SIGNALS, r22

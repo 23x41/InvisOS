@@ -3,13 +3,15 @@
 ; go in r1-r6 as for the call itself; the result comes back in r0. Changes only r0.
 
     .global exit, fork, exec, wait, getpid, getppid, kill, sigaction
-    .global sigreturn, sigprocmask, pause, setpgid, getpgid, yield, read, write
-    .global open, close, dup, dup2, pipe, seek, stat, fstat
-    .global mkdir, rmdir, unlink, link, symlink, readlink, rename, chdir
-    .global getcwd, getdents, chmod, chown, truncate, fsync, ioctl, mknod
-    .global mount, umount, fcntl, umask, brk, mmap, munmap, mprotect
-    .global clock, sleep, time, settime, getuid, geteuid, getgid, getegid
-    .global setuid, setgid, getgroups, setgroups, kernel_info, reboot
+    .global sigreturn, sigprocmask, pause, setpgid, getpgid, setsid, yield, nice
+    .global thread_create, thread_exit, alarm, read, write, open, close, dup
+    .global dup2, pipe, seek, stat, fstat, mkdir, rmdir, unlink
+    .global link, symlink, readlink, rename, chdir, getcwd, getdents, chmod
+    .global chown, truncate, fsync, ioctl, mknod, mount, umount, fcntl
+    .global umask, brk, mmap, munmap, mprotect, shmget, shmat, shmdt
+    .global clock, sleep, time, settime, times, getuid, geteuid, getgid
+    .global getegid, setuid, setgid, getgroups, setgroups, kernel_info, reboot, send
+    .global receive, log, wait_word, wake_word, realtime
     .include "../../include/syscalls.inc"
 
 ; exit(status): End the calling process; its parent's wait gets the status
@@ -90,9 +92,39 @@ getpgid:
     SYSCALL
     RET
 
+; setsid(): Start a new session and process group; returns its id
+setsid:
+    LIT r0, SYS_SETSID
+    SYSCALL
+    RET
+
 ; yield(): Let another process run
 yield:
     LIT r0, SYS_YIELD
+    SYSCALL
+    RET
+
+; nice(change): Add to the caller's nice value, -20 to 19; returns the new one plus 20
+nice:
+    LIT r0, SYS_NICE
+    SYSCALL
+    RET
+
+; thread_create(entry, stack, argument): Start a thread of the calling process; returns its id, for wait
+thread_create:
+    LIT r0, SYS_THREAD_CREATE
+    SYSCALL
+    RET
+
+; thread_exit(status): End only the calling thread; wait gives its status
+thread_exit:
+    LIT r0, SYS_THREAD_EXIT
+    SYSCALL
+    RET
+
+; alarm(nanoseconds): Send SIGALRM to the caller after a time, or 0 for never; returns what was left of the last one
+alarm:
+    LIT r0, SYS_ALARM
     SYSCALL
     RET
 
@@ -300,6 +332,24 @@ mprotect:
     SYSCALL
     RET
 
+; shmget(key, length): Make or find shared memory; a key of 0 always makes it
+shmget:
+    LIT r0, SYS_SHMGET
+    SYSCALL
+    RET
+
+; shmat(id, address): Map shared memory at an address, or anywhere (0); returns the address
+shmat:
+    LIT r0, SYS_SHMAT
+    SYSCALL
+    RET
+
+; shmdt(address): Unmap shared memory
+shmdt:
+    LIT r0, SYS_SHMDT
+    SYSCALL
+    RET
+
 ; clock(): Nanoseconds since the machine started
 clock:
     LIT r0, SYS_CLOCK
@@ -321,6 +371,12 @@ time:
 ; settime(seconds): Set the real-time clock
 settime:
     LIT r0, SYS_SETTIME
+    SYSCALL
+    RET
+
+; times(buffer): Nanoseconds that the caller has run, then its children, 8 bytes each
+times:
+    LIT r0, SYS_TIMES
     SYSCALL
     RET
 
@@ -381,5 +437,41 @@ kernel_info:
 ; reboot(how): Stop or restart the machine
 reboot:
     LIT r0, SYS_REBOOT
+    SYSCALL
+    RET
+
+; send(pid, buffer, length): Put a message in a process's mailbox; waits while that is full
+send:
+    LIT r0, SYS_SEND
+    SYSCALL
+    RET
+
+; receive(buffer, length): Take a message from the caller's mailbox, or wait for one; returns its length with the sender's id and user in front
+receive:
+    LIT r0, SYS_RECEIVE
+    SYSCALL
+    RET
+
+; log(buffer, length): Write a line of text to the console, as the kernel does
+log:
+    LIT r0, SYS_LOG
+    SYSCALL
+    RET
+
+; wait_word(address, value): Sleep while an 8-byte word has this value, until wake_word
+wait_word:
+    LIT r0, SYS_WAIT_WORD
+    SYSCALL
+    RET
+
+; wake_word(address): Let those who wait for a word look at it again
+wake_word:
+    LIT r0, SYS_WAKE_WORD
+    SYSCALL
+    RET
+
+; realtime(pid, priority): Give a process (0 = the caller) a real-time priority 1-4, or 0 for none; returns the old one
+realtime:
+    LIT r0, SYS_REALTIME
     SYSCALL
     RET

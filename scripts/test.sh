@@ -165,7 +165,7 @@ for input in tests/session/*.input; do
     fi
 done
 
-# Disk tests: InvisOS is installed on a disk of 1024 blocks, or as many as the file
+# Disk tests: InvisOS is installed on a disk of 2048 blocks, or as many as the file
 # NAME/blocks says, with any programs in tests/disk/NAME/ as /test/FILE. It boots from
 # that disk once for each NAME/N.input, which is typed at its console, with an empty
 # second disk of 256 blocks. NAME.expected holds the output of all the boots. After
@@ -203,7 +203,7 @@ for dir in tests/disk/*/; do
     if [ -f "$dir/sources" ]; then
         mapfile -t -O "${#programs[@]}" programs < <(./scripts/sources.sh)
     fi
-    blocks=1024
+    blocks=2048
     [ ! -f "$dir/blocks" ] || blocks=$(cat "$dir/blocks")
     if ! disk_session "$dir" "$tmp/out1" "$tmp/disk1" || ! cmp "$tmp/out1" "$name.expected"; then
         fail "$dir: $(tail -n 3 "$tmp/out1")"

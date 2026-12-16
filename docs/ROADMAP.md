@@ -68,8 +68,10 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 - [x] Settle Q10, Q27 and Q28 in `OPEN_QUESTIONS.md` with the owner; Q28 gives the order
 - [ ] Loadable kernel modules
 - [ ] Network stub driver, then a simple TCP/IP stack
-- [ ] Shared memory, mailboxes, threads
-- [ ] Multilevel feedback queue with real-time priorities
+- [x] Shared memory, mailboxes, threads: the session test `processes`, and the disk test
+      `threads` (files used by several threads at once, and by threads that are ended)
+- [x] Multilevel feedback queue with real-time priorities: the session test `processes`
+      (sleepers wake on time while others compute, `nice`, and real time)
 - [x] Users and login (Q10): the disk tests `users` (who may do what), `accounts` (login,
       `su`, `passwd`, `adduser`) and `setup` (the first boot, stopped after every write)
 - [ ] Compiler for a C subset or custom language

@@ -1,7 +1,7 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3749 frames free
-ABABABABAB
+[kernel] 3747 frames free
+ABAABBAABB
 A is done
 
 B is done
-[kernel] every process has ended; 3749 frames free
+[kernel] every process has ended; 3747 frames free

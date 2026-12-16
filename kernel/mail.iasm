@@ -1,0 +1,149 @@
+; Mailboxes. Every process has one, which its threads share. Any process may send to it,
+; and the receiver sees who did, so that it can decide what to do. A message is at most
+; MESSAGE_MOST bytes, and arrives whole or not at all.
+
+    .include "kernel.inc"
+    .global mail_init, mail_close, sys_send, sys_receive
+    .extern slab_init, slab_alloc, slab_free, find_process, copy_in, copy_out, wakeup
+    .extern syscall_return
+
+; A message: first a part for the kernel, then what receive gives the program
+.equ M_NEXT, 0
+.equ M_LENGTH, 8                ; of that part
+.equ M_HEADER, 16               ; MESSAGE_SENDER, MESSAGE_USER and the text
+.equ MESSAGE_SIZE, 1056
+.equ MAILBOX_MOST, 8            ; messages that can wait in a mailbox
+
+message_cache: .zero 16
+
+mail_init:
+    LEA r1, message_cache
+    LIT r2, MESSAGE_SIZE
+    JMP slab_init
+
+; send(pid, buffer, length): waits while the mailbox is full, unless it is the caller's own.
+sys_send:
+    MOV r11, r2
+    MOV r12, r3
+    CALL find_process
+    LIT r1, -ESRCH
+    JNZ send_failed
+    LOAD64 r13, r0, PROC_LEADER
+    LOAD64 r2, r13, PROC_ENDING
+    TEST r2, r2
+    JNZ send_failed
+    LIT r1, -E2BIG
+    LIT r2, MESSAGE_MOST
+    CMP r12, r2
+    JA send_failed
+    LOAD64 r2, r13, PROC_MAIL_COUNT
+    CMPI r2, MAILBOX_MOST
+    JNZ send_room
+    LIT r1, -EAGAIN
+    CMP r13, r10
+    JZ send_failed
+    LIT r0, WOULD_BLOCK
+    ADDI r1, r13, PROC_MAIL_COUNT
+    JMP syscall_return
+send_room:
+    LEA r1, message_cache
+    CALL slab_alloc
+    LIT r1, -ENOMEM
+    JNZ send_failed
+    MOV r14, r0
+    LOAD64 r1, r10, CTX_ID
+    STORE64 r14, 16, r1         ; M_HEADER + MESSAGE_SENDER
+    LOAD64 r1, r10, PROC_EUSER
+    STORE64 r14, 24, r1         ; M_HEADER + MESSAGE_USER
+    ADDI r1, r12, MESSAGE_TEXT
+    STORE64 r14, M_LENGTH, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    ADDI r2, r14, 32            ; M_HEADER + MESSAGE_TEXT
+    MOV r3, r11
+    MOV r4, r12
+    CALL copy_in
+    JNZ send_undo
+    LOAD64 r1, r13, PROC_MAIL_LAST
+    ADDI r1, r1, M_NEXT
+    LOAD64 r2, r13, PROC_MAIL
+    TEST r2, r2
+    JNZ send_link
+    ADDI r1, r13, PROC_MAIL     ; the first one
+send_link:
+    STORE64 r1, 0, r14
+    STORE64 r13, PROC_MAIL_LAST, r14
+    LOAD64 r1, r13, PROC_MAIL_COUNT
+    INC r1
+    STORE64 r13, PROC_MAIL_COUNT, r1
+    ADDI r1, r13, PROC_MAIL     ; it may wait for one
+    CALL wakeup
+    CLEAR r0
+    JMP syscall_return
+send_undo:
+    PUSH r0
+    LEA r1, message_cache
+    MOV r2, r14
+    CALL slab_free
+    POP r1
+send_failed:
+    MOV r0, r1
+    JMP syscall_return
+
+; receive(buffer, length) -> how many bytes it stored: the sender's id and user, 8 bytes
+; each, and the text. Waits for a message. One that does not fit stays in the mailbox.
+sys_receive:
+    MOV r11, r1
+    LOAD64 r12, r10, PROC_MAIL
+    TEST r12, r12
+    JNZ receive_message
+    LIT r0, WOULD_BLOCK
+    ADDI r1, r10, PROC_MAIL
+    JMP syscall_return
+receive_message:
+    LIT r0, -E2BIG
+    LOAD64 r13, r12, M_LENGTH
+    CMP r2, r13
+    JC syscall_return
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    MOV r2, r11
+    ADDI r3, r12, M_HEADER
+    MOV r4, r13
+    CALL copy_out
+    JNZ syscall_return
+    MOV r1, r10
+    CALL drop_first
+    MOV r0, r13
+    JMP syscall_return
+
+; drop_first(r1 = process): its first message goes, and there is room for another.
+drop_first:
+    PUSH r1
+    LOAD64 r2, r1, PROC_MAIL
+    LOAD64 r3, r2, M_NEXT
+    STORE64 r1, PROC_MAIL, r3
+    LOAD64 r3, r1, PROC_MAIL_COUNT
+    DEC r3
+    STORE64 r1, PROC_MAIL_COUNT, r3
+    LEA r1, message_cache
+    CALL slab_free
+    POP r1
+    ADDI r1, r1, PROC_MAIL_COUNT
+    JMP wakeup
+
+; mail_close(r1 = process that ends): nobody will read its messages. Senders that wait
+; for room look again, and find no such process.
+mail_close:
+    PUSH r10
+    MOV r10, r1
+    LIT r1, 1
+    STORE64 r10, PROC_ENDING, r1
+close_message:
+    LOAD64 r1, r10, PROC_MAIL
+    TEST r1, r1
+    JZ close_done
+    MOV r1, r10
+    CALL drop_first
+    JMP close_message
+close_done:
+    POP r10
+    RET

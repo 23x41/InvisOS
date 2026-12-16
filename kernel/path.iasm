@@ -71,6 +71,7 @@ walk_copy:
     TEST r4, r4
     JNZ walk_copy
     GET_CONTROL r1, CR_CONTEXT  ; start at the working directory
+    LOAD64 r1, r1, PROC_LEADER
     LOAD64 r10, r1, PROC_CWD
     TEST r10, r10
     JNZ walk_begin

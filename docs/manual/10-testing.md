@@ -62,7 +62,8 @@ echo included, and the machine must end with status 0. Control characters work t
 3 for Ctrl-C and 4 for Ctrl-D. Programs the session needs go in `tests/session/NAME/`, are
 linked with the library, and can be run as `/test/FILE`.
 
-`signals/` has a program that checks signals, pipes and errors one by one. `tour` is the
+`signals/` has a program that checks signals, pipes and errors one by one. `processes/` has one with
+85 checks of threads, locks, shared memory, mailboxes, alarms, priorities and sessions. `tour` is the
 example session in [The shell and programs](#shell).
 
 ## Adding a disk test {#disk-tests}
@@ -75,7 +76,7 @@ it. These files in the directory are optional:
 | File | Meaning |
 | --- | --- |
 | `PROGRAM.iasm` | Linked with the library and installed as `/test/PROGRAM` |
-| `blocks` | The size of disk 0 in blocks; 1024 if there is no such file |
+| `blocks` | The size of disk 0 in blocks; 2048 if there is no such file |
 | `accounts` | Boot to the first-boot questions and `login`. Without it there is a root shell at once |
 | `sources` | The source of the programs is on the disk too, in `/src` |
 | `everywhere` | Also stop the first session after every possible number of disk writes. What the file holds is typed at the next boot, and must lead to `echo alive` |
@@ -97,6 +98,7 @@ runs twice, and must leave two identical disks.
 | `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
 | `rebuild` | InvisOS makes all its programs again, the same as the Rust tools; what `asm` and `ld` say about mistakes |
 | `together` | Four processes use the disk at once |
+| `threads` | Threads use files at once, close them under each other, and end in the middle |
 
 ## Adding a debugger test
 

@@ -22,7 +22,6 @@
 .equ MAX_COMMANDS, 8
 .equ MAX_ARGS, 16
 .equ ARGV_BYTES, 136            ; (MAX_ARGS + 1) words per command
-.equ NAME_ROOM, 250             ; for a command name after /bin/
 .equ REDIRECTS, 24              ; per command: input, output, and 1 if it is added
 
 line:        .zero 256
@@ -30,7 +29,6 @@ argvs:       .zero 1088         ; MAX_COMMANDS argv arrays
 redirects:   .zero 192          ; REDIRECTS bytes per command, 0 = none
 pids:        .zero 64
 fds:         .zero 16           ; from pipe: read end, write end
-path:        .zero 264
 status_text: .zero 24           ; what $? becomes
 last:        .zero 8            ; $? as a number
 status:      .zero 8
@@ -40,8 +38,6 @@ exit_word:   .zero 8
 cd_word:     .zero 8
 root_path:   .group 47, 0       ; a slash and a 0, as bytes
 dollar:      .zero 8
-bin:         .zero 8
-sbin:        .zero 8
 
 main:
     LEA r1, environment
@@ -51,12 +47,6 @@ main:
     CALL decode
     LEA r1, dollar_text
     LEA r2, dollar
-    CALL decode
-    LEA r1, bin_text
-    LEA r2, bin
-    CALL decode
-    LEA r1, sbin_text
-    LEA r2, sbin
     CALL decode
     LEA r1, cd_text
     LEA r2, cd_word
@@ -300,37 +290,11 @@ child_exec:
     MUL r10, r21, r1
     LEA r1, argvs
     ADD r10, r10, r1            ; argv
-    LOAD64 r11, r10, 0          ; the command's name
-    MOV r1, r11
-    LEA r2, bin
-    CALL find_path
-    LEA r1, path
-    MOV r2, r10
-    LEA r3, environment
-    LOAD64 r3, r3, 0
-    CALL exec
-    CMPI r0, -ENOENT
-    JNZ child_failed
-    MOV r1, r11
-    LEA r2, sbin
-    CALL find_path
-    LEA r1, path
-    MOV r2, r10
-    LEA r3, environment
-    LOAD64 r3, r3, 0
-    CALL exec
-child_failed:
-    NEG r12, r0                 ; exec came back: it failed
-    LEA r1, me
-    MOV r2, r11
-    MOV r3, r12
-    CALL error
-    LIT r1, 126
-    CMPI r12, ENOENT
-    JNZ child_exit
-    LIT r1, 127
-child_exit:
-    CALL exit
+    MOV r1, r10
+    LEA r2, environment
+    LOAD64 r2, r2, 0
+    LEA r3, me
+    JMP exec_command
 
 run_wait:
     LIT r1, STDIN               ; Ctrl-C now goes to the pipeline
@@ -425,51 +389,6 @@ set_status:
     STORE64 r2, 0, r1
     LEA r2, status_text
     JMP format_number
-
-; find_path(r1 = command name, r2 = /bin/ or /sbin/): puts the path to run in path:
-; the name itself if it has a /, otherwise that directory and the name.
-find_path:
-    PUSH r10
-    PUSH r11
-    MOV r10, r1
-    MOV r11, r2
-    LEA r2, path
-    MOV r3, r1
-look_for_slash:
-    LOAD8 r4, r3, 0
-    TEST r4, r4
-    JZ use_bin
-    INC r3
-    CMPI r4, '/'
-    JNZ look_for_slash
-    JMP copy_name               ; as it is
-use_bin:
-    MOV r3, r11
-copy_bin:
-    LOAD8 r4, r3, 0
-    TEST r4, r4
-    JZ copy_name
-    STORE8 r2, 0, r4
-    INC r2
-    INC r3
-    JMP copy_bin
-copy_name:
-    LIT r5, NAME_ROOM
-copy_name_byte:
-    LOAD8 r4, r10, 0
-    STORE8 r2, 0, r4
-    TEST r4, r4
-    JZ path_done
-    INC r2
-    INC r10
-    DEC r5
-    JNZ copy_name_byte
-    CLEAR r4                    ; too long: cut, and exec will not find it
-    STORE8 r2, 0, r4
-path_done:
-    POP r11
-    POP r10
-    RET
 
 ; parse() -> r0 = how many commands are in the line, 0 if it is empty, or -1 for
 ; a syntax error. Each command's words go in its argv array in argvs, ending in 0,
@@ -644,7 +563,5 @@ prompt_text:    .string "$ "
 exit_text:      .string "exit"
 exit_text_line: .string "exit\n"
 dollar_text:    .string "$?"
-bin_text:       .string "/bin/"
-sbin_text:      .string "/sbin/"
 cd_text:        .string "cd"
 syntax_text:    .string "sh: syntax error\n"

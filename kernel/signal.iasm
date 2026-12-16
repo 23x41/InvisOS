@@ -11,8 +11,8 @@
     .include "kernel.inc"
     .global signal_send, signal_group, deliver_signals, kill_process
     .global sys_kill, sys_sigaction, sys_sigreturn, sys_sigprocmask
-    .extern may_signal, find_process, process_at, process_exit, schedule, resume, syscall_return
-    .extern copy_in, copy_out, print, print_decimal, print_hex
+    .extern may_signal, find_process, process_at, resume, syscall_return
+    .extern runnable, end_process, copy_in, copy_out, print, print_decimal, print_hex
 
 saved: .zero 288                ; a frame read back by sigreturn
 
@@ -30,8 +30,7 @@ signal_send:
     SHL r5, r5, r2
     TEST r4, r5
     JNZ send_done
-    LIT r3, RUNNABLE
-    STORE64 r1, PROC_STATE, r3
+    JMP runnable
 send_done:
     RET
 
@@ -59,6 +58,9 @@ group_loop:
     LOAD64 r3, r0, PROC_STATE
     CMPI r3, ZOMBIE
     JZ group_next
+    LOAD64 r3, r0, PROC_LEADER  ; a thread gets none of its own
+    CMP r3, r0
+    JNZ group_next
     LOAD64 r3, r0, PROC_PGID
     CMP r3, r10
     JNZ group_next
@@ -115,7 +117,8 @@ deliver_loop:
     STORE64 r10, CTX_SIGNALS, r2
     LIT r5, 8
     MUL r5, r11, r5
-    ADD r5, r5, r10
+    LOAD64 r6, r10, PROC_LEADER
+    ADD r5, r5, r6
     LOAD64 r12, r5, PROC_HANDLERS
     CMPI r12, SIG_IGNORE
     JZ deliver_loop
@@ -151,7 +154,8 @@ frame_build:
     LIT r4, CTX_SAVED
     CALL copy_out
     JNZ frame_failed
-    LOAD64 r1, r10, PROC_RESTORER
+    LOAD64 r1, r10, PROC_LEADER
+    LOAD64 r1, r1, PROC_RESTORER
     PUSH r1
     GETSP r3
     LOAD64 r1, r10, CTX_PAGE_TABLE
@@ -190,8 +194,8 @@ frame_failed:                   ; no room on the stack for the frame
     LIT r2, SIGSEGV
     JMP kill_process
 
-; kill_process(r1 = process, r2 = signal): ends the running process because of a
-; signal, saying why if it was a fault, then schedules. Does not return.
+; kill_process(r1 = process, r2 = signal): ends the running process, with all its threads,
+; because of a signal, saying why if it was a fault. Does not return.
 kill_process:
     MOV r10, r1
     MOV r11, r2
@@ -237,10 +241,8 @@ kill_end:
     LEA r1, killed_end
     CALL print
 kill_quietly:
-    MOV r1, r10
-    MOV r2, r11                 ; wait reports the signal
-    CALL process_exit
-    JMP schedule
+    MOV r1, r11                 ; wait reports the signal
+    JMP end_process
 
 killed_process:     .string "[kernel] process "
 reason_trap:        .string ": trap"
@@ -325,6 +327,9 @@ everyone_next:
     JZ everyone_done
     CMP r0, r10
     JZ everyone_done
+    LOAD64 r1, r0, PROC_LEADER
+    CMP r1, r0
+    JNZ everyone_done
     LOAD64 r1, r0, CTX_ID
     CMPI r1, 1
     JZ everyone_done
@@ -371,6 +376,7 @@ sys_sigaction:
 
 ; sigreturn(): puts back what the frame at sp saved when the handler started.
 sys_sigreturn:
+    GET_CONTROL r10, CR_CONTEXT
     LOAD64 r1, r10, CTX_PAGE_TABLE
     LEA r2, saved
     LOAD64 r3, r10, CTX_SP
@@ -404,6 +410,7 @@ sigreturn_bad:
 
 ; sigprocmask(how, set) -> the old mask. how: 0 block, 1 unblock, 2 set.
 sys_sigprocmask:
+    GET_CONTROL r10, CR_CONTEXT
     LOAD64 r0, r10, PROC_MASK
     CMPI r1, 0
     JNZ mask_unblock

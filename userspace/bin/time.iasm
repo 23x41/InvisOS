@@ -1,0 +1,92 @@
+; time COMMAND [ARGUMENT...]: runs a command, then says how long that took and how much of
+; it the command was running, in thousandths of a second. Ends with the command's status.
+
+    .include "../lib/lib.inc"
+    .global main
+
+.equ TIMES, 0x100_0000
+.equ STATUS, 0x100_0100
+.equ MILLISECOND, 1_000_000
+
+main:
+    CMPI r1, 2
+    JC usage
+    ADDI r11, r2, 8
+    MOV r13, r3
+    CALL clock
+    MOV r10, r0
+    CALL fork
+    TEST r0, r0
+    JL failed
+    JNZ parent
+    MOV r1, r11
+    MOV r2, r13
+    LEA r3, me
+    JMP exec_command
+parent:
+    MOV r12, r0
+    LIT r1, SIGINT              ; Ctrl-C is for the command
+    LIT r2, SIG_IGNORE
+    CALL signal
+    MOV r1, r12
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    CALL clock
+    SUB r10, r0, r10
+    LIT r1, TIMES
+    CALL times
+    LEA r2, took
+    MOV r3, r10
+    CALL line
+    LIT r1, TIMES
+    LOAD64 r3, r1, 8
+    LEA r2, ran
+    CALL line
+    LIT r1, STATUS
+    LOAD64 r1, r1, 0
+    LIT r2, 255
+    AND r0, r1, r2              ; the signal that ended it
+    JZ ended
+    LIT r2, 128
+    ADD r0, r0, r2
+    RET
+ended:
+    LIT r2, 8
+    SHR r0, r1, r2
+    RET
+failed:
+    NEG r3, r0
+    LEA r1, me
+    CLEAR r2
+    CALL error
+    LIT r0, 1
+    RET
+usage:
+    LIT r1, STDERR
+    LEA r2, usage_text
+    CALL put_string
+    LIT r0, 2
+    RET
+
+; line(r2 = text, r3 = nanoseconds)
+line:
+    PUSH r10
+    MOV r10, r3
+    LIT r1, STDERR
+    CALL put_string
+    LIT r1, STDERR
+    LIT r2, MILLISECOND
+    DIVU r2, r10, r2
+    CALL put_number
+    LIT r1, STDERR
+    LEA r2, unit
+    CALL put_string
+    POP r10
+    RET
+
+me:         .string "time"
+took:       .string "took "
+ran:        .string "ran  "
+unit:       .string " ms\n"
+usage_text: .string "usage: time COMMAND [ARGUMENT...]\n"

@@ -1,0 +1,1255 @@
+; Checks threads, locks, shared memory, mailboxes, alarms, priorities and sessions. Each
+; check compares a result with what it should be, and says so only if it is wrong. They are
+; numbered in the order they run, from 1 again in each part.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ MILLISECOND, 1_000_000
+.equ BUFFER, 0x200_0000
+.equ STATUS, 0x210_0000
+.equ IDS, 0x211_0000
+.equ FDS, 0x212_0000
+.equ COUNTER, 0x213_0000
+.equ LOCK, 0x213_0008
+.equ WORD, 0x213_0010
+.equ SEEN, 0x213_0018
+.equ TIMES, 0x213_0100
+.equ ROUNDS, 400
+.equ KEY, 1234
+.equ SHARED_SIZE, 8192
+
+number: .zero 8
+wrong:  .zero 8
+total:  .zero 8
+
+main:
+    LEA r1, threads_text
+    LEA r2, threads
+    CALL part
+    LEA r1, ending_text
+    LEA r2, ending
+    CALL part
+    LEA r1, shared_text
+    LEA r2, shared
+    CALL part
+    LEA r1, mail_text
+    LEA r2, mail
+    CALL part
+    LEA r1, alarm_text
+    LEA r2, alarms
+    CALL part
+    LEA r1, priority_text
+    LEA r2, priorities
+    CALL part
+    LEA r1, session_text
+    LEA r2, sessions
+    CALL part
+    LIT r1, STDOUT
+    LEA r2, total
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LEA r2, checks_text
+    LIT r1, STDOUT
+    CALL put_string
+    LEA r2, wrong
+    LOAD64 r2, r2, 0
+    LIT r1, STDOUT
+    CALL put_number
+    LEA r2, wrong_text
+    LIT r1, STDOUT
+    CALL put_string
+    CLEAR r0
+    RET
+
+; part(r1 = its name, r2 = function)
+part:
+    PUSH r2
+    MOV r2, r1
+    LIT r1, STDOUT
+    CALL put_string
+    LEA r1, number
+    CLEAR r2
+    STORE64 r1, 0, r2
+    POP r2
+    CALLR r2
+    RET
+
+; child(r1 = function) -> r0 = the id of a new process that calls it, and ends with what it
+; returns as its status.
+child:
+    PUSH r1
+    CALL fork
+    POP r1
+    TEST r0, r0
+    JZ child_runs
+    RET
+child_runs:
+    CALLR r1
+    MOV r1, r0
+    CALL exit
+
+; ended(r0 = process) -> r0 = its status, once it has ended
+ended:
+    MOV r1, r0
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    TEST r0, r0
+    JL ended_return
+    LIT r2, STATUS
+    LOAD64 r0, r2, 0
+ended_return:
+    RET
+
+; spin(r1 = nanoseconds): keeps running that long.
+spin:
+    CALL clock
+    ADD r1, r1, r0
+spin_more:
+    CALL clock
+    CMP r0, r1
+    JC spin_more
+    CLEAR r0
+    RET
+
+; ---- Threads ----
+
+threads:
+    PUSH r10
+    PUSH r11
+    LEA r1, who                 ; 1-4: same process id, argument and status
+    LIT r2, 42
+    CALL thread_start
+    MOV r10, r0
+    MOV r1, r0
+    LIT r2, STATUS
+    CALL thread_wait
+    MOV r1, r10
+    CALL check
+    LIT r2, STATUS
+    LOAD64 r0, r2, 0
+    LIT r1, 0x2a00
+    CALL check
+    CALL getpid
+    MOV r1, r0
+    LIT r2, SEEN
+    LOAD64 r0, r2, 0
+    CALL check
+    MOV r1, r10                 ; it is gone now
+    CLEAR r2
+    CALL thread_wait
+    LIT r1, -ECHILD
+    CALL check
+    LIT r10, IDS                ; 5: four of them count, with a lock
+    LIT r11, 4
+count_start:
+    LEA r1, count
+    LIT r2, ROUNDS
+    CALL thread_start
+    STORE64 r10, 0, r0
+    ADDI r10, r10, 8
+    DEC r11
+    JNZ count_start
+    CALL wait_four
+    LIT r1, COUNTER
+    LOAD64 r0, r1, 0
+    LIT r1, 1600
+    CALL check
+    LIT r1, LOCK                ; 6: and it is free again
+    LOAD64 r0, r1, 0
+    CLEAR r1
+    CALL check
+    LIT r1, FDS                 ; 7-8: files are shared, and wait for each other
+    CALL pipe
+    CLEAR r1
+    CALL check
+    LEA r1, writes
+    CLEAR r2
+    CALL thread_start
+    MOV r10, r0
+    LIT r1, FDS
+    LOAD64 r1, r1, 0
+    LIT r2, BUFFER
+    LIT r3, 100
+    CALL read
+    LIT r1, 5
+    CALL check
+    LIT r1, FDS                 ; 9: the thread has closed the other end
+    LOAD64 r1, r1, 0
+    LIT r2, BUFFER
+    LIT r3, 100
+    CALL read
+    CLEAR r1
+    CALL check
+    LIT r1, FDS
+    LOAD64 r1, r1, 0
+    CALL close
+    LIT r1, -1                  ; 10: a thread is not a child
+    CLEAR r2
+    LIT r3, WAIT_NO_HANG
+    CALL wait
+    LIT r1, -ECHILD
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    CALL thread_wait
+    LEA r1, waits               ; 11: no other program while there are threads
+    CLEAR r2
+    CALL thread_start
+    MOV r10, r0
+    LEA r1, none
+    LIT r2, BUFFER
+    CALL decode
+    LIT r1, BUFFER
+    CLEAR r2
+    CLEAR r3
+    CALL exec
+    LIT r1, -EBUSY
+    CALL check
+    LIT r1, WORD                ; 12-13: wait_word and wake_word
+    LIT r2, 1
+    STORE64 r1, 0, r2
+    CALL wake_word
+    CLEAR r1
+    CALL check
+    MOV r1, r10
+    LIT r2, STATUS
+    CALL thread_wait
+    LIT r2, STATUS
+    LOAD64 r0, r2, 0
+    LIT r1, 0x300
+    CALL check
+    LIT r1, WORD                ; 14-16: it has another value, or a bad address
+    CLEAR r2
+    CALL wait_word
+    CLEAR r1
+    CALL check
+    LIT r1, 4
+    CALL wake_word
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, 0x9000_0000
+    CLEAR r2
+    CALL wait_word
+    LIT r1, -EFAULT
+    CALL check
+    LEA r1, forks               ; 17: a thread can start a process
+    CLEAR r2
+    CALL thread_start
+    MOV r1, r0
+    CLEAR r2
+    CALL thread_wait
+    LIT r1, -1
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    LIT r2, STATUS
+    LOAD64 r0, r2, 0
+    LIT r1, 0x900
+    CALL check
+    CLEAR r10                   ; 18-20: as many as the library has stacks for
+    LIT r11, IDS
+many_start:
+    LEA r1, quick
+    MOV r2, r10
+    CALL thread_start
+    TEST r0, r0
+    JL many_started
+    STORE64 r11, 0, r0
+    ADDI r11, r11, 8
+    INC r10
+    JMP many_start
+many_started:
+    LIT r1, -EAGAIN
+    CALL check
+    MOV r0, r10
+    LIT r1, 48
+    CALL check
+    CLEAR r10
+    LIT r11, IDS
+many_wait:
+    LOAD64 r1, r11, 0
+    LIT r2, STATUS
+    CALL thread_wait
+    LIT r2, STATUS
+    LOAD64 r0, r2, 0
+    LIT r2, 8
+    SHR r0, r0, r2
+    CMP r0, r10
+    JNZ many_waited
+    ADDI r11, r11, 8
+    INC r10
+    CMPI r10, 48
+    JNZ many_wait
+many_waited:
+    MOV r0, r10
+    LIT r1, 48
+    CALL check
+    POP r11
+    POP r10
+    RET
+
+wait_four:                      ; for the threads in IDS
+    PUSH r10
+    PUSH r11
+    LIT r10, IDS
+    LIT r11, 4
+wait_one:
+    LOAD64 r1, r10, 0
+    CLEAR r2
+    CALL thread_wait
+    ADDI r10, r10, 8
+    DEC r11
+    JNZ wait_one
+    POP r11
+    POP r10
+    RET
+
+who:
+    PUSH r1
+    CALL getpid
+    LIT r2, SEEN
+    STORE64 r2, 0, r0
+    POP r0
+    RET
+quick:
+    MOV r0, r1
+    RET
+count:                          ; r1 times: adds one to COUNTER, slowly
+    MOV r10, r1
+count_round:
+    LIT r1, LOCK
+    CALL lock_take
+    LIT r1, COUNTER
+    LOAD64 r11, r1, 0
+    LIT r2, 20
+count_slow:
+    DEC r2
+    JNZ count_slow
+    INC r11
+    LIT r1, COUNTER
+    STORE64 r1, 0, r11
+    LIT r1, LOCK
+    CALL lock_free
+    DEC r10
+    JNZ count_round
+    CLEAR r0
+    RET
+writes:
+    LIT r1, MILLISECOND         ; the reader waits first
+    CALL sleep
+    LIT r1, FDS
+    LOAD64 r1, r1, 8
+    LIT r2, BUFFER
+    LIT r3, 5
+    CALL write
+    LIT r1, FDS
+    LOAD64 r1, r1, 8
+    JMP close
+waits:
+    LIT r1, WORD
+    CLEAR r2
+    CALL wait_word
+    LIT r0, 3
+    RET
+forks:
+    LEA r1, nine
+    CALL child
+    CLEAR r0
+    RET
+nine:
+    LIT r0, 9
+    RET
+
+; ---- How processes with threads end ----
+
+ending:
+    LEA r1, thread_exits        ; 1: exit in a thread ends the process
+    CALL child
+    CALL ended
+    LIT r1, 0x500
+    CALL check
+    LEA r1, main_returns        ; 2: so does the end of main
+    CALL child
+    CALL ended
+    LIT r1, 0x600
+    CALL check
+    LEA r1, main_leaves         ; 3: but not thread_exit in main
+    CALL child
+    CALL ended
+    LIT r1, 0x700
+    CALL check
+    LEA r1, thread_faults       ; 4: a fault in a thread ends them all
+    CALL child
+    CALL ended
+    LIT r1, SIGSEGV
+    CALL check
+    LEA r1, main_left           ; 5-6: a signal after main has gone
+    CALL child
+    PUSH r0
+    LIT r1, MILLISECOND
+    CALL sleep
+    POP r1
+    PUSH r1
+    LIT r2, SIGTERM
+    CALL kill
+    CLEAR r1
+    CALL check
+    POP r0
+    CALL ended
+    LIT r1, SIGTERM
+    CALL check
+    LEA r1, thread_killed       ; 7: a signal to one thread that ends the process
+    CALL child
+    CALL ended
+    LIT r1, SIGKILL
+    CALL check
+    RET
+
+thread_exits:
+    LEA r1, exit_five
+    CLEAR r2
+    CALL thread_start
+    CALL pause
+    LIT r0, 1
+    RET
+exit_five:
+    LIT r1, MILLISECOND
+    CALL sleep
+    LIT r1, 5
+    CALL exit
+main_returns:
+    LEA r1, forever
+    CLEAR r2
+    CALL thread_start
+    LEA r1, sleeps
+    CLEAR r2
+    CALL thread_start
+    LIT r1, MILLISECOND
+    CALL spin
+    LIT r0, 6
+    RET
+forever:
+    JMP forever
+sleeps:
+    CALL pause
+    JMP sleeps
+main_leaves:
+    LEA r1, late
+    CLEAR r2
+    CALL thread_start
+    LIT r1, 7
+    CALL thread_exit
+late:
+    LIT r1, 2_000_000
+    CALL sleep
+    LIT r1, STDOUT
+    LEA r2, late_text
+    CALL put_string
+    LIT r0, 1
+    RET
+thread_faults:
+    LEA r1, faults
+    CLEAR r2
+    CALL thread_start
+    CALL pause
+    LIT r0, 1
+    RET
+faults:
+    CLEAR r1
+    LOAD8 r1, r1, 0
+    RET
+main_left:
+    LEA r1, forever
+    CLEAR r2
+    CALL thread_start
+    LIT r1, 1
+    CALL thread_exit
+thread_killed:
+    LEA r1, sleeps
+    CLEAR r2
+    CALL thread_start
+    MOV r1, r0
+    LIT r2, SIGKILL
+    CALL kill
+    LIT r1, SECOND
+    CALL sleep
+    LIT r0, 1
+    RET
+
+; ---- Shared memory ----
+
+shared:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    LIT r1, KEY                 ; 1: not for nothing, 2: not too much
+    CLEAR r2
+    CALL shmget
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, KEY
+    LIT r2, 0x20_0001
+    CALL shmget
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, KEY
+    LIT r2, SHARED_SIZE
+    CALL shmget
+    MOV r10, r0
+    LIT r1, KEY                 ; 3: the same one, 4: it is not that long
+    LIT r2, 100
+    CALL shmget
+    MOV r1, r10
+    CALL check
+    LIT r1, KEY
+    LIT r2, 0x3000
+    CALL shmget
+    LIT r1, -EINVAL
+    CALL check
+    MOV r1, r10
+    CLEAR r2
+    CALL shmat
+    MOV r11, r0
+    LIT r1, 0x800_0000          ; 5: the first free place
+    CALL check
+    MOV r1, r10                 ; 6: twice, at another place
+    LIT r2, 0x500_0000
+    CALL shmat
+    LIT r1, 0x500_0000
+    CALL check
+    LIT r1, 77                  ; 7: the same bytes
+    STORE64 r11, 4096, r1
+    LIT r2, 0x500_0000
+    LOAD64 r0, r2, 4096
+    CALL check
+    LIT r1, 0x500_0000          ; 8-9: and one away again
+    CALL shmdt
+    CLEAR r1
+    CALL check
+    LIT r1, 0x500_0000
+    CALL shmdt
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, shares              ; 10-11: a child writes, with a lock
+    CALL child
+    MOV r12, r0
+    LIT r10, ROUNDS
+    CALL shares_count
+    MOV r0, r12
+    CALL ended
+    CLEAR r1
+    CALL check
+    LOAD64 r0, r11, 8
+    LIT r1, 800
+    CALL check
+    MOV r1, r11                 ; 12-13: reading only, then writing again, still shared
+    LIT r2, SHARED_SIZE
+    LIT r3, PROT_READ
+    CALL mprotect
+    LEA r1, writes_shared
+    CALL child
+    CALL ended
+    LIT r1, SIGSEGV
+    CALL check
+    MOV r1, r11
+    LIT r2, SHARED_SIZE
+    LIT r3, 3
+    CALL mprotect
+    LEA r1, writes_shared
+    CALL child
+    CALL ended
+    LOAD64 r0, r11, 16
+    LIT r1, 5
+    CALL check
+    LEA r1, finds               ; 14: by its key, in a child that gave up its own
+    CALL child
+    CALL ended
+    LIT r1, 0x500
+    CALL check
+    LEA r1, forbidden           ; 15: another user
+    CALL child
+    CALL ended
+    CLEAR r1
+    CALL check
+    MOV r1, r11                 ; 16: nobody has it now, so it is made again, cleared
+    CALL shmdt
+    LIT r1, KEY
+    LIT r2, 0x3000
+    CALL shmget
+    MOV r1, r0
+    CLEAR r2
+    CALL shmat
+    MOV r11, r0
+    LOAD64 r0, r11, 16
+    CLEAR r1
+    CALL check
+    MOV r1, r11
+    LIT r2, 0x3000
+    CALL munmap
+    LIT r1, 99                  ; 17: no such segment
+    CLEAR r2
+    CALL shmat
+    LIT r1, -EINVAL
+    CALL check
+    LEA r1, leaves              ; 18: a child makes one and never uses it
+    CALL child
+    CALL ended
+    CLEAR r1
+    CALL check
+    LIT r1, KEY
+    LIT r2, 0x10_0000
+    CALL shmget
+    MOV r1, r0
+    CLEAR r2
+    CALL shmat
+    MOV r1, r0
+    CALL shmdt
+    CLEAR r1
+    CALL check
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+shares:                         ; r11 = the segment: a lock, then a number
+    LIT r10, ROUNDS
+shares_count:
+    MOV r1, r11
+    CALL lock_take
+    LOAD64 r5, r11, 8
+    LIT r2, 20
+shares_slow:
+    DEC r2
+    JNZ shares_slow
+    INC r5
+    STORE64 r11, 8, r5
+    MOV r1, r11
+    CALL lock_free
+    DEC r10
+    JNZ shares_count
+    CLEAR r0
+    RET
+writes_shared:
+    LIT r1, 5
+    STORE64 r11, 16, r1
+    CLEAR r0
+    RET
+finds:
+    MOV r1, r11
+    CALL shmdt
+    LIT r1, KEY
+    LIT r2, 1
+    CALL shmget
+    MOV r1, r0
+    CLEAR r2
+    CALL shmat
+    LOAD64 r0, r0, 16
+    RET
+forbidden:                      ; -> 0 if everything is refused that should be
+    LIT r1, 1000
+    CALL setuid
+    LIT r1, KEY
+    LIT r2, 1
+    CALL shmget
+    CMPI r0, -EACCES
+    JNZ forbidden_wrong
+    LIT r1, -1
+    CALL nice
+    CMPI r0, -EPERM
+    JNZ forbidden_wrong
+    CLEAR r1
+    LIT r2, 1
+    CALL realtime
+    CMPI r0, -EPERM
+    JNZ forbidden_wrong
+    LIT r1, 1
+    CALL nice
+    CMPI r0, 21
+    JNZ forbidden_wrong
+    CLEAR r0
+    RET
+forbidden_wrong:
+    LIT r0, 1
+    RET
+leaves:
+    LIT r1, KEY
+    LIT r2, 4096
+    CALL shmget
+    CLEAR r0
+    RET
+
+; ---- Mailboxes ----
+
+mail:
+    PUSH r10
+    PUSH r11
+    CALL getpid                 ; 1-5: to itself
+    MOV r10, r0
+    LEA r1, hello
+    LIT r2, BUFFER
+    CALL decode
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 5
+    CALL send
+    CLEAR r1
+    CALL check
+    LIT r1, STATUS
+    LIT r2, 20
+    CALL receive
+    LIT r1, -E2BIG
+    CALL check
+    LIT r1, STATUS
+    LIT r2, 100
+    CALL receive
+    LIT r1, 21
+    CALL check
+    LIT r1, STATUS
+    LOAD64 r0, r1, MESSAGE_SENDER
+    MOV r1, r10
+    CALL check
+    LIT r1, STATUS
+    LOAD32 r0, r1, MESSAGE_TEXT
+    LIT r1, 0x6c6c_6568         ; "hell"
+    CALL check
+    MOV r1, r10                 ; 6-8: too long, to nobody, from nowhere
+    LIT r2, BUFFER
+    LIT r3, 1025
+    CALL send
+    LIT r1, -E2BIG
+    CALL check
+    LIT r1, 9999
+    LIT r2, BUFFER
+    LIT r3, 1
+    CALL send
+    LIT r1, -ESRCH
+    CALL check
+    MOV r1, r10
+    LIT r2, 0x9000_0000
+    LIT r3, 1
+    CALL send
+    LIT r1, -EFAULT
+    CALL check
+    CLEAR r11                   ; 9-10: until it is full
+fill:
+    MOV r1, r10
+    LIT r2, BUFFER
+    LIT r3, 1024
+    CALL send
+    TEST r0, r0
+    JNZ filled
+    INC r11
+    JMP fill
+filled:
+    LIT r1, -EAGAIN
+    CALL check
+    MOV r0, r11
+    LIT r1, 8
+    CALL check
+    LEA r1, sends               ; 11-12: a child waits for room
+    CALL child
+    MOV r11, r0
+    LIT r1, MILLISECOND
+    CALL sleep
+    MOV r1, r11
+    CLEAR r2
+    LIT r3, WAIT_NO_HANG
+    CALL wait
+    CLEAR r1
+    CALL check
+    LIT r10, 9
+drain:
+    LIT r1, BUFFER
+    LIT r2, 2000
+    CALL receive
+    DEC r10
+    JNZ drain
+    LIT r1, 18                  ; the last is the child's
+    CALL check
+    MOV r0, r11
+    CALL ended
+    CALL getpid                 ; 13: a child that sends later, received by waiting
+    LIT r1, STATUS
+    LEA r1, sends_later
+    CALL child
+    MOV r11, r0
+    LIT r1, BUFFER
+    LIT r2, 100
+    CALL receive
+    LIT r1, BUFFER
+    LOAD64 r0, r1, MESSAGE_SENDER
+    MOV r1, r11
+    CALL check
+    MOV r0, r11
+    CALL ended
+    LEA r1, gets_mail           ; 14-15: to a process that ends without reading it
+    CALL child
+    MOV r11, r0
+    LIT r10, 8
+more_mail:
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 1
+    CALL send
+    DEC r10
+    JNZ more_mail
+    CLEAR r1
+    CALL check
+    MOV r1, r11
+    LIT r2, BUFFER
+    LIT r3, 1
+    CALL send
+    LIT r1, -ESRCH
+    CALL check
+    MOV r0, r11
+    CALL ended
+    POP r11
+    POP r10
+    RET
+
+sends_later:
+    LIT r1, MILLISECOND
+    CALL sleep
+sends:
+    CALL getppid
+    MOV r1, r0
+    LIT r2, BUFFER
+    LIT r3, 2
+    CALL send
+    CLEAR r0
+    RET
+gets_mail:
+    LIT r1, 3_000_000
+    CALL sleep
+    CLEAR r0
+    RET
+
+; ---- Alarms ----
+
+alarms:
+    LIT r1, SIGALRM
+    LEA r2, on_alarm
+    CALL signal
+    LIT r1, WORD
+    CLEAR r2
+    STORE64 r1, 0, r2
+    CLEAR r1                    ; 1: there is none
+    CALL alarm
+    CLEAR r1
+    CALL check
+    LIT r1, MILLISECOND         ; 2-3: it ends a pause
+    CALL alarm
+    CALL pause
+    LIT r1, -EINTR
+    CALL check
+    LIT r1, WORD
+    LOAD64 r0, r1, 0
+    LIT r1, 1
+    CALL check
+    LIT r1, SECOND              ; 4-5: about a second is left; cancel it
+    CALL alarm
+    CLEAR r1
+    CALL alarm
+    LIT r1, 100_000
+    DIVU r0, r0, r1
+    LIT r1, 9999
+    CALL check
+    LIT r1, 2_000_000
+    CALL sleep
+    LIT r1, WORD
+    LOAD64 r0, r1, 0
+    LIT r1, 1
+    CALL check
+    LIT r1, MILLISECOND         ; 6: it interrupts a program that computes
+    CALL alarm
+    LIT r1, WORD
+alarm_spin:
+    LOAD64 r0, r1, 0
+    CMPI r0, 2
+    JNZ alarm_spin
+    LIT r1, 2
+    CALL check
+    LIT r1, MILLISECOND         ; 7: and a wait for mail
+    CALL alarm
+    LIT r1, BUFFER
+    LIT r2, 100
+    CALL receive
+    LIT r1, -EINTR
+    CALL check
+    LEA r1, no_handler          ; 8: without a handler it ends the process
+    CALL child
+    CALL ended
+    LIT r1, SIGALRM
+    CALL check
+    LIT r1, 3_000_000           ; 9: sleeping too
+    CALL alarm
+    LIT r1, SECOND
+    CALL sleep
+    LIT r1, -EINTR
+    CALL check
+    LIT r1, SIGALRM
+    LIT r2, SIG_DEFAULT
+    JMP signal
+
+on_alarm:
+    LIT r1, WORD
+    LOAD64 r2, r1, 0
+    INC r2
+    STORE64 r1, 0, r2
+    RET
+no_handler:
+    LIT r1, SIGALRM
+    LIT r2, SIG_DEFAULT
+    CALL signal
+    LIT r1, MILLISECOND
+    CALL alarm
+no_handler_spin:
+    JMP no_handler_spin
+
+; ---- Priorities ----
+
+priorities:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    CLEAR r1                    ; 1-4: nice values, as root
+    CALL nice
+    LIT r1, 20
+    CALL check
+    LEA r1, nices
+    CALL child
+    CALL ended
+    CLEAR r1
+    CALL check
+    CLEAR r1
+    LIT r2, 5
+    CALL realtime
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, 9999
+    LIT r2, 1
+    CALL realtime
+    LIT r1, -ESRCH
+    CALL check
+    ; A sleeper wakes in time although others compute: 5 by its level, 6 by real time.
+    LIT r1, FDS
+    CALL pipe
+    LEA r1, busy
+    CALL child
+    MOV r10, r0
+    LEA r1, busy
+    CALL child
+    MOV r11, r0
+    LIT r1, 8_000_000           ; they have gone down
+    CALL sleep
+    LEA r1, punctual
+    CALL child
+    CALL ended
+    CLEAR r1
+    CALL check
+    LEA r1, punctual_realtime
+    CALL child
+    CALL ended
+    CLEAR r1
+    CALL check
+    MOV r0, r10
+    CALL ended
+    MOV r0, r11
+    CALL ended
+    ; 7: two compute for the same time, and the one with the higher nice value gets less.
+    LEA r1, polite
+    CALL child
+    MOV r10, r0
+    LEA r1, rude
+    CALL child
+    CALL ended
+    MOV r12, r0
+    MOV r0, r10
+    CALL ended
+    CMP r0, r12
+    LIT r0, 1
+    JC less_time
+    CLEAR r0
+less_time:
+    LIT r1, 1
+    CALL check
+    ; 8: one that has real-time priority lets nobody else run until it waits.
+    LIT r1, WORD
+    CLEAR r2
+    STORE64 r1, 0, r2
+    LEA r1, counts_up
+    CLEAR r2
+    CALL thread_start
+    MOV r10, r0
+    LIT r1, MILLISECOND
+    CALL sleep
+    CLEAR r1
+    LIT r2, 1
+    CALL realtime
+    LIT r1, WORD
+    LOAD64 r11, r1, 0
+    LIT r1, 3_000_000
+    CALL spin
+    LIT r1, WORD
+    LOAD64 r0, r1, 0
+    MOV r1, r11
+    CALL check
+    CLEAR r1                    ; 9: it had priority 1, and now none
+    CLEAR r2
+    CALL realtime
+    LIT r1, 1
+    CALL check
+    LIT r1, SEEN                ; let the thread end
+    LIT r2, 99
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    CALL thread_wait
+    ; 10-11: the time of a child counts once it has been waited for.
+    LIT r1, TIMES
+    CALL times
+    CLEAR r1
+    CALL check
+    LIT r1, TIMES
+    LOAD64 r10, r1, 8
+    LEA r1, five_milliseconds
+    CALL child
+    CALL ended
+    LIT r1, TIMES
+    CALL times
+    LIT r1, TIMES
+    LOAD64 r0, r1, 8
+    SUB r0, r0, r10
+    LIT r1, 5_000_000           ; at least that long: making and ending it counts too
+    CMP r1, r0
+    LIT r0, 1
+    JBE child_counted
+    CLEAR r0
+child_counted:
+    LIT r1, 1
+    CALL check
+    POP r12
+    POP r11
+    POP r10
+    RET
+
+nices:                          ; -> 0 if the values are right
+    LIT r1, 100
+    CALL nice
+    CMPI r0, 39
+    JNZ nices_wrong
+    LIT r1, -100
+    CALL nice
+    TEST r0, r0
+    JNZ nices_wrong
+    LIT r1, 7
+    CALL nice
+    CMPI r0, 7
+    JNZ nices_wrong
+    CLEAR r0
+    RET
+nices_wrong:
+    LIT r0, 1
+    RET
+busy:
+    LIT r1, 100_000_000
+    JMP spin
+five_milliseconds:
+    LIT r1, 5_000_000
+    JMP spin
+punctual_realtime:
+    CLEAR r1
+    LIT r2, 4
+    CALL realtime
+punctual:                       ; -> how many of 5 sleeps ended more than 0.1 ms late
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    LIT r10, 5
+    CLEAR r12
+punctual_sleep:
+    CALL clock
+    MOV r11, r0
+    LIT r1, MILLISECOND
+    CALL sleep
+    CALL clock
+    SUB r0, r0, r11
+    LIT r1, 1_100_000
+    CMP r0, r1
+    JC punctual_next
+    INC r12
+punctual_next:
+    DEC r10
+    JNZ punctual_sleep
+    MOV r0, r12
+    POP r12
+    POP r11
+    POP r10
+    RET
+polite:                         ; -> how many quarters of a millisecond it ran, of 20
+    LIT r1, 19
+    CALL nice
+rude:
+    CALL clock
+    LIT r2, 20_000_000
+    ADD r10, r0, r2
+rude_spin:
+    CALL clock
+    CMP r0, r10
+    JC rude_spin
+    LIT r1, TIMES
+    CALL times
+    LIT r1, TIMES
+    LOAD64 r0, r1, 0
+    LIT r1, 250_000
+    DIVU r0, r0, r1
+    RET
+counts_up:
+    LIT r1, WORD
+    LOAD64 r2, r1, 0
+    INC r2
+    STORE64 r1, 0, r2
+    LOAD64 r2, r1, 8            ; SEEN
+    CMPI r2, 99
+    JNZ counts_up
+    CLEAR r0
+    RET
+
+; ---- Sessions and the kernel's log ----
+
+sessions:
+    LEA r1, starts_session      ; 1: in a child, which is in our group
+    CALL child
+    CALL ended
+    CLEAR r1
+    CALL check
+    LEA r1, leads_group         ; 2: not for one that has its own group
+    CALL child
+    CALL ended
+    CLEAR r1
+    CALL check
+    LEA r1, hello               ; 3-4
+    LIT r2, BUFFER
+    CALL decode
+    LIT r1, BUFFER
+    LIT r2, 9
+    STORE8 r1, 1, r2            ; not a printable character
+    LIT r2, 5
+    CALL log
+    CLEAR r1
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 257
+    CALL log
+    LIT r1, -EINVAL
+    JMP check
+
+starts_session:
+    CALL setsid
+    MOV r10, r0
+    CALL getpid
+    CMP r0, r10
+    JNZ session_wrong
+    CLEAR r1
+    CALL getpgid
+    CMP r0, r10
+    JNZ session_wrong
+    CLEAR r1                    ; it can't leave its own group
+    LIT r2, 1
+    CALL setpgid
+    CMPI r0, -EPERM
+    JNZ session_wrong
+    CALL getppid                ; or change one of another session
+    MOV r1, r0
+    CLEAR r2
+    CALL setpgid
+    CMPI r0, -ESRCH
+    JNZ session_wrong
+    CLEAR r0
+    RET
+leads_group:
+    CLEAR r1
+    CLEAR r2
+    CALL setpgid
+    CALL setsid
+    CMPI r0, -EPERM
+    JNZ session_wrong
+    CLEAR r0
+    RET
+session_wrong:
+    LIT r0, 1
+    RET
+
+; check(r0 = result, r1 = what it should be)
+check:
+    LEA r2, total
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    LEA r2, number
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    CMP r0, r1
+    JZ check_good
+    PUSH r1
+    PUSH r0
+    LEA r2, wrong
+    LOAD64 r3, r2, 0
+    INC r3
+    STORE64 r2, 0, r3
+    LIT r1, STDOUT
+    LEA r2, check_text
+    CALL put_string
+    LIT r1, STDOUT
+    LEA r2, number
+    LOAD64 r2, r2, 0
+    CALL put_number
+    LIT r1, STDOUT
+    LEA r2, got_text
+    CALL put_string
+    POP r1
+    CALL put_signed
+    LIT r1, STDOUT
+    LEA r2, not_text
+    CALL put_string
+    POP r1
+    CALL put_signed
+    LIT r1, STDOUT
+    LIT r2, '\n'
+    CALL put_char
+check_good:
+    RET
+
+; put_signed(r1 = number)
+put_signed:
+    MOV r2, r1
+    TEST r2, r2
+    JGE signed_number
+    NEG r2, r2
+    PUSH r2
+    LIT r1, STDOUT
+    LIT r2, '-'
+    CALL put_char
+    POP r2
+signed_number:
+    LIT r1, STDOUT
+    JMP put_number
+
+threads_text:  .string "threads\n"
+ending_text:   .string "ending\n"
+shared_text:   .string "shared memory\n"
+mail_text:     .string "mailboxes\n"
+alarm_text:    .string "alarms\n"
+priority_text: .string "priorities\n"
+session_text:  .string "sessions\n"
+late_text:     .string "a thread after main\n"
+checks_text:   .string " checks, "
+wrong_text:    .string " wrong\n"
+check_text:    .string "  check "
+got_text:      .string ": "
+not_text:      .string ", not "
+none:          .string "/bin/true"
+hello:         .string "hello"

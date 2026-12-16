@@ -1,0 +1,282 @@
+; Threads that use files at the same time: each with a file of its own, while another one
+; closes the file, and while their process ends. Afterwards the disk must be in order, and
+; no memory may be lost.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ BUFFERS, 0x200_0000        ; 64 KiB for each thread
+.equ PATHS, 0x300_0000          ; 256 bytes for each
+.equ IDS, 0x300_1000
+.equ STATUS, 0x300_2000
+.equ FD, 0x300_2008
+.equ SIZE, 20_000
+.equ ROUNDS, 30
+
+main:
+    CLEAR r10                   ; every thread writes a file, reads it, and removes it
+own_start:
+    LEA r1, own
+    MOV r2, r10
+    CALL thread_start
+    LIT r1, 3
+    SHL r1, r10, r1
+    LIT r2, IDS
+    ADD r1, r1, r2
+    STORE64 r1, 0, r0
+    INC r10
+    CMPI r10, 6
+    JNZ own_start
+    CLEAR r10
+    CLEAR r11                   ; mistakes
+own_wait:
+    LIT r1, 3
+    SHL r1, r10, r1
+    LIT r2, IDS
+    ADD r1, r1, r2
+    LOAD64 r1, r1, 0
+    LIT r2, STATUS
+    CALL thread_wait
+    LIT r2, STATUS
+    LOAD64 r2, r2, 0
+    ADD r11, r11, r2
+    INC r10
+    CMPI r10, 6
+    JNZ own_wait
+    LEA r1, own_text
+    MOV r2, r11
+    CALL report
+
+    LIT r1, 100                 ; a file that one thread reads and another closes
+    CALL own_path
+    MOV r12, r1
+    LIT r2, 6
+    LIT r3, 0x1a4
+    CALL open
+    MOV r10, r0
+    MOV r1, r10
+    LIT r2, BUFFERS
+    LIT r3, SIZE
+    CALL write_all
+    MOV r1, r10
+    CALL close
+    CLEAR r11
+    LIT r10, ROUNDS
+close_round:
+    MOV r1, r12
+    LIT r2, O_READ
+    CALL open
+    LIT r1, FD
+    STORE64 r1, 0, r0
+    LEA r1, reads
+    CLEAR r2
+    CALL thread_start
+    MOV r13, r0
+    LIT r1, 20_000              ; a little later each time
+    MUL r1, r1, r10
+    CALL sleep
+    LIT r1, FD
+    LOAD64 r1, r1, 0
+    CALL close
+    MOV r1, r13
+    LIT r2, STATUS
+    CALL thread_wait
+    LIT r2, STATUS
+    LOAD64 r2, r2, 0
+    ADD r11, r11, r2
+    DEC r10
+    JNZ close_round
+    MOV r1, r12
+    CALL unlink
+    LEA r1, close_text
+    MOV r2, r11
+    CALL report
+
+    CLEAR r11                   ; a process that ends while its threads use the disk
+    LIT r10, ROUNDS
+end_round:
+    CALL fork
+    TEST r0, r0
+    JZ ends
+    MOV r1, r0
+    LIT r2, STATUS
+    CLEAR r3
+    CALL wait
+    LIT r2, STATUS
+    LOAD64 r2, r2, 0
+    LIT r1, 0x300
+    CMP r2, r1
+    JZ end_next
+    INC r11
+end_next:
+    DEC r10
+    JNZ end_round
+    LEA r1, end_text
+    MOV r2, r11
+    CALL report
+    CLEAR r10                   ; the files that they left
+left:
+    MOV r1, r10
+    CALL own_path
+    CALL unlink
+    INC r10
+    CMPI r10, 4
+    JNZ left
+    CLEAR r0
+    RET
+
+ends:
+    CLEAR r11
+ends_start:
+    LEA r1, own
+    MOV r2, r11
+    CALL thread_start
+    INC r11
+    CMPI r11, 4
+    JNZ ends_start
+    LIT r1, 150_000
+    MUL r1, r1, r10
+    CALL sleep
+    LIT r1, 3
+    CALL exit
+
+; report(r1 = text, r2 = mistakes)
+report:
+    PUSH r2
+    MOV r2, r1
+    LIT r1, STDOUT
+    CALL put_string
+    POP r2
+    LIT r1, STDOUT
+    CALL put_number
+    LIT r1, STDOUT
+    LEA r2, wrong_text
+    JMP put_string
+
+; own_path(r1 = number) -> r1 = /tmp/fileN
+own_path:
+    MOV r4, r1
+    LIT r2, 8
+    SHL r1, r1, r2
+    LIT r2, PATHS
+    ADD r1, r1, r2
+    PUSH r1
+    PUSH r4
+    LEA r2, file_text
+    CALL append_text
+    POP r2
+    MOV r1, r0
+    CALL append_number
+    POP r1
+    RET
+
+; own(r1 = number): a thread. Writes SIZE bytes that depend on the number, three times,
+; and checks them. -> how many times they were wrong.
+own:
+    MOV r10, r1
+    LIT r2, 16
+    SHL r11, r1, r2
+    LIT r2, BUFFERS
+    ADD r11, r11, r2            ; its buffer
+    CALL own_path
+    MOV r12, r1
+    LIT r13, 3
+    CLEAR r14
+own_round:
+    CALL own_fill
+    MOV r1, r12
+    LIT r2, 14                  ; O_WRITE, O_CREATE and O_TRUNCATE
+    LIT r3, 0x1a4
+    CALL open
+    MOV r15, r0
+    MOV r1, r15
+    MOV r2, r11
+    LIT r3, SIZE
+    CALL write_all
+    MOV r1, r15
+    CALL close
+    MOV r1, r11
+    LIT r2, 2500
+    CLEAR r3
+own_clear:
+    STORE64 r1, 0, r3
+    ADDI r1, r1, 8
+    DEC r2
+    JNZ own_clear
+    MOV r1, r12
+    LIT r2, O_READ
+    CALL open
+    MOV r15, r0
+    CLEAR r16
+own_read:
+    MOV r1, r15
+    ADD r2, r11, r16
+    LIT r3, 3000
+    CALL read
+    TEST r0, r0
+    JLE own_compare
+    ADD r16, r16, r0
+    JMP own_read
+own_compare:
+    MOV r1, r15
+    CALL close
+    LIT r1, SIZE
+    CMP r16, r1
+    JNZ own_wrong
+    ADD r1, r10, r13
+    MOV r2, r11
+    LIT r3, 2500
+own_word:
+    LOAD64 r4, r2, 0
+    CMP r4, r1
+    JNZ own_wrong
+    ADDI r1, r1, 1000
+    ADDI r2, r2, 8
+    DEC r3
+    JNZ own_word
+    JMP own_next
+own_wrong:
+    INC r14
+own_next:
+    MOV r1, r12
+    CALL unlink
+    DEC r13
+    JNZ own_round
+    MOV r0, r14
+    RET
+own_fill:
+    ADD r1, r10, r13
+    MOV r2, r11
+    LIT r3, 2500
+own_fill_word:
+    STORE64 r2, 0, r1
+    ADDI r1, r1, 1000
+    ADDI r2, r2, 8
+    DEC r3
+    JNZ own_fill_word
+    RET
+
+; reads(): a thread. Reads FD to its end, or until it is closed. -> 1 if there was another
+; error.
+reads:
+    LIT r1, FD
+    LOAD64 r1, r1, 0
+    LIT r2, 0x280_0000
+    LIT r3, 700
+    CALL read
+    TEST r0, r0
+    JZ reads_done
+    JG reads
+    CMPI r0, -EBADF
+    JZ reads_done
+    LIT r0, 1
+    RET
+reads_done:
+    CLEAR r0
+    RET
+
+own_text:   .string "files of their own: "
+close_text: .string "closed by another: "
+end_text:   .string "ended in between: "
+wrong_text: .string " wrong\n"
+file_text:  .string "/tmp/file"

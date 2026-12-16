@@ -15,16 +15,13 @@ Phase 1 followed this rule; [The machine](#machine) says what each opcode does.
 
 ## Processes (Phase 4)
 
-- Threads are processes that share an address space, made with `CREATE_THREAD`.
-- The round-robin scheduler becomes a multilevel feedback queue, which favours programs that
-  use little time, with optional real-time priorities.
-- Besides pipes, processes communicate through shared memory and mailboxes.
-- Demand paging could also read a program's pages from its file, instead of all at once.
+Threads, the feedback scheduler, shared memory and mailboxes are built. Demand paging could also
+read a program's pages from its file, instead of all at once.
 
 ## System calls (Phase 4)
 
 Every call has its number already ([System calls](#syscalls)). Those not built yet fail with
-`ENOSYS`: threads, shared memory, modules and networking.
+`ENOSYS`: modules and networking.
 
 ## Files (Phase 4)
 

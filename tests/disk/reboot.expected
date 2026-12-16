@@ -1,5 +1,5 @@
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3752 frames free
+[kernel] 3750 frames free
 [kernel] disk 0 is the root file system
 $ echo written before the reboot > /home/note
 $ mkdir /home/d
@@ -9,9 +9,9 @@ $ ln -s ../note /home/d/link
 $ echo temporary > /tmp/gone
 $ rm /tmp/gone
 $ exit
-[kernel] every process has ended; 3752 frames free
+[kernel] every process has ended; 3750 frames free
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3752 frames free
+[kernel] 3750 frames free
 [kernel] disk 0 is the root file system
 $ cat /home/note
 written before the reboot
@@ -29,9 +29,9 @@ $ exit 3
 $ echo $?
 3
 $ exit
-[kernel] every process has ended; 3752 frames free
+[kernel] every process has ended; 3750 frames free
 [kernel] InvisOS, 16384 KiB of memory
-[kernel] 3752 frames free
+[kernel] 3750 frames free
 [kernel] disk 0 is the root file system
 $ cat < /home/note | wc
 2 7 39
@@ -57,4 +57,4 @@ d
 note
 shell
 $ exit
-[kernel] every process has ended; 3752 frames free
+[kernel] every process has ended; 3750 frames free

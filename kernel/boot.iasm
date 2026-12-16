@@ -6,7 +6,7 @@
     .include "kernel.inc"
     .global start
     .extern print, print_decimal, frames_init, frames_reserve, buddy_init, buddy_alloc
-    .extern buddy_free, process_init, files_init, exec_register, start_program
+    .extern mail_init, buddy_free, process_init, files_init, exec_register, start_program
     .extern init_start, traps_init, schedule, frames_free, buffers_init, inodes_init
     .extern paths_init
 
@@ -73,6 +73,7 @@ start:
     ; without a name starts running at once, as the system tests' programs do.
     ; Then /sbin/init starts, if there is one, or a disk to find it on.
     CALL files_init
+    CALL mail_init
     ADD r1, r17, r20
     CALL buffers_init
     JNZ too_small

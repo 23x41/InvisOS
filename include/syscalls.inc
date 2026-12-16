@@ -76,6 +76,9 @@
 .equ SYS_SEND, 74               ; (pid, buffer, length) phase 4
 .equ SYS_RECEIVE, 75            ; (buffer, length) phase 4
 .equ SYS_LOG, 76                ; (buffer, length) phase 4
+.equ SYS_WAIT_WORD, 77          ; (address, value) phase 4
+.equ SYS_WAKE_WORD, 78          ; (address) phase 4
+.equ SYS_REALTIME, 79           ; (pid, priority) phase 4
 .equ SYS_SOCKET, 80             ; (domain, type, protocol) phase 4
 .equ SYS_BIND, 81               ; (fd, address, length) phase 4
 .equ SYS_LISTEN, 82             ; (fd, backlog) phase 4
@@ -202,6 +205,13 @@
 
 ; Option for wait: return 0 if no child has ended
 .equ WAIT_NO_HANG, 1
+
+; What receive stores: the sender's id and effective user, then the text. Most bytes of text, and of a log line
+.equ MESSAGE_SENDER, 0
+.equ MESSAGE_USER, 8
+.equ MESSAGE_TEXT, 16
+.equ MESSAGE_MOST, 0x400
+.equ LOG_MOST, 0x100
 
 ; Console requests for ioctl
 .equ GET_FOREGROUND, 1

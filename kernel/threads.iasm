@@ -1,0 +1,175 @@
+; Threads, and how a process with threads ends. A thread is a process whose PROC_LEADER is
+; another one (see process.iasm). It ends by thread_exit, and then waits as a ZOMBIE until
+; wait asks for its id or the process ends. When a thread calls exit, or a signal ends it,
+; the whole process ends: every other thread is marked PROC_ENDING, and ends by itself the
+; next time that it would go back to its program, so that none is stopped in the middle of
+; a system call. The leader waits for the others and then gives up what they shared.
+;
+; Threads wait for each other with wait_word and wake_word: the channel is the place of the
+; word in physical memory, so that it also works between processes with shared memory.
+
+    .include "kernel.inc"
+    .global end_process, thread_end
+    .global sys_thread_create, sys_thread_exit, sys_wait_word, sys_wake_word
+    .extern new_process, process_at, process_exit, schedule, sleep, wakeup, runnable
+    .extern syscall_return, user_address, inherit_level, charge
+
+; thread_create(entry, stack, argument) -> the id of a new thread of the caller. It starts
+; at entry with sp = stack and the argument in r1, and the caller's signal mask.
+sys_thread_create:
+    MOV r11, r1
+    MOV r12, r2
+    MOV r13, r3
+    CALL new_process
+    LIT r1, -EAGAIN
+    JNZ create_return
+    MOV r14, r0
+    CREATE_THREAD r14, r11, r12
+    STORE64 r14, CTX_R1, r13
+    STORE64 r14, PROC_LEADER, r10
+    STORE64 r14, PROC_PARENT, r10
+    GET_CONTROL r1, CR_CONTEXT
+    LOAD64 r2, r1, PROC_MASK
+    STORE64 r14, PROC_MASK, r2
+    MOV r2, r14
+    CALL inherit_level
+    LOAD64 r1, r10, PROC_THREADS
+    INC r1
+    STORE64 r10, PROC_THREADS, r1
+    LOAD64 r1, r14, CTX_ID
+create_return:
+    MOV r0, r1
+    JMP syscall_return
+
+; thread_exit(status): ends only the calling thread. The first one stays until it is the
+; last, and then its process ends with that status.
+sys_thread_exit:
+    LIT r2, 255
+    AND r2, r1, r2
+    LIT r3, 8
+    SHL r11, r2, r3
+    GET_CONTROL r12, CR_CONTEXT
+    CMP r12, r10
+    JNZ thread_exit_now
+    LIT r0, WOULD_BLOCK         ; so that a signal can still end it
+    ADDI r1, r10, PROC_THREADS
+    LOAD64 r2, r10, PROC_THREADS
+    TEST r2, r2
+    JNZ syscall_return
+thread_exit_now:
+    STORE64 r12, PROC_EXIT_STATUS, r11
+    MOV r10, r12
+    JMP thread_end
+
+; end_process(r1 = status as wait reports it): ends the process of the one that is running,
+; with all its threads. Jump here.
+end_process:
+    MOV r12, r1
+    GET_CONTROL r10, CR_CONTEXT
+    LOAD64 r11, r10, PROC_LEADER
+    LOAD64 r1, r11, PROC_ENDING
+    TEST r1, r1
+    JNZ thread_end              ; another one was first
+    STORE64 r11, PROC_EXIT_STATUS, r12
+    LIT r1, 1
+    STORE64 r11, PROC_ENDING, r1
+    CLEAR r12                   ; slot
+ending_next:
+    MOV r1, r12
+    CALL process_at
+    TEST r0, r0
+    JZ ending_skip
+    LOAD64 r1, r0, PROC_LEADER
+    CMP r1, r11
+    JNZ ending_skip
+    LOAD64 r2, r0, PROC_STATE
+    CMPI r2, ZOMBIE
+    JZ ending_skip
+    LIT r1, 1
+    STORE64 r0, PROC_ENDING, r1
+    CMPI r2, SLEEPING
+    JNZ ending_skip
+    MOV r1, r0
+    CALL runnable
+ending_skip:
+    INC r12
+    CMPI r12, MAX_PROCS
+    JNZ ending_next
+
+; thread_end(r10 = the running process): it ends. Jump here.
+thread_end:
+    LOAD64 r11, r10, PROC_LEADER
+    CMP r11, r10
+    JZ leader_end
+    CALL charge                 ; its time goes to the leader
+    LOAD64 r1, r11, PROC_TIME
+    LOAD64 r2, r10, PROC_TIME
+    ADD r1, r1, r2
+    STORE64 r11, PROC_TIME, r1
+    LOAD64 r2, r10, PROC_EXIT_STATUS
+    EXIT r10, r2
+    CLEAR r1
+    STORE64 r10, CTX_PAGE_TABLE, r1
+    SET_PAGE_TABLE r1
+    LIT r1, ZOMBIE
+    STORE64 r10, PROC_STATE, r1
+    LOAD64 r1, r11, PROC_THREADS
+    DEC r1
+    STORE64 r11, PROC_THREADS, r1
+    ADDI r1, r11, PROC_THREADS  ; the leader may wait for the last one,
+    CALL wakeup
+    MOV r1, r11                 ; and another thread for this one
+    CALL wakeup
+    JMP schedule
+leader_end:
+    LOAD64 r1, r10, PROC_THREADS
+    TEST r1, r1
+    JZ leader_last
+    ADDI r1, r10, PROC_THREADS
+    CALL sleep
+    JMP leader_end
+leader_last:
+    MOV r1, r10
+    LOAD64 r2, r10, PROC_EXIT_STATUS
+    CALL process_exit
+    JMP schedule
+
+; word_at(r1 = user address) -> r0 = the kernel address of the 8 bytes there. Zero flag set
+; on success, otherwise r0 = an error. The page becomes the process's own first, if it is
+; one to copy on write, so that the address stays right.
+word_at:
+    LIT r0, -EINVAL
+    LIT r2, 7
+    TEST r1, r2
+    JNZ word_done
+    MOV r2, r1
+    LOAD64 r1, r10, CTX_PAGE_TABLE
+    LIT r3, ACCESS_WRITE
+    CALL user_address
+    JZ word_done
+    LIT r0, -EFAULT
+word_done:
+    RET
+
+; wait_word(address, value): sleeps while the 8-byte word there has that value, until
+; wake_word. Whoever changes the word must call that.
+sys_wait_word:
+    MOV r11, r2
+    CALL word_at
+    JNZ syscall_return
+    MOV r1, r0
+    LOAD64 r2, r1, 0
+    CLEAR r0
+    CMP r2, r11
+    JNZ syscall_return
+    LIT r0, WOULD_BLOCK
+    JMP syscall_return
+
+; wake_word(address): everyone who waits for that word looks at it again.
+sys_wake_word:
+    CALL word_at
+    JNZ syscall_return
+    MOV r1, r0
+    CALL wakeup
+    CLEAR r0
+    JMP syscall_return

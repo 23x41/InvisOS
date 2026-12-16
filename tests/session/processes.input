@@ -1,0 +1,10 @@
+/test/processes
+/test/processes
+nice
+nice nice
+nice -n 5 nice -n 3 nice
+nice -n -7 nice
+nice -n 50 nice
+time echo hello | wc
+time none
+nice -n x echo

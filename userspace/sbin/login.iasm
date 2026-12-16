@@ -33,6 +33,7 @@ main:
     JNZ wrong
     LIT r1, ACCOUNT_HOME
     CALL chdir                  ; the shell starts in / if this fails
+    CALL setsid
     LEA r1, me
     CALL start_shell
     LIT r0, 1
