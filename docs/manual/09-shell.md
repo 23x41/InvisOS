@@ -134,7 +134,7 @@ A new disk has these directories. `install` makes them.
 | `/mnt` | Nothing: a place to mount a second disk |
 | `/lib/modules` | Kernel modules. There are two: `zero`, the driver of `/dev/zero`, and `card`, that of the network card |
 | `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
-| `/etc/trust` | The authorities whose certificates count, for HTTPS. Nothing uses it yet. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
+| `/etc/trust` | The authorities whose certificates count, for `https` addresses. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
 | `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
 | `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
@@ -170,7 +170,12 @@ It needs `passt`, a program for Linux that passes on what the machine sends (que
 Debian or Kali: `sudo apt install passt`. Without it, or with `scripts/boot.sh --offline`, the machine starts without a
 network card. Without a connection it starts normally too, but nothing answers.
 
-Pages at `https` addresses don't work yet, and nothing is encrypted. InvisOS can open connections to other
+With `get https://example.com/` the page comes encrypted, and only if the server proves who it is: its certificate must be good
+today, for that name, and lead to an authority in `/etc/trust`. Otherwise `get` says what is wrong and downloads nothing. There is no way to switch this off. Servers
+need TLS 1.3, which nearly all sites have. This cryptography was written for InvisOS and no expert has examined it, so use it to
+read pages, not for secrets that matter. `ping`, `nc` and `http` addresses are never encrypted.
+
+InvisOS can open connections to other
 machines, but none can connect to it, and it can't reach services that listen only on your own computer.
 `10.0.2.2` doesn't answer pings. The name server is the one that your computer uses, so its address differs.
 
@@ -263,7 +268,7 @@ gateway, which passes on what goes to other networks, and the name server, as in
 | `ping [-n N] HOST` | Asks a machine to answer, N times, 4 if left out. Status 0: it did |
 | `lookup NAME` | Asks the name server for an address |
 | `nc HOST PORT`, `nc -l PORT` | Connects to a port, or waits for one connection; sends its input and writes what comes |
-| `get [http://]HOST[:PORT][/PATH] [FILE]` | Downloads from a web server, to FILE or its output. Can't do `https` |
+| `get [http[s]://]HOST[:PORT][/PATH] [FILE]` | Downloads from a web server, to FILE or its output. Goes where the server sends it, up to five times, but never from `https` to `http`. Status 0: it has the whole page |
 | `uname` | Names the kernel |
 
 ## The desktop {#desktop}
@@ -329,11 +334,12 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `accounts.veil` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
 | `password.veil` | `password_check` and `password_line`: hashing passwords, with `digest` |
 | `digest.veil` | `digest_start`, `digest_add` and `digest_end`: SHA-256, SHA-384 and SHA-512. `mac_start` and so on for HMAC, `key_extract` and `key_expand` for HKDF |
-| `mist.veil` | `mist_hide` and `mist_lift`: ChaCha20-Poly1305, which hides a text and notices any change to it. No program uses it yet, nor the next seven |
+| `mist.veil` | `mist_hide` and `mist_lift`: ChaCha20-Poly1305, which hides a text and notices any change to it. |
 | `pact.veil` | `pact_offer` and `pact_agree`: X25519, with which two sides agree on a secret |
 | `curves.veil`, `seals.veil` | `curve_check`, and `seal_check` and `seal_check_pss`: checking ECDSA and RSA signatures |
 | `witness.veil` | `witness_check`: is a server who it says it is? Reads its certificates and follows them up to `/etc/trust`. `witness_reason` says in words why not, and `witness_signed` whether the server signed something |
 | `shroud.veil` | `shroud_open`, `shroud_read`, `shroud_write` and `shroud_close`: TLS 1.3 over a stream that `dial` gave. They give a negative number if something is wrong, and `shroud_reason` says what |
+| `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption. `address_join` says where a link leads, and `errand_reason` what went wrong |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
 | `opcodes.veil` | The opcode table, for `asm`. Generated from `opcodes.yaml` |

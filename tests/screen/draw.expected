@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 13510 frames free
+[kernel] 13259 frames free
 $ /test/draw
 size: 4800270
 a second program: 16
@@ -11,4 +11,4 @@ no such memory: 14
 the kernel: 14
 half a drawing: 22
 $ exit
-[kernel] every process has ended; 13510 frames free
+[kernel] every process has ended; 13259 frames free

@@ -25,8 +25,12 @@ Journaling is optional: InvisFS is safe without it, because of the order in whic
 ## Drivers (Phase 4)
 
 [Loadable modules](#modules) and [the network](#network) are built, with a way to the internet.
-Most web sites need encryption: HTTPS, with TLS 1.3 and certificate checks, is being written in [Veil](#veil) (questions 31 and 33).
-`docs/HTTPS.md` has the design, in five steps. Four are built and tested: the hashes and the cipher, the key exchange and signatures, reading certificates, and TLS itself. The last is that `get` uses them.
+HTTPS works, with TLS 1.3 and certificate checks (questions 31 and 33).
+
+## A browser (Phase 4)
+
+`medium` will show web pages in a window of the desktop: text, links, forms and pictures, without JavaScript (question 34).
+`docs/MEDIUM.md` has the design, in six steps. The first is done: fetching pages, which `get` uses too.
 
 ## Everything invisible (Phase 5)
 

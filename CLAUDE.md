@@ -9,15 +9,15 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 **Phase 4 is in progress** in the order of Q28: users and login, the assembler and
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
-for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Old code is in Veil too (part 4 of `docs/GHOST.md`, Q32): programs, library, drivers and kernel. Next are part 3,
-the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `docs/HTTPS.md`), of which steps 1 to 4 of five are done: the hashes and the cipher, the key exchange and signatures, certificates, and TLS itself. `get` is next.
+for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Old code is in Veil too (part 4 of `docs/GHOST.md`, Q32): programs, library, drivers and kernel. HTTPS (Q33, `docs/HTTPS.md`) is done too. Next are part 3,
+the desktop `seance`, which is written but not yet accepted, and a browser, `medium` (Q34, `docs/MEDIUM.md`), of which step 1 of six is done: fetching pages. Reading HTML is next.
 
 ## Start here
 
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q33 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q34 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
@@ -95,7 +95,7 @@ the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `do
 | `tests/screen/` | Scripts for the keyboard and pointer, with the expected pictures of the screen |
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
-| `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; run by hand, it needs a connection |
+| `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; has `https` servers of its own that `get` must trust or refuse; run by hand, it needs a connection |
 | `scripts/signatures.py` | Makes the cases of `tests/disk/signatures` with OpenSSL (Python's `cryptography`); run by hand, only to add some |
 | `scripts/certificates.py` | Makes the cases of `tests/disk/certificates`, with real chains and OpenSSL's opinion; run by hand, it needs a connection |
 | `scripts/conversations.py` | Makes the cases of `tests/disk/conversations`: TLS recorded with OpenSSL, and a server that breaks rules; run by hand, only to add some |

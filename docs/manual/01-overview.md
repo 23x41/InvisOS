@@ -53,7 +53,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Users | Work: login, passwords, permissions, `su`. See [Users](#users) |
 | Assembler and linker inside InvisOS | Work: `rebuild` makes every program again from `/src`. See [Rebuilding InvisOS](#rebuild) |
 | Loadable kernel modules | Work: `/dev/zero` is one. See [Loadable modules](#modules) |
-| Networking | Works, between machines on one computer and to the internet, which a machine finds by itself: TCP, UDP, ping, names and web downloads, without encryption. See [Networking](#networking) |
+| Networking | Works, between machines on one computer and to the internet, which a machine finds by itself: TCP, UDP, ping, names, and web downloads with or without encryption (HTTPS). See [Networking](#networking) |
 | Compiler | Works: programs in Veil, a language of our own whose source is invisible. It is written in Veil, and makes itself. See [Writing in Veil](#writing-veil) |
 | Floating point | Opcodes assigned, not built in the VM: Phase 4 |
 

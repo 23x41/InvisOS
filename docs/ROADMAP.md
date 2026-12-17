@@ -100,12 +100,19 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
       before give the same output, but for sizes, times and free memory, and `rebuild` makes the same bytes
 - [x] The drivers, the modules and the kernel in Veil (`docs/GHOST.md` part 4, step 5): the tests that were there
       pass, with the modules of `drivers` in Veil too
-- [ ] HTTPS in Veil (Q31, Q33, `docs/HTTPS.md`): TLS 1.3 with certificate checks, used by `get`
+- [x] HTTPS in Veil (Q31, Q33, `docs/HTTPS.md`): TLS 1.3 with certificate checks, used by `get`
     - [x] Hashes and the cipher: the session test `secrets`
     - [x] Big numbers, key exchange and signatures: the disk test `signatures`
     - [x] Certificates, and `make trust`: the disk test `certificates`
     - [x] TLS itself: the disk test `conversations`
-    - [ ] `get`
+    - [x] `get`: the disk test `errands`, and `scripts/internet_test.py`, run by hand since it needs a connection
+- [ ] A browser, `medium`, in Veil (Q34, `docs/MEDIUM.md`)
+    - [x] Fetching: `errand`, which `get` uses too: the disk test `errands`
+    - [ ] Reading HTML
+    - [ ] The window, with links
+    - [ ] Forms, tables and cookies
+    - [ ] Pictures
+    - [ ] Some CSS
 - [ ] Floating-point opcodes in the VM
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 

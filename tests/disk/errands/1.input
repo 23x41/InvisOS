@@ -1,0 +1,14 @@
+/test/errands /test/files/answers
+/test/errands /test/files/answers /bin/get 127.0.0.1:8080/to/301
+/test/errands /test/files/answers /bin/get http://127.0.0.1:8080/to/whole /tmp/page
+cat /tmp/page
+/test/errands /test/files/answers /bin/get 127.0.0.1:8080/none /tmp/other
+cat /tmp/other
+/test/errands /test/files/answers /bin/get 127.0.0.1:8080/cut
+/test/errands /test/files/answers /bin/get 127.0.0.1:8080/round
+/test/errands /test/files/answers /bin/get 127.0.0.1:8080/plain /no/where
+/test/errands /test/files/answers /bin/get 127.0.0.1:8080
+get 127.0.0.1:1/
+get ftp://127.0.0.1/
+get no.such.name
+exit

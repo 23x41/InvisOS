@@ -1,6 +1,6 @@
 # HTTPS
 
-> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. Steps 1 to 4 of five are built; `get` can't use them for `https` addresses yet.
+> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. All five steps are built: `get` takes `https` addresses.
 
 The aim: `get https://en.wikipedia.org/` works, and stops with a clear message if the server can't prove who it is.
 
@@ -166,6 +166,14 @@ Where the standard leaves a choice, or others are less strict, `shroud` does thi
 Two things matter for step 5. `www.google.com` ends its answer to HTTP/1.0 without saying so in TLS, so `get` must know from the header how long a page is, or call it
 cut off. And the bad examples at `badssl.com` only have TLS 1.2: they are refused, but not for what is wrong with their certificates, so
 the test needs others.
+
+**Step 5 is done.** A new module, `errand`, fetches pages for `get`, and for the browser of `docs/MEDIUM.md` later. It asks with HTTP/1.1, so servers
+say how long a page is, or send it in chunks that end with an empty one. It follows five redirects, never from `https` to `http`, and a page that is cut off is an error. The disk test `errands`
+has 248 cases, with a web server inside InvisOS that gives right, odd and broken answers, once in large pieces and once three bytes at a time.
+
+`scripts/internet_test.py` downloads six files from five sites, the same as Linux does, byte for byte. Instead of `badssl.com` it has servers of its own, which are
+refused for what is wrong with them: a certificate that is too old, too new, for another name, by nobody we know or by somebody else than it says, or only TLS 1.2.
+The article about ghosts in Wikipedia, 802 KB, took 1.4 seconds in all, and differs from what Linux got only where Wikipedia writes a new number into every page.
 
 ## Risks
 

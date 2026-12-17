@@ -330,7 +330,7 @@ def main():
                 expect("get", one.status("get http://two.test/some/page /tmp/body", 240), "^0$")
                 two.wait(r"(?m)^\$ ", 120)
                 expect(f"downloaded with {bad}", one.run("wc </tmp/body"), re.escape(size))
-                expect("question", two.run("cat /tmp/asked"), "GET /some/page HTTP/1.0\n(.*\n)*Host: two.test\n")
+                expect("question", two.run("cat /tmp/asked"), "GET /some/page HTTP/1.1\n(.*\n)*Host: two.test\n")
                 # And back, to compare it where it came from.
                 two.type("nc -l 81 </dev/null >/tmp/back")
                 time.sleep(0.3)

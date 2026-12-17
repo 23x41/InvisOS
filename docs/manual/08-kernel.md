@@ -453,7 +453,7 @@ It also uses the shapes and numbers in `kernel.veil`: compile it again when thos
 ## Limits for now
 
 - At most 64 processes and threads exist at once, with 16 segments of shared memory. 96 inodes are in use at once, and 4 file systems are mounted.
-- There are at most 64 sockets, and one network card. There is no IPv6, no encryption, and no
+- There are at most 64 sockets, and one network card. There is no IPv6, no encryption in the kernel, and no
   firewall.
 - The kernel runs with interrupts held back, and a fault in the kernel stops the machine
   (question 18).

@@ -255,6 +255,12 @@ comments, is the only source, and `conjure` shows and saves it.
 
 **Decided (2026-12-17):** as recommended.
 
+### Q34. How does one browse the web in InvisOS? (Phase 4)
+**Recommend:** as `docs/MEDIUM.md` describes it: `medium`, a browser for reading, in a window of the desktop and in
+Veil, with text, links, forms, pictures and some CSS, but without JavaScript.
+
+**Decided (2026-12-17):** as recommended.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

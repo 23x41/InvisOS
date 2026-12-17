@@ -20,7 +20,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `install.sh` | `disk.sh`, `test.sh` | Boots InvisOS's own installer to put the programs and `/etc/trust` on a disk image |
 | `net_test.py` | `test.sh` | Joins two machines with a bad cable and checks that they can talk |
 | `passt.sh` | `boot.sh` | Starts `passt`, which joins a machine to the internet |
-| `internet_test.py` | By hand | Boots as `make run` does, then pings, looks up a name and downloads a file; also boots without `passt` |
+| `internet_test.py` | By hand | Boots as `make run` does, then pings, looks up a name, and downloads files, which must be the same as on Linux. `get` must also refuse bad `https` servers, which the script starts on your computer. Also boots without `passt`. Needs Python's `cryptography` |
 | `signatures.py` | By hand | Makes the cases of the disk test `signatures`, with OpenSSL. Needs Python's `cryptography` |
 | `certificates.py` | By hand | Makes the cases of the disk test `certificates`, and asks OpenSSL about each. Needs a connection and Python's `cryptography` |
 | `conversations.py` | By hand | Makes the cases of the disk test `conversations`: records OpenSSL's server, and plays a bad one, with OpenSSL's client as the judge. Needs `openssl` and Python's `cryptography` |

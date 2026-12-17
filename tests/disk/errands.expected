@@ -1,0 +1,292 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16017 frames free
+[kernel] disk 0 is the root file system
+$ /test/errands /test/files/answers
+## parts of 4000
+# where the page ends
+/plain: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/newlines: 200 OK, 5 bytes, , http://127.0.0.1:8080/newlines, nothing is wrong
+/stay/count: 200 OK, 5 bytes, text/html; charset=utf-8, http://127.0.0.1:8080/stay/count, nothing is wrong
+/stay/nothing: 200 OK, 0 bytes, , http://127.0.0.1:8080/stay/nothing, nothing is wrong
+/stay/204: 204 No Content, 0 bytes, , http://127.0.0.1:8080/stay/204, nothing is wrong
+/stay/304: 304 Not Modified, 0 bytes, , http://127.0.0.1:8080/stay/304, nothing is wrong
+/long: 200 OK, 100000 bytes, , http://127.0.0.1:8080/long, nothing is wrong
+/long/end: 200 OK, 9000 bytes, , http://127.0.0.1:8080/long/end, nothing is wrong
+/empty: 200 OK, 0 bytes, , http://127.0.0.1:8080/empty, nothing is wrong
+/cut: 200 OK, 4 bytes, , http://127.0.0.1:8080/cut, 127.0.0.1: the page was cut off
+/twice/same: 200 OK, 5 bytes, , http://127.0.0.1:8080/twice/same, nothing is wrong
+# chunks
+/stay/chunks: 200 OK, 14 bytes, , http://127.0.0.1:8080/stay/chunks, nothing is wrong
+/stay/chunks/more: 200 OK, 2 bytes, , http://127.0.0.1:8080/stay/chunks/more, nothing is wrong
+/stay/chunks/long: 200 OK, 70010 bytes, , http://127.0.0.1:8080/stay/chunks/long, nothing is wrong
+/stay/chunks/and/count: 200 OK, 2 bytes, , http://127.0.0.1:8080/stay/chunks/and/count, nothing is wrong
+/chunks/cut: 200 OK, 3 bytes, , http://127.0.0.1:8080/chunks/cut, 127.0.0.1: the page was cut off
+/chunks/no/last: 200 OK, 5 bytes, , http://127.0.0.1:8080/chunks/no/last, 127.0.0.1: the page was cut off
+/chunks/cut/end: 200 OK, 5 bytes, , http://127.0.0.1:8080/chunks/cut/end, 127.0.0.1: the page was cut off
+/chunks/no/number: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/no/number, 127.0.0.1: that is not a web server's answer
+/chunks/odd/number: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/odd/number, 127.0.0.1: that is not a web server's answer
+/chunks/below: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/below, 127.0.0.1: that is not a web server's answer
+/chunks/too/long: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/too/long, 127.0.0.1: that is not a web server's answer
+/chunks/wrong/length: 200 OK, 4 bytes, , http://127.0.0.1:8080/chunks/wrong/length, 127.0.0.1: that is not a web server's answer
+# headers
+/asked: 200 OK, 98 bytes, , http://127.0.0.1:8080/asked, nothing is wrong
+/asked/a?b=c&d=%20: 200 OK, 110 bytes, , http://127.0.0.1:8080/asked/a?b=c&d=%20, nothing is wrong
+/wait: 200 OK, 2 bytes, , http://127.0.0.1:8080/wait, nothing is wrong
+/none: 404 Not Found, 5 bytes, , http://127.0.0.1:8080/none, nothing is wrong
+/no/words: 500 , 0 bytes, , http://127.0.0.1:8080/no/words, nothing is wrong
+/no/space: 200 OK, 1 bytes, text/html, http://127.0.0.1:8080/no/space, nothing is wrong
+/many/words: 200 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 1 bytes, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, http://127.0.0.1:8080/many/words, nothing is wrong
+/zero: 200 OK, 1 bytes, a b, http://127.0.0.1:8080/zero, nothing is wrong
+/not/web: 0 , 0 bytes, , http://127.0.0.1:8080/not/web, 127.0.0.1: that is not a web server's answer
+/not/web/2: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/2, 127.0.0.1: that is not a web server's answer
+/not/web/3: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/3, 127.0.0.1: that is not a web server's answer
+/not/web/4: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/4, 127.0.0.1: that is not a web server's answer
+/not/web/5: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/5, 127.0.0.1: that is not a web server's answer
+/not/web/6: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/6, 127.0.0.1: that is not a web server's answer
+/not/web/7: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/7, 127.0.0.1: that is not a web server's answer
+/not/web/8: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/8, 127.0.0.1: that is not a web server's answer
+/not/web/9: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/9, 127.0.0.1: that is not a web server's answer
+/not/web/10: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/10, 127.0.0.1: that is not a web server's answer
+/silence: 0 , 0 bytes, , http://127.0.0.1:8080/silence, 127.0.0.1: it ended without an answer
+/stops: 200 OK, 0 bytes, text/html, http://127.0.0.1:8080/stops, 127.0.0.1: the page was cut off
+/endless: 200 OK, 0 bytes, , http://127.0.0.1:8080/endless, 127.0.0.1: that is not a web server's answer
+/count/wrong: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/wrong, 127.0.0.1: that is not a web server's answer
+/count/none: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/none, 127.0.0.1: that is not a web server's answer
+/count/below: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/below, 127.0.0.1: that is not a web server's answer
+/count/huge: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/huge, 127.0.0.1: that is not a web server's answer
+/count/twice: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/twice, 127.0.0.1: that is not a web server's answer
+/packed: 200 OK, 0 bytes, , http://127.0.0.1:8080/packed, 127.0.0.1: the page is packed in a way that InvisOS doesn't know
+/packed/2: 200 OK, 0 bytes, , http://127.0.0.1:8080/packed/2, 127.0.0.1: the page is packed in a way that InvisOS doesn't know
+/count/sign: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/sign, 127.0.0.1: that is not a web server's answer
+/packed/3: 200 OK, 0 bytes, , http://127.0.0.1:8080/packed/3, 127.0.0.1: the page is packed in a way that InvisOS doesn't know
+/chunks/no/digits: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/no/digits, 127.0.0.1: that is not a web server's answer
+# sent on
+/to/301: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/302: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/303: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/307: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/308: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/not/300: 300 Moved, 4 bytes, , http://127.0.0.1:8080/not/300, nothing is wrong
+/not/304: 304 Moved, 0 bytes, , http://127.0.0.1:8080/not/304, nothing is wrong
+/not/305: 305 Moved, 4 bytes, , http://127.0.0.1:8080/not/305, nothing is wrong
+/not/306: 306 Moved, 4 bytes, , http://127.0.0.1:8080/not/306, nothing is wrong
+/to/nowhere: 302 Found, 4 bytes, , http://127.0.0.1:8080/to/nowhere, nothing is wrong
+/to/empty: 302 Moved, 4 bytes, , http://127.0.0.1:8080/to/empty, nothing is wrong
+/to/whole: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/near/by: 200 OK, 4 bytes, , http://127.0.0.1:8080/to/near/here, nothing is wrong
+/to/near/here: 200 OK, 4 bytes, , http://127.0.0.1:8080/to/near/here, nothing is wrong
+/five/5: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/4: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/3: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/2: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/1: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/0: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/6: 302 Moved, 0 bytes, , http://127.0.0.1:8080/five/1, 127.0.0.1: it was sent on too many times
+/round: 302 Moved, 0 bytes, , http://127.0.0.1:8080/round, 127.0.0.1: it was sent on too many times
+/to/mail: 302 Moved, 0 bytes, , http://127.0.0.1:8080/to/mail, 127.0.0.1: it sends us to an address that can't be right
+/to/trick: 302 Moved, 0 bytes, , http://127.0.0.1:8080/to/trick, 127.0.0.1: it sends us to an address that can't be right
+/to/far: 302 Moved, 0 bytes, , http://127.0.0.1:8080/to/far, 127.0.0.1: it sends us to an address that can't be right
+/to/odd: 200 OK, 3 bytes, , http://127.0.0.1:8080/odd%20one%C3%A9, nothing is wrong
+/odd%20one%C3%A9: 200 OK, 3 bytes, , http://127.0.0.1:8080/odd%20one%C3%A9, nothing is wrong
+/to/closed: 0 , 0 bytes, , http://127.0.0.1:1/, 127.0.0.1: connection refused
+# other addresses
+http://127.0.0.1:1/: 0 , 0 bytes, , http://127.0.0.1:1/, 127.0.0.1: connection refused
+http://no.such.name/: 0 , 0 bytes, , http://no.such.name/, no such host: no.such.name
+ftp://127.0.0.1/: 0 , 0 bytes, , ftp://127.0.0.1/, that can't be the address of a page: ftp://127.0.0.1/
+127.0.0.1: 0 , 0 bytes, , 127.0.0.1, that can't be the address of a page: 127.0.0.1
+http://: 0 , 0 bytes, , http://, that can't be the address of a page: http://
+http://a..b:99999/: 0 , 0 bytes, , http://a..b:99999/, that can't be the address of a page: http://a..b:99999/
+# links
+g -> http://a/b/c/g
+./g -> http://a/b/c/g
+g/ -> http://a/b/c/g/
+/g -> http://a/g
+?y -> http://a/b/c/d;p?y
+g?y -> http://a/b/c/g?y
+;x -> http://a/b/c/;x
+g;x -> http://a/b/c/g;x
+g;x?y -> http://a/b/c/g;x?y
+. -> http://a/b/c/
+./ -> http://a/b/c/
+.. -> http://a/b/
+../ -> http://a/b/
+../g -> http://a/b/g
+../.. -> http://a/
+../../ -> http://a/
+../../g -> http://a/g
+../../../g -> http://a/g
+../../../../g -> http://a/g
+/./g -> http://a/g
+/../g -> http://a/g
+g. -> http://a/b/c/g.
+.g -> http://a/b/c/.g
+g.. -> http://a/b/c/g..
+..g -> http://a/b/c/..g
+./../g -> http://a/b/g
+./g/. -> http://a/b/c/g/
+g/./h -> http://a/b/c/g/h
+g/../h -> http://a/b/c/h
+g;x=1/./y -> http://a/b/c/g;x=1/y
+g;x=1/../y -> http://a/b/c/y
+g?y/./x -> http://a/b/c/g?y/./x
+g?y/../x -> http://a/b/c/g?y/../x
+//g -> http://g/
+#s -> http://a/b/c/d;p?q
+g#s -> http://a/b/c/g
+g?y#s -> http://a/b/c/g?y
+g#s/../x -> http://a/b/c/g
+g;x?y#s -> http://a/b/c/g;x?y
+g:h -> -
+http:g -> -
+mailto:a@b.c -> -
+javascript:void(0) -> -
+data:,x -> -
+//other.test:443/x -> https://other.test/x
+http://Other.test:80 -> http://other.test/
+c -> http://example.test:8080/a/c
+?c -> http://example.test:8080/a/b?c
+a/../../b/./c/.. -> http://example.test/b/
+z -> http://example.test/z
+\s\n/b\nc\s\s -> http://example.test/bc
+b\sc"<d> -> http://example.test/b%20c%22%3Cd%3E
+%2e%2E/b% -> http://example.test/%2e%2E/b%
+\xe2\x82\xac?\xe2\x82\xac -> http://example.test/%E2%82%AC?%E2%82%AC
+HTTPS://Example.test:0443/B -> https://example.test/B
+http://example.test:/b -> http://example.test/b
+http://example.test?b -> http://example.test/?b
+http://example.test:81x/b -> -
+http://example.test:0/b -> -
+http://example.test:65536/b -> -
+http://example.test:65535/b -> http://example.test:65535/b
+http://me:word@example.test/b -> -
+http://exam\sple.test/b -> -
+http://\xc3\xa9.test/b -> -
+http:///b -> -
+http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/b -> http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/b
+http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/b -> -
+/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -> http://example.test/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb -> -
+1:2 -> http://example.test/1:2
+b/c:d -> http://example.test/b/c:d
+.../b -> http://example.test/.../b
+## parts of 3
+# where the page ends
+/plain: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/newlines: 200 OK, 5 bytes, , http://127.0.0.1:8080/newlines, nothing is wrong
+/stay/count: 200 OK, 5 bytes, text/html; charset=utf-8, http://127.0.0.1:8080/stay/count, nothing is wrong
+/stay/nothing: 200 OK, 0 bytes, , http://127.0.0.1:8080/stay/nothing, nothing is wrong
+/stay/204: 204 No Content, 0 bytes, , http://127.0.0.1:8080/stay/204, nothing is wrong
+/stay/304: 304 Not Modified, 0 bytes, , http://127.0.0.1:8080/stay/304, nothing is wrong
+/long: 200 OK, 100000 bytes, , http://127.0.0.1:8080/long, nothing is wrong
+/long/end: 200 OK, 9000 bytes, , http://127.0.0.1:8080/long/end, nothing is wrong
+/empty: 200 OK, 0 bytes, , http://127.0.0.1:8080/empty, nothing is wrong
+/cut: 200 OK, 4 bytes, , http://127.0.0.1:8080/cut, 127.0.0.1: the page was cut off
+/twice/same: 200 OK, 5 bytes, , http://127.0.0.1:8080/twice/same, nothing is wrong
+# chunks
+/stay/chunks: 200 OK, 14 bytes, , http://127.0.0.1:8080/stay/chunks, nothing is wrong
+/stay/chunks/more: 200 OK, 2 bytes, , http://127.0.0.1:8080/stay/chunks/more, nothing is wrong
+/stay/chunks/long: 200 OK, 70010 bytes, , http://127.0.0.1:8080/stay/chunks/long, nothing is wrong
+/stay/chunks/and/count: 200 OK, 2 bytes, , http://127.0.0.1:8080/stay/chunks/and/count, nothing is wrong
+/chunks/cut: 200 OK, 3 bytes, , http://127.0.0.1:8080/chunks/cut, 127.0.0.1: the page was cut off
+/chunks/no/last: 200 OK, 5 bytes, , http://127.0.0.1:8080/chunks/no/last, 127.0.0.1: the page was cut off
+/chunks/cut/end: 200 OK, 5 bytes, , http://127.0.0.1:8080/chunks/cut/end, 127.0.0.1: the page was cut off
+/chunks/no/number: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/no/number, 127.0.0.1: that is not a web server's answer
+/chunks/odd/number: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/odd/number, 127.0.0.1: that is not a web server's answer
+/chunks/below: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/below, 127.0.0.1: that is not a web server's answer
+/chunks/too/long: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/too/long, 127.0.0.1: that is not a web server's answer
+/chunks/wrong/length: 200 OK, 4 bytes, , http://127.0.0.1:8080/chunks/wrong/length, 127.0.0.1: that is not a web server's answer
+# headers
+/asked: 200 OK, 98 bytes, , http://127.0.0.1:8080/asked, nothing is wrong
+/asked/a?b=c&d=%20: 200 OK, 110 bytes, , http://127.0.0.1:8080/asked/a?b=c&d=%20, nothing is wrong
+/wait: 200 OK, 2 bytes, , http://127.0.0.1:8080/wait, nothing is wrong
+/none: 404 Not Found, 5 bytes, , http://127.0.0.1:8080/none, nothing is wrong
+/no/words: 500 , 0 bytes, , http://127.0.0.1:8080/no/words, nothing is wrong
+/no/space: 200 OK, 1 bytes, text/html, http://127.0.0.1:8080/no/space, nothing is wrong
+/many/words: 200 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, 1 bytes, bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb, http://127.0.0.1:8080/many/words, nothing is wrong
+/zero: 200 OK, 1 bytes, a b, http://127.0.0.1:8080/zero, nothing is wrong
+/not/web: 0 , 0 bytes, , http://127.0.0.1:8080/not/web, 127.0.0.1: that is not a web server's answer
+/not/web/2: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/2, 127.0.0.1: that is not a web server's answer
+/not/web/3: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/3, 127.0.0.1: that is not a web server's answer
+/not/web/4: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/4, 127.0.0.1: that is not a web server's answer
+/not/web/5: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/5, 127.0.0.1: that is not a web server's answer
+/not/web/6: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/6, 127.0.0.1: that is not a web server's answer
+/not/web/7: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/7, 127.0.0.1: that is not a web server's answer
+/not/web/8: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/8, 127.0.0.1: that is not a web server's answer
+/not/web/9: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/9, 127.0.0.1: that is not a web server's answer
+/not/web/10: 0 , 0 bytes, , http://127.0.0.1:8080/not/web/10, 127.0.0.1: that is not a web server's answer
+/silence: 0 , 0 bytes, , http://127.0.0.1:8080/silence, 127.0.0.1: it ended without an answer
+/stops: 200 OK, 0 bytes, text/html, http://127.0.0.1:8080/stops, 127.0.0.1: the page was cut off
+/endless: 200 OK, 0 bytes, , http://127.0.0.1:8080/endless, 127.0.0.1: that is not a web server's answer
+/count/wrong: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/wrong, 127.0.0.1: that is not a web server's answer
+/count/none: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/none, 127.0.0.1: that is not a web server's answer
+/count/below: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/below, 127.0.0.1: that is not a web server's answer
+/count/huge: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/huge, 127.0.0.1: that is not a web server's answer
+/count/twice: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/twice, 127.0.0.1: that is not a web server's answer
+/packed: 200 OK, 0 bytes, , http://127.0.0.1:8080/packed, 127.0.0.1: the page is packed in a way that InvisOS doesn't know
+/packed/2: 200 OK, 0 bytes, , http://127.0.0.1:8080/packed/2, 127.0.0.1: the page is packed in a way that InvisOS doesn't know
+/count/sign: 200 OK, 0 bytes, , http://127.0.0.1:8080/count/sign, 127.0.0.1: that is not a web server's answer
+/packed/3: 200 OK, 0 bytes, , http://127.0.0.1:8080/packed/3, 127.0.0.1: the page is packed in a way that InvisOS doesn't know
+/chunks/no/digits: 200 OK, 0 bytes, , http://127.0.0.1:8080/chunks/no/digits, 127.0.0.1: that is not a web server's answer
+# sent on
+/to/301: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/302: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/303: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/307: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/308: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/not/300: 300 Moved, 4 bytes, , http://127.0.0.1:8080/not/300, nothing is wrong
+/not/304: 304 Moved, 0 bytes, , http://127.0.0.1:8080/not/304, nothing is wrong
+/not/305: 305 Moved, 4 bytes, , http://127.0.0.1:8080/not/305, nothing is wrong
+/not/306: 306 Moved, 4 bytes, , http://127.0.0.1:8080/not/306, nothing is wrong
+/to/nowhere: 302 Found, 4 bytes, , http://127.0.0.1:8080/to/nowhere, nothing is wrong
+/to/empty: 302 Moved, 4 bytes, , http://127.0.0.1:8080/to/empty, nothing is wrong
+/to/whole: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
+/to/near/by: 200 OK, 4 bytes, , http://127.0.0.1:8080/to/near/here, nothing is wrong
+/to/near/here: 200 OK, 4 bytes, , http://127.0.0.1:8080/to/near/here, nothing is wrong
+/five/5: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/4: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/3: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/2: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/1: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/0: 200 OK, 1 bytes, , http://127.0.0.1:8080/five/0, nothing is wrong
+/five/6: 302 Moved, 0 bytes, , http://127.0.0.1:8080/five/1, 127.0.0.1: it was sent on too many times
+/round: 302 Moved, 0 bytes, , http://127.0.0.1:8080/round, 127.0.0.1: it was sent on too many times
+/to/mail: 302 Moved, 0 bytes, , http://127.0.0.1:8080/to/mail, 127.0.0.1: it sends us to an address that can't be right
+/to/trick: 302 Moved, 0 bytes, , http://127.0.0.1:8080/to/trick, 127.0.0.1: it sends us to an address that can't be right
+/to/far: 302 Moved, 0 bytes, , http://127.0.0.1:8080/to/far, 127.0.0.1: it sends us to an address that can't be right
+/to/odd: 200 OK, 3 bytes, , http://127.0.0.1:8080/odd%20one%C3%A9, nothing is wrong
+/odd%20one%C3%A9: 200 OK, 3 bytes, , http://127.0.0.1:8080/odd%20one%C3%A9, nothing is wrong
+/to/closed: 0 , 0 bytes, , http://127.0.0.1:1/, 127.0.0.1: connection refused
+# other addresses
+http://127.0.0.1:1/: 0 , 0 bytes, , http://127.0.0.1:1/, 127.0.0.1: connection refused
+http://no.such.name/: 0 , 0 bytes, , http://no.such.name/, no such host: no.such.name
+ftp://127.0.0.1/: 0 , 0 bytes, , ftp://127.0.0.1/, that can't be the address of a page: ftp://127.0.0.1/
+127.0.0.1: 0 , 0 bytes, , 127.0.0.1, that can't be the address of a page: 127.0.0.1
+http://: 0 , 0 bytes, , http://, that can't be the address of a page: http://
+http://a..b:99999/: 0 , 0 bytes, , http://a..b:99999/, that can't be the address of a page: http://a..b:99999/
+# links
+248 cases, wrong: 0
+$ /test/errands /test/files/answers /bin/get 127.0.0.1:8080/to/301
+hello
+$ /test/errands /test/files/answers /bin/get http://127.0.0.1:8080/to/whole /tmp/page
+$ cat /tmp/page
+hello
+$ /test/errands /test/files/answers /bin/get 127.0.0.1:8080/none /tmp/other
+get: the server says: 404 Not Found
+$ cat /tmp/other
+cat: /tmp/other: no such file
+$ /test/errands /test/files/answers /bin/get 127.0.0.1:8080/cut
+hellget: 127.0.0.1: the page was cut off
+$ /test/errands /test/files/answers /bin/get 127.0.0.1:8080/round
+get: 127.0.0.1: it was sent on too many times
+$ /test/errands /test/files/answers /bin/get 127.0.0.1:8080/plain /no/where
+get: /no/where: no such file
+$ /test/errands /test/files/answers /bin/get 127.0.0.1:8080
+get: 127.0.0.1: it ended without an answer
+$ get 127.0.0.1:1/
+get: 127.0.0.1: connection refused
+$ get ftp://127.0.0.1/
+usage: get [http[s]://]HOST[:PORT][/PATH] [FILE]
+$ get no.such.name
+get: no such host: no.such.name
+$ exit
+[kernel] every process has ended; 16017 frames free
