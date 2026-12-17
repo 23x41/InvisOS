@@ -128,6 +128,7 @@ runs twice, and must leave two identical disks.
 | `accounts` | Logging in and out, `su`, `passwd`, `adduser`, restarting, and what is refused |
 | `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
 | `rebuild` | InvisOS makes all its programs again, the same as the Rust tools; what `asm` and `ld` say about mistakes |
+| `signatures` | Long numbers, key exchanges and signatures, right and wrong: 697 cases that `scripts/signatures.py` made with OpenSSL |
 | `veil` | What the compiler says about 38 mistakes; `veil` and `unveil`; a program typed in `conjure`, compiled and run |
 | `drivers` | Loading and unloading kernel modules, at boot too; a device whose users wait; modules that must be refused |
 | `together` | Four processes use the disk at once |

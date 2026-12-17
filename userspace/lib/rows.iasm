@@ -1,0 +1,88 @@
+; Long numbers: rows of 64-bit words, the lowest first. These are the loops that pass a carry on from
+; one word to the next, for which Veil has no word. count is always even. The rows may be secret:
+; which instructions run depends on count alone, and nothing is left on the stack.
+
+    .global multiply_row, add_row, take_row
+
+; multiply_row(r1 = place, r2 = row, r3 = word, r4 = count) -> r0: adds the row times the word to what
+; is at the place, which has one word more than the row. It gives what is carried out of that one, 0 or 1.
+multiply_row:
+    CLEAR r0                    ; the carry, a whole word
+    CLEAR r7
+    LIT r8, 1
+    SHR r4, r4, r8              ; two words each time
+multiply_words:
+    LOAD64 r5, r2, 0
+    MULHU r6, r5, r3
+    MUL r5, r5, r3
+    ADD r5, r5, r0
+    ADC r6, r6, r7
+    LOAD64 r8, r1, 0
+    ADD r5, r5, r8
+    ADC r0, r6, r7
+    STORE64 r1, 0, r5
+    LOAD64 r5, r2, 8
+    MULHU r6, r5, r3
+    MUL r5, r5, r3
+    ADD r5, r5, r0
+    ADC r6, r6, r7
+    LOAD64 r8, r1, 8
+    ADD r5, r5, r8
+    ADC r0, r6, r7
+    STORE64 r1, 8, r5
+    ADDI r1, r1, 16
+    ADDI r2, r2, 16
+    LOOP r4, multiply_words
+    LOAD64 r5, r1, 0
+    ADD r5, r5, r0
+    ADC r0, r7, r7
+    STORE64 r1, 0, r5
+    RET
+
+; add_row(r1 = place, r2 = row, r3 = other, r4 = count) -> r0 = the carry, 0 or 1: puts their sum at
+; the place, which may be one of them.
+add_row:
+    LIT r8, 1
+    SHR r4, r4, r8
+    CLEAR r7
+    CLEAR r0
+add_words:
+    CMP r7, r0                  ; a borrow if the last two words carried
+    LOAD64 r5, r2, 0
+    LOAD64 r6, r3, 0
+    ADC r5, r5, r6
+    STORE64 r1, 0, r5
+    LOAD64 r5, r2, 8
+    LOAD64 r6, r3, 8
+    ADC r5, r5, r6
+    STORE64 r1, 8, r5
+    ADC r0, r7, r7
+    ADDI r1, r1, 16
+    ADDI r2, r2, 16
+    ADDI r3, r3, 16
+    LOOP r4, add_words
+    RET
+
+; take_row(r1 = place, r2 = row, r3 = other, r4 = count) -> r0 = the borrow, 0 or 1: the same with the row
+; minus the other.
+take_row:
+    LIT r8, 1
+    SHR r4, r4, r8
+    CLEAR r7
+    CLEAR r0
+take_words:
+    CMP r7, r0
+    LOAD64 r5, r2, 0
+    LOAD64 r6, r3, 0
+    SBB r5, r5, r6
+    STORE64 r1, 0, r5
+    LOAD64 r5, r2, 8
+    LOAD64 r6, r3, 8
+    SBB r5, r5, r6
+    STORE64 r1, 8, r5
+    ADC r0, r7, r7
+    ADDI r1, r1, 16
+    ADDI r2, r2, 16
+    ADDI r3, r3, 16
+    LOOP r4, take_words
+    RET

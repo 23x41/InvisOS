@@ -204,8 +204,8 @@ ghost strlen text as many byte
   nothing runs before `main` to fill them in. Others can't see what is in a grave, so a module has ghosts that
   give what they need: `account_home`, for example.
 - A file in `lib/` without a grave is only for `summon`: its ghosts become part of each program. `lib.veil` summons what nearly every
-  program needs: `calls`, `string`, `io`, `files`, `command` and `groups`. `accounts`, `records`, `password`, `hosts`, `digest`
-  and `mist` are for those that need them.
+  program needs: `calls`, `string`, `io`, `files`, `command` and `groups`. `accounts`, `records`, `password`, `hosts` and
+  those for encryption, such as `digest`, are for those that need them.
 
 **In the kernel** a file begins with `grave` alone. Its variables and arrays are then in the module itself, so that the kernel's image has them. They
 start as 0 too. Nothing in it can be `veiled`, and a text must be `carved`. A module for `load_module` is such a file too.
@@ -220,12 +220,12 @@ Veil can't call a ghost by its address. What differs between programs is a ghost
 | `0x6f0_0000` | Its texts |
 | `0x700_0000` | `string`, and every `0x1000` `io`, `errors` and `files`; `command` at `0x700_8000`, `hosts` at `0x700_a000` |
 | `0x701_0000`, `0x702_0000`, `0x703_0000` | `accounts`, `password`, `groups` |
-| `0x704_0000`, `0x704_1000` | `digest`, `mist` |
+| `0x704_0000`, and every `0x1000` | `digest`, `mist` and `sums`; `pact` at `0x704_4000`, `curves` at `0x704_5000`, `seals` at `0x704_c000` |
 | `0x705_0000` | `threads`, which is in assembly |
 | `0x710_0000` | `records` |
 
 What stays in assembly is what Veil can't say: `start` (the first instructions, `decode` and what runs when a signal comes), `calls` (one
-`SYSCALL` each, made from `syscalls.yaml`), `threads` (a stack of its own for each) and `veil` (the checks, and what
+`SYSCALL` each, made from `syscalls.yaml`), `threads` (a stack of its own for each), `rows` (carrying from word to word in long numbers) and `veil` (the checks, and what
 unpacks texts).
 
 ## Invisible from the first day

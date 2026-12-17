@@ -10,7 +10,7 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
 for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Old code is in Veil too (part 4 of `docs/GHOST.md`, Q32): programs, library, drivers and kernel. Next are part 3,
-the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `docs/HTTPS.md`), of which step 1 of five, the hashes and the cipher, is done.
+the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `docs/HTTPS.md`), of which steps 1 and 2 of five are done: the hashes and the cipher, and the key exchange and signatures.
 
 ## Start here
 
@@ -96,6 +96,7 @@ the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `do
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; run by hand, it needs a connection |
+| `scripts/signatures.py` | Makes the cases of `tests/disk/signatures` with OpenSSL (Python's `cryptography`); run by hand, only to add some |
 | `scripts/virtualbox_test.py` | Boots a temporary VirtualBox machine and types at it; run by hand, it needs a connection |
 | `tests/disk/` | Sessions that boot several times from one disk, checked after each |
 | `docs/manual/` | Manual chapters, figures and style (Markdown) |

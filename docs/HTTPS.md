@@ -1,6 +1,6 @@
 # HTTPS
 
-> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. Step 1 of five is built; `https` addresses don't work yet.
+> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. Steps 1 and 2 of five are built; `https` addresses don't work yet.
 
 The aim: `get https://en.wikipedia.org/` works, and stops with a clear message if the server can't prove who it is.
 
@@ -47,14 +47,16 @@ Each is a module in `userspace/lib/`, in Veil. The names are proposals.
 | --- | --- |
 | `digest` | SHA-256, and SHA-384 and SHA-512, taken out of `password`; HMAC and HKDF |
 | `mist` | ChaCha20-Poly1305, which hides the traffic and notices any change to it |
-| `sums` | Numbers of 256 to 4096 bits |
+| `sums` | Calculating with numbers of 256 to 4096 bits, modulo another |
+| `rows` | Its inner loops, and those of `pact`, in assembly: they pass a carry from word to word |
 | `pact` | X25519, with which both sides agree on a key |
 | `curves` | Checks ECDSA signatures. InvisOS never signs, so nothing secret is in it |
-| `witness` | Reads certificates, follows the chain to `/etc/trust`, checks RSA signatures |
+| `seals` | Checks RSA signatures, of both kinds (PKCS #1 v1.5 in certificates, PSS in TLS) |
+| `witness` | Reads certificates, and follows the chain to `/etc/trust` |
 | `shroud` | TLS itself: `shroud_open` with a connection and a host name, then `shroud_read`, `shroud_write` and `shroud_close` |
 
 What has to do with keys is `veiled`, so the compiler refuses to branch on it, or to choose an element by it. Long multiplication needs the upper half of a product
-and the carry; `beyond` already gives Veil these instructions, and no new opcode is needed.
+and the carry. The VM has instructions for both, so no new opcode is needed, but Veil has no words for them: that is why `rows` is in assembly.
 
 ## What is checked
 
@@ -96,11 +98,25 @@ network, and gives the same result every time. Programs that people use have no 
 cipher, also with texts that were changed. What it expects comes from Python's libraries, not from our own code. Hiding or lifting takes
 0.6 ms for each KiB, so 1.6 MB a second before the network and the rest of TLS; SHA-256 takes 1.6 ms for each KiB. Hashing a password takes as long as before.
 
+**Step 2 is done.** The disk test `signatures` has 697 cases: the examples of RFC 7748 and 6979, sums with words where carries easily go wrong, points that
+are the same, opposite or infinitely far away, and signatures that are spoilt or only look right. `scripts/signatures.py` made them, and
+the answers are OpenSSL's, or plain arithmetic's in Python. Measured on the Linux VM:
+
+| | Time |
+| --- | --- |
+| X25519, which a connection needs twice | 24 ms |
+| An ECDSA signature on P-256 | 51 ms |
+| On P-384 | 127 ms |
+| An RSA signature with 2048 bits | 8 to 10 ms |
+| With 4096 bits | 29 to 32 ms |
+
+Connecting to Wikipedia, with three signatures on P-384 and one on P-256, should therefore take about half a second, and not one as estimated above.
+
 ## Risks
 
 | Risk | What we do |
 | --- | --- |
-| Long numbers are too slow | They are in step 2, before anything depends on them. The inner loop can become assembly, as in `threads` |
+| Long numbers are too slow | They were in step 2, before anything depended on them, and are fast enough with their inner loops in assembly |
 | A check is missing, and everything seems to work | Step 3 tests each rule by breaking it |
 | A server sends nonsense to confuse us | Every length is checked against what is there. Veil's checks on arrays stay on, except in the arithmetic |
 | The list of authorities grows old | `make trust` renews it, and the file says which version it comes from |
