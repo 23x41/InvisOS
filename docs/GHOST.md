@@ -122,6 +122,11 @@ system call itself. They are invisible too, as `.i`.
 **Steps 1 to 4 are done.** For the library, Veil learned `grave`, which makes a file a module (`docs/LANGUAGE.md`). The new `asm` takes
 1.5 times as long as the one in assembly, and `ld` 1.3 times, for the same bytes.
 
+**Step 5 is done.** A `grave` without an address is for the kernel, whose data is in its image, and `beyond NAME is "..."` is an
+instruction that Veil has no word for. About 400 lines of assembly are left in `kernel/`. The kernel has 8,700 lines where it had
+15,700, its image is 1.4 times as big, and it compiles itself. The same work takes about as long as before: copying and comparing
+files 6% longer, and `ping` to the machine itself 1.5 times as long.
+
 The VM stays in Rust until stages 3 and 4 of Phase 5, where it is rewritten in Veil and translated to machine code. Only then is
 everything invisible.
 

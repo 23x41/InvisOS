@@ -38,7 +38,7 @@ A few details worth knowing:
 - Don't begin a plain program with a 0 group, for example with `.zero`. Files that begin that
   way are taken for images or objects, so the VM reports `bad header`.
 - An `.equ` constant must be defined before it is used. Numbers that several files need go in
-  a shared file that each one includes, as `kernel/kernel.inc` does for the kernel. An included
+  a shared file that each one includes, as `userspace/lib/lib.inc` is for programs. An included
   file shouldn't be named `.iasm`, or it would be assembled on its own as well.
 
 ## Common patterns

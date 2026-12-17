@@ -168,6 +168,13 @@ beyond append place as many byte, text as many byte > many byte
 beyond is_directory path as many byte > sign
 ```
 
+An instruction that Veil has no word for can stand in the place of a function. Its arguments are in `r1`, `r2` and so on, and its result must
+be in `r0`; more than one are separated by `\n`:
+
+```text
+beyond swapped value is "BSWAP r0, r1"
+```
+
 `sign` is for functions that answer with the zero flag: 1 if it is set. Through `calls`, `summon lib` has every system call
 except `times`, whose name is a word of the language; `beyond time_spent place as many number` is the same one.
 `umask` calls its argument `bits` for that reason too.
@@ -200,6 +207,10 @@ ghost strlen text as many byte
   program needs: `calls`, `string`, `io`, `files`, `command` and `groups`. `accounts`, `records`, `password` and `hosts` are for
   those that need them.
 
+**In the kernel** a file begins with `grave` alone. Its variables and arrays are then in the module itself, so that the kernel's image has them. They
+start as 0 too. Nothing in it can be `veiled`, and a text must be `carved`. A module for `load_module` is such a file too.
+
+`ghost NAME`, as a value, is the address of a ghost, for a table or for `thread_start`.
 Veil can't call a ghost by its address. What differs between programs is a ghost with a fixed name instead: `arguments.veil` has
 `beyond each path as many byte`, and each program that summons it has its own `each`, which `each_argument` calls.
 

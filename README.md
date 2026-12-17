@@ -10,7 +10,8 @@ file looks empty.
 > permissions, InvisOS can rebuild its own programs from source with its own assembler
 > and linker, programs can use threads, shared memory and mailboxes, drivers can be
 > loaded while the system runs, and it is on the internet after `make run`. Programs can be
-> written in Veil, a language of its own whose source is invisible too, with a compiler written in Veil.
+> written in Veil, a language of its own whose source is invisible too, with a compiler written in Veil. The
+> kernel and all the programs are in it.
 > This README describes the goal and says where things stand today.
 
 **Full documentation:** [`MANUAL/InvisOS_Manual.pdf`](MANUAL/InvisOS_Manual.pdf) explains the

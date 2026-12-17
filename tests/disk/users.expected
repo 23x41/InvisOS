@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16028 frames free
+[kernel] 16017 frames free
 [kernel] disk 0 is the root file system
 $ cd /test
 $ /test/users
@@ -20,4 +20,4 @@ drwxr-xr-x 2 0 0 4096 locked
 ----rw-rw- 1 1000 1000 0 shut
 drwxrwxrwt 2 0 0 4096 sticky
 $ exit
-[kernel] every process has ended; 16028 frames free
+[kernel] every process has ended; 16017 frames free

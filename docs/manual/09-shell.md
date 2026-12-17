@@ -329,6 +329,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `password.veil` | `password_check` and `password_line`: hashing |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
 | `opcodes.veil` | The opcode table, for `asm`. Generated from `opcodes.yaml` |
+| `numbers.veil` | The numbers of errors, signals, flags and requests, for the kernel and programs. Generated from `syscalls.yaml` |
 | `invisfs.veil` | The layout of the disk, for `mkfs` and `fsck`. Generated from `include/invisfs.inc` |
 | `veil.iasm` | What every program in Veil needs while it runs, and `parse_number` for assembly |
 | `hidden.veil` | `reveal` and `conceal`: reading and writing Veil files |
@@ -350,9 +351,9 @@ To draw, use `glass` from Veil (`userspace/lib/glass.veil`): `glass_open` takes 
 collect drawings on it or on a picture in memory, and `glass_flush` has them done. `pointer_next` waits for the mouse.
 `tests/screen/draw/` is an example. `terminal_start`, from `terminal.veil`, runs a program on a terminal of its own.
 
-To write a driver, see [Loadable modules](#modules). Put it in `modules/NAME.iasm`, and it becomes
+To write a driver, see [Loadable modules](#modules). Put it in `modules/NAME.veil`, and it becomes
 `/lib/modules/NAME`; or make one inside InvisOS with
-`asm /src/modules/zero.iasm -o /lib/modules/zero`.
+`manifest /src/modules/zero.veil -o /tmp/zero.iasm` and then `asm /tmp/zero.iasm -o /lib/modules/zero`.
 
 To add a program, put `NAME.iasm` or `NAME.veil` in `userspace/bin`, run `make invis`, then `make run`.
 

@@ -2,13 +2,19 @@
 ; Only add to the end. What they do is described where they are defined.
 
     .include "kernel.inc"
-    .global exports
+    .global export_list
     .extern print, print_decimal, print_hex, put_char, copy_in
     .extern copy_out, copy_string_in, sleep, wakeup, buddy_alloc
     .extern buddy_free, buddy_order, slab_init, slab_alloc, slab_free
     .extern frame_alloc, frame_unref, now, signal_send, find_process
     .extern device_register
     .extern net_attach, net_detach, net_input
+    .extern to_user, from_user, veil_clear, veil_index, veil_divide
+
+; export_list() -> r0 = where the list starts
+export_list:
+    LEA r0, exports
+    RET
 
 exports:
     .string "print"
@@ -82,5 +88,20 @@ exports:
     RET
     .string "net_input"
     LEA r0, net_input
+    RET
+    .string "to_user"
+    LEA r0, to_user
+    RET
+    .string "from_user"
+    LEA r0, from_user
+    RET
+    .string "veil_clear"
+    LEA r0, veil_clear
+    RET
+    .string "veil_index"
+    LEA r0, veil_index
+    RET
+    .string "veil_divide"
+    LEA r0, veil_divide
     RET
     .string ""

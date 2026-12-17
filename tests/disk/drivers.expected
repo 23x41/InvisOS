@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16029 frames free
+[kernel] 16018 frames free
 [kernel] disk 0 is the root file system
 Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
 New password for root: 
@@ -15,7 +15,7 @@ $ cat /dev/zero
 cat: /dev/zero: no such device
 $ module load zero
 $ module
-zero 1154
+zero 1218
 $ head -n 1 /dev/zero | wc
 usage: head [-n LINES]
 0 0 0
@@ -25,8 +25,8 @@ $ cat /bin/ls > /dev/zero
 $ module load /test/modules/box
 [box] hello
 $ module
-zero 1154
-box 755
+zero 1218
+box 1061
 $ mknod /dev/box 40
 $ /test/box /dev/box
 12 checks
@@ -49,18 +49,19 @@ $ module load /test/modules/box /test/modules/taken
 [box] hello
 module: /test/modules/taken: already exists
 $ module
-box 755
+box 1061
 $ mknod /dev/refused 41
 $ cat /dev/refused
 cat: /dev/refused: no such device
 $ module unload box taken
 [box] goodbye
 module: taken: no such file
-$ asm /src/modules/zero.iasm -o /tmp/mine.i
+$ manifest /src/modules/zero.veil -o /tmp/mine.iasm
+$ asm /tmp/mine.iasm -o /tmp/mine.i
 $ cmp /tmp/mine.i /lib/modules/zero
 $ module load /tmp/mine.i
 $ module
-mine 1154
+mine 1218
 $ module unload mine
 $ echo # loaded at boot > /etc/modules
 $ echo zero >> /etc/modules
@@ -70,21 +71,21 @@ usage: module [load FILE... | unload NAME... | boot]
 $ module
 $ halt -r
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16029 frames free
+[kernel] 16018 frames free
 [kernel] disk 0 is the root file system
 module: missing: no such file
 login: 
-[kernel] every process has ended; 16029 frames free
+[kernel] every process has ended; 16018 frames free
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16029 frames free
+[kernel] 16018 frames free
 [kernel] disk 0 is the root file system
 module: missing: no such file
 login: root
 Password: 
 $ module
-zero 1154
+zero 1218
 $ module unload zero
 $ module
 $ exit
 login: 
-[kernel] every process has ended; 16029 frames free
+[kernel] every process has ended; 16018 frames free

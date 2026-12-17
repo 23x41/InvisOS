@@ -79,8 +79,19 @@ class Box:
         self.wait(re.escape(line) + "\n")
         return self.wait(r"(?:^|\n)[$#] ", seconds)[:-2]
 
+    def text_login(self):
+        """Clicks on "text login" in the desktop's login, until it is there to be clicked on."""
+        for _ in range(20):
+            # To the corner at the lower left, and from there
+            self.mouse(*[(-100, 100, 0, 0)] * 17, *[(100, 0, 0, 0)] * 7, (24, -27, 0, 0), (0, 0, 0, 1), (0, 0, 0, 0))
+            try:
+                return self.wait("login: ", 2)
+            except TimeoutError:
+                pass
+        raise TimeoutError("the text login doesn't come")
+
     def sign_in(self):
-        self.wait("login: ")
+        self.text_login()
         self.type("root")
         self.wait("Password: ")
         self.type("rootpass")

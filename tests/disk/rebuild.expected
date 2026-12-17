@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16028 frames free
+[kernel] 16017 frames free
 [kernel] disk 0 is the root file system
 $ rebuild -r /tmp
 bin/asm
@@ -71,9 +71,9 @@ $ ls -l /bin/sh /sbin/init
 -r-xr-xr-x 1 0 0 137592 /bin/sh
 -r-xr-xr-x 1 0 0 149064 /sbin/init
 $ exit
-[kernel] every process has ended; 16028 frames free
+[kernel] every process has ended; 16017 frames free
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16028 frames free
+[kernel] 16017 frames free
 [kernel] disk 0 is the root file system
 $ rebuild su cmp
 bin/cmp
@@ -138,4 +138,4 @@ hello.i
 hello.iasm
 sbin
 $ exit
-[kernel] every process has ended; 16028 frames free
+[kernel] every process has ended; 16017 frames free

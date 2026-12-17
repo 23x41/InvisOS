@@ -1,0 +1,193 @@
+; What no language can say: the first instructions of the kernel, what the VM starts for a
+; trap or an interrupt, and going from the stack of one process to that of another.
+;
+; The VM's loader has placed the kernel at physical address 0, linked at KERNEL_BASE, and
+; each boot module's text after it. Kernel addresses reach physical memory through the
+; window at KERNEL_BASE (Q17).
+;
+; At a trap the VM has already saved the user program in its context block (control
+; register CR_CONTEXT) and switched to the process's kernel stack, so each handler starts
+; afresh and ends by running the process again: never by returning.
+
+    .include "kernel.inc"
+    .global start, on_console, resume, start_user, switch, schedule
+    .extern boot, on_fault, console_interrupt, disk_interrupt, net_interrupt
+    .extern pointer_interrupt, call_ended, before_return, choose, print
+
+idle_stack: .zero 8             ; the stack pointer the scheduler starts with
+
+; r1 = the physical address of the boot information
+start:
+    LIT r20, KERNEL_BASE
+    ADD r10, r1, r20
+    LOAD64 r1, r10, BOOT_MEMORY_SIZE
+    ADD r1, r1, r20             ; the kernel stack is at the top of memory
+    SETSP r1
+    SET_CONTROL CR_KERNEL_STACK, r1
+    LEA r9, idle_stack
+    STORE64 r9, 0, r1
+
+    LEA r1, fault               ; every fault, then SYSCALL, then the interrupts
+    CLEAR r2
+each_fault:
+    SET_TRAP_HANDLER r2, r1
+    INC r2
+    CMPI r2, CAUSE_SYSCALL
+    JNZ each_fault
+    LEA r1, on_syscall
+    SET_TRAP_HANDLER r2, r1
+    LIT r2, TIMER_IRQ
+    LEA r1, on_timer
+    SET_IRQ_HANDLER r2, r1
+    LIT r2, CONSOLE_IRQ
+    LEA r1, on_console
+    SET_IRQ_HANDLER r2, r1
+    LIT r2, DISK_IRQ
+    LEA r1, on_disk
+    SET_IRQ_HANDLER r2, r1
+    LIT r2, NETWORK_IRQ
+    LEA r1, on_network
+    SET_IRQ_HANDLER r2, r1
+    LIT r2, POINTER_IRQ
+    LEA r1, on_pointer
+    SET_IRQ_HANDLER r2, r1
+
+    MOV r1, r10
+    CALL boot
+    IRQ_ENABLE
+    JMP schedule
+
+; ---- Traps and interrupts ----
+
+; The time slice is over, or the program ran YIELD: let others run.
+on_timer:
+    CALL switch
+    JMP resume
+on_disk:
+    CALL disk_interrupt
+    JMP resume
+on_network:
+    CALL net_interrupt
+    JMP resume
+on_pointer:
+    CALL pointer_interrupt
+    JMP resume
+on_console:
+    CALL console_interrupt
+    JMP resume
+
+fault:
+    GET_CONTROL r1, CR_CAUSE
+    CALL on_fault
+    TEST r0, r0
+    JZ resume
+    GET_CONTROL r10, CR_CONTEXT ; the page is there now
+    CONTEXT_RESTORE r10
+
+on_syscall:
+    GET_CONTROL r10, CR_CONTEXT
+    CLEAR r1
+    STORE64 r10, PROC_BLOCKED, r1
+    LOAD64 r9, r10, CTX_R0
+    LOAD64 r1, r10, CTX_R1
+    LOAD64 r2, r10, CTX_R2
+    LOAD64 r3, r10, CTX_R3
+    LOAD64 r4, r10, CTX_R4
+    LOAD64 r5, r10, CTX_R5
+    LOAD64 r6, r10, CTX_R6
+    CALL syscall_dispatch
+    MOV r1, r0
+    CALL call_ended
+
+; resume(): the running process goes back to its program. Does not return.
+resume:
+    CALL before_return
+    GET_CONTROL r10, CR_CONTEXT
+    CONTEXT_RESTORE r10
+
+    .include "syscall_table.inc"
+sys_none:
+    LIT r0, -ENOSYS
+    RET
+
+; ---- Stacks ----
+
+; switch(): lets other processes run, and returns when the scheduler picks this one
+; again. Keeps r10-r29.
+switch:
+    PUSH r10
+    PUSH r11
+    PUSH r12
+    PUSH r13
+    PUSH r14
+    PUSH r15
+    PUSH r16
+    PUSH r17
+    PUSH r18
+    PUSH r19
+    PUSH r20
+    PUSH r21
+    PUSH r22
+    PUSH r23
+    PUSH r24
+    PUSH r25
+    PUSH r26
+    PUSH r27
+    PUSH r28
+    PUSH r29
+    GET_CONTROL r1, CR_CONTEXT
+    GETSP r2
+    STORE64 r1, PROC_SP, r2
+    LOAD64 r3, r1, PROC_STACK
+    LOAD64 r4, r3, 0
+    LIT r5, STACK_GUARD
+    CMP r4, r5
+    JZ schedule
+    LEA r1, overflow
+    CALL print
+    LIT r1, 1
+    HALT r1
+
+; schedule(): runs the process that the scheduler chooses. The one that was running has called
+; switch, or has ended and calls this. Does not return.
+schedule:
+    LEA r9, idle_stack
+    LOAD64 r1, r9, 0
+    SETSP r1
+    CALL choose
+    SET_CONTROL CR_CONTEXT, r0
+    LOAD64 r1, r0, PROC_STACK   ; traps from its program start on its own stack
+    LIT r2, PAGE_SIZE
+    ADD r1, r1, r2
+    SET_CONTROL CR_KERNEL_STACK, r1
+    LOAD64 r1, r0, CTX_PAGE_TABLE
+    SET_PAGE_TABLE r1
+    LOAD64 r1, r0, PROC_SP
+    SETSP r1
+    POP r29
+    POP r28
+    POP r27
+    POP r26
+    POP r25
+    POP r24
+    POP r23
+    POP r22
+    POP r21
+    POP r20
+    POP r19
+    POP r18
+    POP r17
+    POP r16
+    POP r15
+    POP r14
+    POP r13
+    POP r12
+    POP r11
+    POP r10
+    RET                         ; from its call to switch
+
+start_user:                     ; a new process starts here
+    JMP resume
+
+overflow:
+    .string "[kernel] a kernel stack overflowed\n"

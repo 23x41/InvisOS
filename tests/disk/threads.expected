@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16028 frames free
+[kernel] 16017 frames free
 [kernel] disk 0 is the root file system
 $ /test/threads
 files of their own: 0 wrong
@@ -12,4 +12,4 @@ closed by another: 0 wrong
 ended in between: 0 wrong
 $ ls /tmp
 $ exit
-[kernel] every process has ended; 16028 frames free
+[kernel] every process has ended; 16017 frames free

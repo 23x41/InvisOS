@@ -63,8 +63,8 @@ instruction; the VM only needs the code that carries it out.
 | `crates/` | The Rust tools described above |
 | `docs/` | Plan, open questions, roadmap, instruction set reference |
 | `docs/manual/` | The chapters this manual is built from |
-| `kernel/` | The kernel's invisible source, and `kernel.inc` with its shared numbers |
-| `drivers/` | Drivers linked into the kernel: the console and the disk |
+| `kernel/` | The kernel, in Veil but for about 400 lines |
+| `drivers/` | Drivers linked into the kernel: terminals, the screen and the disk |
 | `modules/` | Drivers that InvisOS loads while it runs |
 | `userspace/` | Init, the shell, the utilities and the library in `userspace/lib/` |
 | `tests/golden/` | Assembler input with exact expected output |

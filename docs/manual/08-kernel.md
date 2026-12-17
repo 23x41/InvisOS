@@ -7,7 +7,7 @@ and Phase 3 a disk and a file system. [The shell and programs](#shell) are built
 
 ## Running it
 
-The kernel's source is `kernel/*.iasm` and the drivers in `drivers/`.
+The kernel's source is in `kernel/`, and the drivers' in `drivers/`.
 `make kernel` links them into `build/kernel.i`, at the kernel's address `0x8000_0000_0000`.
 `make run` also links the programs in `userspace/`, puts them on a disk image and boots from
 it to the shell, which [the next chapter](#shell) covers.
@@ -35,50 +35,54 @@ leaked.
 
 | File | Job |
 | --- | --- |
-| `kernel.inc` | Every number the modules share: addresses, layouts, causes. Includes `include/syscalls.inc` |
-| `boot.iasm` | The entry point, `start`: sets up memory, lists the programs, starts the first |
-| `console.iasm` | Prints text, hex and decimal numbers |
-| `frames.iasm` | Physical frames: the bitmap for `ALLOC_PHYS`, and a user count per frame |
-| `buddy.iasm` | Contiguous kernel memory in blocks of 1-256 pages |
-| `slab.iasm` | Kernel objects of one size, cut from buddy pages |
-| `paging.iasm` | Address spaces: page table levels, mapping, freeing, copy-on-write clones |
-| `usercopy.iasm` | Reading and writing a program's memory safely, and fixing page faults |
-| `loader.iasm` | Checks a program image and builds an address space for it |
-| `modules.iasm` | Loadable modules, and the devices they serve |
+| `kernel.veil` | What all the files share: shapes such as `Process`, numbers, and the instructions that only a kernel may use |
+| `entry.iasm` | The entry point, `start`; what the VM starts on a fault, a system call or an interrupt; and going from one process's stack to another's |
+| `boot.veil` | Sets up memory, lists the programs, starts the first |
+| `console.veil` | Prints text, hex and decimal numbers |
+| `frames.veil` | Physical frames: the bitmap for `ALLOC_PHYS`, and a user count per frame |
+| `buddy.veil` | Contiguous kernel memory in blocks of 1-256 pages |
+| `slab.veil` | Kernel objects of one size, cut from buddy pages |
+| `paging.veil` | Address spaces: page table levels, mapping, freeing, copy-on-write clones |
+| `usercopy.veil` | Reading and writing a program's memory safely, and fixing page faults |
+| `loader.veil` | Checks a program image and builds an address space for it |
+| `modules.veil` | Loadable modules, and the devices they serve |
 | `exports.iasm` | The kernel functions that modules may use |
-| `exec.iasm` | Boot modules known by name, `exec`, a program's arguments, and starting init |
-| `process.iasm` | The process table, fork, and how a process ends |
-| `threads.iasm` | Threads, how a process with threads ends, and waiting for a word of memory |
-| `schedule.iasm` | The scheduler, sleeping and waking, alarms, and the calls about priority and time |
-| `shared.iasm` | Shared memory |
-| `mail.iasm` | Mailboxes |
-| `net.iasm` | Frames, ARP, IP and ping, and what drivers of network cards call |
-| `tcp.iasm` | TCP: connections, and sending again what was lost |
-| `socket.iasm` | Sockets, their calls, and UDP |
-| `net.inc` | Where things are in frames and sockets |
-| `signal.iasm` | Sending signals, running handlers, ending processes |
-| `file.iasm` | File descriptors, terminals as files, pipes |
-| `filecalls.iasm` | The calls about files, directories and mounting |
-| `path.iasm` | Following a path to an inode, and the list of mounted file systems |
-| `directory.iasm` | The entries of a directory: finding, adding and removing names |
-| `invisfs.iasm` | Blocks and inodes of InvisFS, and reading and writing what is in them |
-| `buffer.iasm` | The cache of disk blocks, and the file system lock |
-| `memory.iasm` | `brk`, `mmap`, `munmap` and `mprotect` |
-| `syscall.iasm` | Entry from `SYSCALL`, and the return |
+| `exec.veil` | Boot modules known by name, `exec`, a program's arguments, and starting init |
+| `process.veil` | The process table, fork, and how a process ends |
+| `threads.veil` | Threads, how a process with threads ends, and waiting for a word of memory |
+| `schedule.veil` | The scheduler, sleeping and waking, alarms, and the calls about priority and time |
+| `shared.veil` | Shared memory |
+| `mail.veil` | Mailboxes |
+| `net.veil` | Frames, ARP, IP and ping, and what drivers of network cards call |
+| `tcp.veil` | TCP: connections, and sending again what was lost |
+| `socket.veil` | Sockets, their calls, and UDP |
+| `packets.veil` | The shapes of frames, packets and sockets |
+| `signal.veil` | Faults, sending signals, running handlers, ending processes |
+| `file.veil` | File descriptors, terminals as files, pipes |
+| `filecalls.veil` | The calls about files, directories and mounting |
+| `path.veil` | Following a path to an inode, and the list of mounted file systems |
+| `directory.veil` | The entries of a directory: finding, adding and removing names |
+| `inodes.veil` | Blocks and inodes of InvisFS, and reading and writing what is in them |
+| `buffer.veil` | The cache of disk blocks, and the file system lock |
+| `memory.veil` | `brk`, `mmap`, `munmap` and `mprotect` |
 | `syscall_table.inc` | Generated from `syscalls.yaml`: sends each call to its function |
-| `calls.iasm` | The calls about processes and time |
-| `users.iasm` | Who a process is, what it may do, and the calls about users and permissions |
-| `machine.iasm` | The time of day, and stopping or restarting the machine |
-| `traps.iasm` | What happens on a fault, a system call, the timer, console input, a disk, the network or the pointer |
-| `drivers/console.iasm` | Terminals, of which the console is one: line editing, echo, Ctrl-C |
-| `drivers/screen.iasm` | The screen and the pointer |
-| `drivers/disk.iasm` | The disk driver: one transfer at a time |
+| `calls.veil` | The calls about processes |
+| `users.veil` | Who a process is, what it may do, and the calls about users and permissions |
+| `machine.veil` | The time of day, and stopping or restarting the machine |
+| `veil.iasm`, `kernel.inc` | What Veil needs while it runs, and the few numbers that the assembly needs |
+| `drivers/terminals.veil` | Terminals, of which the console is one: line editing, echo, Ctrl-C |
+| `drivers/screen.veil` | The screen and the pointer |
+| `drivers/disk.veil` | The disk driver: one transfer at a time |
 
-Each module includes `kernel.inc` with `.include`, and names its shared labels with
-`.global` and `.extern`. Kernel functions take arguments in `r1`-`r6` and return a result in
-`r0`. They may change `r0`-`r9` and keep `r10`-`r29`. Those that can fail set the zero flag
-on success, like the kernel opcodes. A system call's function starts with the calling
-process in `r10` and its arguments in `r1`-`r6`, and ends with a jump to `syscall_return`.
+Except for about 400 lines that no language can say, the kernel is written in [Veil](#veil), and so has no
+visible source. Each file begins with `grave`, without an address: its variables are kept in the kernel's image. `summon`
+names the files whose functions it uses. Functions take arguments in `r1`-`r6`, return a result in `r0` and keep `r10`-`r29`.
+Those that can fail return minus an error, or 0 where an address was asked for.
+
+`sys_NAME` is the function of a system call. Its arguments are the program's, and its result goes back to the program.
+`caller` is the process that made the call, and `running` the thread. A call that must wait ends with
+`> wait_for channel`, where the channel is any number that says what it waits for; after a `wakeup` of that number, the call
+runs again from its start.
 
 ## Starting up
 
@@ -219,7 +223,8 @@ the receiver can decide whom to trust. A mailbox holds 8 messages; `send` waits 
 all. `scripts/syscalls.py` makes two files for the kernel from it: the numbers, and the
 dispatcher that sends each call to `sys_NAME`.
 
-Each process has a kernel stack, one page with a guard value at its end (question 24). A call
+Each process has a kernel stack, one page with a guard value at its end (question 24). The deepest calls, those that open a
+file and have to make room in it, use about a quarter of it. A call
 can wait in two ways:
 
 - **In the middle.** The kernel saves its own registers on the process's kernel stack, switches
@@ -341,7 +346,7 @@ and the *effective* one decides what it may do. They differ only in a program wh
 mode `MODE_SET_USER`: it runs with the effective user that owns the file. That is how `passwd` can
 change a file that only root may write.
 
-`allowed` in `users.iasm` makes the decision for files. It takes the three permission bits for
+`allowed` in `users.veil` makes the decision for files. It takes the three permission bits for
 the owner, for the group, or for others, the first of these that fits the process. These are
 checked:
 
@@ -422,29 +427,28 @@ because the program crashed, the console's text is back.
 ## Loadable modules {#modules}
 
 A module is kernel code that root adds while the system runs, and can remove again. It is one
-assembled source file, not linked: the object file already says which of its numbers are addresses, and
+source file, compiled and assembled but not linked: the object file already says which of its numbers are addresses, and
 which names it needs from elsewhere. `load_module` copies the code to a block of kernel memory, moves
 its addresses, and fills in the kernel functions from the list in `exports.iasm`. A damaged
 file, or one that needs a function the kernel doesn't have, is refused.
 
 This is the whole driver for `/dev/zero`:
 
-```iasm
-{{file:modules/zero.iasm}}
+```text
+{{file:modules/zero.veil}}
 ```
 
-The kernel calls `module_start`, which returns 0 in `r0`, or minus an error and then the module is
+The kernel calls `module_start`, which gives 0, or minus an error and then the module is
 gone again. There `device_register` connects a device number, 4-15 or 32-255, with the functions
-for `read`, `write` and `ioctl`. `modules.iasm` describes what they get and return; they follow the
-kernel's calling convention. A function that has to wait returns `WOULD_BLOCK` and a channel,
-and is called again after a `wakeup` of that channel.
+for `read`, `write` and `ioctl`. `modules.veil` describes what they get and give. `ghost NAME` is the
+address of a function. One that has to wait gives `wait_for channel`, and is called again after a `wakeup` of that channel.
 
 A module can have a `module_stop`, which returns 0 if the module may go. `unload_module` fails
 with `EBUSY` if it returns anything else, and always while a program has one of the module's devices
 open. At most 16 modules are loaded, with 16 devices together.
 
 A module runs in kernel mode with all the kernel's power, so a mistake in one can stop the machine.
-It also uses the numbers in `kernel.inc`: assemble it again when those change.
+It also uses the shapes and numbers in `kernel.veil`: compile it again when those change.
 
 ## Limits for now
 

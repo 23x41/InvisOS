@@ -1,9 +1,0 @@
-; A module that uses a function that the kernel doesn't have.
-
-    .global module_start
-    .extern buddy_alloc, no_such_function
-
-module_start:
-    CALL buddy_alloc
-    CALL no_such_function
-    RET

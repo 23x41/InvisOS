@@ -7,7 +7,8 @@
   userspace/lib/errors.veil    what each error number means, for programs, invisible like all Veil
   userspace/lib/opcodes.veil   the opcode table, for InvisOS's own assembler
   userspace/lib/invisfs.veil   the numbers of include/invisfs.inc, for mkfs and fsck
-  userspace/lib/calls.veil     the calls and numbers for programs in Veil, invisible like all Veil
+  userspace/lib/numbers.veil   the numbers of errors, signals and the rest, for the kernel and programs
+  userspace/lib/calls.veil     the calls for programs in Veil, with those numbers; invisible like all Veil
 
 With --check, only report whether those files are current.
 """
@@ -84,8 +85,7 @@ def include(data):
     for signal in data["signals"]:
         out.append(f".equ {signal['name']}, {signal['number']}".ljust(32)
                    + f"; {signal['summary']}; default: {signal['default']}\n")
-    ignored = sum(1 << s["number"] for s in data["signals"] if s["default"] == "ignore")
-    known = sum(1 << s["number"] for s in data["signals"])
+    known, ignored = signal_masks(data)
     out.append(f".equ SIGNALS_KNOWN, {known:#x}".ljust(32) + "; one bit per signal number\n")
     out.append(f".equ SIGNALS_IGNORED, {ignored:#x}".ljust(32) + "; ignored by default\n")
     for group in data["constants"]:
@@ -97,16 +97,27 @@ def include(data):
 
 
 def table(data):
-    calls = [c for c in data["calls"] if c["built"]]
-    out = [HEADER, f"; Included by kernel/syscall.iasm: jumps to sys_NAME for each call built so\n"
-           f"; far, with the call's number in r9, or to sys_none for any other.\n\n"]
-    names = [f"sys_{c['name']}" for c in calls]
+    calls = {c["number"]: f"sys_{c['name']}" for c in data["calls"] if c["built"]}
+    out = [HEADER, "; Included by kernel/entry.iasm: jumps to sys_NAME for each call built so\n"
+           "; far, with the call's number in r9, or to sys_none for any other. Changes r7 and r8.\n\n"]
+    names = list(calls.values())
     for i in range(0, len(names), 6):
         out.append("    .extern " + ", ".join(names[i:i + 6]) + "\n")
-    out.append("\nsyscall_dispatch:\n")
-    for call in calls:
-        out.append(f"    CMPI r9, SYS_{call['name'].upper()}\n    JZ sys_{call['name']}\n")
-    out.append("    JMP sys_none\n")
+    out.append(f"""
+syscall_dispatch:
+    CMPI r9, {max(calls)}
+    JA sys_none
+    LEA r7, call_0              ; every jump takes as much room as the first
+    LEA r8, call_1
+    SUB r8, r8, r7
+    MUL r8, r8, r9
+    ADD r8, r8, r7
+    JMPR r8
+call_0:
+    JMP sys_none
+call_1:
+""")
+    out += [f"    JMP {calls.get(n, 'sys_none')}\n" for n in range(1, max(calls) + 1)]
     return "".join(out)
 
 
@@ -156,16 +167,29 @@ def disk_layout():
             out.append(f"carved {name.strip()} {value.strip()}\n")
     return veil.hide("".join(out))
 
-def veil_calls(data):
+
+def signal_masks(data):
+    """One bit per signal: those there are, and those ignored by default."""
+    return (sum(1 << s["number"] for s in data["signals"]),
+            sum(1 << s["number"] for s in data["signals"] if s["default"] == "ignore"))
+
+
+def veil_numbers(data):
     out = ["vvv Made from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.\n\n"]
     for kind in "errors", "signals":
         out += [f"carved {e['name']} {e['number']}\n" for e in data[kind]]
+    known, ignored = signal_masks(data)
+    out += [f"carved SIGNALS_KNOWN {known:#x}\n", f"carved SIGNALS_IGNORED {ignored:#x}\n"]
     for group in data["constants"]:
         out += [f"carved {name} {value}\n" for name, value in group["values"].items()]
     out.append("\nvvv What stat fills in\nshape Status\n")
     status = next(g["values"] for g in data["constants"] if "STAT_MODE" in g["values"])
     out += [f"    {name[5:].lower()}\n" for name in status if name != "STAT_BYTES"]
-    out.append("\n")
+    return veil.hide("".join(out))
+
+
+def veil_calls(data):
+    out = ["vvv Made from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.\n\nsummon numbers\n\n"]
     for call in data["calls"]:
         if not call["built"] or call["name"] == "times":  # a word of Veil
             continue
@@ -188,6 +212,7 @@ def main():
              ROOT / "userspace/lib/errors.veil": error_texts(data),
              ROOT / "userspace/lib/opcodes.veil": opcodes(),
              ROOT / "userspace/lib/invisfs.veil": disk_layout(),
+             ROOT / "userspace/lib/numbers.veil": veil_numbers(data),
              ROOT / "userspace/lib/calls.veil": veil_calls(data)}
     if sys.argv[1:] == ["--check"]:
         stale = [str(p.relative_to(ROOT)) for p, text in files.items()

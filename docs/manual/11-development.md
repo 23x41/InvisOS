@@ -66,11 +66,9 @@ Add a case to `tests/session/veil/words.veil`, and each new mistake to `tests/di
 1. In `syscalls.yaml`, find the call, or add it with a free number in its group. Set its
    `phase` to the one being built. Add its name to `early` when it is built before the rest of
    its phase; when all are done, raise `built` and empty `early`.
-2. Write `sys_NAME` in the kernel module where it belongs, and make it `.global`. It starts
-   with the caller in `r10` and the arguments in `r1`-`r6`, and ends with a jump to
-   `syscall_return`. To wait, return `WOULD_BLOCK` with the channel in `r1`.
-   A call that uses the file system starts with `begin` and ends with `finish` in
-   `filecalls.iasm`, which take and give back the lock.
+2. Write the ghost `sys_NAME` in the file of the kernel where it belongs. It has the call's arguments, and
+   gives its result, or minus an error. To wait, give `wait_for channel`.
+   A call that uses the file system takes the lock and gives it back, as the others in `filecalls.veil` do.
 3. Run `make invis`. It regenerates the numbers, the dispatcher and the library's wrapper, for Veil too.
    An argument that isn't a number needs a line in `TYPES` in `scripts/syscalls.py`.
 4. Test it from a program in `tests/session/`, or in `tests/disk/` if it needs files.

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16029 frames free
+[kernel] 16018 frames free
 [kernel] disk 0 is the root file system
 Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
 New password for root: 
@@ -29,4 +29,4 @@ $ ls -l /etc /home
 -rw------- 1 root root 343 shadow
 drwx------ 2 ann ann 4096 ann
 $ exit
-[kernel] every process has ended; 16029 frames free
+[kernel] every process has ended; 16018 frames free

@@ -1,0 +1,51 @@
+; What the kernel's modules in Veil need while they run (docs/LANGUAGE.md).
+
+    .global veil_clear, veil_index, veil_divide
+    .extern print, put_char, print_decimal
+
+; veil_clear(r1 = where, r2 = how many bytes): makes them 0. Keeps r0.
+veil_clear:
+    ADD r2, r1, r2              ; the end
+    CLEAR r3
+clear_words:
+    ADDI r4, r1, 8
+    CMP r2, r4
+    JC clear_bytes
+    STORE64 r1, 0, r3
+    MOV r1, r4
+    JMP clear_words
+clear_bytes:
+    CMP r1, r2
+    JZ clear_done
+    STORE8 r1, 0, r3
+    INC r1
+    JMP clear_bytes
+clear_done:
+    RET
+
+; veil_index and veil_divide(r1 = line, r2 = file, a .string): where a check goes that fails.
+; There is nothing to go back to: they say what went wrong, and where, and stop the machine.
+veil_index:
+    LEA r10, index_text
+    JMP stopped
+veil_divide:
+    LEA r10, divide_text
+stopped:
+    MOV r11, r1
+    MOV r12, r2
+    LEA r1, kernel_text
+    CALL print
+    MOV r1, r12
+    CALL print
+    LIT r1, ':'
+    CALL put_char
+    MOV r1, r11
+    CALL print_decimal
+    MOV r1, r10
+    CALL print
+    LIT r1, 70
+    HALT r1
+
+kernel_text: .string "[kernel] "
+index_text:  .string ": a place outside an array\n"
+divide_text: .string ": division by zero\n"

@@ -2,7 +2,7 @@
 ; no page table. Exits with status 0, or with the number of the first failed check.
 
     .include "../../../kernel/kernel.inc"
-    .global start
+    .global start, veil_index
     .extern buddy_init, buddy_alloc, buddy_free, buddy_order, slab_init, slab_alloc
     .extern slab_free
 
@@ -17,7 +17,8 @@ start:
     LIT r31, 1
     CLEAR r1
     CALL buddy_alloc
-    JNZ fail
+    TEST r0, r0
+    JZ fail
     MOV r10, r0
     CMP r10, r20
     JNZ fail
@@ -41,7 +42,8 @@ start:
     LIT r31, 4
     LIT r1, POOL_ORDER
     CALL buddy_alloc
-    JZ fail
+    TEST r0, r0
+    JNZ fail
 ; 5: freed blocks join up again into the whole pool
     LIT r31, 5
     MOV r1, r11
@@ -55,7 +57,8 @@ start:
     CALL buddy_free
     LIT r1, POOL_ORDER
     CALL buddy_alloc
-    JNZ fail
+    TEST r0, r0
+    JZ fail
     CMP r0, r20
     JNZ fail
     MOV r1, r0
@@ -79,7 +82,8 @@ start:
     CALL slab_init
     LEA r1, cache
     CALL slab_alloc
-    JNZ fail
+    TEST r0, r0
+    JZ fail
     MOV r10, r0
     LIT r2, 99
     STORE64 r10, 1016, r2       ; dirty the last word
@@ -131,6 +135,7 @@ print:
     JNZ print
     CLEAR r0
     HALT r0
+veil_index:                     ; where Veil goes with an index that is too large
 fail:
     HALT r31
 

@@ -24,9 +24,9 @@ def is_module(path):
 
 def programs():
     """Every .veil with a program or a module; files/ are mistakes."""
-    found = [p for d in ("userspace", "tests") for p in (ROOT / d).rglob("*.veil")]
+    found = [p for d in ("kernel", "drivers", "modules", "userspace", "tests") for p in (ROOT / d).rglob("*.veil")]
     return sorted(str(p.relative_to(ROOT)) for p in found
-                  if p.parent.name != "files" and (p.parent.name != "lib" or is_module(p)))
+                  if p.parent.name != "files" and (p.parent.name not in ("lib", "kernel") or is_module(p)))
 
 
 def run(*command, **options):
@@ -48,7 +48,8 @@ def main():
         disk.touch()
         with disk.open("r+b") as image:
             image.truncate(64 << 20)
-        sources = {*files, *(str(p.relative_to(ROOT)) for p in (ROOT / "userspace/lib").glob("*.veil"))}
+        sources = {*files, *(str(p.relative_to(ROOT)) for d in ("userspace/lib", "kernel", "drivers")
+                             for p in (ROOT / d).glob("*.veil"))}
         run("scripts/install.sh", disk, kernel, root, *(f"/src/{f}={ROOT / f}" for f in sorted(sources)))
         typed = "".join(f"echo @@@ {f}\nmanifest /src/{f} -o /tmp/made\ncat /tmp/made\nrm /tmp/made\n"
                         for f in files)

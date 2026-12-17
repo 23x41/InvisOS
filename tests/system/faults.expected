@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16013 frames free
+[kernel] 16002 frames free
 survivor starts
 [kernel] process 2: memory fault at 0x8; killed
 [kernel] process 3: memory fault at 0x800000000000; killed
@@ -9,4 +9,4 @@ survivor starts
 [kernel] process 7: memory fault at 0x800000; killed
 [kernel] process 8: memory fault at 0x10000000; killed
 survivor ends
-[kernel] every process has ended; 16013 frames free
+[kernel] every process has ended; 16002 frames free
