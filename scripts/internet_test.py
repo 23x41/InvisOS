@@ -26,7 +26,7 @@ from net_test import Machine
 
 PAGE = "http://deb.debian.org/debian/dists/stable/Release"
 # Files that don't change from one minute to the next. The last one is sent on from http to https.
-FILES = ["https://deb.debian.org/debian/dists/stable/Release", "https://www.gnu.org/licenses/gpl-3.0.txt",
+FILES = ["https://deb.debian.org/debian/dists/stable/Release", "https://www.apache.org/licenses/LICENSE-2.0.txt",
          "https://www.rfc-editor.org/rfc/rfc8446.txt", "https://en.wikipedia.org/robots.txt",
          "https://www.python.org/static/favicon.ico", "http://github.com/robots.txt"]
 HERE = "10.0.2.9"  # by which the machine reaches this computer
@@ -131,8 +131,12 @@ def main():
         lines = []
         for i, address in enumerate(FILES):
             asked = urllib.request.Request(address, headers={"User-Agent": "InvisOS"})  # as errand.veil does
-            with urllib.request.urlopen(asked, timeout=10) as answer:
-                servers.files[f"/{i}"] = answer.read()
+            try:
+                with urllib.request.urlopen(asked, timeout=10) as answer:
+                    servers.files[f"/{i}"] = answer.read()
+            except OSError as error:
+                print(f"SKIPPED, as this computer can't get it either: {address}: {error}")
+                continue
             lines += [(f"get {address} /tmp/ours", r"^[^\n]*\n$"), (f"get {plain}/{i} /tmp/theirs", r"^[^\n]*\n$"),
                       ("cmp /tmp/ours /tmp/theirs", r"^[^\n]*\n$")]
         lines += [(f"get {plain}/big /tmp/theirs", r"^[^\n]*\n$"),

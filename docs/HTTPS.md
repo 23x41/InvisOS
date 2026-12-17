@@ -171,7 +171,7 @@ the test needs others.
 say how long a page is, or send it in chunks that end with an empty one. It follows five redirects, never from `https` to `http`, and a page that is cut off is an error. The disk test `errands`
 has 248 cases, with a web server inside InvisOS that gives right, odd and broken answers, once in large pieces and once three bytes at a time.
 
-`scripts/internet_test.py` downloads six files from five sites, the same as Linux does, byte for byte. Instead of `badssl.com` it has servers of its own, which are
+`scripts/internet_test.py` downloads six files from six sites, the same as Linux does, byte for byte. Instead of `badssl.com` it has servers of its own, which are
 refused for what is wrong with them: a certificate that is too old, too new, for another name, by nobody we know or by somebody else than it says, or only TLS 1.2.
 The article about ghosts in Wikipedia, 802 KB, took 1.4 seconds in all, and differs from what Linux got only where Wikipedia writes a new number into every page.
 
