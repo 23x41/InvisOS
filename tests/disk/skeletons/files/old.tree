@@ -1,0 +1,8 @@
+html
+  head
+    title
+      "Cafe"
+  body
+    "naive \"quoted\" EUR e a, dY' yth.\n"
+    p
+      "one\ntwo\n\nthreefour\n\n(c) after"

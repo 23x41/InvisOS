@@ -133,6 +133,7 @@ runs twice, and must leave two identical disks.
 | `certificates` | 257 chains of certificates that `scripts/certificates.py` made or took from real web sites: the good ones pass, and the others are refused for the right reason. An update keeps the authorities that root added |
 | `conversations` | 210 TLS conversations, recorded with OpenSSL or made by `scripts/conversations.py`: the good ones work, those that break a rule are refused for the right reason, and InvisOS sends exactly the bytes it should |
 | `errands` | Fetching pages from a web server inside InvisOS, whose answers are right, odd or broken; where links lead; and `get` |
+| `skeletons` | Reading untidy web pages gives the same trees as `html5lib`, whole or byte by byte, and no damaged page stops it |
 | `veil` | What the compiler says about 38 mistakes; `veil` and `unveil`; a program typed in `conjure`, compiled and run |
 | `drivers` | Loading and unloading kernel modules, at boot too; a device whose users wait; modules that must be refused |
 | `together` | Four processes use the disk at once |

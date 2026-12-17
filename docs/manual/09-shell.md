@@ -340,6 +340,8 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `witness.veil` | `witness_check`: is a server who it says it is? Reads its certificates and follows them up to `/etc/trust`. `witness_reason` says in words why not, and `witness_signed` whether the server signed something |
 | `shroud.veil` | `shroud_open`, `shroud_read`, `shroud_write` and `shroud_close`: TLS 1.3 over a stream that `dial` gave. They give a negative number if something is wrong, and `shroud_reason` says what |
 | `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption. `address_join` says where a link leads, and `errand_reason` what went wrong |
+| `bones.veil` | `bones_begin`, `bones_take` and `bones_end`: the tree of a web page, read piece by piece. `bone`, `bone_text` and `bone_says` look at it. No page is an error |
+| `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
 | `opcodes.veil` | The opcode table, for `asm`. Generated from `opcodes.yaml` |

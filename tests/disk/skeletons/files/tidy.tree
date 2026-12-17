@@ -1,0 +1,65 @@
+html
+  head
+    meta charset="utf-8"
+    title
+      "A tidy page & its title"
+    link href="style.css"
+    style
+    script
+  body id="top"
+    h1
+      "Ghosts"
+    "\n"
+    p
+      "One "
+      a href="/two?x=1&y=2"
+        "two"
+      ", "
+      b
+        "three "
+        i
+          "four"
+      "."
+      br
+      "Five"
+    "\n"
+    ul
+      li
+        "a"
+      li
+        "b"
+        ol start="3"
+          li
+            "c"
+    "\n"
+    pre
+      " kept   as\n\tit is"
+    "\n"
+    form action="/find" method="get"
+      input name="q" value="\"boo\"" type="text"
+      input name="u" value="\xe2\x9c\x93 \xc3\xa9" type="hidden"
+      "\n"
+      select name="s"
+        option value="1" selected=""
+          "One"
+        option value="2"
+          "Two"
+      textarea name="t"
+        " <b>no bones</b> < here"
+      button
+        "Go"
+    "\n"
+    table
+      caption
+        "T"
+      thead
+        tr
+          th colspan="2"
+            "h"
+      tbody
+        tr
+          td
+            "1"
+          td
+            "2"
+    "\n\n"

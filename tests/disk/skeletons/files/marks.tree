@@ -1,0 +1,55 @@
+html
+  head
+  body
+    p
+      "abcdefgh<3 i< j <>kl"
+      a
+        "m"
+      "\n"
+      script
+      "n"
+      style
+      "o"
+      title
+        "in body"
+    xmp
+      "<b>p"
+    iframe src="q"
+    "\n"
+    textarea
+      "\nr"
+    textarea
+      "</texta"
+    "s"
+    noscript
+      p
+        "t"
+        noembed
+        plaintex
+          "u"
+        "\n"
+        svg width="10"
+          title
+            "v"
+          path
+          g
+            text
+              "w"
+      p
+        "xy"
+        math
+          mi
+            "a"
+            b
+              "b"
+          mo
+          "c"
+        svg
+        "z\n"
+        br
+      div
+        "A"
+      p
+        "B"
+      p hidden=""
+        "C"

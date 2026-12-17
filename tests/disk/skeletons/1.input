@@ -1,0 +1,44 @@
+/test/skeleton signs /test/files/signs.txt
+/test/skeleton /test/files/tidy.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/tidy.tree
+/test/skeleton /test/files/tidy.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/tidy.tree
+/test/skeleton /test/files/untidy.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/untidy.tree
+/test/skeleton /test/files/untidy.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/untidy.tree
+/test/skeleton /test/files/tables.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/tables.tree
+/test/skeleton /test/files/tables.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/tables.tree
+/test/skeleton /test/files/signs.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/signs.tree
+/test/skeleton /test/files/signs.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/signs.tree
+/test/skeleton /test/files/marks.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/marks.tree
+/test/skeleton /test/files/marks.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/marks.tree
+/test/skeleton /test/files/old.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/old.tree
+/test/skeleton /test/files/old.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/old.tree
+/test/skeleton /test/files/deep.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/deep.tree
+/test/skeleton /test/files/deep.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/deep.tree
+/test/skeleton /test/files/empty.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/empty.tree
+/test/skeleton /test/files/empty.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/empty.tree
+/test/skeleton /test/files/halves.html 4096 > /tmp/tree
+cmp /tmp/tree /test/files/halves.tree
+/test/skeleton /test/files/halves.html 1 > /tmp/tree
+cmp /tmp/tree /test/files/halves.tree
+/test/skeleton damage /test/files/tidy.html 60
+/test/skeleton damage /test/files/untidy.html 60
+/test/skeleton damage /test/files/tables.html 60
+/test/skeleton damage /test/files/signs.html 60
+/test/skeleton damage /test/files/marks.html 60
+/test/skeleton damage /test/files/deeper.htm 3
+exit

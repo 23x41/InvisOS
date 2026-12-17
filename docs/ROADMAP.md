@@ -108,7 +108,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] `get`: the disk test `errands`, and `scripts/internet_test.py`, run by hand since it needs a connection
 - [ ] A browser, `medium`, in Veil (Q34, `docs/MEDIUM.md`)
     - [x] Fetching: `errand`, which `get` uses too: the disk test `errands`
-    - [ ] Reading HTML
+    - [x] Reading HTML: the disk test `skeletons`
     - [ ] The window, with links
     - [ ] Forms, tables and cookies
     - [ ] Pictures

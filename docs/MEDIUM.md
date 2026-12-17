@@ -1,6 +1,6 @@
 # Medium, a browser
 
-> **Approved 2026-12-17** as it is below (Q34). Step 1 of six is done.
+> **Approved 2026-12-17** as it is below (Q34). Steps 1 and 2 of six are done.
 
 The aim: to read the web inside InvisOS. `medium` is a window of the desktop, written in Veil, that shows pages with text, links, pictures and
 simple forms. It is a browser for reading: it has no JavaScript. Wikipedia, Hacker News, documentation and most articles should
@@ -42,6 +42,16 @@ Each step ends with its tests passing and is committed with its manual chapters.
 
 **Step 1 is done.** How it was tested is in `docs/HTTPS.md`, step 5. `address_join` finds where a link leads, with the examples of RFC 3986. For step 5, pictures:
 the kernel keeps a closed connection for ten seconds and has room for 64 sockets, so a page with many pictures needs several over one connection, or that limit has to go.
+
+**Step 2 is done.** Two new modules: `signs` knows the names of signs and what we write for those that we have no letters for (`é` is `e`, `—` is `--`, `П` is `P`;
+what has no substitute is a hollow box), and `bones` makes the tree. It follows the algorithm of the HTML standard, so that a page that is untidy becomes the same tree as in
+other browsers, and it takes the page in pieces as they come. A page of 800 KB takes about half a second.
+
+- Fifteen real pages, from 2 KB to 1.8 MB, give the same trees as `html5lib`, a parser by others, line for line. They aren't in the repository, since they aren't ours.
+- The disk test `skeletons` has untidy pages of our own, with trees that `scripts/pages.py` made with `html5lib`. It reads them whole and byte by byte, and damages them 303 times.
+- Over a thousand damaged pages were also compared with what Chromium makes of them, by hand. About one in 200 differs, all of them with HTML nested wrongly inside formulas or drawings. `select` follows the
+  rules from before 2025, when it could only hold text.
+- Not done: frames, `template`, and drawings (`svg`), whose text is read but whose lines aren't drawn.
 
 ## Risks
 

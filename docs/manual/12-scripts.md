@@ -24,6 +24,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `signatures.py` | By hand | Makes the cases of the disk test `signatures`, with OpenSSL. Needs Python's `cryptography` |
 | `certificates.py` | By hand | Makes the cases of the disk test `certificates`, and asks OpenSSL about each. Needs a connection and Python's `cryptography` |
 | `conversations.py` | By hand | Makes the cases of the disk test `conversations`: records OpenSSL's server, and plays a bad one, with OpenSSL's client as the judge. Needs `openssl` and Python's `cryptography` |
+| `pages.py` | By hand | Makes the trees that the disk test `skeletons` expects, and the tables of `signs.veil`. Needs Python's `html5lib` |
 | `trust.py` | `make trust` | Makes `userspace/etc/trust`, the authorities for HTTPS, from Debian's package `ca-certificates` |
 | `sources.sh` | `disk.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
 | `check_disk.py` | `test.sh`, or by hand | Checks the file system in a disk image. `--list` shows its files |

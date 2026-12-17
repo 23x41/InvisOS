@@ -1,0 +1,17 @@
+html
+  head
+    title
+      "<b> (c) title"
+  body
+    p
+      "cafe eE &amp; &x !it; in &unknown; & && &; ABC -\x7f\x7f\x7f \x7f\n\"quotes\" -- ... EUR5 r Lodz ss o privet Zh So \x7f\x7f \x7f! a zw soft fi 1/2 x2 \xa0.\xa0\n"
+      a href="?a=1&copy=2&lt=3<&b=\xc3\xa9\xc2\xb6"
+        "link"
+      a href="/\""
+        "q"
+      a href="un&quoted/x"
+        "r"
+      a href="one" name=""
+        "s"
+      a name="" id="i/"
+        "t"

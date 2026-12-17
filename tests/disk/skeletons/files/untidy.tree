@@ -1,0 +1,148 @@
+html
+  head
+  body bgcolor="#ffffff"
+    "loose text"
+    p
+      "one"
+    p
+      "two "
+      b
+        "bold"
+    p
+      b
+        "still bold"
+      " not"
+    div
+      "in"
+      p
+        "p"
+    "after\n"
+    ul
+      li
+        "a"
+      li
+        "b"
+        ul
+          li
+            "c"
+      li
+        "d"
+    dl
+      dt
+        "t"
+      dd
+        "d"
+      dt
+        "u"
+      dd
+        "e"
+    "\n"
+    b
+      i
+        "both"
+    i
+      "italic"
+    " none "
+    a href="1"
+      "one"
+    a href="2"
+      "two"
+    " three"
+    p
+    "\n"
+    h2
+      "head"
+    h3
+      "another"
+    "after "
+    b
+    div
+      b
+        "across"
+      " the div"
+    " "
+    p
+      em
+        "e"
+        table
+          tbody
+            tr
+              td
+                "cellx"
+        "y"
+      "\n"
+    center
+      font color="red"
+        "r"
+      center
+        font color="red"
+          "c"
+        "d"
+      "e"
+    nobr
+      "n"
+    nobr
+      "m"
+    "\n"
+    b
+      b
+        b
+          b
+            b
+              "five"
+        p
+          b
+            b
+              b
+                "x"
+          "y"
+          button
+            "a"
+          button
+            "b"
+        form
+          input
+        "z\n"
+        a href="x"
+          b
+            p
+              "deep"
+              i
+        b
+        blockquote
+          b
+            a href="x"
+              i
+                "deeper"
+            i
+              "out"
+        "\n"
+        p
+          "1"
+        hr
+        "2"
+        address
+          p
+            "3"
+        hgroup
+          h1
+            "4"
+          h1
+            "5"
+        img src="a.png" alt="A>B"
+        img src="b.gif"
+        "\n"
+        br
+        p
+        object
+          b
+            "in"
+        "out"
+        ruby
+          "k"
+          rp
+            "("
+          rt
+            "r"
+          rp
+            ")"
