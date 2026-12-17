@@ -249,6 +249,12 @@ comments, is the only source, and `conjure` shows and saves it.
 2. Everything new is written in Veil. Old assembly moves to Veil after the desktop, a piece at a time.
 3. The desktop runs in VirtualBox only. On Linux the VM just saves the screen as a picture, for tests.
 
+### Q33. How is HTTPS built? (Phase 4)
+**Recommend:** as `docs/HTTPS.md` describes it: one modern set of ciphers, Mozilla's list of authorities in
+`/etc/trust`, TLS as a library in Veil, `get` follows redirects, and the checks can't be switched off.
+
+**Decided (2026-12-17):** as recommended.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

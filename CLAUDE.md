@@ -10,14 +10,14 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
 for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Old code is in Veil too (part 4 of `docs/GHOST.md`, Q32): programs, library, drivers and kernel. Next are part 3,
-the desktop `seance`, which is written but not yet accepted, and then HTTPS.
+the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `docs/HTTPS.md`), of which step 1 of five, the hashes and the cipher, is done.
 
 ## Start here
 
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q32 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q33 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.

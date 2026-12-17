@@ -204,8 +204,8 @@ ghost strlen text as many byte
   nothing runs before `main` to fill them in. Others can't see what is in a grave, so a module has ghosts that
   give what they need: `account_home`, for example.
 - A file in `lib/` without a grave is only for `summon`: its ghosts become part of each program. `lib.veil` summons what nearly every
-  program needs: `calls`, `string`, `io`, `files`, `command` and `groups`. `accounts`, `records`, `password` and `hosts` are for
-  those that need them.
+  program needs: `calls`, `string`, `io`, `files`, `command` and `groups`. `accounts`, `records`, `password`, `hosts`, `digest`
+  and `mist` are for those that need them.
 
 **In the kernel** a file begins with `grave` alone. Its variables and arrays are then in the module itself, so that the kernel's image has them. They
 start as 0 too. Nothing in it can be `veiled`, and a text must be `carved`. A module for `load_module` is such a file too.
@@ -220,6 +220,7 @@ Veil can't call a ghost by its address. What differs between programs is a ghost
 | `0x6f0_0000` | Its texts |
 | `0x700_0000` | `string`, and every `0x1000` `io`, `errors` and `files`; `command` at `0x700_8000`, `hosts` at `0x700_a000` |
 | `0x701_0000`, `0x702_0000`, `0x703_0000` | `accounts`, `password`, `groups` |
+| `0x704_0000`, `0x704_1000` | `digest`, `mist` |
 | `0x705_0000` | `threads`, which is in assembly |
 | `0x710_0000` | `records` |
 

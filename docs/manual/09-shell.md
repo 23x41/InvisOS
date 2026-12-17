@@ -94,7 +94,7 @@ hold them, a line for each, as on Unix:
 | `/etc/shadow` | `NAME:COUNT$SALT$HASH` | Root |
 
 Passwords are never stored. `/etc/shadow` has what PBKDF2 with HMAC-SHA-512 makes of a password and
-16 random bytes, the *salt*. It is computed in invisible code (`userspace/lib/password.veil`), and
+16 random bytes, the *salt*. It is computed in invisible code (`password.veil` and `digest.veil` in `userspace/lib/`), and
 gives the same as any other implementation. It repeats the hash 1000 times, which takes up to a
 second on this VM. That is far fewer than is advised for real systems, so don't use a
 password here that you use anywhere else. The count is stored with each password, so that it can
@@ -326,7 +326,9 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `hosts.veil` | `resolve` and `find_host` (a name into an address), `dial` (a stream to it), `read_host`, `put_host`, and reading `/etc/network` |
 | `records.veil` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
 | `accounts.veil` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
-| `password.veil` | `password_check` and `password_line`: hashing |
+| `password.veil` | `password_check` and `password_line`: hashing passwords, with `digest` |
+| `digest.veil` | `digest_start`, `digest_add` and `digest_end`: SHA-256, SHA-384 and SHA-512. `mac_start` and so on for HMAC, `key_extract` and `key_expand` for HKDF |
+| `mist.veil` | `mist_hide` and `mist_lift`: ChaCha20-Poly1305, which hides a text and notices any change to it. No program uses it yet |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
 | `opcodes.veil` | The opcode table, for `asm`. Generated from `opcodes.yaml` |
 | `numbers.veil` | The numbers of errors, signals, flags and requests, for the kernel and programs. Generated from `syscalls.yaml` |

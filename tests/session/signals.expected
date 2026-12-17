@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 13613 frames free
+[kernel] 13502 frames free
 $ /test/sigtest
 handler got signal 15
 back from the handler, r20 = 1234
@@ -33,4 +33,4 @@ argv: /test/args
 argv: one
 argv: "two"
 $ exit
-[kernel] every process has ended; 13613 frames free
+[kernel] every process has ended; 13502 frames free

@@ -79,6 +79,9 @@ example session in [The shell and programs](#shell).
 
 `terminals/` has a program that runs shells on two terminals of its own.
 
+`secrets/` checks the hashes and the cipher: `hashes` and `mists` print what they make of the examples in the standards, then of texts of every
+length. What is expected was made by Python's `hashlib` and `cryptography`, not by InvisOS, so never renew that part of it from our own output.
+
 ## Adding a screen test
 
 `tests/screen/NAME.script` says what happens at the keyboard and the pointer, and when: `wait 100`, `type ls\n`, `move 10 -5`,

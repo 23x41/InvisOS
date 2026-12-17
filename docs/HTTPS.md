@@ -1,0 +1,107 @@
+# HTTPS
+
+> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. Step 1 of five is built; `https` addresses don't work yet.
+
+The aim: `get https://en.wikipedia.org/` works, and stops with a clear message if the server can't prove who it is.
+
+## What was measured for this plan
+
+**What web sites need.** 25 well-known sites were asked from Linux with OpenSSL. Every one of them accepted TLS 1.3 with the cipher
+ChaCha20-Poly1305 and the key exchange X25519 alone. In the 11 chains that were looked at, the signatures were ECDSA on P-256 and P-384,
+and RSA with 2048 and 4096 bits. Sites that only have TLS 1.2 won't work.
+
+**How fast Veil is.** A test program in Veil, on the Linux VM:
+
+| Step | Measured |
+| --- | --- |
+| Multiply two numbers modulo a third, 256 bits | 12 µs |
+| The same with 384 bits | 23 µs |
+| With 2048 bits | 0.54 ms |
+| With 4096 bits | 2.1 ms |
+| ChaCha20, 64 bytes | 42 µs |
+| SHA-512, 128 bytes (`password.veil`, as it is) | 121 µs |
+
+From this followed estimates, to be checked as each step is built:
+
+| | Estimate |
+| --- | --- |
+| Connecting to a site whose chain is RSA | 0.2 to 0.3 s |
+| Connecting to one with three P-384 signatures, such as Wikipedia | about 1 s |
+| Downloading | 0.7 to 1 MB a second |
+
+## Decisions
+
+| | Recommended | Instead |
+| --- | --- | --- |
+| **A. Which cryptography?** | One of each: TLS 1.3, X25519, ChaCha20-Poly1305, SHA-256. For certificates also SHA-384, ECDSA on P-256 and P-384, and RSA from 2048 bits | Also AES-GCM, which the standard demands of a complete TLS 1.3. No site we tried needs it, and without tables that secrets choose from, which `veiled` forbids, it would be several times slower |
+| **B. Where does the trust come from?** | Mozilla's list, as Debian's package `ca-certificates` has it (122 authorities, 130 KB). `make trust` turns it into a file in the repository, which is installed as `/etc/trust` | Trust a site's key when it is first seen. Smaller, but the first visit is unprotected, and sites change their keys every few weeks |
+| **C. Where does TLS live?** | In the library, as a module that programs link with. Keys stay in the program that uses them | In the kernel, where a mistake in reading a certificate would endanger everything |
+| **D. What does `get` do with redirects?** | Follow up to five, but never from `https` to `http`. Many `http` addresses now only lead to `https` | Say where the page went, as now, and let the user type it |
+| **E. Can the checks be switched off?** | No. An authority of one's own can be added to `/etc/trust` by root, which covers tests and private servers | A flag like curl's `-k` |
+
+## The pieces
+
+Each is a module in `userspace/lib/`, in Veil. The names are proposals.
+
+| Module | What it does |
+| --- | --- |
+| `digest` | SHA-256, and SHA-384 and SHA-512, taken out of `password`; HMAC and HKDF |
+| `mist` | ChaCha20-Poly1305, which hides the traffic and notices any change to it |
+| `sums` | Numbers of 256 to 4096 bits |
+| `pact` | X25519, with which both sides agree on a key |
+| `curves` | Checks ECDSA signatures. InvisOS never signs, so nothing secret is in it |
+| `witness` | Reads certificates, follows the chain to `/etc/trust`, checks RSA signatures |
+| `shroud` | TLS itself: `shroud_open` with a connection and a host name, then `shroud_read`, `shroud_write` and `shroud_close` |
+
+What has to do with keys is `veiled`, so the compiler refuses to branch on it, or to choose an element by it. Long multiplication needs the upper half of a product
+and the carry; `beyond` already gives Veil these instructions, and no new opcode is needed.
+
+## What is checked
+
+A connection is refused, with the reason, unless all of this holds:
+
+- Each certificate is signed by the next one, up to an authority in `/etc/trust`, and today lies between its dates.
+- Those that sign others may do so (basic constraints, path length, key usage), and the first one is for servers.
+- The host name is in the first one's list of names. `*` stands for one whole part at the left, nothing more.
+- There is no critical extension that we don't understand. SHA-1 and RSA keys under 2048 bits aren't accepted.
+- The server signs this very conversation with the key of the first certificate, and its closing code is right.
+- `/dev/random` gives random numbers. If it doesn't, there is no connection, rather than one with keys that can be guessed.
+
+A download that is cut off before the server says it is done is an error, not a short file.
+
+**What isn't checked:** whether a certificate was revoked, and whether it is in the public logs. Session resumption,
+client certificates and post-quantum key exchange are left out too. A wrong clock makes good certificates look expired, so that message shows the date.
+
+**How far to trust it.** This is cryptography written for this project, and no expert has examined it. The VM promises nothing about
+how long an instruction takes, so `veiled` alone doesn't rule out that timing gives something away. The manual will say that
+it is for downloading pages, not for secrets that matter.
+
+## Order
+
+Each step ends with its tests passing and is committed with its manual chapters.
+
+| Step | What | Done when |
+| --- | --- | --- |
+| 1 | `digest`, `mist` | The examples in the standards (FIPS 180-4, RFC 4231, 5869, 8439) come out right, and old passwords still work |
+| 2 | `sums`, `pact`, `curves`, RSA | The same for RFC 7748, and for signatures made by OpenSSL, good and spoilt; speeds are measured again |
+| 3 | `make trust`, `witness` | Good chains pass. Each rule above has a chain that breaks only that rule, and is refused for that reason |
+| 4 | `shroud` | Recorded conversations with OpenSSL replay correctly, and are refused when any part is changed |
+| 5 | `get` | `internet_test.py` downloads the same bytes as Linux does from several sites, and refuses the bad ones of `badssl.com` |
+
+**Tests without a connection.** A script on Linux makes a test authority, its certificates and recordings of TLS conversations, which are committed. A test
+program replays them with fixed random numbers and a fixed date. `make test` therefore needs neither OpenSSL nor a
+network, and gives the same result every time. Programs that people use have no way to fix either.
+
+**Step 1 is done.** The session test `secrets` has the examples of the standards and every length up to 300 bytes for the hashes and 200 for the
+cipher, also with texts that were changed. What it expects comes from Python's libraries, not from our own code. Hiding or lifting takes
+0.6 ms for each KiB, so 1.6 MB a second before the network and the rest of TLS; SHA-256 takes 1.6 ms for each KiB. Hashing a password takes as long as before.
+
+## Risks
+
+| Risk | What we do |
+| --- | --- |
+| Long numbers are too slow | They are in step 2, before anything depends on them. The inner loop can become assembly, as in `threads` |
+| A check is missing, and everything seems to work | Step 3 tests each rule by breaking it |
+| A server sends nonsense to confuse us | Every length is checked against what is there. Veil's checks on arrays stay on, except in the arithmetic |
+| The list of authorities grows old | `make trust` renews it, and the file says which version it comes from |
+| The 16 MB disks of the tests are nearly full | Each test that needs it gets a bigger disk, as `veil` did in step 1 |

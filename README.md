@@ -178,6 +178,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | [`opcodes.yaml`](opcodes.yaml) | The alphabet, opcode categories and opcode table |
 | [`syscalls.yaml`](syscalls.yaml) | System calls, errors and signals |
 | [`docs/GHOST.md`](docs/GHOST.md) | The plan for VirtualBox, the desktop, and more Veil |
+| [`docs/HTTPS.md`](docs/HTTPS.md) | The design for HTTPS, which is being built |
 | [`docs/LANGUAGE.md`](docs/LANGUAGE.md) | Veil, the language of the compiler |
 | [`docs/ISA.md`](docs/ISA.md) | Encoding, flags, devices, assembly syntax and file formats |
 | `crates/invis-isa` | Instruction set shared by the VM and assembler |

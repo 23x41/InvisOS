@@ -79,7 +79,7 @@ $ rebuild su cmp
 bin/cmp
 bin/su
 $ ls -l /bin/su
--r-sr-xr-x 1 0 0 274968 /bin/su
+-r-sr-xr-x 1 0 0 340296 /bin/su
 $ echo .include "/src/userspace/lib/lib.inc" > /tmp/hello.iasm
 $ cat /tmp/hello.iasm
 .include "/src/userspace/lib/lib.inc"

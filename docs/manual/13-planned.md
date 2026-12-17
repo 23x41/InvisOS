@@ -25,7 +25,8 @@ Journaling is optional: InvisFS is safe without it, because of the order in whic
 ## Drivers (Phase 4)
 
 [Loadable modules](#modules) and [the network](#network) are built, with a way to the internet.
-Most web sites need encryption: HTTPS, with TLS 1.3 and certificate checks, will be written in [Veil](#veil) (question 31).
+Most web sites need encryption: HTTPS, with TLS 1.3 and certificate checks, is being written in [Veil](#veil) (questions 31 and 33).
+`docs/HTTPS.md` has the design, in five steps. The first, the hashes and the cipher, is built and tested, but no program uses the cipher yet.
 
 ## Everything invisible (Phase 5)
 
@@ -45,4 +46,4 @@ because that is all a processor can run, but it is generated from invisible sour
 
 InvisOS [boots in VirtualBox](#virtualbox) already, and has [a display and a mouse](#display). [The desktop](#desktop)
 `seance`, with fog and windows that fade, is being tried out. The programs and their library, the assembler and the linker included, are in Veil now, and so are the drivers and the kernel. `docs/GHOST.md` has the
-plan. HTTPS follows after that.
+plan.
