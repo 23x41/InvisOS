@@ -1,6 +1,6 @@
 # Medium, a browser
 
-> **Approved 2026-12-17** as it is below (Q34). Steps 1 and 2 of six are done.
+> **Approved 2026-12-17** as it is below (Q34). Steps 1 to 3 of six are done.
 
 The aim: to read the web inside InvisOS. `medium` is a window of the desktop, written in Veil, that shows pages with text, links, pictures and
 simple forms. It is a browser for reading: it has no JavaScript. Wikipedia, Hacker News, documentation and most articles should
@@ -52,6 +52,17 @@ other browsers, and it takes the page in pieces as they come. A page of 800 KB t
 - Over a thousand damaged pages were also compared with what Chromium makes of them, by hand. About one in 200 differs, all of them with HTML nested wrongly inside formulas or drawings. `select` follows the
   rules from before 2025, when it could only hold text.
 - Not done: frames, `template`, and drawings (`svg`), whose text is read but whose lines aren't drawn.
+
+**Step 3 is done.** `medium` is the window. It has three parts of its own, which are only for `summon`: `visage` draws our letters in six sizes, bold, leaning and each as wide as it is;
+`limbs` walks through the tree and makes a list of pieces, which are words, lines, boxes and fields with a place; and `medium` itself has the window, the keyboard, the pointer and where one has been.
+
+- A process of its own fetches each page with `errand`, so the window always answers, and stopping is ending that process. It hands the bytes over in shared memory, up to 64 KiB
+  at a time, and sends the window a message. The window accepts messages only from the desktop, itself and that process.
+- All is laid again when twice as much has come, and otherwise when four times as long has passed as the last time took. The long article of Wikipedia can be read after two to four seconds.
+- Tables came with this step, since measuring and placing words belong together: `colspan`, `rowspan`, widths, and tables inside tables.
+- Tried by hand with Wikipedia: from the article on ghosts to the one on souls by a click, and back to the same place. The screen test `reading` does the same with pages of our own.
+- Links to files (`file:`) only work from pages that are files, so no page of the web can open what is on the disk.
+- The window is at most 860 × 600 pixels, since one piece of shared memory is at most 2 MB.
 
 ## Risks
 

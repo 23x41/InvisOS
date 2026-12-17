@@ -1,0 +1,2 @@
+Only a text.
+<b>This</b> stays as it is & so does this.

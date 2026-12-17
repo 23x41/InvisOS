@@ -1,0 +1,56 @@
+# screen 1024x768
+# disk
+# medium shows saved pages: scrolling, links to other pages and to places on the same one, going back, a plain text, a server
+# that is not there, and its first page from the strip of the desktop.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type medium /test/files/house.html\n
+wait 3500
+picture first
+type \x20
+wait 900
+picture second
+type \x1b[F
+wait 900
+picture end
+type \x1b[H
+wait 600
+move -395 -257
+wait 500
+picture over
+press 1
+release 1
+wait 900
+picture cellar
+type \x7f
+wait 900
+move 110 0
+press 1
+release 1
+wait 1500
+picture stairs
+type \x7f
+wait 1500
+picture back
+type \x0c
+type /test/files/note.txt\n
+wait 1500
+picture text
+type \x0c
+type http://127.0.0.1:1/nobody\n
+wait 2500
+picture nobody
+move 201 613
+wait 300
+press 1
+release 1
+wait 2500
+picture start
+move 224 0
+press 1
+release 1
+wait 2500
+type exit\n

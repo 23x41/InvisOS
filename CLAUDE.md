@@ -10,7 +10,7 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
 for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Old code is in Veil too (part 4 of `docs/GHOST.md`, Q32): programs, library, drivers and kernel. HTTPS (Q33, `docs/HTTPS.md`) is done too. Next are part 3,
-the desktop `seance`, which is written but not yet accepted, and a browser, `medium` (Q34, `docs/MEDIUM.md`), of which steps 1 and 2 of six are done: fetching pages and reading HTML. The window is next.
+the desktop `seance`, which is written but not yet accepted, and a browser, `medium` (Q34, `docs/MEDIUM.md`), of which steps 1 to 3 of six are done: fetching pages, reading HTML and the window. Forms and cookies are next.
 
 ## Start here
 

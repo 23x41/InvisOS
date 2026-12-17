@@ -220,6 +220,7 @@ gateway, which passes on what goes to other networks, and the name server, as in
 | `seance [calm]` | [The desktop](#desktop) |
 | `crypt [DIRECTORY]` | Files, in a window of the desktop |
 | `hour` | A clock, in a window of the desktop |
+| `medium [ADDRESS or /PATH/FILE]` | [The browser](#browser), in a window of the desktop |
 | `/sbin/login` | Asks for a name and a password, and runs that user's shell |
 | `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
 | `/sbin/adduser NAME GROUP` | Puts an account in a group, and makes the group if needed |
@@ -281,7 +282,7 @@ password. F1 there, or *text login*, gives the login of the console instead. Wit
 Windows are apparitions in drifting fog. The one in use is nearly solid, with a green outline. The others fade until only an outline and a
 title are left, and come back when the pointer nears them. Drag a window by its title, and close it with the `x`.
 
-The strip at the bottom starts a `shell`, `files` or the `hour`, hides the windows, switches to calm, leaves, and shows the time, in UTC.
+The strip at the bottom starts a `shell`, `files`, the `web` or the `hour`, hides the windows, switches to calm, leaves, and shows the time, in UTC.
 
 | Key | What it does |
 | --- | --- |
@@ -300,6 +301,29 @@ Calm mode has no fog, no fading and no tails. `seance calm` begins with it, and 
 
 A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
 `happening` waits for a key, the pointer or the end. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
+
+## The browser {#browser}
+
+> This is being built. It shows pages and follows links. Forms can be seen but not sent, and there are no pictures, only what they would show, in words.
+
+`medium` shows pages of the web. *web* in the strip starts it, or `medium ADDRESS` in a shell; `medium /PATH/FILE` shows a file. Click on the
+address, type another one and press Enter. Without `http://` in front it is an `https` address.
+
+| Key | What it does |
+| --- | --- |
+| Arrows, PageUp, PageDown, Space, Home, End, the wheel | Move the page |
+| Backspace, or `<` | Goes back |
+| Ctrl-R, or *again* | Loads the page again |
+| Ctrl-L | Goes to the address |
+| Escape, or *stop* | Stops loading |
+
+The line at the bottom says where the link under the pointer leads, what is happening, or what the page is called. Text shows while the rest of the
+page is still coming.
+
+It is a browser for reading. It has no JavaScript, so most sites where one logs in don't work, and a page looks plainer than elsewhere, since
+its style sheets aren't read: menus come first, and the text further down. Letters outside ASCII become similar ones, or a hollow box.
+
+> Our encryption was made for InvisOS and nobody else has examined it. Don't give `medium` secrets that matter.
 
 ## Writing a program {#writing}
 
@@ -341,6 +365,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `shroud.veil` | `shroud_open`, `shroud_read`, `shroud_write` and `shroud_close`: TLS 1.3 over a stream that `dial` gave. They give a negative number if something is wrong, and `shroud_reason` says what |
 | `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption. `address_join` says where a link leads, and `errand_reason` what went wrong |
 | `bones.veil` | `bones_begin`, `bones_take` and `bones_end`: the tree of a web page, read piece by piece. `bone`, `bone_text` and `bone_says` look at it. No page is an error |
+| `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
 | `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
