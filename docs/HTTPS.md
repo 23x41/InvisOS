@@ -1,6 +1,6 @@
 # HTTPS
 
-> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. Steps 1 to 3 of five are built; `https` addresses don't work yet.
+> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. Steps 1 to 4 of five are built; `get` can't use them for `https` addresses yet.
 
 The aim: `get https://en.wikipedia.org/` works, and stops with a clear message if the server can't prove who it is.
 
@@ -53,7 +53,7 @@ Each is a module in `userspace/lib/`, in Veil. The names are proposals.
 | `curves` | Checks ECDSA signatures. InvisOS never signs, so nothing secret is in it |
 | `seals` | Checks RSA signatures, of both kinds (PKCS #1 v1.5 in certificates, PSS in TLS) |
 | `witness` | Reads certificates, and follows the chain to `/etc/trust` |
-| `shroud` | TLS itself: `shroud_open` with a connection and a host name, then `shroud_read`, `shroud_write` and `shroud_close` |
+| `shroud` | TLS itself: `shroud_open` with a connection and a host name, then `shroud_read`, `shroud_write` and `shroud_close`. `shroud_reason` says in words what went wrong |
 
 What has to do with keys is `veiled`, so the compiler refuses to branch on it, or to choose an element by it. Long multiplication needs the upper half of a product
 and the carry. The VM has instructions for both, so no new opcode is needed, but Veil has no words for them: that is why `rows` is in assembly.
@@ -136,6 +136,36 @@ Where the standard leaves a choice, `witness` is strict:
 - One of the 121 authorities has a key for the curve P-521, which we can't check. What it signed is refused.
 
 Mozilla trusts some authorities only for certificates from before a certain day. Debian's package doesn't say which, so InvisOS doesn't know it either.
+
+**Step 4 is done.** The disk test `conversations` has 210 cases, which `scripts/conversations.py` made. 15 are recorded with OpenSSL's server:
+each kind of key, a page in several records, messages in many small ones, filled records, new keys in the middle, a question for our
+certificate, and servers that can't do what we need. In the others a server written for the test breaks one rule each, or does something unusual that is allowed. The
+script calculates both sides in Python, so the test also compares every byte that InvisOS sends, down to the alert with which it
+refuses. OpenSSL's client talked to the same server. In 15 cases it thinks otherwise, mostly because it lets pass what the standard forbids; the script says why
+in each. One more test changes every eleventh byte of a conversation, and cuts it off in many places; before it was committed it also ran with every byte and every place.
+
+Then every check in `shroud`, and those in `witness` for the server's own signature, were taken out, one at a time: 139 in all. The test notices 112. The other 27 make no
+difference to the answer: a connection that was refused stays refused, and later checks refuse the same.
+
+A program of its own, which isn't in the repository, then connected to real sites: all 19 with TLS 1.3 that were tried worked. Measured on the Linux VM, with the way through the network:
+
+| | Time |
+| --- | --- |
+| Connecting to `www.python.org`, RSA | 0.2 s |
+| To `github.com` | 0.5 s |
+| To `en.wikipedia.org`, ECDSA up to P-384 | 0.9 s |
+| Downloading, such as 1.4 MB from `www.cloudflare.com` | 0.5 to 0.8 MB a second |
+
+Where the standard leaves a choice, or others are less strict, `shroud` does this:
+
+- If the server wants to begin again (HelloRetryRequest), the connection is refused. We offer only one kind of key, so a server could only want its cookie back.
+- A server that asks for our certificate is told that we have none, as the standard wants.
+- Tickets for resuming a session are thrown away. New keys (KeyUpdate) are accepted, and ours renewed if the server asks for that.
+- One message may have 64 KiB. Records that say another version than 1.2, as they all should, are refused.
+
+Two things matter for step 5. `www.google.com` ends its answer to HTTP/1.0 without saying so in TLS, so `get` must know from the header how long a page is, or call it
+cut off. And the bad examples at `badssl.com` only have TLS 1.2: they are refused, but not for what is wrong with their certificates, so
+the test needs others.
 
 ## Risks
 

@@ -329,10 +329,11 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `accounts.veil` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
 | `password.veil` | `password_check` and `password_line`: hashing passwords, with `digest` |
 | `digest.veil` | `digest_start`, `digest_add` and `digest_end`: SHA-256, SHA-384 and SHA-512. `mac_start` and so on for HMAC, `key_extract` and `key_expand` for HKDF |
-| `mist.veil` | `mist_hide` and `mist_lift`: ChaCha20-Poly1305, which hides a text and notices any change to it. No program uses it yet, nor the next six |
+| `mist.veil` | `mist_hide` and `mist_lift`: ChaCha20-Poly1305, which hides a text and notices any change to it. No program uses it yet, nor the next seven |
 | `pact.veil` | `pact_offer` and `pact_agree`: X25519, with which two sides agree on a secret |
 | `curves.veil`, `seals.veil` | `curve_check`, and `seal_check` and `seal_check_pss`: checking ECDSA and RSA signatures |
-| `witness.veil` | `witness_check`: is a server who it says it is? Reads its certificates and follows them up to `/etc/trust`. `witness_reason` says in words why not |
+| `witness.veil` | `witness_check`: is a server who it says it is? Reads its certificates and follows them up to `/etc/trust`. `witness_reason` says in words why not, and `witness_signed` whether the server signed something |
+| `shroud.veil` | `shroud_open`, `shroud_read`, `shroud_write` and `shroud_close`: TLS 1.3 over a stream that `dial` gave. They give a negative number if something is wrong, and `shroud_reason` says what |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
 | `opcodes.veil` | The opcode table, for `asm`. Generated from `opcodes.yaml` |

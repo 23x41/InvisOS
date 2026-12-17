@@ -1,0 +1,6 @@
+cat /test/files/authorities >> /etc/trust
+/test/conversations /test/files/cases
+/test/conversations random
+rm /dev/random
+/test/conversations random
+exit

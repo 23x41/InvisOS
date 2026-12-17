@@ -104,7 +104,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Hashes and the cipher: the session test `secrets`
     - [x] Big numbers, key exchange and signatures: the disk test `signatures`
     - [x] Certificates, and `make trust`: the disk test `certificates`
-    - [ ] TLS itself
+    - [x] TLS itself: the disk test `conversations`
     - [ ] `get`
 - [ ] Floating-point opcodes in the VM
 - [ ] Optional: file system journaling, VM JIT, capability-based security

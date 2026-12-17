@@ -1,0 +1,238 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16017 frames free
+[kernel] disk 0 is the root file system
+$ cat /test/files/authorities >> /etc/trust
+$ /test/conversations /test/files/cases
+# recorded with OpenSSL
+OpenSSL: ECDSA on P-256: nothing is wrong
+OpenSSL: a page in two records: nothing is wrong
+OpenSSL: ECDSA on P-384, with a certificate between: nothing is wrong
+OpenSSL: RSA with 2048 bits and SHA-256: nothing is wrong
+OpenSSL: RSA with 2048 bits and SHA-384: nothing is wrong
+OpenSSL: RSA with 2048 bits and SHA-512: nothing is wrong
+OpenSSL: RSA with 3072 bits: nothing is wrong
+OpenSSL: it asks for our certificate: nothing is wrong
+OpenSSL: every record is filled up to 512 bytes: nothing is wrong
+OpenSSL: records of at most 512 bytes: nothing is wrong
+OpenSSL: no tickets: nothing is wrong
+OpenSSL: new keys, ours too, and again; then it just goes away: the connection ended before the server said so
+OpenSSL: it only has TLS 1.2: the server broke off: it can't do TLS 1.3 in the way that InvisOS does
+OpenSSL: it only has AES: the server broke off: it can't do TLS 1.3 in the way that InvisOS does
+OpenSSL: it only has the group P-256: the server broke off: it can't do TLS 1.3 in the way that InvisOS does
+# before there is a key
+a web server without encryption: the server doesn't speak TLS
+a kind of record that doesn't exist: the server doesn't speak TLS
+one below those: the server doesn't speak TLS
+nothing: the connection ended before the server said so
+a part of a head: the connection ended before the server said so
+a head: the connection ended before the server said so
+it says that there is no more: the connection ended before the server said so
+it doesn't know the name: the server broke off: it doesn't know that name
+an alert of TLS 1.0: the server broke off: it can't do TLS 1.3 in the way that InvisOS does
+an alert that has no words: the server broke off: alert 80
+an alert of one byte: a message of the server can't be read
+an alert of three bytes: a message of the server can't be read
+data: the server sent something out of turn
+an empty record: the server sent something out of turn
+another message: the server sent something out of turn
+a change that isn't 1: the server sent something out of turn
+a change of two bytes: the server sent something out of turn
+an empty change: the server sent something out of turn
+a record that is too long: the server sent something that is too long
+one of 16384 bytes: a message of the server can't be read
+a message that is too long: the server sent something that is too long
+the longest message, but it ends: the connection ended before the server said so
+data inside a message: the server sent something out of turn
+a ServerHello in a record of TLS 1.0: the server doesn't speak TLS
+a ServerHello in a record of version 2.3: the server doesn't speak TLS
+a ServerHello of 34 bytes: a message of the server can't be read
+one that ends in the session: a message of the server can't be read
+one without a cipher: a message of the server can't be read
+one with half of it: a message of the server can't be read
+one without compression: a message of the server can't be read
+one without extensions: the server only has a version of TLS before 1.3
+one with half the length of extensions: a message of the server can't be read
+one that ends in them: a message of the server can't be read
+no version of TLS 1.3: the server only has a version of TLS before 1.3
+TLS 1.2: the server only has a version of TLS before 1.3
+TLS 1.4: the server only has a version of TLS before 1.3
+a version of one byte: a message of the server can't be read
+a version of three bytes: a message of the server can't be read
+another old version: the server answered what it wasn't asked
+an old version below 3: the server answered what it wasn't asked
+another session: the server answered what it wasn't asked
+no session: the server answered what it wasn't asked
+a session whose last byte is another: the server answered what it wasn't asked
+a session that goes on: the server answered what it wasn't asked
+AES: the server answered what it wasn't asked
+compression: the server answered what it wasn't asked
+no key: the server answered what it wasn't asked
+a key for P-256: the server answered what it wasn't asked
+a key of 31 bytes: a message of the server can't be read
+a key of 33 bytes: a message of the server can't be read
+something after the key: a message of the server can't be read
+a key whose length isn't its own: a message of the server can't be read
+two versions: the server answered what it wasn't asked
+two keys: the server answered what it wasn't asked
+a key from before: the server answered what it wasn't asked
+an extension that is too long: a message of the server can't be read
+half an extension: a message of the server can't be read
+begin again: the server wants to begin in another way, which InvisOS can't
+something after the extensions: a message of the server can't be read
+the next message in the same record: the server sent something out of turn
+a key that gives 0: a message of the server can't be read
+# once it is hidden
+a ServerHello in parts, with changes that mean nothing: nothing is wrong
+all messages in one record: nothing is wrong
+certificates in records of 7 bytes: nothing is wrong
+a message that isn't hidden: the server sent something out of turn
+an alert that isn't hidden: the server sent something out of turn
+a changed tag: something was changed on the way
+a changed text: something was changed on the way
+a record of 0 bytes: something was changed on the way
+a record of 15 bytes: something was changed on the way
+a record of 16 bytes: something was changed on the way
+only zeros: the server sent something out of turn
+only zeros, as many as make the length look like a kind: the server sent something out of turn
+a hidden change: the server sent something out of turn
+a hidden kind that doesn't exist: the server sent something out of turn
+a hidden record with nothing in it: the server sent something out of turn
+data too early: the server sent something out of turn
+a hidden alert of three bytes: a message of the server can't be read
+a hidden alert: the server broke off: it can't do TLS 1.3 in the way that InvisOS does
+a hidden goodbye: the connection ended before the server said so
+nothing after the ServerHello: the connection ended before the server said so
+a hidden record that is too long: the server sent something that is too long
+the longest one: nothing is wrong
+it knows the name, and says which groups it likes: nothing is wrong
+no EncryptedExtensions: the server sent something out of turn
+a protocol that we didn't ask for: the server answered what it wasn't asked
+an extension that nobody knows: the server answered what it wasn't asked
+a name with something in it: a message of the server can't be read
+the name twice: a message of the server can't be read
+groups twice: a message of the server can't be read
+something after the extensions: a message of the server can't be read
+an extension that is too long: a message of the server can't be read
+no length of the extensions: a message of the server can't be read
+# certificates
+it asks for ours: nothing is wrong
+it asks twice: the server sent something out of turn
+it asks with a context: a message of the server can't be read
+it asks for too much: a message of the server can't be read
+something after that: a message of the server can't be read
+no certificates: the server sent something out of turn
+an empty list: it sent no certificate
+a context: a message of the server can't be read
+nothing at all: a message of the server can't be read
+something after the list: a message of the server can't be read
+a list that is too long: a message of the server can't be read
+a certificate that is too long: a message of the server can't be read
+a certificate without extensions: a message of the server can't be read
+extensions that are too long: a message of the server can't be read
+a certificate with more than we asked for: the server answered what it wasn't asked
+a certificate that isn't one: a certificate can't be read
+for another name: its certificate is for another name
+not yet good: a certificate is good from 2026-12-18, and today is 2026-12-17
+no longer good: a certificate was good until 2026-12-16, and today is 2026-12-17
+by a stranger: no authority in /etc/trust has signed its certificate
+by somebody else than it says: a certificate isn't signed by the one that should have signed it
+# the proof
+p256, method 403: nothing is wrong
+p384, method 503: nothing is wrong
+rsa, method 804: nothing is wrong
+rsa, method 805: nothing is wrong
+rsa3072, method 806: nothing is wrong
+p256, method 503, SHA-384: the server doesn't have the key of its certificate
+p256, method 503, SHA-256: the server doesn't have the key of its certificate
+p256, method 603, SHA-512: the server doesn't have the key of its certificate
+p384, method 403, SHA-256: the server doesn't have the key of its certificate
+p384, method 503, SHA-256: the server doesn't have the key of its certificate
+rsa, method 403, SHA-256: the server doesn't have the key of its certificate
+rsa, method 805, SHA-256: the server doesn't have the key of its certificate
+rsa, method 803, SHA-256: the server doesn't have the key of its certificate
+rsa, method 807, SHA-512: the server doesn't have the key of its certificate
+rsa, method 809, SHA-256: the server doesn't have the key of its certificate
+rsa, method 401, SHA-256, as in certificates: the server doesn't have the key of its certificate
+rsa, method 804, SHA-256, as in certificates: the server doesn't have the key of its certificate
+p256, method 804, SHA-256: the server doesn't have the key of its certificate
+by another key: the server doesn't have the key of its certificate
+by another RSA key: the server doesn't have the key of its certificate
+of other messages: the server doesn't have the key of its certificate
+as a client: the server doesn't have the key of its certificate
+of the hash alone: the server doesn't have the key of its certificate
+three things in a signature: the server doesn't have the key of its certificate
+something after a signature: the server doesn't have the key of its certificate
+no signature: the server doesn't have the key of its certificate
+only a method: a message of the server can't be read
+half a method: a message of the server can't be read
+something after it: a message of the server can't be read
+a signature that is too long: a message of the server can't be read
+no proof: the server sent something out of turn
+# the end of the beginning
+the first byte of its code is wrong: the server didn't see the same messages as we did
+the last one is: the server didn't see the same messages as we did
+our own code: the server didn't see the same messages as we did
+a code of other messages: the server didn't see the same messages as we did
+a code of 31 bytes: a message of the server can't be read
+a code of 33 bytes: a message of the server can't be read
+a ticket in the same record: the server sent something out of turn
+no code: something was changed on the way
+# afterwards
+nothing but goodbye: nothing is wrong
+a long request: nothing is wrong
+4096 bytes: nothing is wrong
+empty records, and filled ones: nothing is wrong
+a ticket in two records: nothing is wrong
+two tickets in one: nothing is wrong
+more after goodbye, which nobody reads: nothing is wrong
+cut off: the connection ended before the server said so
+cut off in a record: the connection ended before the server said so
+an alert: the server broke off: alert 80
+a message in which data comes: the server sent something out of turn
+a message in which goodbye comes: the connection ended before the server said so
+it asks for our certificate: the server sent something out of turn
+it wants to begin again, as in TLS 1.2: the server sent something out of turn
+a second Finished: the server sent something out of turn
+a change, which is too late: the server sent something out of turn
+an alert that isn't hidden: the server sent something out of turn
+data that isn't hidden: something was changed on the way
+hidden, of kind 20: the server sent something out of turn
+hidden, of kind 24: the server sent something out of turn
+hidden, of kind 255: the server sent something out of turn
+only zeros: the server sent something out of turn
+a record twice: something was changed on the way
+two records in the wrong order: something was changed on the way
+with another key: something was changed on the way
+# new keys
+the server's: nothing is wrong
+both: nothing is wrong
+three times: nothing is wrong
+it goes on with the old one: something was changed on the way
+neither 0 nor 1: a message of the server can't be read
+nothing: a message of the server can't be read
+two bytes: a message of the server can't be read
+and more in the same record: the server sent something out of turn
+# names
+www.example.test.: nothing is wrong
+www.EXAMPLE.test: nothing is wrong
+an address, of which the server isn't told: nothing is wrong
+but it answers: the server answered what it wasn't asked
+the longest name: its certificate is for another name
+a name that begins like an address: its certificate is for another name
+a name that is too long: that can't be the name of a server
+only a point: that can't be the name of a server
+# every part of a conversation changed, or cut off
+this one: nothing is wrong
+76 changes tried
+the connection broke: bad file descriptor
+the connection broke: bad file descriptor
+210 cases, wrong: 0
+$ /test/conversations random
+bytes that stayed the same: few
+bytes that stayed the same: few
+bytes that stayed the same: few
+$ rm /dev/random
+$ /test/conversations random
+/dev/random gives no random numbers
+$ exit
+[kernel] every process has ended; 16017 frames free
