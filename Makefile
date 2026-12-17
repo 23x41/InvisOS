@@ -1,4 +1,4 @@
-.PHONY: check build test invis kernel userspace run virtualbox manual hooks clean
+.PHONY: check build test invis kernel userspace run virtualbox ova manual hooks clean
 
 check:
 	./scripts/check.sh
@@ -28,6 +28,10 @@ run:
 # Boots InvisOS in VirtualBox, without Linux underneath, from the same disk.
 virtualbox:
 	./scripts/virtualbox.sh
+
+# Makes build/InvisOS.ova, a machine with a new disk for VirtualBox, for people without Rust.
+ova:
+	./scripts/ova.sh
 
 manual:
 	python3 scripts/build_manual.py

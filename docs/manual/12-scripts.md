@@ -13,6 +13,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `boot.sh` | `make run` | Links everything and boots InvisOS from its disk image, with `passt` unless there is `--offline`; passes other arguments to the VM |
 | `disk.sh` | `boot.sh`, `virtualbox.sh` | Makes or updates the disk image, unless a machine is using it |
 | `virtualbox.sh` | `make virtualbox` | Makes the boot disk and the VirtualBox machine, and starts it |
+| `ova.sh` | `make ova` | Makes the file that VirtualBox imports, for a release. Uses neither your disk image nor your machines |
 | `box_disk.py` | `virtualbox.sh` | Puts the VM without Linux, and the kernel, on a disk that a PC can boot |
 | `vmdk.py` | `virtualbox.sh` | Writes the small file that describes a disk image to VirtualBox |
 | `virtualbox_test.py` | By hand | Boots a VirtualBox machine of its own, types at it, and removes it |

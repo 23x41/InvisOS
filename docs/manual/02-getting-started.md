@@ -1,5 +1,11 @@
 # Getting started {#getting-started}
 
+## Without building it
+
+`InvisOS.ova`, at <https://github.com/23x41/InvisOS/releases>, is a ready-made machine for VirtualBox on a PC with an Intel or AMD
+processor. Choose File > Import Appliance, then start it. It has no accounts yet, so it asks for a root password and a first
+user. The rest of this chapter builds InvisOS from source.
+
 ## What you need
 
 - Linux with Bash, git and GNU Make
@@ -143,6 +149,7 @@ in a window, from the same disk as `make run`. There is no Linux in it. [Virtual
 | `make userspace` | Links the programs into `build/root` |
 | `make run` | Boots InvisOS from its disk image to the shell, and makes the image if there is none |
 | `make virtualbox` | Boots InvisOS in VirtualBox from the same disk |
+| `make ova` | Makes `build/InvisOS.ova`, a machine for VirtualBox with a new, empty disk |
 | `make manual` | Rebuilds this PDF |
 | `make hooks` | Turns on the pre-commit hook |
 | `make clean` | Removes build output |

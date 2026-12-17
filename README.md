@@ -245,6 +245,12 @@ each group as a number, symbols and escapes. To see its instructions, use
 
 ## Running it in VirtualBox
 
+**Without building anything:** download `InvisOS.ova` from the [releases](https://github.com/23x41/InvisOS/releases), open it in
+VirtualBox with File > Import Appliance, and start it. It asks for a root password, and the name and password of a first user.
+It needs a PC with an Intel or AMD processor. `make ova` makes this file.
+
+**From source:**
+
 ```sh
 make virtualbox
 ```

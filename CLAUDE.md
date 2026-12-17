@@ -114,6 +114,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
   need be, with a network through `passt` if that is installed; Ctrl-] stops the VM. `scripts/boot.sh single=/dev/null` gives a root shell;
   `--offline` leaves the network out
 - `make virtualbox`: boot in VirtualBox from the same disk, in a machine called `InvisOS`, made if there is none
+- `make ova`: make `build/InvisOS.ova`, a VirtualBox machine with a new disk and no accounts, for GitHub's releases
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates
