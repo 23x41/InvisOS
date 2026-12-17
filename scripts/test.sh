@@ -296,7 +296,7 @@ done
 
 # The network: two machines joined by a cable that loses and damages frames. This one runs in
 # real time, so it isn't the same each time, and only says what went wrong.
-truncate -s 8M "$tmp/net-disk"
+truncate -s 32M "$tmp/net-disk"
 if ! ./scripts/install.sh "$tmp/net-disk" "$tmp/kernel.i" "$tmp/root"; then
     fail "the network test has no disk"
 elif timeout 600 python3 scripts/net_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk"; then
