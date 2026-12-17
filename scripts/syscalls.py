@@ -4,8 +4,9 @@
   include/syscalls.inc         SYS_, errno, signal and other numbers, for the kernel and programs
   kernel/syscall_table.inc     the kernel's dispatcher, for the calls built so far
   userspace/lib/calls.iasm     a function for each call built so far, for programs
-  userspace/lib/errors.iasm    what each error number means, for programs
-  userspace/lib/opcodes.iasm   the opcode table, for InvisOS's own assembler
+  userspace/lib/errors.veil    what each error number means, for programs, invisible like all Veil
+  userspace/lib/opcodes.veil   the opcode table, for InvisOS's own assembler
+  userspace/lib/invisfs.veil   the numbers of include/invisfs.inc, for mkfs and fsck
   userspace/lib/calls.veil     the calls and numbers for programs in Veil, invisible like all Veil
 
 With --check, only report whether those files are current.
@@ -125,34 +126,35 @@ def wrappers(data):
 
 
 def error_texts(data):
-    out = [HEADER, "; What went wrong, in words.\n\n    .include \"../../include/syscalls.inc\"\n"
-           "    .global error_text\n\n"
-           "; error_text(r1 = errno) -> r0 = a .string for it.\nerror_text:\n"]
-    for error in data["errors"]:
-        name = error["name"]
-        out.append(f"    LEA r0, text_{name.lower()}\n    CMPI r1, {name}\n    JZ text_found\n")
-    out.append("    LEA r0, text_unknown\ntext_found:\n    RET\n\n")
+    out = ["grave 0x700_2000\nvvv Made from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.\n\n"
+           "vvv What went wrong, in words: a carved text\nghost error_text number\n"]
     for error in data["errors"]:
         text = error["summary"][0].lower() + error["summary"][1:]
-        out.append(f"text_{error['name'].lower()}: .string \"{text}\"\n")
-    out.append("text_unknown: .string \"it failed\"\n")
-    return "".join(out)
+        out.append(f"    glimpse number is {error['number']}\n        > carved \"{text}\"\n")
+    out.append("    > carved \"it failed\"\n")
+    return veil.hide("".join(out))
 
 
 def opcodes():
     """The opcode table, for the assembler that runs inside InvisOS."""
-    kinds = {"reg": 1, "num": 2, "label": 3}
-    out = [HEADER.replace("syscalls.yaml", "opcodes.yaml"),
-           "; For each opcode: its name, the code divided by 80 and the rest, how many operands,\n"
-           "; and the kind of each: 1 a register, 2 a number, 3 a label. An empty name ends it.\n\n"
-           "    .global opcodes\n\nopcodes:\n"]
+    out = ["vvv Made from opcodes.yaml by scripts/syscalls.py. Do not edit: run make invis.\n\n"
+           "vvv The program has this ghost. kinds has a letter for each operand: a register, a number\n"
+           "vvv or a label.\nbeyond opcode name as many byte, code, kinds as many byte\n\n"
+           "vvv Calls it for every instruction.\nghost all_opcodes\n"]
     for op in yaml.safe_load((ROOT / "opcodes.yaml").read_text())["opcodes"]:
-        operands = [kinds[kind] for kind in op["operands"]]
-        groups = [*divmod(op["code"], 80), len(operands), *operands]
-        out.append(f"    .string \"{op['mnemonic']}\"\n    .group {', '.join(map(str, groups))}\n")
-    out.append("    .string \"\"\n")
-    return "".join(out)
+        kinds = "".join(kind[0] for kind in op["operands"])
+        out.append(f"    opcode \"{op['mnemonic']}\", {op['code']}, \"{kinds}\"\n")
+    return veil.hide("".join(out))
 
+
+def disk_layout():
+    """The numbers of include/invisfs.inc, for mkfs and fsck."""
+    out = ["vvv Made from include/invisfs.inc by scripts/syscalls.py. Do not edit: run make invis.\n\n"]
+    for line in (ROOT / "include/invisfs.inc").read_text().splitlines():
+        if line.startswith(".equ "):
+            name, value = line.split(";")[0][5:].split(",")
+            out.append(f"carved {name.strip()} {value.strip()}\n")
+    return veil.hide("".join(out))
 
 def veil_calls(data):
     out = ["vvv Made from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.\n\n"]
@@ -160,6 +162,9 @@ def veil_calls(data):
         out += [f"carved {e['name']} {e['number']}\n" for e in data[kind]]
     for group in data["constants"]:
         out += [f"carved {name} {value}\n" for name, value in group["values"].items()]
+    out.append("\nvvv What stat fills in\nshape Status\n")
+    status = next(g["values"] for g in data["constants"] if "STAT_MODE" in g["values"])
+    out += [f"    {name[5:].lower()}\n" for name in status if name != "STAT_BYTES"]
     out.append("\n")
     for call in data["calls"]:
         if not call["built"] or call["name"] == "times":  # a word of Veil
@@ -180,8 +185,9 @@ def main():
     files = {ROOT / "include/syscalls.inc": include(data),
              ROOT / "kernel/syscall_table.inc": table(data),
              ROOT / "userspace/lib/calls.iasm": wrappers(data),
-             ROOT / "userspace/lib/errors.iasm": error_texts(data),
-             ROOT / "userspace/lib/opcodes.iasm": opcodes(),
+             ROOT / "userspace/lib/errors.veil": error_texts(data),
+             ROOT / "userspace/lib/opcodes.veil": opcodes(),
+             ROOT / "userspace/lib/invisfs.veil": disk_layout(),
              ROOT / "userspace/lib/calls.veil": veil_calls(data)}
     if sys.argv[1:] == ["--check"]:
         stale = [str(p.relative_to(ROOT)) for p, text in files.items()

@@ -119,6 +119,9 @@ Each piece must pass its present tests unchanged before its `.iasm` is removed. 
 stay in assembly, since no language can say them: program start, entering the kernel, switching between programs, and the
 system call itself. They are invisible too, as `.i`.
 
+**Steps 1 to 4 are done.** For the library, Veil learned `grave`, which makes a file a module (`docs/LANGUAGE.md`). The new `asm` takes
+1.5 times as long as the one in assembly, and `ld` 1.3 times, for the same bytes.
+
 The VM stays in Rust until stages 3 and 4 of Phase 5, where it is rewritten in Veil and translated to machine code. Only then is
 everything invisible.
 

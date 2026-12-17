@@ -96,7 +96,9 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
       `scripts/virtualbox_test.py`, which must show the same pictures
 - [ ] The desktop, `seance`, in Veil (`docs/GHOST.md` part 3): written, with the login, terminals, files and a clock; its acceptance
       test and VirtualBox are left
-- [ ] The programs, the library, the drivers and the kernel in Veil (`docs/GHOST.md` part 4)
+- [x] The programs and the library in Veil, `asm` and `ld` included (`docs/GHOST.md` part 4, steps 1 to 4): the tests that were there
+      before give the same output, but for sizes, times and free memory, and `rebuild` makes the same bytes
+- [ ] The drivers and the kernel in Veil (`docs/GHOST.md` part 4, step 5)
 - [ ] HTTPS in Veil (Q31): TLS 1.3 with certificate checks, used by `get`
 - [ ] Floating-point opcodes in the VM
 - [ ] Optional: file system journaling, VM JIT, capability-based security

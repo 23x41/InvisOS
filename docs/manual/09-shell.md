@@ -10,7 +10,7 @@ make run
 ```
 
 This links the kernel, and each program in `userspace/bin` and `userspace/sbin` with the
-library, then boots from the disk image `images/invisos.img`. `userspace/bin/sh.iasm` becomes
+library, then boots from the disk image `images/invisos.img`. `userspace/bin/sh.veil` becomes
 `/bin/sh`, and so on. Ctrl-] stops the VM at any time, which is safe for the disk.
 
 The first time, there is no image. The script makes an empty one of 64 MiB, and InvisOS installs
@@ -94,7 +94,7 @@ hold them, a line for each, as on Unix:
 | `/etc/shadow` | `NAME:COUNT$SALT$HASH` | Root |
 
 Passwords are never stored. `/etc/shadow` has what PBKDF2 with HMAC-SHA-512 makes of a password and
-16 random bytes, the *salt*. It is computed in invisible code (`userspace/lib/password.iasm`), and
+16 random bytes, the *salt*. It is computed in invisible code (`userspace/lib/password.veil`), and
 gives the same as any other implementation. It repeats the hash 1000 times, which takes up to a
 second on this VM. That is far fewer than is advised for real systems, so don't use a
 password here that you use anywhere else. The count is stored with each password, so that it can
@@ -297,40 +297,46 @@ A program makes a window of its own with `apparition.veil`: `appear` gives it a 
 
 ## Writing a program {#writing}
 
-A program is a module that includes `userspace/lib/lib.inc` and defines `main`. The library's
-`start` calls it with the argument count in `r1`, the list of arguments in `r2` and the
-environment in `r3`, and ends the program with what it returns in `r0`. This is `echo`:
+All programs are written in [Veil](#veil), and so is nearly all of their library. `main` gets the argument count, the
+arguments and the environment, and what it gives back is the exit status. This is `echo`, in readable form:
 
-```iasm
-{{file:userspace/bin/echo.iasm}}
+```text
+{{file:userspace/bin/echo.veil}}
 ```
+
+In assembly a program is a module that includes `userspace/lib/lib.inc` and has a global `main`, with those three in `r1`, `r2`
+and `r3`, and the status in `r0`. The programs of the tests are written like that.
 
 The library, in `userspace/lib/`, follows the kernel's calling convention:
 
 | File | What it has |
 | --- | --- |
-| `lib.inc` | Include this: the numbers, and the library's functions as `.extern` |
+| `lib.veil` | Summon this: what nearly every program needs, which is `calls`, `string`, `io`, `files`, `command` and `groups` |
+| `lib.inc` | The same for assembly: the numbers, and the library's functions as `.extern` |
 | `sys.inc` | Only the numbers: calls, errors, signals, flags, descriptors, the file system's layout |
-| `calls.iasm` | A function for each system call built so far. Generated from `syscalls.yaml` |
-| `errors.iasm` | `error_text`, the words for each error. Also generated |
-| `start.iasm` | `start`, and `signal`, which sets a handler |
-| `string.iasm` | `strlen`, `strcmp`, `decode` (a `.string` into bytes), `parse_number`, `format_number`, and `append` to build strings |
-| `io.iasm` | `write_all`, `put_cstr`, `put_string`, `put_char`, `put_number`, `error` |
-| `files.iasm` | `copy_file`, `join_path`, `base_name`, `is_directory`, `run_program`, and `each_argument` and `transfer`, the main loops of programs like `rm` and `cp` |
-| `command.iasm` | `exec_command`, which finds a command in `/bin` or `/sbin` and becomes it |
+| `calls.iasm`, `calls.veil` | A function for each system call built so far, and the same calls and their numbers for Veil. Generated from `syscalls.yaml` |
+| `errors.veil` | `error_text`, the words for each error. Also generated |
+| `start.iasm` | `start`, `signal`, which sets a handler, and `decode` (a `.string` into bytes) |
+| `string.veil` | `strlen`, `same`, `number_in`, `format_number`, and `append` to build strings |
+| `io.veil` | `write_all`, `put_cstr`, `put_string`, `put_char`, `put_number`, `whisper`, `error` |
+| `files.veil` | `read_file`, `copy_file`, `join_path`, `base_name`, `is_directory`, `run_program` |
+| `arguments.veil` | `each_argument` and `transfer`, the main loops of programs like `rm` and `cp` |
+| `command.veil` | `exec_command`, which finds a command in `/bin` or `/sbin` and becomes it |
 | `threads.iasm` | `thread_start`, `thread_wait`, `lock_take` and `lock_free`. See below |
-| `net.iasm` | `resolve` and `find_host` (a name into an address), `dial` (a stream to it), `parse_host`, `put_host`, and reading `/etc/network` |
-| `records.iasm` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
-| `accounts.iasm` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
-| `password.iasm` | `password_check` and `password_line`: hashing |
-| `groups.iasm` | `read_file`, `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
-| `opcodes.iasm` | The opcode table, for `asm`. Generated from `opcodes.yaml` |
-| `veil.iasm` | What every program in Veil needs while it runs, `whisper`, and `number_in` |
-| `lib.veil` | The functions above as `beyond`, and shapes such as `Status`, for `summon lib` |
-| `calls.veil` | The system calls and their numbers for Veil. Also generated |
+| `hosts.veil` | `resolve` and `find_host` (a name into an address), `dial` (a stream to it), `read_host`, `put_host`, and reading `/etc/network` |
+| `records.veil` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
+| `accounts.veil` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
+| `password.veil` | `password_check` and `password_line`: hashing |
+| `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
+| `opcodes.veil` | The opcode table, for `asm`. Generated from `opcodes.yaml` |
+| `invisfs.veil` | The layout of the disk, for `mkfs` and `fsck`. Generated from `include/invisfs.inc` |
+| `veil.iasm` | What every program in Veil needs while it runs, and `parse_number` for assembly |
 | `hidden.veil` | `reveal` and `conceal`: reading and writing Veil files |
 
-Text from `.string` is stored as groups, two for each byte, so a program turns it into bytes
+Those that begin with `grave` are modules of their own, as [the last appendix](#veil) explains; `arguments`, `opcodes`, `invisfs`,
+`hidden` and the files for drawing become part of the program that summons them.
+
+Text from `.string`, or `carved "text"`, is stored as groups, two for each byte, so a program turns it into bytes
 with `decode` before passing it to the kernel; `put_string` does that itself.
 
 A program starts a thread with `thread_start`: a function in `r1` and its argument in `r2`. It gets
@@ -388,8 +394,6 @@ $ /tmp/hello
 `cat` shows nothing of `/tmp/hello.veil`; `unveil` does. For a program in `/src/userspace/bin`, `rebuild NAME` does all the steps.
 On Linux, `scripts/veil.py show` and `hide` take the place of `conjure`, and `make invis` compiles.
 
-`wc`, `head`, `cmp`, `rebuild`, the three programs for hidden files and the compiler are written in Veil.
-
 ## Rebuilding InvisOS {#rebuild}
 
 InvisOS can make its own programs. As root:
@@ -398,7 +402,7 @@ InvisOS can make its own programs. As root:
 $ rebuild
 ```
 
-This compiles the programs in Veil, assembles those and everything else in `/src/userspace`, links the programs, and puts them in
+This compiles and assembles everything in `/src/userspace`, links the programs, and puts them in
 `/bin` and `/sbin`, where they replace the ones in use. `rebuild cat ls` makes only those two, and
 `rebuild -r /tmp` puts them in `/tmp/bin` and `/tmp/sbin` instead. Everything together takes about
 20 seconds. It stops at the first mistake, and each program is replaced only when its new file is

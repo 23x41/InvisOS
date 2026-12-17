@@ -11,15 +11,22 @@ import sys
 import tempfile
 from pathlib import Path
 
+import veil
+
 ROOT = Path(__file__).resolve().parent.parent
 MARK = "$ echo @@@ "
 
 
+def is_module(path):
+    """Modules of the library have a grave; the other files in lib/ are only summoned."""
+    return veil.show(path.read_text(encoding="utf-8")).startswith("grave ")
+
+
 def programs():
-    """Every .veil with a program: what is in lib/ is only summoned, and files/ are mistakes."""
+    """Every .veil with a program or a module; files/ are mistakes."""
     found = [p for d in ("userspace", "tests") for p in (ROOT / d).rglob("*.veil")]
-    skip = ("lib", "files")
-    return sorted(str(p.relative_to(ROOT)) for p in found if p.parent.name not in skip)
+    return sorted(str(p.relative_to(ROOT)) for p in found
+                  if p.parent.name != "files" and (p.parent.name != "lib" or is_module(p)))
 
 
 def run(*command, **options):

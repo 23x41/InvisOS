@@ -2,8 +2,8 @@
 ; functions that are easier to write here.
 
     .include "sys.inc"
-    .global veil_texts, veil_clear, veil_index, veil_divide, number_in, whisper
-    .extern decode, exit, put_cstr, put_string, put_char, put_number, parse_number
+    .global veil_texts, veil_clear, veil_index, veil_divide, time_spent, parse_number
+    .extern decode, exit, put_string, put_char, put_number, times
 
 .equ END_OF_TEXTS, 79           ; no digit of a number
 
@@ -39,7 +39,7 @@ clear_bytes:
 clear_done:
     RET
 
-; veil_index and veil_divide(r1 = line, r2 = file): where a check goes that fails. They say
+; veil_index and veil_divide(r1 = line, r2 = file, a .string): where a check goes that fails. They say
 ; what went wrong, and where, and end the program with status 70.
 veil_index:
     LEA r10, index_text
@@ -49,7 +49,7 @@ veil_divide:
 stopped:
     MOV r11, r1
     LIT r1, STDERR
-    CALL put_cstr
+    CALL put_string
     LIT r1, STDERR
     LIT r2, ':'
     CALL put_char
@@ -62,22 +62,35 @@ stopped:
     LIT r1, 70
     CALL exit
 
-; number_in(r1 = string) -> r0 = the decimal number that it is, or -1.
-number_in:
-    CALL parse_number
-    JZ number_done
-    LIT r0, -1
-number_done:
-    RET
+; time_spent(buffer): the call times, whose name is a word of Veil.
+time_spent:
+    JMP times
 
-; whisper(r1 = number): writes it on a line of its own.
-whisper:
-    MOV r2, r1
-    LIT r1, STDOUT
-    CALL put_number
-    LIT r1, STDOUT
-    LIT r2, '\n'
-    JMP put_char
+; parse_number(r1 = string) -> r0 = its value as a decimal number. The zero flag
+; is set if it is all digits, and not empty.
+parse_number:
+    CLEAR r0
+    LOAD8 r3, r1, 0
+    TEST r3, r3
+    JZ number_bad
+    LIT r4, 10
+number_loop:
+    LOAD8 r3, r1, 0
+    TEST r3, r3
+    JZ number_good
+    ADDI r3, r3, -48            ; '0'
+    CMPI r3, 10
+    JNC number_bad
+    MUL r0, r0, r4
+    ADD r0, r0, r3
+    INC r1
+    JMP number_loop
+number_good:
+    CMP r0, r0
+    RET
+number_bad:
+    CMPI r4, 0                  ; r4 is not 0 here: clears the zero flag
+    RET
 
 index_text:  .string ": there is no such element\n"
 divide_text: .string ": this divides by 0\n"

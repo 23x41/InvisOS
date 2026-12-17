@@ -67,10 +67,10 @@ program that uses no passwords doesn't carry the code for them.
 
 ## The same tools in the invisible language {#own-tools}
 
-`userspace/bin/asm.iasm` and `ld.iasm` are the assembler and linker again, for use inside InvisOS
+`userspace/bin/asm.veil` and `ld.veil` are the assembler and linker again, for use inside InvisOS
 ([Rebuilding InvisOS](#rebuild)). They accept the same source and write exactly the same bytes, so a
-change to one of a pair must be made to the other too. They share `userspace/lib/groups.iasm`,
-which reads and writes invisible files. `scripts/syscalls.py` makes `userspace/lib/opcodes.iasm` for
+change to one of a pair must be made to the other too. They share `userspace/lib/groups.veil`,
+which reads and writes invisible files. `scripts/syscalls.py` makes `userspace/lib/opcodes.veil` for
 `asm` from `opcodes.yaml`.
 
 They differ from the Rust tools in a few ways:
@@ -78,12 +78,16 @@ They differ from the Rust tools in a few ways:
 - `asm` goes through the source once, and opens an included file when it gets there. So when a source
   has more than one mistake, it may report another one first.
 - It keeps labels and constants in one hash table, and instructions and directives in another,
-  with the function that handles each.
+  with the code and the kinds of operands of each.
 - It has no `-d`. Only the space, the tab and other control characters count as blanks.
 - `ld` doesn't copy the lists out of an object. It checks them once, and then walks through them in
   place each time that it needs them.
 - Both write `OUTPUT.new` and then rename it, so there is never half a file. A file that is replaced
   passes its permissions on. `ld` makes new files executable.
+
+They were in assembly before they were in Veil, and the new ones write the same bytes. Assembling the compiler takes 1.5 times as long
+as it did (1.6 seconds on the test machine, which counts instructions), and linking it 1.3 times (1.5 seconds). That is what the checks
+and the simpler code of Veil cost.
 
 ## The compiler, `manifest` {#compiler}
 

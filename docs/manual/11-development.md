@@ -46,8 +46,8 @@ The assemblers and the disassembler need no changes.
 ## Changing the assembly language or the linker
 
 There are two of each: the Rust ones and [the ones inside InvisOS](#own-tools). Change both, and see
-that `tests/disk/rebuild` still passes. A directive also needs an entry in the two tables of
-`userspace/bin/asm.iasm`, in the same place in both.
+that `tests/disk/rebuild` still passes. A directive also needs an entry in
+`make_operations` and `directive` in `userspace/bin/asm.veil`.
 
 ## Changing Veil or a program in it
 

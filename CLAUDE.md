@@ -10,7 +10,8 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
 for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Next are parts 3 and 4 of
-`docs/GHOST.md` (Q32): the desktop `seance`, which is written but not yet accepted, and old code to Veil; then HTTPS.
+`docs/GHOST.md` (Q32): the desktop `seance`, which is written but not yet accepted, and old code to Veil, of which
+userspace is done and the kernel and drivers are left; then HTTPS.
 
 ## Start here
 
@@ -41,7 +42,8 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
   `python3 scripts/veil.py hide READABLE FILE.veil`, then `make invis`, which boots InvisOS and runs its
   compiler, `userspace/bin/manifest.veil` (`scripts/manifest.py`). The committed `manifest.i` is what compiles the
   next one, so never commit one that `make test` doesn't pass; before the compiler uses a new feature, it must have learned
-  it in an earlier `manifest.i`. `.veil` files in a `lib/` are only for `summon`.
+  it in an earlier `manifest.i`. A `.veil` file in a `lib/` that begins with
+  `grave ADDRESS` is a module of the library with its variables from there on; the others are only for `summon`.
 - Never edit a `.i` file by hand or open it in a formatter. Regenerate it.
 - Keep the VM's core (decode, execute, memory, traps) separate from the code that
   talks to the screen, keyboard, disk and clock. The core must not depend on a host
@@ -49,12 +51,13 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 - `opcodes.yaml` is the only place opcodes are defined. The assemblers and the VM must
   all derive from it; never copy the table by hand.
 - There are two assemblers and two linkers: `crates/invis-asm` and `invis-ld`, and
-  `userspace/bin/asm.iasm` and `ld.iasm`, which run inside InvisOS. They must accept the same
+  `userspace/bin/asm.veil` and `ld.veil`, which run inside InvisOS. They must accept the same
   source and write the same bytes (`tests/disk/rebuild`). Change both together.
 - `syscalls.yaml` is the only place system calls, errors and signals are defined.
   `scripts/syscalls.py` (run by `make invis`) generates `include/syscalls.inc`,
-  `kernel/syscall_table.inc`, `userspace/lib/calls.iasm`, `calls.veil` and `errors.iasm`, and from
-  `opcodes.yaml` `userspace/lib/opcodes.iasm`; never edit those. It also has the constants that calls use. Numbers
+  `kernel/syscall_table.inc`, `userspace/lib/calls.iasm`, `calls.veil` and `errors.veil`, from
+  `opcodes.yaml` `userspace/lib/opcodes.veil`, and from `include/invisfs.inc` `userspace/lib/invisfs.veil`; never edit those.
+  `syscalls.yaml` also has the constants that calls use. Numbers
   never change. A call's `phase` says when it is built, `built` the last built phase, and
   `early` the calls of the next one that are built already.
 - The machine may stop between any two disk writes (Q25). Keep the order of writes in

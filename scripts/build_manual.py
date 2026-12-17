@@ -5,7 +5,7 @@ With --check, only report whether the PDF was built from the current sources.
 Checking needs PyYAML; building also needs Python-Markdown and WeasyPrint.
 
 A chapter can pull in text that lives elsewhere, so that no fact is copied by hand:
-  {{file:PATH}}            a whole file, as it is
+  {{file:PATH}}            a whole file, as it is, or Veil in readable form
   {{section:PATH#TITLE}}   one `##` section of a Markdown file, without its heading
   {{doc:PATH}}             a Markdown file without its title
   {{figure:NAME|CAPTION}}  docs/manual/figures/NAME.svg
@@ -22,6 +22,8 @@ from pathlib import Path
 
 import yaml
 
+import veil
+
 ROOT = Path(__file__).resolve().parent.parent
 MANUAL = ROOT / "docs/manual"
 PDF = ROOT / "MANUAL/InvisOS_Manual.pdf"
@@ -31,7 +33,8 @@ FENCE = re.compile(r"^\s*```")
 
 
 def read(path):
-    return (ROOT / path).read_text(encoding="utf-8")
+    text = (ROOT / path).read_text(encoding="utf-8")
+    return veil.show(text) if path.endswith(".veil") else text
 
 
 def opcodes():

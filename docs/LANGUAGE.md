@@ -57,6 +57,7 @@ ghost main
 | `carved LIMIT 100` | A constant |
 | `carved "text"` | A text in the form that assembly uses (`.string`), for `put_string` and `error` |
 | `summon` | Use another file |
+| `grave 0x700_0000` | This file is a module of its own, and its variables are from that address on |
 | `whisper` | Print. From the library, not the language |
 | `is`, `isnt`, `under`, `above`, `plus`, `minus`, `times`, `split`, `rest` | Comparing and calculating |
 | `veiled key 32` | 32 secret bytes |
@@ -167,11 +168,53 @@ beyond append place as many byte, text as many byte > many byte
 beyond is_directory path as many byte > sign
 ```
 
-`sign` is for functions that answer with the zero flag: 1 if it is set. `summon lib` has the library's functions, and through `calls`
-every system call except `times`, whose name is a word of the language. `umask` calls its argument `bits` for the same reason.
+`sign` is for functions that answer with the zero flag: 1 if it is set. Through `calls`, `summon lib` has every system call
+except `times`, whose name is a word of the language; `beyond time_spent place as many number` is the same one.
+`umask` calls its argument `bits` for that reason too.
 
 `summon NAME` looks for `NAME.veil` beside the file, then in `../lib`, then in `/src/userspace/lib`. Of a summoned file only the
 ghosts that are used end up in the program. A ghost of the program itself replaces one of the same name from a summoned `beyond`.
+
+## Graves: modules that are compiled once
+
+The library (`userspace/lib/`) is in Veil too. A file whose first line is `grave ADDRESS` is a module, not a program: it has no
+`main`, the compiler makes an object file of it, and the linker puts it in every program that uses one of its ghosts.
+
+```text
+grave 0x700_0000
+vvv Strings, which end in a 0, and numbers.
+
+ghost strlen text as many byte
+    end < text
+    haunt while end v 0 isnt 0
+        end < end plus 1
+    > end minus text
+```
+
+- All its ghosts can be used from outside. Who summons the file sees them as `beyond`, whatever they give back, and shares its
+  shapes and constants.
+- Its variables and arrays lie from the address on, one after another, and nobody else may have that memory. They start as 0, since
+  nothing runs before `main` to fill them in. Others can't see what is in a grave, so a module has ghosts that
+  give what they need: `account_home`, for example.
+- A file in `lib/` without a grave is only for `summon`: its ghosts become part of each program. `lib.veil` summons what nearly every
+  program needs: `calls`, `string`, `io`, `files`, `command` and `groups`. `accounts`, `records`, `password` and `hosts` are for
+  those that need them.
+
+Veil can't call a ghost by its address. What differs between programs is a ghost with a fixed name instead: `arguments.veil` has
+`beyond each path as many byte`, and each program that summons it has its own `each`, which `each_argument` calls.
+
+| Addresses | What is there |
+| --- | --- |
+| `0x100_0000` | The program's own arrays and variables |
+| `0x6f0_0000` | Its texts |
+| `0x700_0000` | `string`, and every `0x1000` `io`, `errors` and `files`; `command` at `0x700_8000`, `hosts` at `0x700_a000` |
+| `0x701_0000`, `0x702_0000`, `0x703_0000` | `accounts`, `password`, `groups` |
+| `0x705_0000` | `threads`, which is in assembly |
+| `0x710_0000` | `records` |
+
+What stays in assembly is what Veil can't say: `start` (the first instructions, `decode` and what runs when a signal comes), `calls` (one
+`SYSCALL` each, made from `syscalls.yaml`), `threads` (a stack of its own for each) and `veil` (the checks, and what
+unpacks texts).
 
 ## Invisible from the first day
 
@@ -188,8 +231,8 @@ So there is no visible source that is the "real" one, which also settles Q14 for
 
 ## The compiler
 
-`manifest PROGRAM.veil -o PROGRAM.iasm` writes assembly; `asm` and `ld` do the rest. `rebuild` does all three for the programs in
-`/src`. The first mistake stops it, with the file and line.
+`manifest PROGRAM.veil -o PROGRAM.iasm` writes assembly; `asm` and `ld`, which are in Veil as well, do the rest. `rebuild` does all three for
+the library and the programs in `/src`. The first mistake stops it, with the file and line.
 
 - Variables are in `r10` to `r28` and, when those run out, on the stack; `r29` is the stack frame, at most 64 KiB, and `r1` to `r9` are for calculating.
 - Arrays outside ghosts start at `0x100_0000`, and texts at `0x6f0_0000`. `userspace/lib/veil.iasm` has what every program needs

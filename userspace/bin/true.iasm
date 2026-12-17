@@ -1,8 +1,0 @@
-; true: does nothing, successfully.
-
-    .include "../lib/lib.inc"
-    .global main
-
-main:
-    CLEAR r0
-    RET

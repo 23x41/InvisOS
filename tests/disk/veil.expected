@@ -126,6 +126,12 @@ $ manifest /test/files/unknown.veil -o /tmp/x
 manifest: /test/files/unknown.veil:1: nothing is named b
 $ manifest /test/files/written.veil -o /tmp/x
 manifest: /test/files/written.veil:4: this would show a veiled value; unveil it if that is meant
+$ manifest /test/files/grave.veil -o /tmp/x
+manifest: /test/files/grave.veil:3: a name should be here
+$ manifest /test/files/buried.veil -o /tmp/x
+manifest: /test/files/buried.veil:2: in a grave everything starts as 0
+$ manifest /test/files/inside.veil -o /tmp/x
+manifest: /test/files/inside.veil:3: nothing is named network_text
 $ ls /tmp
 seen.veil
 wc

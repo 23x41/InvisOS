@@ -56,6 +56,9 @@ manifest /test/files/twice.veil -o /tmp/x
 manifest /test/files/type.veil -o /tmp/x
 manifest /test/files/unknown.veil -o /tmp/x
 manifest /test/files/written.veil -o /tmp/x
+manifest /test/files/grave.veil -o /tmp/x
+manifest /test/files/buried.veil -o /tmp/x
+manifest /test/files/inside.veil -o /tmp/x
 ls /tmp
 conjure /tmp/hello.veil
 summon lib

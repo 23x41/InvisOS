@@ -61,15 +61,15 @@ $ /test/same /tmp/bin /bin
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
-/tmp/bin/cat /tmp/bin/cp differ: byte 45
+/tmp/bin/cat /tmp/bin/cp differ: byte 42
 $ rebuild asm ld sh init
 bin/asm
 bin/ld
 bin/sh
 sbin/init
 $ ls -l /bin/sh /sbin/init
--r-xr-xr-x 1 0 0 127068 /bin/sh
--r-xr-xr-x 1 0 0 126132 /sbin/init
+-r-xr-xr-x 1 0 0 137592 /bin/sh
+-r-xr-xr-x 1 0 0 149064 /sbin/init
 $ exit
 [kernel] every process has ended; 16028 frames free
 [kernel] InvisOS, 65536 KiB of memory
@@ -79,7 +79,7 @@ $ rebuild su cmp
 bin/cmp
 bin/su
 $ ls -l /bin/su
--r-sr-xr-x 1 0 0 205008 /bin/su
+-r-sr-xr-x 1 0 0 274968 /bin/su
 $ echo .include "/src/userspace/lib/lib.inc" > /tmp/hello.iasm
 $ cat /tmp/hello.iasm
 .include "/src/userspace/lib/lib.inc"
@@ -106,7 +106,7 @@ ld: /tmp/hello.iasm: not an object file; its source needs a .global or .extern l
 $ ld --base 1x /tmp/hello.i -o /tmp/x
 ld: bad base address: 1x
 $ ld start.i start.i -o /tmp/x
-ld: signal is defined in both start.i and start.i
+ld: decode is defined in both start.i and start.i
 $ asm
 usage: asm PROGRAM.iasm -o PROGRAM.i
 $ echo LIT r1, NOTHING >> /tmp/hello.iasm
