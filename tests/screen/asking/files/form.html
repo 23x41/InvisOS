@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<title>Questions</title>
+<h1>Questions</h1>
+<form action="/answer?old=1" method="post">
+<p>Name: <input name="name" value="Jane Doe" size="20"> Word: <input type="password" name="word" size="12"> <input name="empty" placeholder="nothing here">
+<p><input type="checkbox" name="light" checked> light <input type="checkbox" name="sound" value="loud"> sound
+<input type="radio" name="side" value="this" checked> this side <input type="radio" name="side" value="other"> the other side
+<p><select name="when"><option value="1">At midnight<option value="2" selected>At dawn<option>Never</select>
+<textarea name="long">First line
+second</textarea>
+<input type="hidden" name="secret" value="&lt;&eacute;&amp;&gt;"><input name="off" value="off" disabled>
+<p><button name="go" value="yes">Ask</button> <input type="submit" name="go" value="Or so"> <input type="reset"> <button type="button">Nothing</button>
+</form>
+<table><form action="/away" method="post"><tr><td>Sent on: <input name="q" size="10"></td><td><input type="submit" value="Away"></td></tr></form></table>
+<form action="/find?old=1"><input name="q" size="30" value="a b&amp;c=d"> <button>Find</button></form>

@@ -110,7 +110,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Fetching: `errand`, which `get` uses too: the disk test `errands`
     - [x] Reading HTML: the disk test `skeletons`
     - [x] The window, with links and tables: the screen test `reading`
-    - [ ] Forms and cookies
+    - [x] Forms and cookies: the screen test `asking`, the disk tests `errands` and `crumbs`
     - [ ] Pictures
     - [ ] Some CSS
 - [ ] Floating-point opcodes in the VM

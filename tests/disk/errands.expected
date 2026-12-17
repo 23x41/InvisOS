@@ -169,6 +169,17 @@ http://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 1:2 -> http://example.test/1:2
 b/c:d -> http://example.test/b/c:d
 .../b -> http://example.test/.../b
+# forms
+/ask: 200 OK, 195 bytes, , http://127.0.0.1:8080/ask, nothing is wrong
+/on/307: 200 OK, 195 bytes, , http://127.0.0.1:8080/ask, nothing is wrong
+/on/308: 200 OK, 195 bytes, , http://127.0.0.1:8080/ask, nothing is wrong
+/on/301: 200 OK, 98 bytes, , http://127.0.0.1:8080/asked, nothing is wrong
+/on/302: 200 OK, 98 bytes, , http://127.0.0.1:8080/asked, nothing is wrong
+/on/303: 200 OK, 98 bytes, , http://127.0.0.1:8080/asked, nothing is wrong
+# cookies
+/jar/set: 200 OK, 125 bytes, , http://127.0.0.1:8080/jar/asked, nothing is wrong
+/jar/asked: 200 OK, 125 bytes, , http://127.0.0.1:8080/jar/asked, nothing is wrong
+/jar/ask: 200 OK, 199 bytes, , http://127.0.0.1:8080/jar/ask, nothing is wrong
 ## parts of 3
 # where the page ends
 /plain: 200 OK, 6 bytes, text/plain, http://127.0.0.1:8080/plain, nothing is wrong
@@ -264,7 +275,18 @@ ftp://127.0.0.1/: 0 , 0 bytes, , ftp://127.0.0.1/, that can't be the address of 
 http://: 0 , 0 bytes, , http://, that can't be the address of a page: http://
 http://a..b:99999/: 0 , 0 bytes, , http://a..b:99999/, that can't be the address of a page: http://a..b:99999/
 # links
-248 cases, wrong: 0
+# forms
+/ask: 200 OK, 195 bytes, , http://127.0.0.1:8080/ask, nothing is wrong
+/on/307: 200 OK, 195 bytes, , http://127.0.0.1:8080/ask, nothing is wrong
+/on/308: 200 OK, 195 bytes, , http://127.0.0.1:8080/ask, nothing is wrong
+/on/301: 200 OK, 98 bytes, , http://127.0.0.1:8080/asked, nothing is wrong
+/on/302: 200 OK, 98 bytes, , http://127.0.0.1:8080/asked, nothing is wrong
+/on/303: 200 OK, 98 bytes, , http://127.0.0.1:8080/asked, nothing is wrong
+# cookies
+/jar/set: 200 OK, 125 bytes, , http://127.0.0.1:8080/jar/asked, nothing is wrong
+/jar/asked: 200 OK, 125 bytes, , http://127.0.0.1:8080/jar/asked, nothing is wrong
+/jar/ask: 200 OK, 199 bytes, , http://127.0.0.1:8080/jar/ask, nothing is wrong
+266 cases, wrong: 0
 $ /test/errands /test/files/answers /bin/get 127.0.0.1:8080/to/301
 hello
 $ /test/errands /test/files/answers /bin/get http://127.0.0.1:8080/to/whole /tmp/page

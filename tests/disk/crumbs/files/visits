@@ -1,0 +1,901 @@
+http shop.case0.de /inside GET	-	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/
+http a.www.case0.de /other POST	-	l=3; SameSite=None
+https a.www.case0.de /in GET	-	l=1; SameSite=Strict	l=3; SameSite=None	l=4; SameSite=None; Secure; Path=/
+https shop.case0.de /in/deep/page?q=/x POST	l=2	l=3; SameSite=None	l=1; SameSite=Strict	l=1; SameSite=Strict
+http case0.de /in GET	-	l=3; SameSite=None	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+https www.case0.de / GET	-	l=2; SameSite=Lax; Path=/
+https shop.case1.org /in/page GET	-	__host-n=4; Path=/	p=2; Path=/; Path=/in	k=4; Expires=Sat Jan  1 00:00:00 2000
+http case1.org / GET	-	d=x=y=z	__host-n=4; Path=/	p=2; Path=/; Path=/in
+https case1.org /in/deep/page?q=/x GET	p=2; d=x=y=z
+https www.case1.org /inside GET	-	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100	P=3; PATH=/	__host-n=4; Path=/
+https www.case1.org / GET	k=9; P=3	__host-n=4; Path=/	__host-n=4; Path=/
+https shop.case1.org /other POST	-
+https a.www.case1.org /in/deep/page?q=/x GET	-
+http www.case2.com /in/page GET	-
+http shop.case2.com /other GET	-	i=1; Secure	l=5; SameSite=what
+https case2.com /inside GET	-	l=5; SameSite=what	__Host-n=3; Secure; Path=/; Domain=case2.com
+http www.case2.com /in/ GET	-	p=1;;; Path=/ ;
+https www.case2.com /in/deep/page?q=/x GET	p=1	i=1; Secure
+https www.case2.com /in/ GET	p=1	o=3; Path=/i	i=1; Secure	__Host-n=3; Secure; Path=/; Domain=case2.com
+https case3.org /in/page GET	-	l=1; SameSite=Strict	d=x=y=z	j=2; Max-Age=0
+https shop.case3.org /in/page GET	-	a=8; Path=/in	j=2; Max-Age=0	a=8; Path=/in
+https case3.org / POST	-
+https a.www.case3.org /in/page GET	-
+http shop.case3.org / GET	-	l=3; SameSite=None	s=1,t=2; Path=/	a=8; Path=/in
+https www.case3.org /in/page GET	-	j=2; Max-Age=0	l=1; SameSite=Strict	l=3; SameSite=None
+https shop.case3.org /in/deep/page?q=/x GET	a=8; s=1,t=2	d=x=y=z	l=3; SameSite=None
+https case3.org /inside GET	-	a=8; Path=/in	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https a.www.case4.org /in/ GET	-
+http a.www.case4.org /other GET	-	f="6"
+https a.www.case4.org /other GET	f="6"	j=4; Max-Age=-5	__Host-n=2; Secure; Path=/in
+https a.www.case4.org /in/deep/page?q=/x GET	f="6"
+https shop.case4.org / GET	-	__Host-n=2; Secure; Path=/in
+https a.www.case4.org /in/deep/page?q=/x GET	f="6"
+https a.www.case4.org /in/page GET	f="6"	e=
+http www.c5.co.uk /in/ GET	-
+https shop.c5.co.uk /in GET	-	l=4; SameSite=None; Secure; Path=/
+https c5.co.uk /in GET	-	l=4; SameSite=None; Secure; Path=/
+http c5.co.uk /other GET	-	l=4; SameSite=None; Secure; Path=/
+http c5.co.uk /other GET	-	l=2; SameSite=Lax; Path=/
+https www.c5.co.uk /in/deep/page?q=/x GET	-	l=3; SameSite=None	l=2; SameSite=Lax; Path=/
+https www.c5.co.uk /in/ GET	l=2	l=2; SameSite=Lax; Path=/
+http a.www.case6.com /in/deep/page?q=/x GET	-
+https shop.case6.com /in/deep/page?q=/x GET	-
+https a.www.case6.com / GET	-
+https a.www.case6.com /in/deep/page?q=/x GET	-	a=1	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT	__host-n=4; Path=/
+https a.www.case6.com /in GET	-
+http a.www.case6.com /in/deep/page?q=/x GET	a=1	b=3	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+http 127.0.0.1 / GET	-
+http 127.0.0.1 /in GET	-
+http 127.0.0.1 /other GET	-
+https 127.0.0.1 /in/deep/page?q=/x GET	-
+https 127.0.0.1 / GET	-
+http 127.0.0.1 /in/ GET	-	b=9; path=/in/
+https 127.0.0.1 /other GET	-	l=4; SameSite=None; Secure	j=2; Max-Age=0	j=4; Max-Age=-5
+https 127.0.0.1 /in GET	l=4	j=4; Max-Age=-5
+https www.case8.org /inside GET	-	j=2; Max-Age=0	q=1; Secure=no	q=1; Secure=no
+https www.case8.org /in/ GET	q=1	j=3; Max-Age=1000	q=1; Secure=no	g=3; domain=www.case8.org
+http shop.case8.org /in/page GET	-	e=	j=3; Max-Age=1000	__Host-n=1; Secure; Path=/
+https shop.case8.org /in GET	e=; j=3
+https case8.org / GET	-	h=6; Domain=com	g=3; domain=case8.org	a=8; Path=/in
+https shop.case8.org /in/page GET	e=; j=3; g=3	a=8; Path=/in
+https shop.case8.org /in GET	e=; j=3; a=8; g=3	h=6; Domain=com	b=3
+https www.case8.org /in/deep/page?q=/x GET	j=3; q=1; g=3; q=1; g=3
+http case9.de /in/deep/page?q=/x GET	-	k=5; Expires=nonsense	l=2; SameSite=Lax
+http shop.case9.de /inside POST	-	h=8; Domain=x.shop.case9.de	h=8; Domain=x.shop.case9.de	a=8; Path=/in
+https case9.de /other GET	-	j=2; Max-Age=0	g=2; Domain=.case9.de	a=8; Path=/in
+http shop.case9.de /in/page GET	a=8; g=2
+http a.www.case9.de /in/page GET	g=2	l=2; SameSite=Lax	a=8; Path=/in
+https case9.de /other GET	g=2	i=3; Path=/	h=8; Domain=x.case9.de	l=2; SameSite=Lax
+https case9.de /in POST	a=8; g=2; i=3; l=2
+https case10.com /in/ GET	-	l=3; SameSite=None	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/
+https case10.com /in/ GET	l=1; l=2	l=2; SameSite=Lax; Path=/	l=3; SameSite=None	l=4; SameSite=None; Secure; Path=/
+http shop.case10.com /in/page GET	-	l=3; SameSite=None
+http www.case10.com /in/ GET	-	l=4; SameSite=None; Secure; Path=/	l=1; SameSite=Strict	l=1; SameSite=Strict
+https a.www.case10.com /in/page GET	-	l=3; SameSite=None
+http shop.case11.de / GET	-	k=8; Expires=01 Jan 00 1:2:3
+http case11.de / GET	-	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT	p=2; Path=/; Path=/in	P=3; PATH=/
+https case11.de /in/ GET	p=2; P=3	o=1; Path=in
+https shop.case11.de /in/page GET	-	g=3; domain=shop.case11.de
+https case11.de /in/page GET	p=2; o=1; P=3
+http a.www.case12.de /in/page GET	-	r=é; Path=/	j=2; Max-Age=0	h=8; Domain=x.a.www.case12.de
+http a.www.case12.de /inside GET	r=é	b=9; path=/in/
+https www.case12.de /in/deep/page?q=/x GET	-
+http shop.case12.de /other GET	-
+https www.case12.de /in/page GET	-
+https case12.de /in GET	-	k=6; Expires=1 Jan 2000 24:00:00	j=2; Max-Age=0	b=9; path=/in/
+https case12.de /inside GET	k=6	j=2; Max-Age=0
+http www.c13.co.uk /in/deep/page?q=/x GET	-	r=é; Path=/
+https a.www.c13.co.uk /inside GET	-
+https c13.co.uk /other GET	-	r=é; Path=/	__Secure-m=1
+https shop.c13.co.uk /other GET	-	r=é; Path=/	p=2; Path=/; Path=/in	g=2; Domain=.c13.co.uk
+https shop.c13.co.uk /other GET	r=é; g=2	l=4; SameSite=None; Secure	g=2; Domain=.c13.co.uk
+http case14.com /in/ GET	-	k=6; Expires=1 Jan 2000 24:00:00	__Host-n=3; Secure; Path=/; Domain=case14.com	h=8; Domain=x.case14.com
+https www.case14.com /in/deep/page?q=/x GET	-	h=6; Domain=com	k=6; Expires=1 Jan 2000 24:00:00
+https www.case14.com /in GET	-	h=7; Domain=co.uk
+https case14.com / POST	-
+https case14.com /inside GET	-	l=4; SameSite=None; Secure	h=8; Domain=x.case14.com
+https case14.com /in/deep/page?q=/x GET	k=6; l=4
+https a.www.case15.org /in/ GET	-	l=1; SameSite=Strict
+http a.www.case15.org /other GET	-	l=3; SameSite=None	l=3; SameSite=None	l=2; SameSite=Lax; Path=/
+https a.www.case15.org /in/page GET	l=2	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+https www.case15.org /in/page GET	-	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/	l=1; SameSite=Strict
+http a.www.case15.org /in GET	l=2	l=4; SameSite=None; Secure; Path=/	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/
+https www.c16.co.uk /in/deep/page?q=/x GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https www.c16.co.uk / GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	j=5; max-age=x
+https www.c16.co.uk /in/deep/page?q=/x GET	k=3; k=3; j=5
+https a.www.c16.co.uk /other GET	-	h=5; Domain=other.com
+http c16.co.uk /inside GET	-	P=3; PATH=/	a=1
+http a.www.c16.co.uk /other GET	-
+https case17.de /in/page GET	-
+http a.www.case17.de /in GET	-	__Host-n=1; Secure; Path=/	j=2; Max-Age=0
+https www.case17.de /in GET	-	k=7; Expires=31 Feb 2000 10:00:00
+https a.www.case17.de / GET	-
+https a.www.case17.de /in GET	-	i=1; Secure	k=7; Expires=31 Feb 2000 10:00:00	o=4; Path=/in/deep
+http shop.case17.de /other GET	-	o=3; Path=/i	__Host-n=1; Secure; Path=/
+https shop.case18.org / GET	-	l=3; SameSite=None	h=6; Domain=com
+http a.www.case18.org /in/deep/page?q=/x GET	-	i=3; Path=/
+https a.www.case18.org /in/ GET	i=3	l=3; SameSite=None
+https case18.org /inside GET	-	k=4; Expires=Sat Jan  1 00:00:00 2000	i=3; Path=/
+https a.www.case18.org /in/page GET	i=3	h=6; Domain=com	h=6; Domain=com
+https www.case19.com /other GET	-	r=é; Path=/	k=5; Expires=nonsense
+http case19.com / GET	-	k=5; Expires=nonsense	o=2; Path=
+https www.case19.com /other GET	r=é; k=5
+http case19.com /inside GET	k=5; o=2
+https shop.case19.com /in/page GET	-	j=1; HttpOnly	k=5; Expires=nonsense	q=1; Secure=no
+https www.case19.com /in GET	r=é; k=5
+https shop.case20.org /in/page POST	-
+https shop.case20.org /in/ GET	-	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+https a.www.case20.org /in POST	-	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/
+https case20.org /in/deep/page?q=/x POST	-	l=1; SameSite=Strict
+http a.www.case20.org /in/ GET	-	l=3; SameSite=None	l=2; SameSite=Lax; Path=/
+https www.case20.org /inside POST	-	l=2; SameSite=Lax; Path=/
+https a.www.case20.org /in GET	l=4	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+https www.case21.org /in/page GET	-	j=5; max-age=x
+https case21.org / GET	-	l=3; SameSite=None
+https shop.case21.org / GET	-	o=2; Path=	j=5; max-age=x	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+http a.www.case21.org / GET	-
+http case21.org /in GET	-	s=1,t=2; Path=/	p=1;;; Path=/ ;	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https case21.org /other GET	s=1,t=2; p=1; k=3	l=3; SameSite=None	__Secure-m=2; Secure	l=3; SameSite=None
+https case21.org /other GET	s=1,t=2; p=1; k=3; __Secure-m=2
+https shop.case21.org /in/page GET	o=2; j=5; k=3	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https case22.org /inside GET	-	g=2; Domain=.case22.org
+http www.case22.org /in GET	g=2	h=6; Domain=com	h=6; Domain=com	g=2; Domain=.case22.org
+https case22.org /in/ GET	g=2
+https a.www.case22.org /inside GET	g=2	a=7; Path=/
+https www.case22.org /inside GET	g=2	g=2; Domain=.case22.org	l=2; SameSite=Lax
+https case22.org /in/page GET	g=2	g=2; Domain=.case22.org	l=4; SameSite=None; Secure	g=2; Domain=.case22.org
+http www.c23.co.uk /inside GET	-	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT
+https shop.c23.co.uk /in/page GET	-
+https shop.c23.co.uk /in/page GET	-
+http a.www.c23.co.uk /inside GET	-
+https a.www.c23.co.uk /inside GET	-	a=2
+http a.www.c23.co.uk /in/deep/page?q=/x GET	a=2	i=1; Secure	p=1;;; Path=/ ;
+https www.case24.de /in/deep/page?q=/x GET	-	p=1;;; Path=/ ;	l=5; SameSite=what
+https case24.de /in/deep/page?q=/x GET	-
+https shop.case24.de /other GET	-	l=5; SameSite=what	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT
+https www.case24.de /in/deep/page?q=/x GET	l=5; p=1	g=1; Domain=case24.de	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT
+http case25.de /inside GET	-	l=4; SameSite=None; Secure; Path=/	l=1; SameSite=Strict
+https www.case25.de / GET	-	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+http case25.de /inside GET	-	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None
+https shop.case25.de / POST	-
+http www.case25.de /other GET	l=2
+https www.case25.de /in/page GET	l=2	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/
+https case26.org /in/page GET	-	a=8; Path=/in
+http www.case26.org /in GET	-
+https www.case26.org /in/ GET	-	o=1; Path=in
+https www.case26.org /in/ POST	o=1
+https case26.org /inside GET	-
+http a.www.case26.org / GET	-	a=8; Path=/in	a=8; Path=/in
+https a.www.case26.org /inside GET	-	a=8; Path=/in
+http a.www.case27.de /in/deep/page?q=/x GET	-	h=9; Domain=	g=3; domain=a.www.case27.de	g=3; domain=a.www.case27.de
+http case27.de /other GET	-	h=7; Domain=co.uk	__Secure-m=2; Secure	k=7; Expires=31 Feb 2000 10:00:00
+http shop.case27.de /in/deep/page?q=/x GET	-	h=9; Domain=	p=2; Path=/; Path=/in
+https www.case27.de /in/deep/page?q=/x GET	-
+https case27.de /in POST	k=7
+https a.www.case27.de / POST	-
+http shop.case28.com /other GET	-	l=1; SameSite=Strict
+http www.case28.com / POST	-	l=1; SameSite=Strict
+https case28.com /inside GET	-	g=2; Domain=.case28.com	k=7; Expires=31 Feb 2000 10:00:00	k=7; Expires=31 Feb 2000 10:00:00
+http a.www.case28.com /other GET	g=2	r=é; Path=/
+https a.www.case28.com /in/deep/page?q=/x GET	g=2; r=é	a=8; Path=/in	l=3; SameSite=None
+https case28.com /other POST	g=2; k=7	k=7; Expires=31 Feb 2000 10:00:00	l=1; SameSite=Strict	g=2; Domain=.case28.com
+https shop.case28.com /inside GET	l=1; g=2	k=7; Expires=31 Feb 2000 10:00:00	h=5; Domain=other.com
+https case29.com /in/deep/page?q=/x GET	-
+https www.case29.com /inside GET	-	l=1; SameSite=Strict	s=1,t=2; Path=/
+http shop.case29.com /in/page GET	-	s=1,t=2; Path=/
+https shop.case29.com /in/ GET	s=1,t=2	j=4; Max-Age=-5
+https www.case29.com /inside GET	l=1; s=1,t=2	s=1,t=2; Path=/	j=4; Max-Age=-5	p=2; Path=/; Path=/in
+https shop.case29.com /in/ GET	s=1,t=2	l=1; SameSite=Strict	e=	p=2; Path=/; Path=/in
+https case29.com /in/deep/page?q=/x GET	-	p=2; Path=/; Path=/in	k=5; Expires=nonsense	k=5; Expires=nonsense
+https www.c30.co.uk /in GET	-
+https c30.co.uk /inside GET	-
+https shop.c30.co.uk /in/deep/page?q=/x POST	-	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/
+https a.www.c30.co.uk /in GET	-	l=1; SameSite=Strict	l=3; SameSite=None	l=1; SameSite=Strict
+https a.www.c30.co.uk /in/ POST	l=1	l=3; SameSite=None	l=1; SameSite=Strict
+https c30.co.uk /inside GET	-
+https a.www.c30.co.uk /inside GET	l=1	l=2; SameSite=Lax; Path=/
+http www.case31.com /in/deep/page?q=/x GET	-	__host-n=4; Path=/
+https case31.com /inside GET	-	j=4; Max-Age=-5
+https shop.case31.com /in/ POST	-	a=7; Path=/
+https www.case31.com /in GET	-	__Secure-m=1
+https www.case31.com / GET	-	b=3
+http case31.com /other GET	-	__Secure-m=1
+https shop.case31.com /other GET	a=7
+https shop.case31.com /in/ GET	a=7	j=4; Max-Age=-5
+https a.www.case32.com /in/ GET	-	h=4; Domain=www.case32.com	b=3
+https case32.com /other POST	-	b=3
+http www.case32.com / GET	-	__Secure-m=2; Secure	__Host-n=2; Secure; Path=/in
+http case32.com / POST	b=3	__Host-n=2; Secure; Path=/in
+https a.www.case33.org /inside GET	-	k=7; Expires=31 Feb 2000 10:00:00	h=8; Domain=x.a.www.case33.org	h=5; Domain=other.com
+https shop.case33.org /in/deep/page?q=/x GET	-
+http shop.case33.org / GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	k=6; Expires=1 Jan 2000 24:00:00
+http case33.org /in/deep/page?q=/x GET	-	h=8; Domain=x.case33.org	p=1;;; Path=/ ;
+http a.www.case33.org /inside GET	k=7
+http a.www.c34.co.uk / GET	-
+http a.www.c34.co.uk /other GET	-	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT	p=1;;; Path=/ ;
+http c34.co.uk /other GET	-	r=é; Path=/	a=; Max-Age=0
+https shop.c34.co.uk /in GET	-	r=é; Path=/
+https www.c34.co.uk /inside GET	-	a=; Max-Age=0	p=1;;; Path=/ ;	p=1;;; Path=/ ;
+http shop.c34.co.uk /inside GET	r=é	h=5; Domain=other.com
+https a.www.c35.co.uk / POST	-	l=1; SameSite=Strict	l=3; SameSite=None
+http c35.co.uk / GET	-	l=3; SameSite=None	l=1; SameSite=Strict	l=3; SameSite=None
+https www.c35.co.uk / GET	-	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/
+http shop.c35.co.uk /in/deep/page?q=/x GET	-	l=1; SameSite=Strict	l=3; SameSite=None
+https www.c36.co.uk / GET	-	a=1	e=
+https shop.c36.co.uk /in GET	-	a=1	e=	a=1
+https c36.co.uk /inside POST	-	o=2; Path=	l=3; SameSite=None	h=9; Domain=
+https a.www.c36.co.uk /in/page GET	-	  c = 4 5 
+http www.c36.co.uk /other GET	a=1; e=	a=1
+https shop.case37.com /inside GET	-
+http a.www.case37.com / GET	-	k=5; Expires=nonsense	b=3	p=1;;; Path=/ ;
+https shop.case37.com /in/deep/page?q=/x GET	-
+https shop.case37.com /in/page GET	-	l=2; SameSite=Lax	p=2; Path=/; Path=/in
+https case37.com /in/ POST	-
+https case37.com /in GET	-	l=2; SameSite=Lax
+https www.case38.de /in/deep/page?q=/x GET	-	j=2; Max-Age=0	d=x=y=z
+http a.www.case38.de /in/page GET	-	__Secure-m=2; Secure	f="6"	__host-n=4; Path=/
+https www.case38.de /inside GET	-
+http case38.de /in/deep/page?q=/x GET	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+http a.www.case39.org /in/ GET	-	h=7; Domain=co.uk
+https case39.org /other GET	-
+https case39.org /in/page GET	-	a=1	h=5; Domain=other.com	h=5; Domain=other.com
+https a.www.case39.org /inside GET	-	h=7; Domain=co.uk	h=7; Domain=co.uk
+https shop.case39.org /in GET	-	j=4; Max-Age=-5	h=5; Domain=other.com	__Host-n=2; Secure; Path=/in
+https shop.case39.org /other POST	-
+https www.case40.de /in/deep/page?q=/x GET	-	l=3; SameSite=None	l=4; SameSite=None; Secure; Path=/
+https www.case40.de /in/deep/page?q=/x GET	l=4
+https shop.case40.de /in/ POST	-
+https case40.de /other GET	-	l=3; SameSite=None	l=2; SameSite=Lax; Path=/
+http case40.de /in/ GET	l=2	l=1; SameSite=Strict	l=3; SameSite=None	l=3; SameSite=None
+http case41.de /in GET	-	i=3; Path=/
+https a.www.case41.de /inside GET	-	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100
+http case41.de /in/page GET	i=3
+https a.www.case41.de /in/page GET	k=9	h=5; Domain=other.com
+http www.case41.de /in/deep/page?q=/x GET	-
+http www.case41.de /inside GET	-
+http case41.de /in/ GET	i=3	h=9; Domain=
+https case42.com /inside GET	-	a=2	a=2	__Host-n=3; Secure; Path=/; Domain=case42.com
+https case42.com /inside GET	a=2	__Secure-m=1
+http a.www.case42.com /in/deep/page?q=/x GET	-
+https shop.case42.com / GET	-	h=5; Domain=other.com	h=8; Domain=x.shop.case42.com
+http case42.com /in/deep/page?q=/x GET	a=2	__Host-n=3; Secure; Path=/; Domain=case42.com	a=8; Path=/in	a=8; Path=/in
+https shop.case42.com / GET	-
+http a.www.case42.com /other GET	-	h=6; Domain=com	__Host-n=3; Secure; Path=/; Domain=case42.com
+http a.www.case42.com /in/page GET	-
+https shop.case43.com /other GET	-	h=9; Domain=	o=2; Path=	l=5; SameSite=what
+https shop.case43.com /in GET	h=9; o=2; l=5	__host-n=4; Path=/	h=9; Domain=	__Secure-m=2; Secure
+http case43.com /other GET	-	o=2; Path=
+https shop.case43.com / GET	h=9; o=2; l=5; __Secure-m=2	__host-n=4; Path=/	l=5; SameSite=what
+http www.case44.de /in GET	-
+https a.www.case44.de /inside GET	-	j=3; Max-Age=1000	g=2; Domain=.case44.de	g=2; Domain=.case44.de
+https www.case44.de / GET	g=2
+https a.www.case44.de / POST	j=3; g=2	k=7; Expires=31 Feb 2000 10:00:00	a=7; Path=/
+https c45.co.uk / GET	-	l=1; SameSite=Strict	l=3; SameSite=None
+https c45.co.uk /in GET	l=1	l=3; SameSite=None
+http www.c45.co.uk /in GET	-	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/	l=2; SameSite=Lax; Path=/
+http a.www.c45.co.uk / POST	-	l=3; SameSite=None	l=3; SameSite=None
+https case46.com /in/deep/page?q=/x GET	-
+https case46.com /inside POST	-
+https a.www.case46.com /in/page GET	-
+http a.www.case46.com /in/page GET	-	b=9; path=/in/
+https case46.com /in/ GET	-	q=1; Secure=no	l=3; SameSite=None	P=3; PATH=/
+http www.case46.com /inside GET	-
+http a.www.case46.com /other GET	-	k=6; Expires=1 Jan 2000 24:00:00	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT	k=6; Expires=1 Jan 2000 24:00:00
+https case46.com /other GET	P=3	l=3; SameSite=None
+https c47.co.uk /in/deep/page?q=/x GET	-	d=x=y=z	a=; Max-Age=0	d=x=y=z
+https c47.co.uk /in/ GET	-	h=7; Domain=co.uk	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+https shop.c47.co.uk /in/deep/page?q=/x GET	-	d=x=y=z
+https a.www.c47.co.uk / GET	-	j=3; Max-Age=1000	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+https www.c47.co.uk /inside GET	-	a=; Max-Age=0	i=3; Path=/
+http a.www.c47.co.uk /in/deep/page?q=/x GET	j=3
+https a.www.c47.co.uk /inside GET	j=3	k=5; Expires=nonsense
+http www.c48.co.uk /in GET	-	k=8; Expires=01 Jan 00 1:2:3
+http www.c48.co.uk /in/page GET	-	k=7; Expires=31 Feb 2000 10:00:00	a=8; Path=/in	k=8; Expires=01 Jan 00 1:2:3
+https www.c48.co.uk /in/ GET	a=8	a=8; Path=/in
+https a.www.c48.co.uk /in/ GET	-
+http c48.co.uk /in GET	-	__Host-n=1; Secure; Path=/	o=2; Path=
+https shop.c48.co.uk /in/ GET	-	a=8; Path=/in	o=2; Path=
+http shop.c48.co.uk /in GET	a=8; o=2
+https a.www.case49.com /inside GET	-	o=3; Path=/i
+https www.case49.com /in POST	-	k=8; Expires=01 Jan 00 1:2:3	k=5; Expires=nonsense
+https case49.com /inside GET	-	k=5; Expires=nonsense	k=8; Expires=01 Jan 00 1:2:3	k=8; Expires=01 Jan 00 1:2:3
+https case49.com /inside GET	-	  c = 4 5 	i=2; Path=/; Secure	j=5; max-age=x
+https a.www.case50.de /other GET	-	l=1; SameSite=Strict
+https case50.de /inside POST	-	l=3; SameSite=None	l=2; SameSite=Lax; Path=/
+http shop.case50.de /in/deep/page?q=/x GET	-
+https a.www.case50.de /in/deep/page?q=/x GET	-	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+https shop.case51.org /in/deep/page?q=/x GET	-	o=4; Path=/in/deep	h=5; Domain=other.com
+https case51.org / POST	-
+https shop.case51.org /in/page GET	-	o=4; Path=/in/deep
+http www.case51.org /in/page GET	-
+https case51.org /other GET	-
+https case51.org / GET	-	h=7; Domain=co.uk
+https shop.case51.org /other GET	-	g=1; Domain=case51.org	o=4; Path=/in/deep	k=5; Expires=nonsense
+http shop.c52.co.uk / GET	-	j=2; Max-Age=0
+https shop.c52.co.uk /in GET	-	  c = 4 5 	k=5; Expires=nonsense	q=1; Secure=no
+https a.www.c52.co.uk /in/page GET	-	b=3	j=5; max-age=x	q=1; Secure=no
+https c52.co.uk /in/deep/page?q=/x POST	-	j=2; Max-Age=0	a=8; Path=/in	__Host-n=2; Secure; Path=/in
+https www.c52.co.uk /in/page POST	-	q=1; Secure=no	j=2; Max-Age=0
+https case53.org /in/deep/page?q=/x GET	-	k=6; Expires=1 Jan 2000 24:00:00
+https case53.org /in GET	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+https www.case53.org /other GET	-	__Host-n=1; Secure; Path=/
+https a.www.case53.org /inside POST	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	k=6; Expires=1 Jan 2000 24:00:00	q=1; Secure=no
+https shop.case54.org /in/page GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https case54.org /inside GET	-	i=3; Path=/	k=4; Expires=Sat Jan  1 00:00:00 2000
+https www.case54.org /in/ GET	-
+http shop.case54.org /in/ GET	k=3
+http a.www.case54.org /in GET	-
+https www.case54.org /in GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	k=1; Expires=Fri, 01 Jan 2038 00:00:00 GMT	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+http shop.case54.org /in/deep/page?q=/x GET	k=3	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https shop.case54.org /in/page GET	k=3	j=3; Max-Age=1000
+https a.www.case55.com /inside GET	-	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/
+http case55.com /inside GET	-	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/
+http shop.case55.com /inside GET	-	l=1; SameSite=Strict
+https shop.case55.com /in GET	-	l=2; SameSite=Lax; Path=/
+https a.www.case56.com /inside GET	-
+http www.case56.com / GET	-
+http www.case56.com / GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	k=6; Expires=1 Jan 2000 24:00:00	j=5; max-age=x
+https www.case56.com /in GET	k=6; j=5	__Host-n=1; Secure; Path=/
+http shop.case57.com /inside GET	-
+https a.www.case57.com /inside GET	-	i=2; Path=/; Secure	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+http www.case57.com /other GET	-	l=1; SameSite=Strict
+https shop.case57.com /inside GET	-	i=2; Path=/; Secure
+http www.case57.com /in/page GET	-	h=5; Domain=other.com
+https shop.case57.com / GET	i=2
+https shop.case57.com /inside GET	i=2
+http a.www.case58.org /in/page GET	-	k=1; Expires=Fri, 01 Jan 2038 00:00:00 GMT	b=3	__Host-n=3; Secure; Path=/; Domain=case58.org
+https case58.org /other GET	-	j=1; HttpOnly	k=1; Expires=Fri, 01 Jan 2038 00:00:00 GMT	P=3; PATH=/
+https www.case58.org /in GET	-	h=4; Domain=case58.org	l=4; SameSite=None; Secure
+https www.case58.org /in POST	h=4; l=4
+https www.case58.org /in/deep/page?q=/x POST	h=4; l=4	g=3; domain=www.case58.org
+http case58.org /in/ GET	j=1; k=1; P=3; h=4	j=1; HttpOnly	b=3	P=3; PATH=/
+http case59.org /in/deep/page?q=/x GET	-	__Host-n=1; Secure; Path=/	P=3; PATH=/	__Secure-m=1
+http a.www.case59.org /in/ GET	-	__Secure-m=1
+https case59.org / GET	P=3	a=8; Path=/in	l=4; SameSite=None; Secure
+https case59.org /in/deep/page?q=/x GET	a=8; P=3; l=4	a=8; Path=/in	l=4; SameSite=None; Secure
+http case59.org /in/page GET	a=8; P=3	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	__Host-n=1; Secure; Path=/
+https a.www.case59.org /in/deep/page?q=/x GET	-	i=1; Secure
+https a.www.case59.org /in/page GET	-	e=
+http shop.case59.org /in/page GET	-	a=8; Path=/in	i=1; Secure
+http c60.co.uk /in/deep/page?q=/x GET	-	l=2; SameSite=Lax; Path=/
+https c60.co.uk /in GET	l=2	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+http c60.co.uk / GET	l=2
+http www.c60.co.uk /in POST	-	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+https shop.case61.de /in GET	-	h=9; Domain=	k=8; Expires=01 Jan 00 1:2:3
+https a.www.case61.de / GET	-
+http www.case61.de /in/deep/page?q=/x GET	-	g=2; Domain=.case61.de	p=2; Path=/; Path=/in
+https shop.case61.de /inside GET	h=9	i=2; Path=/; Secure	h=9; Domain=
+https www.case62.org /in GET	-
+https case62.org / GET	-
+https a.www.case62.org /inside GET	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+https shop.case62.org /in/ GET	-
+http a.www.case62.org /in/deep/page?q=/x GET	-	d=x=y=z	i=1; Secure	i=1; Secure
+https www.case63.de / GET	-	h=9; Domain=	l=5; SameSite=what
+https www.case63.de /in/deep/page?q=/x GET	h=9; l=5	e=
+https case63.de /in/deep/page?q=/x GET	-
+https www.case63.de /in/ GET	h=9; l=5	p=1;;; Path=/ ;
+https www.case64.de /in GET	-
+http case64.de / GET	-
+https www.case64.de /in/ GET	-
+https www.case64.de /in/page GET	-	l=3; SameSite=None
+https www.case64.de /in/ GET	-	l=2; SameSite=Lax	h=8; Domain=x.www.case64.de
+https a.www.case65.de /in/page GET	-	l=2; SameSite=Lax; Path=/	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/
+http case65.de /other GET	-	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/
+https case65.de /in/ GET	-	l=3; SameSite=None
+http www.case65.de /in/deep/page?q=/x GET	-	l=4; SameSite=None; Secure; Path=/
+https www.case65.de /in/ GET	-
+http a.www.case65.de /in/ GET	-	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/
+https case65.de /in/page GET	-	l=2; SameSite=Lax; Path=/
+https shop.case65.de /in/ GET	-	l=4; SameSite=None; Secure; Path=/
+https shop.case66.com / GET	-	P=3; PATH=/
+https a.www.case66.com /in/deep/page?q=/x GET	-	h=7; Domain=co.uk
+http case66.com /in/ GET	-
+https case66.com /in/page GET	-
+https a.www.case67.com / GET	-	a=7; Path=/
+http www.case67.com /in/page GET	-	j=5; max-age=x	o=1; Path=in	o=1; Path=in
+https case67.com / GET	-	k=4; Expires=Sat Jan  1 00:00:00 2000	j=5; max-age=x	j=5; max-age=x
+https shop.case67.com /in GET	-	l=1; SameSite=Strict
+https shop.case67.com /in/ GET	l=1
+http www.case67.com /other GET	-
+http www.case67.com /in/ POST	j=5; o=1	a=; Max-Age=0
+http shop.case67.com /in/deep/page?q=/x GET	l=1	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+https a.www.case68.de /in/deep/page?q=/x GET	-	h=6; Domain=com	a=; Max-Age=0
+https case68.de / GET	-
+https a.www.case68.de /in POST	-
+https www.case68.de /in/page GET	-	__Secure-m=2; Secure
+https shop.case68.de /in/deep/page?q=/x GET	-	a=; Max-Age=0
+https www.case68.de /in/page POST	__Secure-m=2	o=4; Path=/in/deep	__Host-n=3; Secure; Path=/; Domain=case68.de
+https a.www.case68.de /in/page GET	-
+https shop.case69.com /other GET	-	i=2; Path=/; Secure	o=2; Path=	r=é; Path=/
+http shop.case69.com /in/page GET	o=2; r=é	i=2; Path=/; Secure
+https a.www.case69.com /in GET	-	d=x=y=z
+https www.case69.com /in/deep/page?q=/x POST	-
+http case69.com / GET	-	j=1; HttpOnly	f="6"
+https www.case69.com /in/deep/page?q=/x GET	-	d=x=y=z
+http case69.com /in/ GET	j=1; f="6"	l=1; SameSite=Strict	r=é; Path=/
+https case69.com /other GET	j=1; f="6"; r=é
+https www.case70.com /in/ GET	-	l=4; SameSite=None; Secure; Path=/	l=2; SameSite=Lax; Path=/	l=4; SameSite=None; Secure; Path=/
+https a.www.case70.com /in/ POST	-	l=4; SameSite=None; Secure; Path=/	l=1; SameSite=Strict	l=1; SameSite=Strict
+http www.case70.com /in/page GET	-
+http case70.com /inside GET	-	l=3; SameSite=None
+http case70.com /other GET	-
+http a.www.case70.com /other GET	-	l=3; SameSite=None
+https www.case70.com / GET	l=4
+https www.case70.com /other GET	l=4	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None	l=2; SameSite=Lax; Path=/
+http c71.co.uk /inside GET	-	g=3; domain=c71.co.uk
+http c71.co.uk / GET	g=3	__host-n=4; Path=/	o=3; Path=/i
+https a.www.c71.co.uk /in GET	g=3
+https www.c71.co.uk / GET	g=3	o=4; Path=/in/deep	__host-n=4; Path=/
+https www.c71.co.uk /other GET	g=3	o=3; Path=/i
+https a.www.c71.co.uk / GET	g=3	k=5; Expires=nonsense	h=7; Domain=co.uk
+http www.case72.com /in/deep/page?q=/x GET	-	g=2; Domain=.case72.com	k=7; Expires=31 Feb 2000 10:00:00
+http www.case72.com /inside GET	-	o=2; Path=	l=2; SameSite=Lax	l=1; SameSite=Strict
+https a.www.case72.com /in/ GET	-
+https a.www.case72.com /in GET	-	g=2; Domain=.case72.com	__Secure-m=2; Secure
+https a.www.case72.com /in/ GET	g=2; __Secure-m=2	__Host-n=3; Secure; Path=/; Domain=case72.com	j=1; HttpOnly	k=7; Expires=31 Feb 2000 10:00:00
+http www.case72.com /in/page GET	o=2; g=2	g=2; Domain=.case72.com	o=2; Path=	o=2; Path=
+https shop.c73.co.uk /in/page GET	-	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT
+https c73.co.uk /in GET	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	d=x=y=z	i=1; Secure
+https c73.co.uk /in/ GET	d=x=y=z; i=1	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100	k=5; Expires=nonsense
+https www.c73.co.uk /in/ GET	-	a=7; Path=/
+https c73.co.uk /in/page POST	k=5; d=x=y=z; i=1	d=x=y=z
+http c73.co.uk /in/deep/page?q=/x GET	k=5; d=x=y=z; d=x=y=z
+https www.c73.co.uk /other GET	a=7	d=x=y=z
+http a.www.case74.com /in/deep/page?q=/x GET	-	o=3; Path=/i	h=4; Domain=www.case74.com	g=2; Domain=.case74.com
+https case74.com /in/page GET	-	i=1; Secure
+http www.case74.com /other GET	-	g=2; Domain=.case74.com	j=1; HttpOnly
+https www.case74.com /in/ GET	g=2; j=1
+http case74.com /in/page GET	g=2
+https shop.case74.com /in/page GET	g=2	o=3; Path=/i	o=3; Path=/i	o=3; Path=/i
+http shop.case74.com /in/page GET	g=2	a=7; Path=/	i=1; Secure	o=3; Path=/i
+https a.www.case75.de / GET	-
+https a.www.case75.de /in/ GET	-	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None
+https shop.case75.de /inside GET	-
+http shop.case75.de /in/ GET	-	l=2; SameSite=Lax; Path=/
+https shop.case75.de /in/deep/page?q=/x POST	-	l=4; SameSite=None; Secure; Path=/
+https case75.de /in POST	-
+http case75.de /other GET	-
+https shop.c76.co.uk /in GET	-	j=3; Max-Age=1000
+https a.www.c76.co.uk /inside POST	-
+http shop.c76.co.uk / GET	j=3	j=5; max-age=x
+https shop.c76.co.uk / GET	j=5	j=3; Max-Age=1000
+https a.www.c76.co.uk / GET	-
+https c76.co.uk /in/page GET	-
+http www.c76.co.uk /inside GET	-	h=9; Domain=	P=3; PATH=/	h=6; Domain=com
+https www.c77.co.uk / GET	-	k=8; Expires=01 Jan 00 1:2:3
+https a.www.c77.co.uk /in GET	-
+https www.c77.co.uk /other POST	-	h=6; Domain=com	a=7; Path=/	a=7; Path=/
+http a.www.c77.co.uk /in/deep/page?q=/x GET	-	r=é; Path=/	r=é; Path=/	r=é; Path=/
+https shop.c77.co.uk /in/deep/page?q=/x GET	-
+http www.c77.co.uk /other GET	a=7	g=3; domain=www.c77.co.uk	g=3; domain=www.c77.co.uk
+https c77.co.uk /inside GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	k=8; Expires=01 Jan 00 1:2:3
+https c77.co.uk /in/deep/page?q=/x GET	-	k=8; Expires=01 Jan 00 1:2:3	r=é; Path=/	r=é; Path=/
+https shop.case78.org / GET	-	b=3
+https www.case78.org /in/page GET	-	__Host-n=3; Secure; Path=/; Domain=case78.org
+http www.case78.org /other GET	-	__Host-n=3; Secure; Path=/; Domain=case78.org
+http case78.org /inside GET	-	l=5; SameSite=what
+https a.www.case78.org /in/page GET	-	l=4; SameSite=None; Secure
+https case79.org /in/page GET	-	k=1; Expires=Fri, 01 Jan 2038 00:00:00 GMT	g=1; Domain=case79.org
+https a.www.case79.org /in/ GET	g=1	__Host-n=2; Secure; Path=/in
+https case79.org /in/ POST	k=1; g=1	j=1; HttpOnly	h=6; Domain=com	__Secure-m=2; Secure
+https shop.case79.org / GET	-
+https case79.org /in GET	k=1; g=1; j=1; __Secure-m=2	l=1; SameSite=Strict
+https c80.co.uk /inside GET	-	l=2; SameSite=Lax; Path=/	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/
+http c80.co.uk /in GET	-	l=4; SameSite=None; Secure; Path=/
+http a.www.c80.co.uk /in/ GET	-	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/
+http c80.co.uk /inside GET	-
+https a.www.c80.co.uk / GET	-	l=3; SameSite=None	l=1; SameSite=Strict
+https www.c80.co.uk /in/page GET	-	l=3; SameSite=None	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/
+https case81.de /in GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	p=1;;; Path=/ ;
+https case81.de /inside GET	k=3; p=1	b=9; path=/in/
+http www.case81.de /in/deep/page?q=/x GET	-	k=7; Expires=31 Feb 2000 10:00:00	a=2
+https shop.case81.de /in/deep/page?q=/x GET	-	g=1; Domain=case81.de
+https shop.case81.de /inside GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	p=1;;; Path=/ ;
+https a.www.case81.de /in/deep/page?q=/x POST	g=1
+http a.www.case81.de /in GET	-	k=7; Expires=31 Feb 2000 10:00:00	j=3; Max-Age=1000
+https www.case82.org /other GET	-
+http case82.org / GET	-	o=4; Path=/in/deep
+https shop.case82.org /other GET	-
+http shop.case82.org /other GET	-
+http case82.org /inside GET	-	o=3; Path=/i
+https a.www.case82.org /in/ GET	-	g=2; Domain=.case82.org	g=2; Domain=.case82.org	o=4; Path=/in/deep
+http www.case83.de /in/page GET	-	a=8; Path=/in
+https www.case83.de /other GET	-	a=8; Path=/in	l=4; SameSite=None; Secure
+https www.case83.de /in/ POST	a=8; l=4	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	p=2; Path=/; Path=/in	p=2; Path=/; Path=/in
+https shop.case83.de /in/page GET	-	l=4; SameSite=None; Secure
+https shop.case83.de /in/page POST	l=4	  c = 4 5 	e=
+https shop.c84.co.uk /in/ GET	-	b=3	g=3; domain=shop.c84.co.uk
+https shop.c84.co.uk / GET	-	k=6; Expires=1 Jan 2000 24:00:00	k=4; Expires=Sat Jan  1 00:00:00 2000	b=3
+https c84.co.uk /in/ GET	-	s=1,t=2; Path=/
+https c84.co.uk /in GET	s=1,t=2
+https a.www.c84.co.uk / GET	-
+https c84.co.uk /in/deep/page?q=/x GET	s=1,t=2	g=3; domain=c84.co.uk	s=1,t=2; Path=/	b=3
+https shop.c84.co.uk /in/deep/page?q=/x GET	g=3; b=3; g=3; b=3
+https www.case85.org /inside POST	-	l=2; SameSite=Lax; Path=/	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/
+https case85.org /other GET	-	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/
+http www.case85.org /in/ GET	-	l=4; SameSite=None; Secure; Path=/
+http www.case85.org /inside GET	-
+https www.case85.org /in/deep/page?q=/x GET	l=4
+https a.www.case85.org /in GET	-	l=1; SameSite=Strict
+https shop.case86.com / GET	-
+http shop.case86.com /in/page GET	-	k=8; Expires=01 Jan 00 1:2:3	__Host-n=3; Secure; Path=/; Domain=case86.com	__Host-n=3; Secure; Path=/; Domain=case86.com
+http a.www.case86.com /in/ GET	-
+https shop.case86.com /other GET	-	__Host-n=1; Secure; Path=/
+http shop.case86.com /other GET	-	__Host-n=3; Secure; Path=/; Domain=case86.com
+https shop.case86.com /in/ GET	__Host-n=1	o=1; Path=in	k=5; Expires=nonsense
+http a.www.case87.org /in/ GET	-
+https shop.case87.org /inside GET	-
+https case87.org /inside GET	-	o=4; Path=/in/deep
+https case87.org /in/deep/page?q=/x GET	o=4	__Host-n=3; Secure; Path=/; Domain=case87.org	o=4; Path=/in/deep
+http shop.case87.org /other GET	-	h=8; Domain=x.shop.case87.org	p=1;;; Path=/ ;
+https shop.case87.org /other GET	p=1	__Host-n=3; Secure; Path=/; Domain=case87.org	o=4; Path=/in/deep
+http shop.case88.de /in/deep/page?q=/x GET	-	l=3; SameSite=None
+https www.case88.de /in/page GET	-	__Secure-m=2; Secure
+https www.case88.de / GET	-	g=2; Domain=.case88.de	i=3; Path=/
+http www.case88.de /in GET	g=2; i=3	__Secure-m=2; Secure
+https case88.de / GET	g=2	p=2; Path=/; Path=/in
+https shop.case88.de /in GET	g=2	p=2; Path=/; Path=/in	o=1; Path=in	__Secure-m=2; Secure
+http www.case89.com /in/page GET	-	j=1; HttpOnly	l=1; SameSite=Strict
+http case89.com /inside GET	-	__Host-n=1; Secure; Path=/
+https a.www.case89.com / GET	-
+http shop.case89.com /inside GET	-	j=1; HttpOnly	__Host-n=1; Secure; Path=/
+http www.case89.com /other POST	-
+https a.www.case89.com /in/page GET	-	a=8; Path=/in
+https a.www.case90.org /in/deep/page?q=/x GET	-	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None
+https www.case90.org /other GET	-
+https shop.case90.org /in POST	-	l=4; SameSite=None; Secure; Path=/	l=1; SameSite=Strict
+https case90.org /in/ POST	-
+https www.case90.org / POST	-
+https case90.org /in POST	-
+https case90.org /inside GET	-	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None
+https shop.case91.com /other GET	-	g=1; Domain=case91.com	q=1; Secure=no	q=1; Secure=no
+http shop.case91.com /other GET	g=1	q=1; Secure=no
+https case91.com /in/page GET	g=1	__Host-n=3; Secure; Path=/; Domain=case91.com	g=1; Domain=case91.com	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+https shop.case91.com /in/ POST	g=1; g=1; q=1	j=4; Max-Age=-5
+http www.case91.com /in/page GET	g=1; g=1	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT	__Host-n=3; Secure; Path=/; Domain=case91.com
+https shop.case91.com /in/page GET	g=1; g=1; q=1	__Host-n=3; Secure; Path=/; Domain=case91.com
+https shop.case91.com /other GET	g=1; q=1	__Host-n=3; Secure; Path=/; Domain=case91.com	j=4; Max-Age=-5
+https shop.case92.de /in/ GET	-	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100
+https case92.de /in/deep/page?q=/x GET	-
+https www.case92.de /in/deep/page?q=/x GET	-	k=8; Expires=01 Jan 00 1:2:3
+http www.case92.de /other GET	-
+http case93.de /in/deep/page?q=/x GET	-	s=1,t=2; Path=/
+https a.www.case93.de /in/page GET	-	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100	j=1; HttpOnly
+https www.case93.de / GET	-	a=7; Path=/	e=
+http case93.de / GET	s=1,t=2
+http case93.de /inside GET	s=1,t=2	s=1,t=2; Path=/	j=1; HttpOnly
+https shop.case93.de / GET	-	e=
+https shop.case93.de / GET	e=	__Host-n=2; Secure; Path=/in	g=2; Domain=.case93.de	__Host-n=2; Secure; Path=/in
+https shop.case94.org /in/page GET	-	j=2; Max-Age=0	a=7; Path=/
+https a.www.case94.org /other GET	-	a=2	i=1; Secure	a=7; Path=/
+https www.case94.org /in/page GET	-	h=8; Domain=x.www.case94.org	o=4; Path=/in/deep
+https a.www.case94.org /other GET	i=1; a=7
+http a.www.case94.org /in/ GET	a=7
+https www.case94.org /in GET	-
+https case95.org /other GET	-	l=1; SameSite=Strict
+https shop.case95.org /inside POST	-	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/
+https www.case95.org /in/ GET	-	l=3; SameSite=None	l=2; SameSite=Lax; Path=/	l=1; SameSite=Strict
+https shop.case95.org /inside GET	l=2	l=1; SameSite=Strict	l=1; SameSite=Strict
+https a.www.case95.org / GET	-	l=3; SameSite=None	l=2; SameSite=Lax; Path=/
+https www.c96.co.uk /in/ GET	-	o=4; Path=/in/deep	__Secure-m=1	f="6"
+https www.c96.co.uk /inside GET	-
+https shop.c96.co.uk /in/ GET	-	o=4; Path=/in/deep	h=4; Domain=c96.co.uk	o=4; Path=/in/deep
+https c96.co.uk /other POST	-	i=2; Path=/; Secure
+https case97.org /in/ GET	-
+https case97.org /in/deep/page?q=/x GET	-
+https case97.org /inside POST	-	p=1;;; Path=/ ;	o=4; Path=/in/deep
+https www.case97.org /in GET	-	o=3; Path=/i
+https case97.org /inside GET	p=1	o=3; Path=/i
+https a.www.case97.org / GET	-
+http www.case97.org /inside GET	-	a=; Max-Age=0
+https www.case97.org / GET	-	o=3; Path=/i	p=1;;; Path=/ ;
+https c98.co.uk /other GET	-	j=1; HttpOnly	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100
+http a.www.c98.co.uk /other GET	-
+https shop.c98.co.uk /other GET	-	  c = 4 5 	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100
+http shop.c98.co.uk /inside GET	c=4 5; k=9	__Host-n=2; Secure; Path=/in
+http www.c98.co.uk /in/deep/page?q=/x GET	-	__Host-n=2; Secure; Path=/in	b=3
+https shop.c98.co.uk /other GET	c=4 5; k=9
+https www.c98.co.uk /in/ GET	-	b=3	  c = 4 5 	h=9; Domain=
+https c98.co.uk /in/page GET	j=1; k=9	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100
+https shop.case99.de /in GET	-
+https shop.case99.de /in GET	-	h=6; Domain=com
+https www.case99.de /in/deep/page?q=/x GET	-	l=1; SameSite=Strict	h=6; Domain=com	g=3; domain=www.case99.de
+http case99.de /in/page GET	-	h=6; Domain=com	a=8; Path=/in	j=3; Max-Age=1000
+http www.case99.de /inside GET	-	e=	g=3; domain=www.case99.de
+http shop.case99.de /in/deep/page?q=/x GET	-
+https case100.org /in/ POST	-
+http case100.org /in GET	-	l=3; SameSite=None
+https www.case100.org /other GET	-	l=3; SameSite=None
+https www.case100.org /in/deep/page?q=/x POST	-	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None	l=4; SameSite=None; Secure; Path=/
+http case100.org /other GET	-	l=1; SameSite=Strict
+https www.case100.org /in GET	l=4	l=2; SameSite=Lax; Path=/
+https shop.case100.org /in/deep/page?q=/x GET	-	l=2; SameSite=Lax; Path=/	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/
+https a.www.case100.org /other GET	-	l=3; SameSite=None	l=3; SameSite=None
+http a.www.case101.org /in GET	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	l=5; SameSite=what	h=4; Domain=www.case101.org
+https case101.org /in GET	-	l=1; SameSite=Strict	l=5; SameSite=what	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+http shop.case101.org / GET	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	k=7; Expires=31 Feb 2000 10:00:00	k=5; Expires=nonsense
+http a.www.case101.org /in/page GET	l=5; h=4	k=5; Expires=nonsense	k=5; Expires=nonsense
+http shop.case101.org /inside GET	k=5
+https a.www.case102.org /in GET	-	__Secure-m=1	g=2; Domain=.case102.org	g=2; Domain=.case102.org
+http shop.case102.org /in/deep/page?q=/x GET	g=2	g=1; Domain=case102.org	g=2; Domain=.case102.org	j=1; HttpOnly
+https www.case102.org /inside GET	g=2	g=2; Domain=.case102.org	g=1; Domain=case102.org	g=2; Domain=.case102.org
+https shop.case102.org /in/deep/page?q=/x GET	g=2; j=1; g=2	l=2; SameSite=Lax	g=1; Domain=case102.org	l=2; SameSite=Lax
+http www.case102.org /in/ GET	g=2	l=5; SameSite=what	l=5; SameSite=what	j=1; HttpOnly
+https www.case102.org /in/ GET	l=5; j=1; g=2
+https shop.case102.org /other GET	g=2	g=2; Domain=.case102.org
+http shop.case103.de /inside GET	-	r=é; Path=/	__Secure-m=2; Secure	l=1; SameSite=Strict
+http case103.de /in/deep/page?q=/x GET	-
+https www.case103.de /in/deep/page?q=/x GET	-	__Host-n=3; Secure; Path=/; Domain=case103.de	d=x=y=z
+http shop.case103.de /inside GET	r=é	o=4; Path=/in/deep
+http case104.com / GET	-	g=3; domain=case104.com
+https a.www.case104.com /in/ GET	g=3	P=3; PATH=/	o=1; Path=in
+https www.case104.com /in GET	g=3	i=3; Path=/	P=3; PATH=/
+https a.www.case104.com /other POST	g=3; P=3	P=3; PATH=/
+https case104.com / GET	g=3	h=5; Domain=other.com
+https www.c105.co.uk /in/ POST	-	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/
+https www.c105.co.uk /in GET	l=2	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/
+https www.c105.co.uk / GET	l=4	l=3; SameSite=None	l=1; SameSite=Strict
+https a.www.c105.co.uk /inside GET	-	l=4; SameSite=None; Secure; Path=/
+https shop.c105.co.uk /in/ GET	-	l=3; SameSite=None	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/
+https www.c105.co.uk /other GET	l=1
+https shop.case106.de /in/deep/page?q=/x GET	-	o=3; Path=/i	h=7; Domain=co.uk
+https www.case106.de /in/page POST	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	h=7; Domain=co.uk	k=6; Expires=1 Jan 2000 24:00:00
+https a.www.case106.de /other GET	-
+http www.case106.de /in/deep/page?q=/x GET	k=6	o=3; Path=/i
+https a.www.case106.de /in/ GET	-
+https shop.case107.org / GET	-
+http a.www.case107.org /in GET	-	__Host-n=2; Secure; Path=/in	o=1; Path=in
+http www.case107.org / POST	-	a=; Max-Age=0
+http shop.case107.org /in GET	-	o=1; Path=in
+https a.www.case107.org /in/ GET	o=1	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	__Host-n=2; Secure; Path=/in	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT
+https a.www.case108.org /in GET	-	e=
+https case108.org / GET	-	o=4; Path=/in/deep
+https a.www.case108.org /in/ POST	e=	l=5; SameSite=what	__Host-n=1; Secure; Path=/	p=2; Path=/; Path=/in
+https www.case108.org /in GET	-	g=3; domain=www.case108.org
+https c109.co.uk /other GET	-	k=5; Expires=nonsense
+https www.c109.co.uk /in GET	-	k=4; Expires=Sat Jan  1 00:00:00 2000	k=4; Expires=Sat Jan  1 00:00:00 2000
+http c109.co.uk /in/page GET	k=5	k=8; Expires=01 Jan 00 1:2:3	k=1; Expires=Fri, 01 Jan 2038 00:00:00 GMT
+http shop.c109.co.uk / GET	-	s=1,t=2; Path=/
+https c109.co.uk /in/deep/page?q=/x GET	k=1; k=5	s=1,t=2; Path=/	k=5; Expires=nonsense	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+https www.c109.co.uk /inside GET	-	k=4; Expires=Sat Jan  1 00:00:00 2000	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	h=5; Domain=other.com
+http case110.de /in GET	-	l=3; SameSite=None	l=1; SameSite=Strict	l=1; SameSite=Strict
+https shop.case110.de /inside GET	-
+http www.case110.de /in/page GET	-	l=3; SameSite=None	l=3; SameSite=None
+https shop.case110.de /in GET	-	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/
+http www.case110.de /in GET	-	l=2; SameSite=Lax; Path=/	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/
+https a.www.case110.de /in GET	-	l=2; SameSite=Lax; Path=/
+http case110.de /in GET	-	l=2; SameSite=Lax; Path=/	l=1; SameSite=Strict
+https shop.case110.de /in/page GET	l=2	l=3; SameSite=None	l=3; SameSite=None	l=1; SameSite=Strict
+https shop.case111.org /other GET	-	k=4; Expires=Sat Jan  1 00:00:00 2000
+https shop.case111.org /other GET	-	l=2; SameSite=Lax	g=3; domain=shop.case111.org
+https a.www.case111.org /in/page GET	-	s=1,t=2; Path=/	j=5; max-age=x	g=3; domain=a.www.case111.org
+https case111.org /in POST	-	g=1; Domain=case111.org	i=2; Path=/; Secure	j=4; Max-Age=-5
+http a.www.case111.org /in/deep/page?q=/x GET	j=5; g=3; s=1,t=2; g=1	g=1; Domain=case111.org
+https a.www.case112.de /inside GET	-	__host-n=4; Path=/
+https www.case112.de /inside POST	-	j=5; max-age=x	i=1; Secure	__Secure-m=2; Secure
+https www.case112.de / GET	j=5; i=1; __Secure-m=2	__host-n=4; Path=/	__Secure-m=2; Secure	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT
+https case112.de /in/page GET	-
+http case112.de /in/ GET	-
+https shop.case113.com /in GET	-
+http a.www.case113.com /in/page GET	-	h=8; Domain=x.a.www.case113.com	h=8; Domain=x.a.www.case113.com	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https shop.case113.com /other GET	-	l=4; SameSite=None; Secure	j=1; HttpOnly
+https www.case113.com /in/deep/page?q=/x POST	-	k=8; Expires=01 Jan 00 1:2:3	k=8; Expires=01 Jan 00 1:2:3
+http a.www.case113.com /in/page GET	k=3	__Host-n=2; Secure; Path=/in
+https a.www.case114.org /in/ GET	-
+https case114.org /in/page GET	-
+https case114.org /in/deep/page?q=/x GET	-	l=3; SameSite=None	b=9; path=/in/
+https shop.case114.org /inside GET	-	l=5; SameSite=what	  c = 4 5 	l=5; SameSite=what
+http a.www.case114.org /inside GET	-
+http a.www.case114.org /in/page GET	-	i=3; Path=/	b=9; path=/in/
+http a.www.case114.org /in/ GET	b=9; i=3
+http a.www.case114.org /in/ GET	b=9; i=3
+http a.www.c115.co.uk /in/page POST	-	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/
+https www.c115.co.uk /in GET	-	l=2; SameSite=Lax; Path=/
+https www.c115.co.uk /in/deep/page?q=/x GET	l=2	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+https a.www.c115.co.uk /other GET	l=2	l=3; SameSite=None
+https a.www.c115.co.uk /in GET	l=1; l=2	l=4; SameSite=None; Secure; Path=/
+https shop.c115.co.uk /inside GET	-	l=3; SameSite=None	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/
+https shop.c116.co.uk /in/ GET	-	__host-n=4; Path=/	o=4; Path=/in/deep	__host-n=4; Path=/
+https shop.c116.co.uk / GET	-
+https shop.c116.co.uk / POST	-	l=4; SameSite=None; Secure	h=6; Domain=com	a=8; Path=/in
+https shop.c116.co.uk /other GET	l=4	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https a.www.c116.co.uk /in/deep/page?q=/x GET	-	a=1	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	a=1
+https www.c116.co.uk /in/ GET	-	__host-n=4; Path=/	a=1
+https a.www.case117.org /in/page GET	-	j=5; max-age=x	g=2; Domain=.case117.org
+https case117.org /in/page GET	g=2	k=8; Expires=01 Jan 00 1:2:3
+https case117.org /in/deep/page?q=/x GET	g=2	k=8; Expires=01 Jan 00 1:2:3
+http www.case117.org /in/ GET	g=2	__Secure-m=2; Secure	j=5; max-age=x	k=8; Expires=01 Jan 00 1:2:3
+https shop.case118.org /in/deep/page?q=/x GET	-	i=3; Path=/	__Secure-m=2; Secure
+https case118.org /in/ GET	-	__Secure-m=2; Secure
+https case118.org /in/ GET	__Secure-m=2
+https a.www.case118.org /in/deep/page?q=/x POST	-	a=2	f="6"	s=1,t=2; Path=/
+https c119.co.uk /in GET	-	k=7; Expires=31 Feb 2000 10:00:00	o=2; Path=	l=5; SameSite=what
+https shop.c119.co.uk /in/page GET	-
+https c119.co.uk /inside GET	k=7; o=2; l=5	k=7; Expires=31 Feb 2000 10:00:00	o=2; Path=
+https shop.c119.co.uk /in/page GET	-	__Host-n=3; Secure; Path=/; Domain=c119.co.uk	g=2; Domain=.c119.co.uk	k=7; Expires=31 Feb 2000 10:00:00
+http www.case120.org /in/deep/page?q=/x GET	-	l=3; SameSite=None	l=3; SameSite=None
+http a.www.case120.org /in GET	-	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+https case120.org /in/page POST	-	l=2; SameSite=Lax; Path=/	l=2; SameSite=Lax; Path=/	l=1; SameSite=Strict
+https shop.case120.org /in/ POST	-	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/	l=1; SameSite=Strict
+https a.www.case120.org /in/ GET	l=2	l=2; SameSite=Lax; Path=/
+https a.www.case121.com /other GET	-	P=3; PATH=/	l=2; SameSite=Lax
+https shop.case121.com /in/page GET	-	h=4; Domain=case121.com
+http www.case121.com /in/ GET	h=4	g=2; Domain=.case121.com
+http www.case121.com /in/page GET	h=4; g=2	k=6; Expires=1 Jan 2000 24:00:00	o=3; Path=/i	P=3; PATH=/
+https case121.com /in/deep/page?q=/x GET	h=4; g=2	g=2; Domain=.case121.com
+https www.case122.org /in GET	-
+https shop.case122.org / GET	-	i=1; Secure	j=2; Max-Age=0	__Host-n=2; Secure; Path=/in
+https shop.case122.org /inside GET	i=1
+https case122.org /in/page GET	-	__Host-n=2; Secure; Path=/in	j=2; Max-Age=0	l=1; SameSite=Strict
+https shop.case122.org / GET	i=1	j=2; Max-Age=0
+https case122.org /in/page POST	l=1
+http a.www.case122.org /inside GET	-	h=5; Domain=other.com	d=x=y=z
+http a.www.case122.org /other GET	d=x=y=z	P=3; PATH=/	h=5; Domain=other.com	j=2; Max-Age=0
+https a.www.case123.com /in/ GET	-	h=8; Domain=x.a.www.case123.com	o=1; Path=in
+http www.case123.com /inside GET	-	h=8; Domain=x.www.case123.com
+https shop.case123.com /in/page GET	-
+http case123.com /in GET	-
+http case123.com /other GET	-	b=3	j=3; Max-Age=1000
+https a.www.case123.com /in/deep/page?q=/x GET	o=1	k=7; Expires=31 Feb 2000 10:00:00	j=3; Max-Age=1000
+https a.www.case123.com /inside GET	-
+https shop.case123.com /in GET	-	k=7; Expires=31 Feb 2000 10:00:00	b=3	f="6"
+https www.c124.co.uk /in/page GET	-	j=5; max-age=x	o=2; Path=	k=8; Expires=01 Jan 00 1:2:3
+https c124.co.uk /in POST	-	  c = 4 5 
+https www.c124.co.uk /in GET	j=5; o=2	  c = 4 5 	h=8; Domain=x.www.c124.co.uk	b=3
+https c124.co.uk /other GET	c=4 5	b=3	a=1	o=2; Path=
+http c124.co.uk /in GET	c=4 5; b=3; a=1; o=2	a=1	g=2; Domain=.c124.co.uk	b=3
+https shop.c124.co.uk /in/deep/page?q=/x GET	g=2
+https a.www.case125.org /in POST	-
+http shop.case125.org /other GET	-	l=1; SameSite=Strict	l=3; SameSite=None	l=3; SameSite=None
+https shop.case125.org /in/deep/page?q=/x GET	-	l=1; SameSite=Strict
+https shop.case125.org /in/deep/page?q=/x GET	l=1; l=1
+https www.case125.org /other POST	-	l=1; SameSite=Strict
+http www.case126.com /other GET	-	l=1; SameSite=Strict	l=4; SameSite=None; Secure	h=5; Domain=other.com
+https shop.case126.com /in/page GET	-	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+http case126.com /in GET	-
+https www.case126.com /in GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	h=6; Domain=com	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https case126.com /other POST	-	h=6; Domain=com
+https shop.case127.com /in/page GET	-	o=4; Path=/in/deep
+http case127.com /in/page GET	-	o=4; Path=/in/deep	h=8; Domain=x.case127.com
+https case127.com /in/ GET	-
+http case127.com /inside GET	-	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT	f="6"	a=2
+http case127.com /in/ GET	f="6"; a=2	l=2; SameSite=Lax	o=4; Path=/in/deep
+https a.www.case128.org / GET	-	k=5; Expires=nonsense	k=5; Expires=nonsense
+https shop.case128.org /other GET	-	b=9; path=/in/
+https shop.case128.org /in/deep/page?q=/x GET	b=9	i=2; Path=/; Secure	a=2
+http a.www.case128.org / GET	k=5	a=8; Path=/in	j=4; Max-Age=-5
+https case128.org /other GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	i=2; Path=/; Secure	l=3; SameSite=None
+https shop.case128.org / GET	i=2	j=4; Max-Age=-5	b=9; path=/in/
+https shop.case128.org /other GET	i=2	l=3; SameSite=None	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	a=2
+https shop.case128.org / GET	i=2; k=3; a=2	a=8; Path=/in
+http www.c129.co.uk /in/page GET	-	j=4; Max-Age=-5
+https shop.c129.co.uk /in/deep/page?q=/x GET	-	q=1; Secure=no
+http c129.co.uk /in/page GET	-	b=3	__Secure-m=2; Secure	r=é; Path=/
+https c129.co.uk /in/page GET	b=3; r=é	j=4; Max-Age=-5	l=3; SameSite=None
+https www.case130.de /in/deep/page?q=/x GET	-	l=2; SameSite=Lax; Path=/	l=3; SameSite=None
+http case130.de /other GET	-	l=3; SameSite=None
+https a.www.case130.de /other GET	-	l=1; SameSite=Strict
+https shop.case130.de / GET	-	l=4; SameSite=None; Secure; Path=/	l=4; SameSite=None; Secure; Path=/
+https case130.de / GET	-	l=2; SameSite=Lax; Path=/
+https www.case130.de / GET	l=2	l=1; SameSite=Strict
+http a.www.c131.co.uk /in/deep/page?q=/x GET	-
+http shop.c131.co.uk /in/page POST	-	e=	e=	r=é; Path=/
+https www.c131.co.uk / GET	-	o=1; Path=in	j=2; Max-Age=0	j=3; Max-Age=1000
+https www.c131.co.uk /in/ POST	o=1; j=3
+https case132.de /in GET	-	o=1; Path=in
+https shop.case132.de /other GET	-	o=1; Path=in
+https a.www.case132.de /other GET	-	i=1; Secure	g=1; Domain=case132.de	j=5; max-age=x
+http a.www.case132.de /in/ GET	g=1; j=5
+https case132.de / GET	o=1; g=1	b=3	i=1; Secure
+http shop.case132.de /inside GET	o=1; g=1	j=5; max-age=x
+https case132.de /in/ GET	o=1; g=1; b=3; i=1	i=1; Secure	a=7; Path=/
+https case132.de /in/deep/page?q=/x GET	i=1; o=1; g=1; b=3; i=1; a=7	o=1; Path=in	  c = 4 5 
+https case133.de /in/ GET	-
+https a.www.case133.de /in GET	-	j=1; HttpOnly
+https case133.de /in/ GET	-	i=2; Path=/; Secure	j=1; HttpOnly
+https www.case133.de /in/ GET	-	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT	i=2; Path=/; Secure
+http case133.de /inside GET	-	l=2; SameSite=Lax	i=3; Path=/
+https shop.case133.de /in/page GET	-	o=1; Path=in	i=2; Path=/; Secure	l=2; SameSite=Lax
+https a.www.case133.de /in/page GET	j=1	k=7; Expires=31 Feb 2000 10:00:00	k=7; Expires=31 Feb 2000 10:00:00	j=1; HttpOnly
+https shop.case133.de /in/page GET	o=1; l=2; i=2	k=7; Expires=31 Feb 2000 10:00:00	i=2; Path=/; Secure	i=3; Path=/
+https case134.de / GET	-	k=8; Expires=01 Jan 00 1:2:3	a=8; Path=/in	k=8; Expires=01 Jan 00 1:2:3
+http case134.de /in/deep/page?q=/x GET	a=8	a=2	q=1; Secure=no
+https a.www.case134.de /inside GET	-	__Host-n=3; Secure; Path=/; Domain=case134.de	q=1; Secure=no	__Host-n=3; Secure; Path=/; Domain=case134.de
+http shop.case134.de / GET	-	q=1; Secure=no	a=2
+https shop.case134.de / GET	a=2	k=8; Expires=01 Jan 00 1:2:3
+http www.case134.de /in/deep/page?q=/x GET	-
+https a.www.case134.de /in GET	q=1	l=3; SameSite=None	k=8; Expires=01 Jan 00 1:2:3
+http a.www.c135.co.uk /in/ GET	-
+https a.www.c135.co.uk /other GET	-	l=3; SameSite=None	l=3; SameSite=None
+https a.www.c135.co.uk /inside GET	-	l=1; SameSite=Strict	l=2; SameSite=Lax; Path=/
+http c135.co.uk /in GET	-	l=3; SameSite=None	l=3; SameSite=None
+https c135.co.uk /other GET	-	l=2; SameSite=Lax; Path=/
+https shop.c135.co.uk /in/deep/page?q=/x POST	-
+https shop.c135.co.uk /in GET	-	l=2; SameSite=Lax; Path=/	l=1; SameSite=Strict
+http shop.case136.de /in/deep/page?q=/x GET	-
+https case136.de /other GET	-	k=4; Expires=Sat Jan  1 00:00:00 2000
+http a.www.case136.de / GET	-	q=1; Secure=no	__Secure-m=2; Secure
+http a.www.case136.de /in GET	-
+http a.www.case136.de /in/deep/page?q=/x GET	-	k=4; Expires=Sat Jan  1 00:00:00 2000	__host-n=4; Path=/
+https a.www.case137.com /inside GET	-	j=4; Max-Age=-5	a=1	i=2; Path=/; Secure
+https a.www.case137.com /in/deep/page?q=/x GET	a=1; i=2
+https www.case137.com /in/page GET	-	k=4; Expires=Sat Jan  1 00:00:00 2000	i=2; Path=/; Secure	k=4; Expires=Sat Jan  1 00:00:00 2000
+https a.www.case137.com /in/ GET	a=1; i=2	g=2; Domain=.case137.com	j=1; HttpOnly
+https case137.com /inside GET	-	g=2; Domain=.case137.com
+https a.www.case137.com / GET	a=1; i=2; g=2
+http shop.case137.com /other GET	g=2
+https a.www.case137.com /in GET	g=2; j=1; a=1; i=2; g=2	g=3; domain=a.www.case137.com
+http shop.case138.org / GET	-	k=6; Expires=1 Jan 2000 24:00:00
+http shop.case138.org /in POST	k=6
+https a.www.case138.org /in GET	-
+https case138.org /in GET	-	h=4; Domain=org
+https a.www.case138.org /other GET	-	g=2; Domain=.case138.org	k=1; Expires=Fri, 01 Jan 2038 00:00:00 GMT	h=8; Domain=x.a.www.case138.org
+https a.www.case139.com /other GET	-	i=1; Secure	k=7; Expires=31 Feb 2000 10:00:00
+http www.case139.com /inside GET	-	k=8; Expires=01 Jan 00 1:2:3	k=7; Expires=31 Feb 2000 10:00:00
+http www.case139.com /inside POST	k=7	a=1	i=1; Secure
+https a.www.case139.com /in/ GET	i=1; k=7
+https case139.com / POST	-	a=1
+https shop.case139.com /in/deep/page?q=/x GET	-	__Host-n=3; Secure; Path=/; Domain=case139.com	__Host-n=3; Secure; Path=/; Domain=case139.com	__Secure-m=2; Secure
+https a.www.case139.com /in/ GET	i=1; k=7	l=2; SameSite=Lax
+https shop.case139.com /in/ GET	-
+http www.case140.com /inside GET	-	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None	l=1; SameSite=Strict
+https www.case140.com /in/page GET	-	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None	l=1; SameSite=Strict
+http www.case140.com /in/deep/page?q=/x GET	-	l=1; SameSite=Strict	l=4; SameSite=None; Secure; Path=/	l=2; SameSite=Lax; Path=/
+https shop.case140.com /other GET	-
+https case141.com /inside GET	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	g=2; Domain=.case141.com
+https shop.case141.com /inside GET	g=2	k=3; Expires=Friday, 01-Jan-38 00:00:00 GMT
+https www.case141.com /in/ GET	g=2	a=1	h=8; Domain=x.www.case141.com
+https shop.case141.com /other GET	g=2; k=3	h=8; Domain=x.shop.case141.com
+https case141.com / POST	g=2	h=8; Domain=x.case141.com	a=1	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT
+https a.www.case141.com /in/deep/page?q=/x POST	g=2	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	__Secure-m=2; Secure
+https shop.case141.com / POST	g=2; k=3	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100
+https a.www.case141.com /inside GET	g=2	o=2; Path=	k=0; Max-Age=0; Expires=Fri, 01 Jan 2038 00:00:00 GMT
+https a.www.case142.de /inside GET	-	b=3
+http case142.de / GET	-	j=1; HttpOnly	k=4; Expires=Sat Jan  1 00:00:00 2000	p=1;;; Path=/ ;
+https shop.case142.de / GET	-
+https shop.case142.de /in/deep/page?q=/x GET	-	j=1; HttpOnly	p=1;;; Path=/ ;	o=2; Path=
+https www.case143.org / GET	-	b=3
+https a.www.case143.org /in/ GET	-	e=	b=3	b=9; path=/in/
+http shop.case143.org /inside GET	-	e=
+http a.www.case143.org /inside GET	-	j=5; max-age=x
+http www.case143.org /inside GET	b=3
+http a.www.case143.org /inside GET	j=5	b=9; path=/in/	e=
+http case143.org /in POST	-
+http shop.case144.de /in/page GET	-	j=4; Max-Age=-5
+https case144.de /in/ GET	-	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	p=2; Path=/; Path=/in	q=1; Secure=no
+http case144.de /in/deep/page?q=/x GET	p=2	k=2; Expires=Sat, 01 Jan 2000 00:00:00 GMT	q=1; Secure=no	g=1; Domain=case144.de
+https shop.case144.de /inside GET	-
+http www.case144.de /in/ GET	-	o=3; Path=/i
+https case144.de /in/ GET	p=2; q=1	o=3; Path=/i	b=3	g=1; Domain=case144.de
+https www.case144.de / GET	-	q=1; Secure=no
+http a.www.case145.de / GET	-
+http a.www.case145.de /in/deep/page?q=/x GET	-	l=1; SameSite=Strict	l=3; SameSite=None	l=3; SameSite=None
+http a.www.case145.de /other GET	-
+http www.case145.de / GET	-
+https shop.case145.de / GET	-	l=4; SameSite=None; Secure; Path=/	l=3; SameSite=None	l=4; SameSite=None; Secure; Path=/
+https www.case145.de /in/deep/page?q=/x GET	-	l=3; SameSite=None	l=4; SameSite=None; Secure; Path=/	l=2; SameSite=Lax; Path=/
+https a.www.case145.de /in/deep/page?q=/x GET	l=1
+https a.www.case146.org /in/page GET	-
+http a.www.case146.org / GET	-	i=3; Path=/	o=3; Path=/i	d=x=y=z
+http shop.case146.org /in/deep/page?q=/x GET	-
+http shop.case146.org /in/page GET	-	k=9; Expires=Sat, 01 Jan 2000 00:00:00 GMT; Max-Age=100
+http shop.case147.org /other GET	-
+https shop.case147.org /in GET	-	l=3; SameSite=None	l=3; SameSite=None
+https www.case147.org /in GET	-	j=4; Max-Age=-5
+http case147.org /in/ GET	-	r=é; Path=/	r=é; Path=/
+https a.www.case147.org /in/page GET	-	o=3; Path=/i	r=é; Path=/	i=1; Secure
+https www.case147.org /inside GET	-
+https a.www.case147.org /other GET	r=é
+https www.case148.de /in GET	-	l=3; SameSite=None	__Secure-m=1	h=8; Domain=x.www.case148.de
+https shop.case148.de /in/ GET	-	j=1; HttpOnly	__Secure-m=2; Secure
+https case148.de /in GET	-	__Secure-m=2; Secure	j=4; Max-Age=-5
+https case148.de /in/deep/page?q=/x GET	__Secure-m=2	b=3	j=1; HttpOnly
+http case149.com /in/page GET	-	f="6"	f="6"	P=3; PATH=/
+http www.case149.com / GET	-
+https shop.case149.com /in/ GET	-	o=3; Path=/i	o=3; Path=/i
+https shop.case149.com /in/deep/page?q=/x GET	-	g=2; Domain=.case149.com
+https shop.case149.com /in/deep/page?q=/x POST	g=2	  c = 4 5 
+https a.www.case149.com /in/deep/page?q=/x POST	g=2
+https a.www.case149.com /in/ GET	-
+https www.case149.com /inside POST	-	a=8; Path=/in

@@ -1,6 +1,6 @@
 # Medium, a browser
 
-> **Approved 2026-12-17** as it is below (Q34). Steps 1 to 3 of six are done.
+> **Approved 2026-12-17** as it is below (Q34). Steps 1 to 4 of six are done.
 
 The aim: to read the web inside InvisOS. `medium` is a window of the desktop, written in Veil, that shows pages with text, links, pictures and
 simple forms. It is a browser for reading: it has no JavaScript. Wikipedia, Hacker News, documentation and most articles should
@@ -63,6 +63,17 @@ other browsers, and it takes the page in pieces as they come. A page of 800 KB t
 - Tried by hand with Wikipedia: from the article on ghosts to the one on souls by a click, and back to the same place. The screen test `reading` does the same with pages of our own.
 - Links to files (`file:`) only work from pages that are files, so no page of the web can open what is on the disk.
 - The window is at most 860 × 600 pixels, since one piece of shared memory is at most 2 MB.
+
+**Step 4 is done.** Forms can be filled in and sent, with GET and POST: texts, passwords, ticks, choices, several lines, and hidden fields. `errand_send` carries what they hold, and only 307 and 308
+send it on to another address. Going back to a page that a form led to asks for it without the form.
+
+- `crumbs` keeps the cookies, in the same shared memory through which pages come, so they are gone when the window closes. There is room for 64. It follows RFC 6265 and its newer draft: domains, paths, `Secure`,
+  `SameSite`, `__Host-`, and a page without encryption can't replace what came with it. `get` has no cookies.
+- `scripts/crumbs.py` sent Chromium through 901 made-up visits, and InvisOS sends the same cookies in all of them: the disk test `crumbs`. Where we differ on purpose: Chromium sends a new cookie that doesn't say `SameSite` along with
+  the forms of other sites for two minutes, and we never do. Which endings are like `co.uk` is a rule of thumb here, not the long public list.
+- A form on an `https` page isn't sent to an `http` address. No page is told which page sent us; only a POST says from which site it comes (`Origin`).
+- The screen test `asking` fills in a form and sends it to a server in InvisOS, which shows what it got. Tried by hand: searching Wikipedia from the first page of `medium`, and reading Hacker News with its comments.
+- Not done: sending files, and labels that can be clicked.
 
 ## Risks
 

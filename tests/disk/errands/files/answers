@@ -164,3 +164,15 @@ join http://example.test/a /bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 join http://example.test/a 1:2 http://example.test/1:2
 join http://example.test/a b/c:d http://example.test/b/c:d
 join http://example.test/a .../b http://example.test/.../b
+# forms
+post /ask a=b 0 200 POST\s/ask\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\nOrigin:\shttp://other.test\r\nContent-Type:\sapplication/x-www-form-urlencoded\r\nContent-Length:\s3\r\n\r\na=b HTTP/1.1 200 OK\r\n\r\n\?
+post /on/307 a=b 0 200 POST\s/ask\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\nOrigin:\shttp://other.test\r\nContent-Type:\sapplication/x-www-form-urlencoded\r\nContent-Length:\s3\r\n\r\na=b HTTP/1.1 307 On\r\nLocation: /ask\r\n\r\n
+post /on/308 a=b 0 200 POST\s/ask\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\nOrigin:\shttp://other.test\r\nContent-Type:\sapplication/x-www-form-urlencoded\r\nContent-Length:\s3\r\n\r\na=b HTTP/1.1 308 On\r\nLocation: /ask\r\n\r\n
+post /on/301 a=b 0 200 GET\s/asked\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\n\r\n HTTP/1.1 301 On\r\nLocation: /asked\r\n\r\n
+post /on/302 a=b 0 200 GET\s/asked\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\n\r\n HTTP/1.1 302 On\r\nLocation: /asked\r\n\r\n
+post /on/303 a=b 0 200 GET\s/asked\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\n\r\n HTTP/1.1 303 On\r\nLocation: /asked\r\n\r\n
+# cookies
+jar
+page /jar/set 0 200 GET\s/jar/asked\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\nCookie:\sa=b;\sc=d;\sl=x\r\n\r\n HTTP/1.1 302 On\r\nLocation: asked\r\nSet-Cookie: a=b\r\nset-cookie: c=d; Path=/; SameSite=Strict\r\nSet-Cookie: l=x; Path=/; SameSite=Lax\r\nSet-Cookie: s=s; Secure\r\nSet-Cookie: p=p; Path=/not/here\r\n\r\n
+page /jar/asked 0 200 GET\s/jar/asked\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\nCookie:\sa=b;\sc=d;\sl=x\r\n\r\n HTTP/1.1 200 OK\r\n\r\n\?
+post /jar/ask a=b 0 200 POST\s/jar/ask\sHTTP/1.1\r\nHost:\s127.0.0.1:8080\r\nUser-Agent:\sInvisOS\r\nAccept:\s*/*\r\nConnection:\sclose\r\nOrigin:\shttp://other.test\r\nContent-Type:\sapplication/x-www-form-urlencoded\r\nContent-Length:\s3\r\n\r\na=b HTTP/1.1 200 OK\r\n\r\n\?

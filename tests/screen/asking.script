@@ -1,0 +1,78 @@
+# screen 1024x768
+# disk
+# medium fills in forms and sends them to a server on the same machine, which shows what it was asked: with POST and with GET,
+# the cookies that it gave before, and a form that is sent on to another page.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type /test/oracle /test/files/form.html /bin/medium http://127.0.0.1:8080/\n
+wait 5000
+picture form
+move -312 -202
+press 1
+release 1
+wait 400
+type \x1b[HDr. \x1b[F!\x09a&b
+wait 400
+move -48 39
+press 1
+release 1
+wait 400
+move 162 0
+press 1
+release 1
+wait 400
+move -180 103
+press 1
+release 1
+wait 400
+picture choice
+move 0 63
+press 1
+release 1
+wait 400
+move 266 -87
+press 1
+release 1
+wait 400
+type \n3rd
+wait 400
+picture filled
+move -301 62
+press 1
+release 1
+wait 400
+wait 2500
+picture asked
+type \x7f
+wait 2500
+move 90 40
+press 1
+release 1
+wait 400
+type on\n
+wait 3500
+picture away
+type \x7f
+wait 2500
+move 169 28
+press 1
+release 1
+wait 400
+wait 2500
+picture found
+type \x7f
+wait 2500
+move -76 -68
+press 1
+release 1
+wait 400
+picture nothing
+move 370 378
+press 1
+release 1
+wait 400
+wait 2500
+type exit\n

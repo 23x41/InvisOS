@@ -180,7 +180,7 @@ target/debug/invis-vm tests/acceptance/hello.i
 | [`syscalls.yaml`](syscalls.yaml) | System calls, errors and signals |
 | [`docs/GHOST.md`](docs/GHOST.md) | The plan for VirtualBox, the desktop, and more Veil |
 | [`docs/HTTPS.md`](docs/HTTPS.md) | The design for HTTPS |
-| [`docs/MEDIUM.md`](docs/MEDIUM.md) | The design for a web browser, which is being built |
+| [`docs/MEDIUM.md`](docs/MEDIUM.md) | The design for a web browser, `medium`, which is being built |
 | [`docs/LANGUAGE.md`](docs/LANGUAGE.md) | Veil, the language of the compiler |
 | [`docs/ISA.md`](docs/ISA.md) | Encoding, flags, devices, assembly syntax and file formats |
 | `crates/invis-isa` | Instruction set shared by the VM and assembler |
@@ -268,7 +268,7 @@ The screen has 1600 × 900 pixels. `INVISOS_SCREEN=1920x1080x2 make virtualbox` 
 large. To scroll with the mouse wheel, click in the window first; the right Ctrl key lets the mouse go again. Shift with
 Page Up and Page Down scrolls too.
 
-A desktop, `seance`, is being tried out: see [`docs/GHOST.md`](docs/GHOST.md).
+A desktop, `seance`, is being tried out: see [`docs/GHOST.md`](docs/GHOST.md). It has a web browser of our own, `medium`, for reading: see [`docs/MEDIUM.md`](docs/MEDIUM.md).
 
 ## Contributing
 

@@ -225,7 +225,7 @@ Veil can't call a ghost by its address. What differs between programs is a ghost
 | `0x706_0000` | `witness`, up to `0x70f_0000` |
 | `0x710_0000` | `records` |
 | `0x730_0000`, `0x734_0000` | `shroud`, `errand` |
-| `0x73c_0000`, `0x740_0000` | `signs`; `bones`, up to `0x800_0000` |
+| `0x738_0000`, `0x73c_0000`, `0x740_0000` | `crumbs`; `signs`; `bones`, up to `0x800_0000` |
 
 What stays in assembly is what Veil can't say: `start` (the first instructions, `decode` and what runs when a signal comes), `calls` (one
 `SYSCALL` each, made from `syscalls.yaml`), `threads` (a stack of its own for each), `rows` (carrying from word to word in long numbers) and `veil` (the checks, and what
