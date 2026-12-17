@@ -48,6 +48,7 @@ cd
 pwd
 echo hers > /tmp/bob
 exit
+rm /etc/trust
 ls -l /etc /home /tmp
 chown bob:team /tmp/bob
 chown ann /home/ann/note

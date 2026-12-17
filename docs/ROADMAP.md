@@ -103,7 +103,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 - [ ] HTTPS in Veil (Q31, Q33, `docs/HTTPS.md`): TLS 1.3 with certificate checks, used by `get`
     - [x] Hashes and the cipher: the session test `secrets`
     - [x] Big numbers, key exchange and signatures: the disk test `signatures`
-    - [ ] Certificates
+    - [x] Certificates, and `make trust`: the disk test `certificates`
     - [ ] TLS itself
     - [ ] `get`
 - [ ] Floating-point opcodes in the VM

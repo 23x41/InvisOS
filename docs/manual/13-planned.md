@@ -26,7 +26,7 @@ Journaling is optional: InvisFS is safe without it, because of the order in whic
 
 [Loadable modules](#modules) and [the network](#network) are built, with a way to the internet.
 Most web sites need encryption: HTTPS, with TLS 1.3 and certificate checks, is being written in [Veil](#veil) (questions 31 and 33).
-`docs/HTTPS.md` has the design, in five steps. Two are built and tested: the hashes and the cipher, and the key exchange and signatures. No program uses them for a connection yet.
+`docs/HTTPS.md` has the design, in five steps. Three are built and tested: the hashes and the cipher, the key exchange and signatures, and reading certificates. No program uses them for a connection yet.
 
 ## Everything invisible (Phase 5)
 

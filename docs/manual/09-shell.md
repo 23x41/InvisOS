@@ -134,6 +134,7 @@ A new disk has these directories. `install` makes them.
 | `/mnt` | Nothing: a place to mount a second disk |
 | `/lib/modules` | Kernel modules. There are two: `zero`, the driver of `/dev/zero`, and `card`, that of the network card |
 | `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
+| `/etc/trust` | The authorities whose certificates count, for HTTPS. Nothing uses it yet. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
 | `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
 | `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
@@ -328,9 +329,10 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `accounts.veil` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
 | `password.veil` | `password_check` and `password_line`: hashing passwords, with `digest` |
 | `digest.veil` | `digest_start`, `digest_add` and `digest_end`: SHA-256, SHA-384 and SHA-512. `mac_start` and so on for HMAC, `key_extract` and `key_expand` for HKDF |
-| `mist.veil` | `mist_hide` and `mist_lift`: ChaCha20-Poly1305, which hides a text and notices any change to it. No program uses it yet, nor the next five |
+| `mist.veil` | `mist_hide` and `mist_lift`: ChaCha20-Poly1305, which hides a text and notices any change to it. No program uses it yet, nor the next six |
 | `pact.veil` | `pact_offer` and `pact_agree`: X25519, with which two sides agree on a secret |
 | `curves.veil`, `seals.veil` | `curve_check`, and `seal_check` and `seal_check_pss`: checking ECDSA and RSA signatures |
+| `witness.veil` | `witness_check`: is a server who it says it is? Reads its certificates and follows them up to `/etc/trust`. `witness_reason` says in words why not |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
 | `opcodes.veil` | The opcode table, for `asm`. Generated from `opcodes.yaml` |

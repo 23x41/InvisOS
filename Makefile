@@ -1,4 +1,4 @@
-.PHONY: check build test invis kernel userspace run virtualbox ova manual hooks clean
+.PHONY: check build test invis kernel userspace run virtualbox ova manual trust hooks clean
 
 check:
 	./scripts/check.sh
@@ -35,6 +35,10 @@ ova:
 
 manual:
 	python3 scripts/build_manual.py
+
+# Renews the list of authorities for HTTPS, from Debian's package ca-certificates.
+trust:
+	python3 scripts/trust.py
 
 hooks:
 	git config core.hooksPath scripts/hooks

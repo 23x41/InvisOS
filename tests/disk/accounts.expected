@@ -79,6 +79,7 @@ $ pwd
 /home/bob
 $ echo hers > /tmp/bob
 $ exit
+$ rm /etc/trust
 $ ls -l /etc /home /tmp
 -rw-r--r-- 1 root root 57 group
 -rw-r--r-- 1 root root 106 passwd

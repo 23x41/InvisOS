@@ -1,6 +1,6 @@
 # HTTPS
 
-> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. Steps 1 and 2 of five are built; `https` addresses don't work yet.
+> **Approved 2026-12-17** with the recommended decisions (Q33). This is part 3 of Q31. Steps 1 to 3 of five are built; `https` addresses don't work yet.
 
 The aim: `get https://en.wikipedia.org/` works, and stops with a clear message if the server can't prove who it is.
 
@@ -34,7 +34,7 @@ From this followed estimates, to be checked as each step is built:
 | | Recommended | Instead |
 | --- | --- | --- |
 | **A. Which cryptography?** | One of each: TLS 1.3, X25519, ChaCha20-Poly1305, SHA-256. For certificates also SHA-384, ECDSA on P-256 and P-384, and RSA from 2048 bits | Also AES-GCM, which the standard demands of a complete TLS 1.3. No site we tried needs it, and without tables that secrets choose from, which `veiled` forbids, it would be several times slower |
-| **B. Where does the trust come from?** | Mozilla's list, as Debian's package `ca-certificates` has it (122 authorities, 130 KB). `make trust` turns it into a file in the repository, which is installed as `/etc/trust` | Trust a site's key when it is first seen. Smaller, but the first visit is unprotected, and sites change their keys every few weeks |
+| **B. Where does the trust come from?** | Mozilla's list, as Debian's package `ca-certificates` has it (121 authorities, 130 KB). `make trust` turns it into a file in the repository, `userspace/etc/trust`, which is installed as `/etc/trust` | Trust a site's key when it is first seen. Smaller, but the first visit is unprotected, and sites change their keys every few weeks |
 | **C. Where does TLS live?** | In the library, as a module that programs link with. Keys stay in the program that uses them | In the kernel, where a mistake in reading a certificate would endanger everything |
 | **D. What does `get` do with redirects?** | Follow up to five, but never from `https` to `http`. Many `http` addresses now only lead to `https` | Say where the page went, as now, and let the user type it |
 | **E. Can the checks be switched off?** | No. An authority of one's own can be added to `/etc/trust` by root, which covers tests and private servers | A flag like curl's `-k` |
@@ -111,6 +111,31 @@ the answers are OpenSSL's, or plain arithmetic's in Python. Measured on the Linu
 | With 4096 bits | 29 to 32 ms |
 
 Connecting to Wikipedia, with three signatures on P-384 and one on P-256, should therefore take about half a second, and not one as estimated above.
+
+**Step 3 is done.** The disk test `certificates` has 257 cases, which `scripts/certificates.py` made: good chains, among them those of ten real
+web sites, and others that break one rule each. It checks that each is refused for the right reason. `openssl verify` judged nearly all of them too, and the script
+has the reason wherever it says something else. One more test changes every seventh byte of a chain and cuts it off at every
+place, and nothing of that may pass. Then every check in `witness`, and each part of those that have several, was taken out, one at a time: 160 in all. The cases notice 144. The other 16
+make no difference to the answer, because a later check refuses the same; most of them keep it from going past the end of what is there.
+
+`/etc/trust` is text, with each certificate between `BEGIN` and `END` as everybody writes them, so root can add one with `cat mine.pem >> /etc/trust`. An update
+of InvisOS replaces Mozilla's part and keeps what is below the line that says so. Reading the file takes 50 ms. Measured with that, on the Linux VM:
+
+| Chain | Time |
+| --- | --- |
+| `en.wikipedia.org`, ECDSA up to P-384 | 0.5 s |
+| `www.debian.org`, RSA | 0.2 s |
+| `www.google.com`, RSA | 0.2 s |
+
+Where the standard leaves a choice, `witness` is strict:
+
+- Limits on the names that an authority may sign for (name constraints) aren't checked, so a chain with such limits is refused, also when they aren't critical.
+- An authority for "any purpose" isn't one for servers. One that says nothing about purposes is.
+- Names of authorities are compared byte for byte, as they are written.
+- What isn't written exactly as DER demands is refused, even where OpenSSL lets it pass.
+- One of the 121 authorities has a key for the curve P-521, which we can't check. What it signed is refused.
+
+Mozilla trusts some authorities only for certificates from before a certain day. Debian's package doesn't say which, so InvisOS doesn't know it either.
 
 ## Risks
 

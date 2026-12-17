@@ -17,11 +17,13 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `box_disk.py` | `virtualbox.sh` | Puts the VM without Linux, and the kernel, on a disk that a PC can boot |
 | `vmdk.py` | `virtualbox.sh` | Writes the small file that describes a disk image to VirtualBox |
 | `virtualbox_test.py` | By hand | Boots a VirtualBox machine of its own, types at it, and removes it |
-| `install.sh` | `disk.sh`, `test.sh` | Boots InvisOS's own installer to put the programs on a disk image |
+| `install.sh` | `disk.sh`, `test.sh` | Boots InvisOS's own installer to put the programs and `/etc/trust` on a disk image |
 | `net_test.py` | `test.sh` | Joins two machines with a bad cable and checks that they can talk |
 | `passt.sh` | `boot.sh` | Starts `passt`, which joins a machine to the internet |
 | `internet_test.py` | By hand | Boots as `make run` does, then pings, looks up a name and downloads a file; also boots without `passt` |
 | `signatures.py` | By hand | Makes the cases of the disk test `signatures`, with OpenSSL. Needs Python's `cryptography` |
+| `certificates.py` | By hand | Makes the cases of the disk test `certificates`, and asks OpenSSL about each. Needs a connection and Python's `cryptography` |
+| `trust.py` | `make trust` | Makes `userspace/etc/trust`, the authorities for HTTPS, from Debian's package `ca-certificates` |
 | `sources.sh` | `disk.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
 | `check_disk.py` | `test.sh`, or by hand | Checks the file system in a disk image. `--list` shows its files |
 | `stop_test.py` | `test.sh` | Stops a session after every number of disk writes and sees that it recovers |

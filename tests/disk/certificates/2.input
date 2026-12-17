@@ -1,0 +1,4 @@
+/test/certificates
+rm /etc/trust
+/test/certificates /test/files/without
+exit

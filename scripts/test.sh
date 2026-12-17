@@ -183,6 +183,7 @@ done
 # and what the file holds is typed at the next boot; it must lead to "echo alive".
 # Kernel modules in NAME/modules/ are on the disk as /test/modules/FILE, and what is in
 # NAME/files/ as /test/files/FILE.
+# With a file NAME/again InvisOS is installed again before every boot but the first, as an update is.
 # With a file NAME/sources the source of the programs is on the disk too, in /src.
 disk_session() { # directory, output, image
     rm -f "$3" "$3.second"
@@ -190,10 +191,14 @@ disk_session() { # directory, output, image
     truncate -s 1M "$3.second"
     ./scripts/install.sh "$3" "$tmp/kernel.i" "$tmp/root" "${programs[@]}" || return
     cp "$3" "$3.new"
-    local input
+    local input first=1
     single=(/single=/dev/null)
     [ ! -f "$1accounts" ] || single=()
     for input in "$1"*.input; do
+        if [ -z "$first" ] && [ -f "$1again" ]; then
+            ./scripts/install.sh "$3" "$tmp/kernel.i" "$tmp/root" "${programs[@]}" || return
+        fi
+        first=
         timeout 300 "$vm" --deterministic --disk "$3" --disk "$3.second" \
             "$tmp/kernel.i" "${single[@]}" <"$input" 2>&1 || return
         python3 scripts/check_disk.py "$3" 2>&1 || return

@@ -2,7 +2,7 @@
 # install.sh IMAGE KERNEL ROOT [PATH=FILE...]: puts the linked programs in ROOT on a
 # disk image, as InvisOS's own install does it: ROOT/bin/sh.i becomes /bin/sh. An
 # image without a file system gets one; on others, only the programs are replaced.
-# More files can be named. The image must exist; its size is the disk's.
+# The authorities for HTTPS become /etc/trust. More files can be named. The image must exist; its size is the disk's.
 set -euo pipefail
 image=$1
 kernel=$2
@@ -14,6 +14,7 @@ while read -r program; do
     path=${program#"$root"}
     modules+=("/new${path%.i}=$program")
 done < <(find "$root" -name '*.i' | sort)
+modules+=("/new/etc/trust=$(dirname "$0")/../userspace/etc/trust")
 for extra in "$@"; do
     modules+=("/new$extra")
 done

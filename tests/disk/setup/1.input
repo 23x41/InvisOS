@@ -13,4 +13,5 @@ ann
 first
 root
 first
+rm /etc/trust
 ls -l /etc /home

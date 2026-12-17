@@ -110,6 +110,7 @@ it. These files in the directory are optional:
 | `blocks` | The size of disk 0 in blocks; 4096 if there is no such file |
 | `accounts` | Boot to the first-boot questions and `login`. Without it there is a root shell at once |
 | `sources` | The source of the programs and modules is on the disk too, in `/src` |
+| `again` | Install InvisOS again before every boot but the first, as an update does |
 | `everywhere` | Also stop the first session after every possible number of disk writes. What the file holds is typed at the next boot, and must lead to `echo alive` |
 
 After each boot, `scripts/check_disk.py` checks the disk. It is written apart from the kernel and
@@ -129,6 +130,7 @@ runs twice, and must leave two identical disks.
 | `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
 | `rebuild` | InvisOS makes all its programs again, the same as the Rust tools; what `asm` and `ld` say about mistakes |
 | `signatures` | Long numbers, key exchanges and signatures, right and wrong: 697 cases that `scripts/signatures.py` made with OpenSSL |
+| `certificates` | 257 chains of certificates that `scripts/certificates.py` made or took from real web sites: the good ones pass, and the others are refused for the right reason. An update keeps the authorities that root added |
 | `veil` | What the compiler says about 38 mistakes; `veil` and `unveil`; a program typed in `conjure`, compiled and run |
 | `drivers` | Loading and unloading kernel modules, at boot too; a device whose users wait; modules that must be refused |
 | `together` | Four processes use the disk at once |

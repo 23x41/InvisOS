@@ -22,7 +22,7 @@ fi
 # /src, when they were last installed.
 mapfile -t sources < <(./scripts/sources.sh)
 programs=$(cd build/root && find . -name '*.i' | sort | xargs sha256sum)
-programs+=$'\n'$(sha256sum "${sources[@]#*=}")
+programs+=$'\n'$(sha256sum "${sources[@]#*=}" userspace/etc/trust)
 if [ "$programs" != "$(cat "$image.programs" 2>/dev/null)" ]; then
     echo "disk: installing the programs on $image" >&2
     ./scripts/install.sh "$image" build/kernel.i build/root "${sources[@]}"

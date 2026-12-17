@@ -1,0 +1,4 @@
+/test/certificates
+cat /test/files/authorities >> /etc/trust
+/test/certificates /test/files/cases
+exit

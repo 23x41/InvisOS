@@ -10,7 +10,7 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
 for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Old code is in Veil too (part 4 of `docs/GHOST.md`, Q32): programs, library, drivers and kernel. Next are part 3,
-the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `docs/HTTPS.md`), of which steps 1 and 2 of five are done: the hashes and the cipher, and the key exchange and signatures.
+the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `docs/HTTPS.md`), of which steps 1 to 3 of five are done: the hashes and the cipher, the key exchange and signatures, and certificates.
 
 ## Start here
 
@@ -97,6 +97,8 @@ the desktop `seance`, which is written but not yet accepted, and HTTPS (Q33, `do
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; run by hand, it needs a connection |
 | `scripts/signatures.py` | Makes the cases of `tests/disk/signatures` with OpenSSL (Python's `cryptography`); run by hand, only to add some |
+| `scripts/certificates.py` | Makes the cases of `tests/disk/certificates`, with real chains and OpenSSL's opinion; run by hand, it needs a connection |
+| `userspace/etc/trust` | The authorities for HTTPS, made by `make trust` from Debian's `ca-certificates`; installed as `/etc/trust` |
 | `scripts/virtualbox_test.py` | Boots a temporary VirtualBox machine and types at it; run by hand, it needs a connection |
 | `tests/disk/` | Sessions that boot several times from one disk, checked after each |
 | `docs/manual/` | Manual chapters, figures and style (Markdown) |
@@ -120,6 +122,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
   `--offline` leaves the network out
 - `make virtualbox`: boot in VirtualBox from the same disk, in a machine called `InvisOS`, made if there is none
 - `make ova`: make `build/InvisOS.ova`, a VirtualBox machine with a new disk and no accounts, for GitHub's releases
+- `make trust`: renew `userspace/etc/trust`, when Debian's `ca-certificates` is newer
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
 - `make build`: build the crates
@@ -138,7 +141,7 @@ boot it from a disk and to the login. Use `seance calm`: without it the fog is i
 A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
 Optional: programs (installed as `/test/FILE`), `files/` (as they are, as `/test/files/FILE`), `modules/` (kernel modules, as `/test/modules/FILE`), `blocks` (disk size), `accounts` (boot to
 `login`; otherwise the boot module `single` gives a root shell), `sources` (the programs'
-source is in `/src`) and `everywhere` (also stop
+source is in `/src`), `again` (installed again before each later boot) and `everywhere` (also stop
 the first boot after every disk write, then type this file). `NAME.expected` is all the output.
 Shared assembly goes in `.inc` files, never `.iasm`, so it isn't assembled on its own.
 

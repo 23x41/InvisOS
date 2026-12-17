@@ -1,0 +1,295 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16017 frames free
+[kernel] disk 0 is the root file system
+$ /test/certificates
+certificates in /etc/trust that can't be read: 0
+$ cat /test/files/authorities >> /etc/trust
+$ /test/certificates /test/files/cases
+certificates in /etc/trust that can't be read: 5
+# good ones
+three certificates, with the authority's own left out: nothing is wrong
+directly below the authority: nothing is wrong
+the authority's own is sent too: nothing is wrong
+in another order, with one that nobody needs: nothing is wrong
+two with the same name, of which the second has the right key: nothing is wrong
+two authorities with the same name, of which the second has the right key: nothing is wrong
+RSA everywhere: nothing is wrong
+RSA with SHA-384 and SHA-512: nothing is wrong
+ECDSA with hashes of other lengths than the key: nothing is wrong
+an authority that signed itself with SHA-1, which nobody relies on: nothing is wrong
+the authority was added with other ends of lines: nothing is wrong
+a long chain: nothing is wrong
+no use and no purpose is said: nothing is wrong
+what is said isn't critical: nothing is wrong
+an unknown extension that isn't critical: nothing is wrong
+an extension says that it isn't critical, which is needless: nothing is wrong
+the server's own says that it is no authority: nothing is wrong
+# who signed it
+an authority that isn't in /etc/trust: no authority in /etc/trust has signed its certificate
+the certificate between is missing: no authority in /etc/trust has signed its certificate
+signed by itself: no authority in /etc/trust has signed its certificate
+a stranger with the name of an authority: a certificate isn't signed by the one that should have signed it
+the server's own is signed with another key: a certificate isn't signed by the one that should have signed it
+the one between is signed with another key: a certificate isn't signed by the one that should have signed it
+a name was changed after signing: a certificate isn't signed by the one that should have signed it
+a key was changed after signing: a certificate isn't signed by the one that should have signed it
+the same with RSA: a certificate isn't signed by the one that should have signed it
+says RSA, but the authority's key is for ECDSA: a certificate isn't signed by the one that should have signed it
+says ECDSA, but the authority's key is for RSA: a certificate isn't signed by the one that should have signed it
+the signature has a 0 more in front of its first number: a certificate isn't signed by the one that should have signed it
+the signature has something after its two numbers: a certificate isn't signed by the one that should have signed it
+the signature has something after the pair: a certificate isn't signed by the one that should have signed it
+the signature has only one number: a certificate isn't signed by the one that should have signed it
+the signature has a number that is too long: a certificate isn't signed by the one that should have signed it
+the signature has an empty number: a certificate isn't signed by the one that should have signed it
+the signature has a number that is negative, as the 0 in front is missing: a certificate isn't signed by the one that should have signed it
+the RSA signature has a 0 more in front: a certificate isn't signed by the one that should have signed it
+# methods and keys
+the server's own is signed with SHA-1, by RSA: a certificate is signed with an old hash, such as SHA-1
+the same with MD5: a certificate is signed with an old hash, such as SHA-1
+the same by ECDSA: a certificate is signed with an old hash, such as SHA-1
+the one between is signed with SHA-1: a certificate is signed with an old hash, such as SHA-1
+the server's key has 1024 bits: a certificate has an RSA key under 2048 bits
+the key between has 1024 bits: a certificate has an RSA key under 2048 bits
+an authority's key has 1024 bits: a certificate has an RSA key under 2048 bits
+the server's key has 2047 bits: a certificate has an RSA key under 2048 bits
+the server's key is for P-521: a certificate has a kind of key or signature that InvisOS doesn't know
+an authority's key is for P-521: a certificate has a kind of key or signature that InvisOS doesn't know
+the server's key is for Ed25519: a certificate has a kind of key or signature that InvisOS doesn't know
+the server's key is a point in short form: a certificate has a kind of key or signature that InvisOS doesn't know
+the server's key has the exponent 1: a certificate has a kind of key or signature that InvisOS doesn't know
+the server's key has the exponent 43147, as one of Mozilla's has: nothing is wrong
+the server's key has the exponent 4294967297: a certificate has a kind of key or signature that InvisOS doesn't know
+the server's key has the exponent 1099511627777: a certificate has a kind of key or signature that InvisOS doesn't know
+the server's key has an exponent with a 0 more in front: a certificate has a kind of key or signature that InvisOS doesn't know
+a method that nobody knows: a certificate has a kind of key or signature that InvisOS doesn't know
+RSA of the other kind, PSS: a certificate has a kind of key or signature that InvisOS doesn't know
+the method is another one outside than inside: a certificate can't be read
+the method of RSA without its NULL: a certificate can't be read
+the method of ECDSA with a NULL: a certificate can't be read
+# dates
+its first second: nothing is wrong
+a second before that: a certificate is good from 2026-11-17, and today is 2026-11-17
+its last second: nothing is wrong
+a second after that: a certificate was good until 2027-02-15, and today is 2027-02-15
+the one between is too old: a certificate was good until 2026-12-16, and today is 2026-12-17
+the one between isn't good yet: a certificate is good from 2026-12-18, and today is 2026-12-17
+the authority is too old: a certificate was good until 2026-12-16, and today is 2026-12-17
+the authority isn't good yet: a certificate is good from 2026-12-18, and today is 2026-12-17
+one between is too old, but there is another: nothing is wrong
+from 1950 to 9999, in 2100: nothing is wrong
+from 1950 to 9999, in 1970: nothing is wrong
+until 2028-02-29, then: nothing is wrong
+until 2028-02-29, a second later: a certificate was good until 2028-02-29, and today is 2028-02-29
+until 2027-02-28, then: nothing is wrong
+until 2027-02-28, a second later: a certificate was good until 2027-02-28, and today is 2027-02-28
+until 2049-12-31, then: nothing is wrong
+until 2049-12-31, a second later: a certificate was good until 2049-12-31, and today is 2050-01-01
+until 2050-01-01, then: nothing is wrong
+until 2050-01-01, a second later: a certificate was good until 2050-01-01, and today is 2050-01-01
+until 2000-02-29, then: nothing is wrong
+until 2000-02-29, a second later: a certificate was good until 2000-02-29, and today is 2000-02-29
+until 1999-12-31, then: nothing is wrong
+until 1999-12-31, a second later: a certificate was good until 1999-12-31, and today is 1999-12-31
+until 2100-02-28, then: nothing is wrong
+until 2100-02-28, a second later: a certificate was good until 2100-02-28, and today is 2100-02-28
+until 2400-02-29, then: nothing is wrong
+until 2400-02-29, a second later: a certificate was good until 2400-02-29, and today is 2400-02-29
+until 1969: a certificate was good until 1969-12-31, and today is 2026-12-17
+a date with a 31 February: a certificate can't be read
+a date with a 29 February in a year without one: a certificate can't be read
+a date with a 31 June: a certificate can't be read
+a date with a 31 September: a certificate can't be read
+a date with a 31 November: a certificate can't be read
+a date with a sign that comes after 9: a certificate can't be read
+a date with something after it: a certificate can't be read
+a date with a digit for its Z: a certificate can't be read
+a date with a month 13: a certificate can't be read
+a date with a month 0: a certificate can't be read
+a date with a day 0: a certificate can't be read
+a date with a 31 April: a certificate can't be read
+a date with an hour 24: a certificate can't be read
+a date with a minute 60: a certificate can't be read
+a date with a second 60: a certificate can't be read
+a date with no seconds: a certificate can't be read
+a date with no Z: a certificate can't be read
+a date with another time zone: a certificate can't be read
+a date with a letter: a certificate can't be read
+a date with a space: a certificate can't be read
+a date with nothing in it: a certificate can't be read
+a date with a fraction of a second: a certificate can't be read
+a date of another kind: a certificate can't be read
+a year 0: a certificate can't be read
+the first date is wrong: a certificate can't be read
+a date is missing: a certificate can't be read
+a third date: a certificate can't be read
+# what each may do
+the one between is no authority: its certificate is signed by one that may not sign others
+it says so needlessly: its certificate is signed by one that may not sign others
+it doesn't say whether: its certificate is signed by one that may not sign others
+its key isn't for signing certificates: its certificate is signed by one that may not sign others
+its key is for nothing: its certificate is signed by one that may not sign others
+another server's certificate signed it: its certificate is signed by one that may not sign others
+the one in /etc/trust is no authority: its certificate is signed by one that may not sign others
+# how deep
+an authority that allows one below it, and one: nothing is wrong
+an authority that allows one below it, and two: there are more certificates below an authority than it may have
+an authority that allows none, and none: nothing is wrong
+an authority that allows none, and one: there are more certificates below an authority than it may have
+one between allows none, and one: there are more certificates below an authority than it may have
+one between allows none, and none: nothing is wrong
+one that an authority signed for itself doesn't count: nothing is wrong
+# what for
+for clients: a certificate isn't meant for servers
+for anything, which a server's own may not be: a certificate isn't meant for servers
+its key isn't for signing: a certificate isn't meant for servers
+the one between is for clients: a certificate isn't meant for servers
+the one between is for anything: a certificate isn't meant for servers
+for something else with a number that looks alike: a certificate isn't meant for servers
+the one between is for clients and servers: nothing is wrong
+# conditions
+an unknown one for the server's own: a certificate has a condition that InvisOS doesn't know
+an unknown one for the one between: a certificate has a condition that InvisOS doesn't know
+an unknown one for the authority: a certificate has a condition that InvisOS doesn't know
+2.5.30.15, which looks like 2.5.29.15: a certificate has a condition that InvisOS doesn't know
+2.5.29.15.1, which looks like 2.5.29.15: a certificate has a condition that InvisOS doesn't know
+names are limited, which we can't check: a certificate has a condition that InvisOS doesn't know
+the same, but not critical: a certificate has a condition that InvisOS doesn't know
+# names
+the same, example.test: nothing is wrong
+with other capitals, EXAMPLE.Test: nothing is wrong
+with a point at the end, example.test.: nothing is wrong
+with other capitals in the certificate, mixed.example.org: nothing is wrong
+a * for the first part, www.example.test: nothing is wrong
+the same with capitals, WWW.example.test: nothing is wrong
+a * isn't for two parts, a.b.example.test: its certificate is for another name
+nor for half a part, xexample.test: its certificate is for another name
+nor for nothing, .example.test: its certificate is for another name
+another name, example.org: its certificate is for another name
+the end of a name, ample.test: its certificate is for another name
+the start of a name, example.tes: its certificate is for another name
+a * for all of a top-level domain, example.com: its certificate is for another name
+a * alone, test: its certificate is for another name
+a * in the middle of a part, www.part.test: its certificate is for another name
+a * in the second part, a.b.middle.test: its certificate is for another name
+two of them, a.b.double.test: its certificate is for another name
+a _, under_score.test: nothing is wrong
+a * in the host's name, *.example.test: its certificate is for another name
+nothing but that, *: its certificate is for another name
+only up to a 0 in the name, nul.test: its certificate is for another name
+a mail address isn't a host, mail.test: its certificate is for another name
+nor is another kind of name, uri.test: its certificate is for another name
+a name that begins with a point, x.dot.test: its certificate is for another name
+an address, 10.0.0.7: nothing is wrong
+another address, 10.0.0.8: its certificate is for another name
+an address with a mask isn't one, 1.2.3.4: its certificate is for another name
+nor the start of a longer one, 0.1.2.3: its certificate is for another name
+a * isn't for addresses, 7.9.9.9: its certificate is for another name
+no names but the subject's: its certificate is for another name
+only an address in words: its certificate is for another name
+# written wrongly
+version 1: a certificate can't be read
+version 1 with extensions: a certificate can't be read
+version 2: a certificate can't be read
+version 4: a certificate can't be read
+no number: a certificate can't be read
+something after it: a certificate can't be read
+the same extension twice: a certificate can't be read
+no list of extensions: a certificate can't be read
+an empty list of extensions: a certificate can't be read
+extensions before the two numbers nobody uses: a certificate can't be read
+an extension without its content: a certificate can't be read
+an extension with more than that: a certificate can't be read
+a long yes or no: a certificate can't be read
+a length that is longer than it needs to be: a certificate can't be read
+a length of two bytes that begins with 0: a certificate can't be read
+a length without an end: a certificate can't be read
+a length beyond the end: a certificate can't be read
+a huge length: a certificate can't be read
+no names in the list of names: a certificate can't be read
+a list of names that ends inside a name: a certificate can't be read
+a name of an unknown kind: a certificate can't be read
+no purpose in the list of purposes: a certificate can't be read
+uses without bits: a certificate can't be read
+something after the uses: a certificate can't be read
+a depth, though it is no authority: a certificate can't be read
+a negative depth: a certificate can't be read
+a depth without a number: a certificate can't be read
+a long yes or no about being an authority: a certificate can't be read
+something after the names: a certificate can't be read
+uses with too many bits: a certificate can't be read
+a name with the kind of a number: a certificate can't be read
+something after the list of extensions: a certificate can't be read
+a second version: a certificate can't be read
+a signature with bits left over: a certificate can't be read
+a signature without bits: a certificate can't be read
+something after the signature: a certificate can't be read
+a key without bits: a certificate can't be read
+something after the key: a certificate can't be read
+an RSA key of one byte: a certificate can't be read
+a key without its curve: a certificate has a kind of key or signature that InvisOS doesn't know
+a key with bits left over: a certificate can't be read
+an RSA key without its NULL: a certificate can't be read
+an RSA key that is negative: a certificate can't be read
+an RSA key with a 0 more in front: a certificate can't be read
+an RSA key with a third number: a certificate can't be read
+an RSA key with something after it: a certificate can't be read
+the one between is cut off: a certificate can't be read
+one that nobody needs is cut off: nothing is wrong
+# the list
+nothing: it sent no certificate
+an empty certificate: a certificate can't be read
+with extensions, which are passed over: nothing is wrong
+something after the last one: a certificate can't be read
+extensions beyond the end: a certificate can't be read
+ten certificates: nothing is wrong
+eleven: it sent too many certificates
+# real web sites
+en.wikipedia.org: nothing is wrong
+en.wikipedia.org says that it is www.example.net: its certificate is for another name
+en.wikipedia.org in 2080: a certificate was good until 2027-03-03, and today is 2080-12-01
+example.com: nothing is wrong
+example.com says that it is www.example.net: its certificate is for another name
+example.com in 2080: a certificate was good until 2027-02-22, and today is 2080-12-01
+www.debian.org: nothing is wrong
+www.debian.org says that it is www.example.net: its certificate is for another name
+www.debian.org in 2080: a certificate was good until 2027-02-28, and today is 2080-12-01
+github.com: nothing is wrong
+github.com says that it is www.example.net: its certificate is for another name
+github.com in 2080: a certificate was good until 2027-01-27, and today is 2080-12-01
+www.google.com: nothing is wrong
+www.google.com says that it is www.example.net: its certificate is for another name
+www.google.com in 2080: a certificate was good until 2027-02-22, and today is 2080-12-01
+www.microsoft.com: nothing is wrong
+www.microsoft.com says that it is www.example.net: its certificate is for another name
+www.microsoft.com in 2080: a certificate was good until 2027-01-17, and today is 2080-12-01
+www.apple.com: nothing is wrong
+www.apple.com says that it is www.example.net: its certificate is for another name
+www.apple.com in 2080: a certificate was good until 2027-05-13, and today is 2080-12-01
+www.amazon.com: nothing is wrong
+www.amazon.com says that it is www.example.net: its certificate is for another name
+www.amazon.com in 2080: a certificate was good until 2027-06-26, and today is 2080-12-01
+crates.io: nothing is wrong
+crates.io says that it is www.example.net: its certificate is for another name
+crates.io in 2080: a certificate was good until 2027-02-16, and today is 2080-12-01
+www.cloudflare.com: nothing is wrong
+www.cloudflare.com says that it is www.example.net: its certificate is for another name
+www.cloudflare.com in 2080: a certificate was good until 2027-02-13, and today is 2080-12-01
+# every certificate that is changed a little, or cut off
+0 passed
+257 cases, wrong: 0
+$ exit
+[kernel] every process has ended; 16017 frames free
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16017 frames free
+[kernel] disk 0 is the root file system
+$ /test/certificates
+certificates in /etc/trust that can't be read: 5
+$ rm /etc/trust
+$ /test/certificates /test/files/without
+certificates: /etc/trust: no such file
+# good ones
+three certificates, with the authority's own left out: /etc/trust can't be read
+1 cases, wrong: 0
+$ exit
+[kernel] every process has ended; 16017 frames free

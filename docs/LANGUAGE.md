@@ -222,6 +222,7 @@ Veil can't call a ghost by its address. What differs between programs is a ghost
 | `0x701_0000`, `0x702_0000`, `0x703_0000` | `accounts`, `password`, `groups` |
 | `0x704_0000`, and every `0x1000` | `digest`, `mist` and `sums`; `pact` at `0x704_4000`, `curves` at `0x704_5000`, `seals` at `0x704_c000` |
 | `0x705_0000` | `threads`, which is in assembly |
+| `0x706_0000` | `witness`, up to `0x70f_0000` |
 | `0x710_0000` | `records` |
 
 What stays in assembly is what Veil can't say: `start` (the first instructions, `decode` and what runs when a signal comes), `calls` (one

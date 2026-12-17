@@ -138,6 +138,7 @@ make check
 | `make kernel` | Links the kernel into `build/kernel.i` |
 | `make userspace` | Links the shell and utilities into `build/root` |
 | `make run` | Boots InvisOS to the shell, from a disk image it makes the first time. Ctrl-] stops it |
+| `make trust` | Renews the list of authorities for HTTPS, from Debian's package `ca-certificates` |
 | `make manual` | Rebuilds the manual PDF from `docs/manual/` |
 | `make hooks` | Turns on the pre-commit hook, once per clone |
 | `make build` | Builds the crates |
