@@ -1,0 +1,334 @@
+; Measures threads.iasm and the two calls under it. Numbers are nanoseconds of the machine's clock.
+
+    .include "../../../userspace/lib/lib.inc"
+    .global main
+
+.equ IDS, 0x211_0000
+.equ COUNTER, 0x213_0000
+.equ LOCK, 0x213_0008
+.equ WORD, 0x213_0010
+.equ SEEN, 0x213_0018
+.equ STATUS, 0x213_0020
+.equ TIMES, 0x213_0100
+.equ MANY, 1000
+.equ ROUNDS, 400
+
+; say(r1 = text, r2 = number)
+say:
+    PUSH r2
+    MOV r2, r1
+    LIT r1, STDOUT
+    CALL put_string
+    POP r2
+    LIT r1, STDOUT
+    CALL put_number
+    LEA r2, newline
+    LIT r1, STDOUT
+    CALL put_string
+    RET
+
+; time_it(r1 = text, r2 = function): calls it MANY times
+time_it:
+    PUSH r1
+    MOV r11, r2
+    LIT r10, MANY
+    CALL clock
+    MOV r12, r0
+time_more:
+    CALLR r11
+    DEC r10
+    JNZ time_more
+    CALL clock
+    SUB r2, r0, r12
+    POP r1
+    JMP say
+
+nothing:
+    RET
+pair:
+    LIT r1, LOCK
+    CALL lock_take
+    LIT r1, LOCK
+    JMP lock_free
+refused:                        ; the word is 0, so it returns at once
+    LIT r1, WORD
+    LIT r2, 5
+    JMP wait_word
+nobody:
+    LIT r1, WORD
+    JMP wake_word
+
+main:
+    LEA r1, t_nothing
+    LEA r2, nothing
+    CALL time_it
+    LEA r1, t_pair
+    LEA r2, pair
+    CALL time_it
+    LEA r1, t_refused
+    LEA r2, refused
+    CALL time_it
+    LEA r1, t_nobody
+    LEA r2, nobody
+    CALL time_it
+
+    LIT r1, 1
+    LEA r2, work
+    CALL race
+    LIT r1, 2
+    LEA r2, work
+    CALL race
+    LIT r1, 4
+    LEA r2, work
+    CALL race
+    LIT r1, 8
+    LEA r2, work
+    CALL race
+    LEA r2, t_spin
+    LIT r1, STDOUT
+    CALL put_string
+    LIT r1, 1
+    LEA r2, spins
+    CALL race
+    LIT r1, 2
+    LEA r2, spins
+    CALL race
+    LIT r1, 4
+    LEA r2, spins
+    CALL race
+    LIT r1, 8
+    LEA r2, spins
+    CALL race
+
+    LEA r2, t_slow
+    LIT r1, STDOUT
+    CALL put_string
+    LIT r1, 4
+    LEA r2, work_slow
+    CALL race
+    LIT r1, 4
+    LEA r2, spins_slow
+    CALL race
+
+    ; A word that changes and changes back: the sleeper never knows.
+    LIT r1, WORD
+    CLEAR r2
+    STORE64 r1, 0, r2
+    LEA r1, sleeper
+    CLEAR r2
+    CALL thread_start
+    MOV r10, r0
+    LIT r1, 1_000_000
+    CALL sleep
+    LIT r1, WORD
+    LIT r2, 1
+    STORE64 r1, 0, r2
+    CLEAR r2
+    STORE64 r1, 0, r2
+    CALL wake_word
+    LIT r1, 1_000_000
+    CALL sleep
+    LIT r1, SEEN
+    LOAD64 r2, r1, 0
+    LEA r1, t_back
+    CALL say
+    LIT r1, WORD
+    LIT r2, 1
+    STORE64 r1, 0, r2
+    CALL wake_word
+    MOV r1, r10
+    CLEAR r2
+    CALL thread_wait
+    LIT r1, SEEN
+    LOAD64 r2, r1, 0
+    LEA r1, t_stays
+    CALL say
+
+    ; A fork copies the table too, but not the threads.
+    LIT r1, WORD
+    CLEAR r2
+    STORE64 r1, 0, r2
+    LIT r10, 3
+three:
+    LEA r1, sleeper
+    CLEAR r2
+    CALL thread_start
+    DEC r10
+    JNZ three
+    CALL fork
+    TEST r0, r0
+    JNZ parent
+    CLEAR r10
+fill:
+    LEA r1, nothing
+    CLEAR r2
+    CALL thread_start
+    TEST r0, r0
+    JL full
+    INC r10
+    JMP fill
+full:
+    LEA r1, t_fork
+    MOV r2, r10
+    CALL say
+    CLEAR r1
+    CALL exit
+parent:
+    MOV r1, r0
+    CLEAR r2
+    CLEAR r3
+    CALL wait
+    CLEAR r0
+    RET
+
+sleeper:
+    LIT r1, WORD
+    CLEAR r2
+    CALL wait_word
+    LIT r1, SEEN
+    LIT r2, 1
+    STORE64 r1, 0, r2
+    CLEAR r0
+    RET
+
+; race(r1 = threads, r2 = what each does)
+race:
+    PUSH r1
+    MOV r13, r2
+    MOV r10, r1
+    MOV r14, r1
+    LIT r1, COUNTER
+    CLEAR r2
+    STORE64 r1, 0, r2
+    LIT r11, IDS
+    CALL getppid
+    LIT r1, TIMES
+    CALL times
+    CALL clock
+    MOV r12, r0
+race_start:
+    MOV r1, r13
+    LIT r2, ROUNDS
+    CALL thread_start
+    STORE64 r11, 0, r0
+    ADDI r11, r11, 8
+    DEC r10
+    JNZ race_start
+    LIT r11, IDS
+race_wait:
+    LOAD64 r1, r11, 0
+    CLEAR r2
+    CALL thread_wait
+    ADDI r11, r11, 8
+    DEC r14
+    JNZ race_wait
+    CALL clock
+    SUB r12, r0, r12
+    LIT r1, TIMES
+    LOAD64 r13, r1, 0
+    CALL times
+    CALL getppid
+    POP r2
+    LEA r1, t_threads
+    CALL say
+    LEA r1, t_count
+    LIT r2, COUNTER
+    LOAD64 r2, r2, 0
+    CALL say
+    LEA r1, t_time
+    MOV r2, r12
+    CALL say
+    LEA r1, t_ran
+    LIT r2, TIMES
+    LOAD64 r2, r2, 0
+    SUB r2, r2, r13
+    JMP say
+
+work:
+    MOV r10, r1
+work_round:
+    LIT r1, LOCK
+    CALL lock_take
+    CALL inside
+    LIT r1, LOCK
+    CALL lock_free
+    DEC r10
+    JNZ work_round
+    CLEAR r0
+    RET
+spins:
+    MOV r10, r1
+spins_round:
+    LIT r1, LOCK
+    CALL spin_take
+    CALL inside
+    LIT r1, LOCK
+    CALL spin_free
+    DEC r10
+    JNZ spins_round
+    CLEAR r0
+    RET
+spin_take:
+    CLEAR r0
+    LIT r2, 1
+    ATOMIC_CAS r0, r1, r2
+    JNZ spin_take
+    RET
+spin_free:
+    CLEAR r2
+    ATOMIC_XCHG r0, r1, r2
+    RET
+; The owner sleeps 1 ms with the lock, as one that reads a disk does.
+work_slow:
+    LIT r10, 10
+work_slow_round:
+    LIT r1, LOCK
+    CALL lock_take
+    LIT r1, 1_000_000
+    CALL sleep
+    CALL inside
+    LIT r1, LOCK
+    CALL lock_free
+    DEC r10
+    JNZ work_slow_round
+    CLEAR r0
+    RET
+spins_slow:
+    LIT r10, 10
+spins_slow_round:
+    LIT r1, LOCK
+    CALL spin_take
+    LIT r1, 1_000_000
+    CALL sleep
+    CALL inside
+    LIT r1, LOCK
+    CALL spin_free
+    DEC r10
+    JNZ spins_slow_round
+    CLEAR r0
+    RET
+inside:
+    LIT r1, COUNTER
+    LOAD64 r11, r1, 0
+    LIT r2, 20
+slow:
+    DEC r2
+    JNZ slow
+    INC r11
+    STORE64 r1, 0, r11
+    RET
+
+newline: .string "\n"
+t_nothing: .string "1000 empty calls: "
+t_pair: .string "1000 lock_take + lock_free: "
+t_refused: .string "1000 wait_word, refused: "
+t_nobody: .string "1000 wake_word, nobody: "
+t_threads: .string "threads: "
+t_count: .string "  counted: "
+t_time: .string "  time: "
+t_ran: .string "  ran: "
+t_slow: .string "the owner sleeps; lock, then spin:\n"
+t_spin: .string "spinning instead:\n"
+t_back: .string "0-1-0 noticed: "
+t_stays: .string "0-1 noticed: "
+t_fork: .string "threads a forked child can start: "

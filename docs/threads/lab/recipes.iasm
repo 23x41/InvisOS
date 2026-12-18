@@ -1,0 +1,237 @@
+    .include "../../../userspace/lib/lib.inc"
+    .include "recipes.inc"
+    .global main
+.equ IDS, 0x211_0000
+.equ SEM, 0x213_0000
+.equ INSIDE, 0x213_0008
+.equ MOST, 0x213_0010
+.equ LOCK, 0x213_0018
+.equ COND, 0x213_0020
+.equ ITEMS, 0x213_0028
+.equ TAKEN, 0x213_0030
+.equ BAR, 0x213_0038
+.equ ONCE, 0x213_0048
+.equ CALLED, 0x213_0050
+.equ WRONG, 0x213_0058
+.equ PLACES, 0x213_0100
+say:
+    PUSH r2
+    MOV r2, r1
+    LIT r1, STDOUT
+    CALL put_string
+    POP r2
+    LIT r1, STDOUT
+    CALL put_number
+    LEA r2, newline
+    LIT r1, STDOUT
+    CALL put_string
+    RET
+; six(r1 = function): six threads call it with 0 to 5, and end
+six:
+    MOV r12, r1
+    CLEAR r10
+six_start:
+    MOV r1, r12
+    MOV r2, r10
+    CALL thread_start
+    LIT r1, 3
+    SHL r1, r10, r1
+    LIT r2, IDS
+    ADD r1, r1, r2
+    STORE64 r1, 0, r0
+    INC r10
+    CMPI r10, 6
+    JNZ six_start
+    LIT r11, IDS
+six_wait:
+    LOAD64 r1, r11, 0
+    CLEAR r2
+    CALL thread_wait
+    ADDI r11, r11, 8
+    DEC r10
+    JNZ six_wait
+    RET
+main:
+    LIT r1, SEM
+    LIT r2, 2
+    STORE64 r1, 0, r2
+    LEA r1, sems
+    CALL six
+    LIT r1, MOST
+    LOAD64 r2, r1, 0
+    LEA r1, t_sem
+    CALL say
+    LIT r1, SEM
+    LOAD64 r2, r1, 0
+    LEA r1, t_left
+    CALL say
+    LEA r1, conds
+    CALL six
+    LIT r1, TAKEN
+    LOAD64 r2, r1, 0
+    LEA r1, t_cond
+    CALL say
+    LEA r1, bars
+    CALL six
+    LIT r1, WRONG
+    LOAD64 r2, r1, 0
+    LEA r1, t_bar
+    CALL say
+    LIT r1, BAR
+    LOAD64 r2, r1, 8
+    LEA r1, t_rounds
+    CALL say
+    LEA r1, onces
+    CALL six
+    LIT r1, CALLED
+    LOAD64 r2, r1, 0
+    LEA r1, t_once
+    CALL say
+    LIT r1, WRONG
+    LOAD64 r2, r1, 0
+    LEA r1, t_early
+    CALL say
+    CLEAR r0
+    RET
+sems:
+    LIT r10, 20
+sems_more:
+    LIT r1, SEM
+    CALL sem_down
+    LIT r1, INSIDE
+    LIT r2, 1
+    ATOMIC_ADD r0, r1, r2
+    INC r0
+    LIT r1, MOST
+    LOAD64 r2, r1, 0
+    CMP r0, r2
+    JLE sems_fewer
+    STORE64 r1, 0, r0
+sems_fewer:
+    LIT r1, 100_000
+    CALL sleep
+    LIT r1, INSIDE
+    LIT r2, -1
+    ATOMIC_ADD r0, r1, r2
+    LIT r1, SEM
+    CALL sem_up
+    DEC r10
+    JNZ sems_more
+    CLEAR r0
+    RET
+conds:                          ; 0 and 1 make 100 items each; 2 to 5 take 50 each
+    MOV r10, r1
+    CMPI r10, 2
+    JL conds_make
+    LIT r10, 50
+conds_take:
+    LIT r1, LOCK
+    CALL lock_take
+conds_look:
+    LIT r1, ITEMS
+    LOAD64 r2, r1, 0
+    TEST r2, r2
+    JNZ conds_have
+    LIT r1, COND
+    LIT r2, LOCK
+    CALL cond_wait
+    JMP conds_look
+conds_have:
+    DEC r2
+    STORE64 r1, 0, r2
+    LIT r1, TAKEN
+    LOAD64 r2, r1, 0
+    INC r2
+    STORE64 r1, 0, r2
+    LIT r1, LOCK
+    CALL lock_free
+    DEC r10
+    JNZ conds_take
+    CLEAR r0
+    RET
+conds_make:
+    LIT r10, 100
+conds_more:
+    LIT r1, 20_000
+    CALL sleep
+    LIT r1, LOCK
+    CALL lock_take
+    LIT r1, ITEMS
+    LOAD64 r2, r1, 0
+    INC r2
+    STORE64 r1, 0, r2
+    LIT r1, LOCK
+    CALL lock_free
+    LIT r1, COND
+    CALL cond_wake
+    DEC r10
+    JNZ conds_more
+    CLEAR r0
+    RET
+bars:                           ; each writes its round, and after the barrier all must be in it
+    LIT r2, 3
+    SHL r12, r1, r2
+    LIT r2, PLACES
+    ADD r12, r12, r2
+    CLEAR r10
+bars_more:
+    INC r10
+    LIT r2, 7_000
+    MUL r1, r10, r2
+    ADD r1, r1, r12
+    LIT r2, 0xffff
+    AND r1, r1, r2
+    CALL sleep
+    STORE64 r12, 0, r10
+    LIT r1, BAR
+    LIT r2, 6
+    CALL barrier
+    LIT r3, PLACES
+    LIT r4, 6
+bars_check:
+    LOAD64 r5, r3, 0
+    CMP r5, r10
+    JZ bars_right
+    LIT r6, WRONG
+    LIT r7, 1
+    ATOMIC_ADD r0, r6, r7
+bars_right:
+    ADDI r3, r3, 8
+    DEC r4
+    JNZ bars_check
+    LIT r1, BAR
+    LIT r2, 6
+    CALL barrier
+    CMPI r10, 30
+    JNZ bars_more
+    CLEAR r0
+    RET
+onces:
+    LIT r1, ONCE
+    LEA r2, first_time
+    CALL once
+    LIT r1, CALLED
+    LOAD64 r0, r1, 0
+    CMPI r0, 1
+    JZ onces_right
+    LIT r6, WRONG
+    LIT r7, 1
+    ATOMIC_ADD r0, r6, r7
+onces_right:
+    CLEAR r0
+    RET
+first_time:
+    LIT r1, 1_000_000
+    CALL sleep
+    LIT r1, CALLED
+    LIT r2, 1
+    ATOMIC_ADD r0, r1, r2
+    RET
+newline: .string "\n"
+t_sem: .string "semaphore of 2, most inside at once: "
+t_left: .string "  left at the end: "
+t_cond: .string "condition, items taken of 200: "
+t_bar: .string "barrier, seen too early: "
+t_rounds: .string "  rounds: "
+t_once: .string "once, calls: "
+t_early: .string "  returned too early: "
