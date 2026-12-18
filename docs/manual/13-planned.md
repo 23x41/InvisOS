@@ -49,5 +49,5 @@ because that is all a processor can run, but it is generated from invisible sour
 ## A desktop, and more Veil
 
 InvisOS [boots in VirtualBox](#virtualbox) already, and has [a display and a mouse](#display). [The desktop](#desktop)
-`seance`, with fog and windows that fade, is being tried out. The programs and their library, the assembler and the linker included, are in Veil now, and so are the drivers and the kernel. `docs/GHOST.md` has the
+`seance`, with fog and windows that fade, is done. The programs and their library, the assembler and the linker included, are in Veil now, and so are the drivers and the kernel. `docs/GHOST.md` has the
 plan.

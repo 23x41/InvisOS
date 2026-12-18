@@ -94,8 +94,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
 - [x] A faster VM, a display device, a mouse, and a line editor for each terminal (`docs/GHOST.md` part 2): the screen test
       `draw` (pictures, pixel for pixel), the session test `terminals` (two shells at once, hanging up), and
       `scripts/virtualbox_test.py`, which must show the same pictures
-- [ ] The desktop, `seance`, in Veil (`docs/GHOST.md` part 3): written, with the login, terminals, files and a clock; its acceptance
-      test and VirtualBox are left
+- [x] The desktop, `seance`, in Veil (`docs/GHOST.md` part 3), with the login, terminals, files and a clock: the screen tests
+      `closing`, `scrolling` and `looking`, and the owner tried it in VirtualBox (accepted 2026-12-18)
 - [x] The programs and the library in Veil, `asm` and `ld` included (`docs/GHOST.md` part 4, steps 1 to 4): the tests that were there
       before give the same output, but for sizes, times and free memory, and `rebuild` makes the same bytes
 - [x] The drivers, the modules and the kernel in Veil (`docs/GHOST.md` part 4, step 5): the tests that were there

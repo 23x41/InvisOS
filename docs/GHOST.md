@@ -1,7 +1,7 @@
 # VirtualBox, a ghostly desktop, and more Veil
 
-> **Approved 2026-12-16** with the recommended decisions (Q32). Parts 1 and 2 are built. Part 3 is written and being tried out; part 4 is not begun. HTTPS (Q31, part 3)
-> comes after them.
+> **Approved 2026-12-16** with the recommended decisions (Q32). All four parts are built; part 3, the desktop, was accepted on 2026-12-18.
+> HTTPS (Q31, part 3) came after them.
 
 ## Where we were
 

@@ -274,8 +274,6 @@ gateway, which passes on what goes to other networks, and the name server, as in
 
 ## The desktop {#desktop}
 
-> The desktop is new and still being tried out.
-
 `seance` is the desktop, written in Veil. On a machine with a screen, as in VirtualBox, init starts it, and it asks for a name and a
 password. F1 there, or *text login*, gives the login of the console instead. With a screen, `seance` also starts from a shell.
 
