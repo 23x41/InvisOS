@@ -113,7 +113,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Forms and cookies: the screen test `asking`, the disk tests `errands` and `crumbs`
     - [x] Pictures: the screen test `portraits`, the disk test `likenesses`
     - [x] Some CSS: the disk test `palls`, the screen test `styles`
-- [ ] Floating-point opcodes in the VM
+- [x] Floating-point opcodes in the VM: `tests/acceptance/float`, and the unit tests of `crates/invis-vm/src/float.rs`
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

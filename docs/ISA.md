@@ -34,8 +34,7 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
 - `HALT` ends the VM with the register's value as its exit status (255 if larger).
 - A trap that no handler takes, including `BREAK`, stops the VM with a message and exit
   status 70. So do `PANIC`, with its message, and `WAIT_IRQ` when no interrupt can come.
-- Unassigned opcodes trap as illegal. Assigned ones the VM lacks so far trap as
-  "not implemented yet": floating point.
+- Unassigned opcodes trap as illegal.
 - `--deterministic` makes every instruction take exactly 100 ns of machine time, so a run
   depends only on its input. Without it the clock is the host's. In deterministic mode,
   console input is offered a line at a time, and only while the machine waits in
@@ -320,10 +319,39 @@ Bits: zero 1, carry 2, sign 4, overflow 8. After a subtraction, carry means borr
 - `ATOMIC_CAS`: as `CMP` of the old value with the expected one, so zero means it
   swapped. The first register holds the expected value, then receives the old value.
 - Kernel opcodes whose summary mentions the zero flag: as described there.
-- `FCMP`: see `opcodes.yaml`.
+- `FCMP`: sets zero if equal, carry if less, and only overflow if either is not a number;
+  sign is cleared. See Floating point.
 - `SETFLAGS`: sets all four from the register. Everything else leaves them alone.
 
 Shifts and rotates use the count modulo 64.
+
+## Floating point
+
+Codes 144-156. Numbers are IEEE 754 binary64, in the general registers, so they are loaded,
+stored, pushed and moved like any other 64 bits; a float is written in assembly as its bits,
+`LIT r1, 0x3ff8000000000000` for 1.5.
+
+- Every result is rounded to the nearest, ties to even. There is no other rounding mode, no
+  exception flags and no traps: dividing by zero gives an infinity, and what has no answer
+  gives NaN. Tiny numbers are kept (subnormal), never flushed to zero.
+- Every NaN that arithmetic makes is the same one, `0x7ff8000000000000`, so a program gives
+  the same bits on every host. `FNEG` and `FABS` only change the sign bit, of a NaN too.
+- `FMA r1, r2, r3, r4` is r2 × r3 + r4, rounded once. `FSQRT` of -0 is -0, of anything
+  below zero NaN.
+- `FCMP r1, r2` sets zero for equal and carry for r1 < r2 (-0 equals 0). If either is NaN only
+  overflow is set, so `JZ`, `JC` and `JBE` don't jump, as `==`, `<` and `<=` are false then;
+  `JNZ` does, as `!=` is true. For `>` and `>=`, compare the other way round and use `JC` or
+  `JBE`; `JO` jumps if it was NaN. No other float instruction changes the flags.
+- `INT_TO_F` takes a signed integer and rounds it. `F_TO_INT` drops the fraction; numbers
+  beyond the range of a signed integer become its nearest end, and NaN becomes 0.
+- `F32_TO_F` reads the low 32 bits as an IEEE 754 binary32 and ignores the rest; it is
+  exact. `F_TO_F32` rounds to binary32 and leaves it in the low 32 bits, the others clear.
+  A NaN becomes `0x7fc00000` or `0x7ff8000000000000`.
+- Codes 157-159 are free.
+
+The VM adds, subtracts, multiplies, divides and converts with the host's IEEE arithmetic
+and does `FSQRT` and `FMA` with integers (`crates/invis-vm/src/float.rs`). Its tests compare
+millions of cases with the host's own; `tests/acceptance/float` checks each instruction.
 
 ## Device registers
 

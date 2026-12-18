@@ -26,7 +26,8 @@ that existing encodings never change: if one does, its `.i` no longer matches.
 
 `tests/acceptance/cpu.iasm` checks the VM's instructions one by one. Before each check it puts
 the check's number in `r31`. It exits with 0, or with the number of the first check that
-failed, so a failure with status 37 means: look for `; 37` in the source.
+failed, so a failure with status 37 means: look for `; 37` in the source. `tests/acceptance/float.iasm` does the same for
+floating point; the VM's own tests compare millions of results of `FSQRT` and `FMA` with the host's.
 
 `scripts/virtualbox_test.py` isn't part of `make test` either: it needs VirtualBox and a connection. Run it after a change to
 `crates/invis-box`, the VM or the disk scripts. It makes a machine called `InvisOS-test`, types at its keyboard, reads its serial port, and

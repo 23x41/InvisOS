@@ -66,6 +66,33 @@ Exactly which instructions set which flags:
 
 {{section:docs/ISA.md#Flags}}
 
+## Floating point {#float}
+
+Floating-point numbers live in the same registers as everything else, as the 64 bits of an
+IEEE 754 double. Assembly has no way of writing 1.5, so it is written as its bits:
+
+```iasm
+    LIT r1, 0x3ff8000000000000  ; 1.5
+    LIT r2, 0x4000000000000000  ; 2.0
+    FMUL r3, r1, r2             ; r3 = 3.0
+    FCMP r2, r3                 ; is 2 < 3?
+    JC smaller                  ; yes
+    F_TO_INT r4, r3             ; r4 = 3, an ordinary integer
+```
+
+| Meaning after `FCMP a, b` | Jump |
+| --- | --- |
+| a = b | `JZ` |
+| a ≠ b, or either is NaN | `JNZ` |
+| a < b | `JC` |
+| a ≤ b | `JBE` |
+| a > b, a ≥ b | `FCMP b, a`, then `JC` or `JBE` |
+| either is NaN | `JO` |
+
+In detail:
+
+{{section:docs/ISA.md#Floating point}}
+
 ## Devices
 
 A device is reached with `IN` and `OUT` and a *device register* number, which is itself held

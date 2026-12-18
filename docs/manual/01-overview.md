@@ -55,7 +55,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Loadable kernel modules | Work: `/dev/zero` is one. See [Loadable modules](#modules) |
 | Networking | Works, between machines on one computer and to the internet, which a machine finds by itself: TCP, UDP, ping, names, and web downloads with or without encryption (HTTPS). See [Networking](#networking) |
 | Compiler | Works: programs in Veil, a language of our own whose source is invisible. It is written in Veil, and makes itself. See [Writing in Veil](#writing-veil) |
-| Floating point | Opcodes assigned, not built in the VM: Phase 4 |
+| Floating point | Works in the VM: 64-bit IEEE 754 numbers in the general registers. Veil doesn't use them yet. See [Floating point](#float) |
 
 ## Why there is a virtual machine
 

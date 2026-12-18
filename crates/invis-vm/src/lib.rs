@@ -7,6 +7,7 @@
 
 mod cache;
 mod draw;
+mod float;
 pub use cache::Cache;
 pub use draw::Screen;
 
@@ -1352,6 +1353,23 @@ impl<'m> Vm<'m> {
                 devices.log(&message[..len as usize]);
             }
             op::BREAK => return Err(Trap::Breakpoint),
+
+            op::FADD => r!(a) = float::add(r!(b), r!(c)),
+            op::FSUB => r!(a) = float::sub(r!(b), r!(c)),
+            op::FMUL => r!(a) = float::mul(r!(b), r!(c)),
+            op::FDIV => r!(a) = float::div(r!(b), r!(c)),
+            op::FMA => r!(a) = float::fma(r!(b), r!(c), r!(d)),
+            op::FSQRT => r!(a) = float::sqrt(r!(b)),
+            op::FNEG => r!(a) = float::neg(r!(b)),
+            op::FABS => r!(a) = float::abs(r!(b)),
+            op::FCMP => {
+                let (equal, less, unordered) = float::compare(r!(a), r!(b));
+                self.flags = u64::from(equal) * ZERO | u64::from(less) * CARRY | u64::from(unordered) * OVERFLOW;
+            }
+            op::INT_TO_F => r!(a) = float::from_int(r!(b)),
+            op::F_TO_INT => r!(a) = float::to_int(r!(b)),
+            op::F32_TO_F => r!(a) = float::from_f32(r!(b)),
+            op::F_TO_F32 => r!(a) = float::to_f32(r!(b)),
             _ => return Err(Trap::Unimplemented(mnemonic(code))),
         }
         self.pc = next;
