@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 12462 frames free
+[kernel] 12296 frames free
 $ echo hello from InvisOS
 hello from InvisOS
 $ uname
@@ -47,4 +47,4 @@ $ exit 7
 $ echo $?
 7
 $ exit
-[kernel] every process has ended; 12462 frames free
+[kernel] every process has ended; 12296 frames free

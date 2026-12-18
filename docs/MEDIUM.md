@@ -1,6 +1,6 @@
 # Medium, a browser
 
-> **Approved 2026-12-17** as it is below (Q34). Steps 1 to 4 of six are done.
+> **Approved 2026-12-17** as it is below (Q34). Steps 1 to 5 of six are done.
 
 The aim: to read the web inside InvisOS. `medium` is a window of the desktop, written in Veil, that shows pages with text, links, pictures and
 simple forms. It is a browser for reading: it has no JavaScript. Wikipedia, Hacker News, documentation and most articles should
@@ -40,8 +40,8 @@ Each step ends with its tests passing and is committed with its manual chapters.
 | 5 | Pictures, after the text: PNG, then JPEG | An article of Wikipedia shows its pictures |
 | 6 | Some CSS: colours, bold, centring and what is hidden; not the layout of whole pages | Saved pages look as expected |
 
-**Step 1 is done.** How it was tested is in `docs/HTTPS.md`, step 5. `address_join` finds where a link leads, with the examples of RFC 3986. For step 5, pictures:
-the kernel keeps a closed connection for ten seconds and has room for 64 sockets, so a page with many pictures needs several over one connection, or that limit has to go.
+**Step 1 is done.** How it was tested is in `docs/HTTPS.md`, step 5. `address_join` finds where a link leads, with the examples of RFC 3986. The kernel keeps a closed connection for ten seconds and has room for 64 sockets, so pictures come one after another over one connection
+(`errand_next`), as long as the server keeps it open.
 
 **Step 2 is done.** Two new modules: `signs` knows the names of signs and what we write for those that we have no letters for (`é` is `e`, `—` is `--`, `П` is `P`;
 what has no substitute is a hollow box), and `bones` makes the tree. It follows the algorithm of the HTML standard, so that a page that is untidy becomes the same tree as in
@@ -74,6 +74,19 @@ send it on to another address. Going back to a page that a form led to asks for 
 - A form on an `https` page isn't sent to an `http` address. No page is told which page sent us; only a POST says from which site it comes (`Origin`).
 - The screen test `asking` fills in a form and sends it to a server in InvisOS, which shows what it got. Tried by hand: searching Wikipedia from the first page of `medium`, and reading Hacker News with its comments.
 - Not done: sending files, and labels that can be clicked.
+
+**Step 5 is done.** When the text of a page is there, another process fetches its pictures, one after another, makes each as large as it is shown, and hands the pixels to the
+window through the same shared memory. The line at the bottom counts them. Two new modules, only for `summon`: `unfurl` undoes the packing of zlib (RFC 1950 and 1951), and `likeness` reads PNG, all
+its kinds, and JPEG, baseline and progressive.
+
+- The pixels are the same as Pillow's, which reads JPEG with libjpeg-turbo and its usual settings, as Chromium does. A picture shown smaller is the mean of the pixels that fall on each,
+  and what can be seen through is laid on a light grey. The disk test `likenesses` has 161 pictures of every kind that `scripts/likeness.py` made, and damages 640 more: none stops the program.
+- Not read: GIF, SVG, WebP and AVIF, which aren't even fetched, JPEG with arithmetic coding, which Chromium refuses too, and CMYK. A picture that can't be shown shows its words
+  instead, unless it is small. `data:` addresses work too.
+- Limits: 400 pictures on a page, 4 MiB a file, 2,000,000 pixels read and 700,000 shown for one, 800 pixels wide, and 12 MiB of pixels for all.
+- The screen test `portraits` shows a saved page with pictures of every sort, in links, seen through, missing and in the address itself. Tried by hand: the article of Wikipedia
+  on lighthouses shows its pictures about a minute after it was asked for.
+- Not done: `srcset`, which chooses among sizes, and pictures that style sheets bring.
 
 ## Risks
 

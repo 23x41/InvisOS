@@ -1,0 +1,24 @@
+# screen 1024x768
+# disk
+# medium shows the pictures of a saved page: JPEG and PNG, smaller and larger than they are, one in a link, one that is seen
+# through, one in the address itself, and two that aren't there.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type medium /test/files/pictures.html\n
+wait 14000
+picture shown
+type \x1b[F
+wait 900
+picture end
+move 406 -321
+press 1
+release 1
+wait 1000
+move -267 678
+press 1
+release 1
+wait 2500
+type exit\n

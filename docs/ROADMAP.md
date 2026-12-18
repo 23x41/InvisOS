@@ -111,7 +111,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Reading HTML: the disk test `skeletons`
     - [x] The window, with links and tables: the screen test `reading`
     - [x] Forms and cookies: the screen test `asking`, the disk tests `errands` and `crumbs`
-    - [ ] Pictures
+    - [x] Pictures: the screen test `portraits`, the disk test `likenesses`
     - [ ] Some CSS
 - [ ] Floating-point opcodes in the VM
 - [ ] Optional: file system journaling, VM JIT, capability-based security

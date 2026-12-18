@@ -304,7 +304,7 @@ A program makes a window of its own with `apparition.veil`: `appear` gives it a 
 
 ## The browser {#browser}
 
-> This is being built. It shows pages, follows links and sends forms. There are no pictures yet, only what they would show, in words.
+> This is being built. It shows pages with their pictures, follows links and sends forms. Style sheets come next.
 
 `medium` shows pages of the web. *web* in the strip starts it, or `medium ADDRESS` in a shell; `medium /PATH/FILE` shows a file. Click on the
 address, type another one and press Enter. Without `http://` in front it is an `https` address.
@@ -323,6 +323,8 @@ page is still coming.
 
 It is a browser for reading. It has no JavaScript, so most sites where one logs in don't work, and a page looks plainer than elsewhere, since
 its style sheets aren't read: menus come first, and the text further down. Letters outside ASCII become similar ones, or a hollow box.
+
+Pictures come after the text, PNG and JPEG; the line at the bottom counts them. Others, such as GIF and SVG, show what they would show, in words.
 
 Its first page can search Wikipedia. Sites may leave cookies, but only until the window closes, and each site gets only its own. A form on an `https`
 page is never sent without encryption.
@@ -367,9 +369,10 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `curves.veil`, `seals.veil` | `curve_check`, and `seal_check` and `seal_check_pss`: checking ECDSA and RSA signatures |
 | `witness.veil` | `witness_check`: is a server who it says it is? Reads its certificates and follows them up to `/etc/trust`. `witness_reason` says in words why not, and `witness_signed` whether the server signed something |
 | `shroud.veil` | `shroud_open`, `shroud_read`, `shroud_write` and `shroud_close`: TLS 1.3 over a stream that `dial` gave. They give a negative number if something is wrong, and `shroud_reason` says what |
-| `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption; `errand_send` also sends a form. `address_join` says where a link leads, and `errand_reason` what went wrong |
+| `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption; `errand_send` also sends a form, and `errand_next` asks for another page over the same connection. `address_join` says where a link leads, and `errand_reason` what went wrong |
 | `bones.veil` | `bones_begin`, `bones_take` and `bones_end`: the tree of a web page, read piece by piece. `bone`, `bone_text` and `bone_says` look at it. No page is an error |
 | `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use` |
+| `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG and JPEG into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
 | `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
 | `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |

@@ -1,0 +1,15 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16017 frames free
+[kernel] disk 0 is the root file system
+$ /test/sight /test/files/cases
+161 pictures, wrong: 0
+$ /test/sight damage 40 /test/files/j058_101x67.jpg /test/files/j060_101x67.jpg /test/files/j062_101x67.jpg /test/files/j065_101x67.jpg
+160 damaged pictures, read: 149, refused: 11
+$ /test/sight damage 40 /test/files/j066_101x67.jpg /test/files/j067_101x67.jpg /test/files/j070_101x67.jpg /test/files/j072_101x67.jpg
+160 damaged pictures, read: 150, refused: 10
+$ /test/sight damage 40 /test/files/p_RGBA_64x33.png /test/files/p_P_64x33.png /test/files/o_3_2_1_35x21.png /test/files/o_6_16_1_35x21.png
+160 damaged pictures, read: 61, refused: 99
+$ /test/sight damage 40 /test/files/o_0_1_0_35x21.png /test/files/o_2_8_0_35x21.png /test/files/o_4_8_1_35x21.png /test/files/o_0_16_1_35x21.png
+160 damaged pictures, read: 64, refused: 96
+$ exit
+[kernel] every process has ended; 16017 frames free

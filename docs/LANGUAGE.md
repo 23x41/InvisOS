@@ -252,7 +252,7 @@ the library and the programs in `/src`. The first mistake stops it, with the fil
 - Variables are in `r10` to `r28` and, when those run out, on the stack; `r29` is the stack frame, at most 64 KiB, and `r1` to `r9` are for calculating.
 - Arrays outside ghosts start at `0x100_0000`, and texts at `0x6f0_0000`. `userspace/lib/veil.iasm` has what every program needs
   while it runs.
-- A program, with all it summons, can be 1 MiB long in readable form, and one file 340,000 characters.
+- A program, with all it summons, can be 1 MiB long in readable form and 131,072 words and signs, and one file 340,000 characters.
 
 The first compiler was a small Rust crate, `invis-veil`. It is in the git history, in the commit "Add Veil, a language of our own".
 Since the compiler in Veil makes itself, byte for byte as the Rust one made it, that crate is gone. Like the source, the

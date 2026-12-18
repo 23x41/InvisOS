@@ -1,0 +1,6 @@
+/test/sight /test/files/cases
+/test/sight damage 40 /test/files/j058_101x67.jpg /test/files/j060_101x67.jpg /test/files/j062_101x67.jpg /test/files/j065_101x67.jpg
+/test/sight damage 40 /test/files/j066_101x67.jpg /test/files/j067_101x67.jpg /test/files/j070_101x67.jpg /test/files/j072_101x67.jpg
+/test/sight damage 40 /test/files/p_RGBA_64x33.png /test/files/p_P_64x33.png /test/files/o_3_2_1_35x21.png /test/files/o_6_16_1_35x21.png
+/test/sight damage 40 /test/files/o_0_1_0_35x21.png /test/files/o_2_8_0_35x21.png /test/files/o_4_8_1_35x21.png /test/files/o_0_16_1_35x21.png
+exit

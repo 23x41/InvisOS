@@ -25,6 +25,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `certificates.py` | By hand | Makes the cases of the disk test `certificates`, and asks OpenSSL about each. Needs a connection and Python's `cryptography` |
 | `conversations.py` | By hand | Makes the cases of the disk test `conversations`: records OpenSSL's server, and plays a bad one, with OpenSSL's client as the judge. Needs `openssl` and Python's `cryptography` |
 | `crumbs.py` | By hand | Makes the visits of the disk test `crumbs`: which cookies Chromium sends back. Needs `chromium` and `openssl`, but no connection |
+| `likeness.py` | By hand | Makes the pictures of the disk test `likenesses`, of every kind of PNG and JPEG, and the pixels that Pillow reads in them. Needs Pillow and `cjpeg` |
 | `pages.py` | By hand | Makes the trees that the disk test `skeletons` expects, and the tables of `signs.veil`. Needs Python's `html5lib` |
 | `trust.py` | `make trust` | Makes `userspace/etc/trust`, the authorities for HTTPS, from Debian's package `ca-certificates` |
 | `sources.sh` | `disk.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
