@@ -51,5 +51,5 @@ html
         "A"
       p
         "B"
-      p hidden=""
+      p hidden="" class="x"
         "C"

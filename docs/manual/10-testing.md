@@ -90,7 +90,7 @@ takes 100 ns. A first line `# screen 1024x768` sets the size, which is 480 × 27
 `/test/FILE`, and the expected pictures are there too, as PNG files. `NAME.expected` is the console's output.
 
 With a line `# disk` the machine boots from a disk to a root shell, with `# accounts` as well to the login, and what is in `NAME/files/` is
-`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, `looking` does in the file window, `reading` reads saved pages in the browser, `asking` fills in forms there, and `portraits` shows pictures. They use `seance calm`, as fog would be in the pictures.
+`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, `looking` does in the file window, `reading` reads saved pages in the browser, `asking` fills in forms there, `portraits` shows pictures, and `styles` pages with style sheets. They use `seance calm`, as fog would be in the pictures.
 
 `scripts/picture.py --save TAKEN.ppm EXPECTED.png` makes a picture the expected one. Look at it first. `scripts/virtualbox_test.py` runs
 the test `draw` in VirtualBox too, and its screen must show the same pixels.
@@ -135,6 +135,7 @@ runs twice, and must leave two identical disks.
 | `errands` | Fetching pages from a web server inside InvisOS, whose answers are right, odd or broken; forms and cookies; where links lead; and `get` |
 | `crumbs` | 901 visits to made-up sites: we send the same cookies as Chromium |
 | `likenesses` | 161 PNG and JPEG pictures of every kind give the same pixels as Pillow, and 640 damaged ones stop nothing |
+| `palls` | 120 random pages with style sheets: every element looks as Chromium says it should |
 | `skeletons` | Reading untidy web pages gives the same trees as `html5lib`, whole or byte by byte, and no damaged page stops it |
 | `veil` | What the compiler says about 38 mistakes; `veil` and `unveil`; a program typed in `conjure`, compiled and run |
 | `drivers` | Loading and unloading kernel modules, at boot too; a device whose users wait; modules that must be refused |

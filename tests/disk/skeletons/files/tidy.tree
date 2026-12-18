@@ -3,7 +3,7 @@ html
     meta charset="utf-8"
     title
       "A tidy page & its title"
-    link href="style.css"
+    link href="style.css" rel="stylesheet"
     style
     script
   body id="top"

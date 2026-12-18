@@ -106,13 +106,13 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Certificates, and `make trust`: the disk test `certificates`
     - [x] TLS itself: the disk test `conversations`
     - [x] `get`: the disk test `errands`, and `scripts/internet_test.py`, run by hand since it needs a connection
-- [ ] A browser, `medium`, in Veil (Q34, `docs/MEDIUM.md`)
+- [x] A browser, `medium`, in Veil (Q34, `docs/MEDIUM.md`)
     - [x] Fetching: `errand`, which `get` uses too: the disk test `errands`
     - [x] Reading HTML: the disk test `skeletons`
     - [x] The window, with links and tables: the screen test `reading`
     - [x] Forms and cookies: the screen test `asking`, the disk tests `errands` and `crumbs`
     - [x] Pictures: the screen test `portraits`, the disk test `likenesses`
-    - [ ] Some CSS
+    - [x] Some CSS: the disk test `palls`, the screen test `styles`
 - [ ] Floating-point opcodes in the VM
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 

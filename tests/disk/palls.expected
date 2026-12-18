@@ -1,0 +1,29 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16017 frames free
+[kernel] disk 0 is the root file system
+$ /test/drape /test/files/c000.html /test/files/c001.html /test/files/c002.html /test/files/c003.html /test/files/c004.html /test/files/c005.html /test/files/c006.html /test/files/c007.html /test/files/c008.html /test/files/c009.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g00.looks
+$ /test/drape /test/files/c010.html /test/files/c011.html /test/files/c012.html /test/files/c013.html /test/files/c014.html /test/files/c015.html /test/files/c016.html /test/files/c017.html /test/files/c018.html /test/files/c019.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g01.looks
+$ /test/drape /test/files/c020.html /test/files/c021.html /test/files/c022.html /test/files/c023.html /test/files/c024.html /test/files/c025.html /test/files/c026.html /test/files/c027.html /test/files/c028.html /test/files/c029.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g02.looks
+$ /test/drape /test/files/c030.html /test/files/c031.html /test/files/c032.html /test/files/c033.html /test/files/c034.html /test/files/c035.html /test/files/c036.html /test/files/c037.html /test/files/c038.html /test/files/c039.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g03.looks
+$ /test/drape /test/files/c040.html /test/files/c041.html /test/files/c042.html /test/files/c043.html /test/files/c044.html /test/files/c045.html /test/files/c046.html /test/files/c047.html /test/files/c048.html /test/files/c049.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g04.looks
+$ /test/drape /test/files/c050.html /test/files/c051.html /test/files/c052.html /test/files/c053.html /test/files/c054.html /test/files/c055.html /test/files/c056.html /test/files/c057.html /test/files/c058.html /test/files/c059.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g05.looks
+$ /test/drape /test/files/c060.html /test/files/c061.html /test/files/c062.html /test/files/c063.html /test/files/c064.html /test/files/c065.html /test/files/c066.html /test/files/c067.html /test/files/c068.html /test/files/c069.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g06.looks
+$ /test/drape /test/files/c070.html /test/files/c071.html /test/files/c072.html /test/files/c073.html /test/files/c074.html /test/files/c075.html /test/files/c076.html /test/files/c077.html /test/files/c078.html /test/files/c079.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g07.looks
+$ /test/drape /test/files/c080.html /test/files/c081.html /test/files/c082.html /test/files/c083.html /test/files/c084.html /test/files/c085.html /test/files/c086.html /test/files/c087.html /test/files/c088.html /test/files/c089.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g08.looks
+$ /test/drape /test/files/c090.html /test/files/c091.html /test/files/c092.html /test/files/c093.html /test/files/c094.html /test/files/c095.html /test/files/c096.html /test/files/c097.html /test/files/c098.html /test/files/c099.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g09.looks
+$ /test/drape /test/files/c100.html /test/files/c101.html /test/files/c102.html /test/files/c103.html /test/files/c104.html /test/files/c105.html /test/files/c106.html /test/files/c107.html /test/files/c108.html /test/files/c109.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g10.looks
+$ /test/drape /test/files/c110.html /test/files/c111.html /test/files/c112.html /test/files/c113.html /test/files/c114.html /test/files/c115.html /test/files/c116.html /test/files/c117.html /test/files/c118.html /test/files/c119.html > /tmp/looks
+$ cmp /tmp/looks /test/files/g11.looks
+$ exit
+[kernel] every process has ended; 16017 frames free

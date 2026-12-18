@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>A page with style</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="printed.css" media="print">
+<style>
+  :root { --spirit: #7a3e9d; }
+  h1 { color: var(--spirit, black); text-align: center; }
+  .note { background: #fff3c4; color: #5a4300; }
+  .quiet, .secret { display: none; }
+  p.lead::first-line { color: red; }
+  @media (max-width: 400px) { h1 { color: red; } }
+  @media screen and (min-width: 600px) { .wide { font-weight: bold; } }
+  nav a { text-decoration: none; }
+  nav a:hover { color: red; }
+  ul.plain { list-style: none; }
+  td.cold { background-color: hsl(210, 60%, 85%); }
+  td.warm { background-color: rgb(255 200 150); }
+  .tiny { font-size: 11px; }
+  .huge { font-size: 2em; }
+</style>
+</head>
+<body>
+<nav><a href="dark.html">Dark</a> | <a href="#two">Two</a> | <a href="#three">Three</a></nav>
+<h1>The haunted lighthouse</h1>
+<p class="lead wide">This first paragraph is bold because the window is wide enough, and its first line is not red.</p>
+<p class="note">A note on a pale yellow background, in a dark brown that stays dark on it.</p>
+<p class="quiet">This paragraph is hidden by the style sheet.</p>
+<p>Words in <span style="color: #c0392b">red</span>, <span style="color: green">green</span> and
+<em class="loud">a linked colour</em>; <b style="font-weight: normal">not bold</b> and <span style="font-style: italic">leaning</span>.
+A <a href="#four">link</a> and <a class="plain" href="#five">one without a line</a>.</p>
+<p style="text-align: center">These words are in the middle.</p>
+<p style="text-align: right">And these are on the right.</p>
+<ul class="plain"><li>A list</li><li>without marks</li></ul>
+<ul><li>A list</li><li class="secret">with a hidden item</li><li>with marks</li></ul>
+<table>
+<tr><td class="cold">Cold</td><td class="warm">Warm</td></tr>
+<tr><td style="background: #222; color: #eee">Dark</td><td hidden>Hidden</td><td>Plain</td></tr>
+</table>
+<p><span class="tiny">Small words</span> and <span class="huge">large words</span>.</p>
+<div class="box">A box with a coloured background and a border that isn't drawn.</div>
+</body>
+</html>

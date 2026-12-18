@@ -17,7 +17,7 @@ from pathlib import Path
 # The attributes that bones.veil keeps, in its order
 KEPT = ("href src alt name value type action method id colspan rowspan checked selected hidden width height align "
         "bgcolor color size content disabled start placeholder maxlength label open charset http-equiv multiple valign "
-        "enctype readonly").split()
+        "enctype readonly class style rel media").split()
 BOX, HARD_SPACE = "\x7f", "\xa0"
 
 GREEK = dict(zip("αβγδεζηθικλμνξοπρςστυφχψω",

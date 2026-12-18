@@ -1,0 +1,27 @@
+# screen 1024x768
+# disk
+# medium shows a saved page with style sheets: one of its own, one it links to and one for printing that it leaves out.
+# Colours and backgrounds, bold, leaning, lines under links or not, centring, what is hidden, lists without marks, cells
+# with backgrounds and the sizes of letters. Then a page that is dark itself, whose colours are kept.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type medium /test/files/styles.html\n
+wait 14000
+picture shown
+move -422 -259
+press 1
+release 1
+wait 6000
+picture dark
+move 828 -62
+press 1
+release 1
+wait 1000
+move -267 679
+press 1
+release 1
+wait 2500
+type exit\n

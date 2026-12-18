@@ -304,8 +304,6 @@ A program makes a window of its own with `apparition.veil`: `appear` gives it a 
 
 ## The browser {#browser}
 
-> This is being built. It shows pages with their pictures, follows links and sends forms. Style sheets come next.
-
 `medium` shows pages of the web. *web* in the strip starts it, or `medium ADDRESS` in a shell; `medium /PATH/FILE` shows a file. Click on the
 address, type another one and press Enter. Without `http://` in front it is an `https` address.
 
@@ -321,8 +319,10 @@ address, type another one and press Enter. Without `http://` in front it is an `
 The line at the bottom says where the link under the pointer leads, what is happening, or what the page is called. Text shows while the rest of the
 page is still coming.
 
-It is a browser for reading. It has no JavaScript, so most sites where one logs in don't work, and a page looks plainer than elsewhere, since
-its style sheets aren't read: menus come first, and the text further down. Letters outside ASCII become similar ones, or a hollow box.
+It is a browser for reading. It has no JavaScript, so most sites where one logs in don't work. It reads style sheets for colours, bold and
+leaning letters, sizes, centring and what is hidden, but not for where things go on the page, so a page looks plainer than elsewhere: menus come first,
+and the text further down. The window is dark, so the colours of a page made for white paper are turned round, light for dark, with the same
+hues; a page that is dark itself keeps them. Letters outside ASCII become similar ones, or a hollow box.
 
 Pictures come after the text, PNG and JPEG; the line at the bottom counts them. Others, such as GIF and SVG, show what they would show, in words.
 
@@ -374,6 +374,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use` |
 | `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG and JPEG into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
 | `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
+| `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment and whether it is shown |
 | `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |

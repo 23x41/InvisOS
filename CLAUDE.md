@@ -9,8 +9,9 @@ a disk to an invisible shell: system calls, pipes, signals, InvisFS and file uti
 **Phase 4 is in progress** in the order of Q28: users and login, the assembler and
 linker that run inside InvisOS, processes (threads, shared memory, mailboxes, the
 scheduler), loadable kernel modules, networking (Q29), which is automatic (Q31), and the compiler
-for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Old code is in Veil too (part 4 of `docs/GHOST.md`, Q32): programs, library, drivers and kernel. HTTPS (Q33, `docs/HTTPS.md`) is done too. Next are part 3,
-the desktop `seance`, which is written but not yet accepted, and a browser, `medium` (Q34, `docs/MEDIUM.md`), of which steps 1 to 5 of six are done: fetching pages, reading HTML, the window, forms with cookies, and pictures. Some CSS is next.
+for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox without Linux, the display, the mouse and terminals. Old code is in Veil too (part 4 of `docs/GHOST.md`, Q32): programs, library, drivers and kernel. HTTPS (Q33, `docs/HTTPS.md`) is done too, and so is a browser,
+`medium` (Q34, `docs/MEDIUM.md`), in six steps: fetching pages, reading HTML, the window, forms with cookies, pictures and some CSS. Next is part 3,
+the desktop `seance`, which is written but not yet accepted.
 
 ## Start here
 
@@ -101,6 +102,7 @@ the desktop `seance`, which is written but not yet accepted, and a browser, `med
 | `scripts/conversations.py` | Makes the cases of `tests/disk/conversations`: TLS recorded with OpenSSL, and a server that breaks rules; run by hand, only to add some |
 | `scripts/crumbs.py` | Makes the cases of `tests/disk/crumbs`: which cookies Chromium sends on made-up visits; run by hand, only to add some |
 | `scripts/likeness.py` | Makes the cases of `tests/disk/likenesses`: PNG and JPEG pictures, with Pillow's pixels; run by hand, only to change them |
+| `scripts/palls.py` | Makes the cases of `tests/disk/palls`: random pages with style sheets, and how Chromium shows each element; run by hand, only to change them |
 | `scripts/pages.py` | Makes the trees of `tests/disk/skeletons` with `html5lib`, and the tables of `signs.veil`; run by hand |
 | `userspace/etc/trust` | The authorities for HTTPS, made by `make trust` from Debian's `ca-certificates`; installed as `/etc/trust` |
 | `scripts/virtualbox_test.py` | Boots a temporary VirtualBox machine and types at it; run by hand, it needs a connection |

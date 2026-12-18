@@ -1,0 +1,14 @@
+<!DOCTYPE html><html><head><meta charset=utf-8><style>
+:root { --p: hsl(102, 38%, 6%); --q: hsl(121, 36%, 38%) }
+td { list-style:square inside;background: transparent !important;  colour :red;list-style-type:inherit; }
+* ~ tr > [name*=lamp] {background :transparent;  background-color :var(--p, grey) !important; }
+li, small, * { list-style-type :inherit;font:12px; list-style-type :decimal}
+@media print { div + span[name][type|=fog i] > li[type]::before { list-style-type:decimal} #two { background-color: hsl(0, 78%, 44%);} }
+tr#Four + #three ~ b[name]::before {margin :0 auto;}
+[type^=fog i]>[type] { list-style-type: decimal;}
+@media (width >= 600px) { span { background :var(--q, darkturquoise) url(z.png) top left;margin :0 auto; } #two ~ h2.c {  color:red background: blue !important; margin:0 auto; } }
+[name*=Dark]:only-child, [name][type] :only-child[type] > li[type] { colour:red;text-decoration-line:none; }
+[name]>font + small:link.note, h2#two {  color: rgba(128, 237, 154, 0.5);text-align: left;margin :0 auto; }
+#two[name$=lamp] + p::before > .x-y.note { text-decoration: red underline; }
+:link {  font-size:200%; }
+</style></head><body><strong><table class="b"><tr><td bgcolor=f6f6ef>Dark <table><tr><td bgcolor=f6f6ef><p>lamp-room</p></td><td>veil hall</td></tr></table> <u class="c">x lamp-room</u></td></tr></table> <div><h2 class="x-y" id="three"><center>veil hall</center> <em class="a c" id="two">veil hall</em></h2> <p class="x-y" name="Dark">lamp-room <ul class="b"><li><b class="note b" style=" font-weight :bolder">ghost</b> <b type="Dark">ghost</b> lamp-room</li></ul> <small><b class="Big note">Dark</b> lamp-room</small></p></div></strong> <center class="Big" id="one">Dark</center> veil hall</body></html>

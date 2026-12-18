@@ -88,6 +88,22 @@ its kinds, and JPEG, baseline and progressive.
   on lighthouses shows its pictures about a minute after it was asked for.
 - Not done: `srcset`, which chooses among sizes, and pictures that style sheets bring.
 
+**Step 6 is done.** A new module, only for `summon`: `pall` reads style sheets and says how each element looks. It reads `<style>`, the sheets that `<link rel="stylesheet">` names, the `style`
+attribute, and the old attributes that say the same (`bgcolor`, `color` of `font`, `hidden`). The process that fetches pictures first fetches the sheets, at most 16 of 1 MiB each, and the page is laid again when they are there.
+
+- What is used: `color`, `background` and `background-color`, `display` (`none`, and whether it is a block or part of a line), `font-weight`, `font-style`, `font-size`, `font-family` (code or not), `font`,
+  `text-decoration`, `text-align`, `list-style` and `white-space`, with `!important`, `inherit`, `initial` and `unset`. Colours in every way CSS writes them, with their 148 names. `var()` of variables set
+  for `:root` or `html`, `@media` with the width and height of the window, and `@supports`, which is believed unless it begins with `not`.
+- Selectors: tags, classes, ids, attributes with all their comparisons, `:first-child`, `:last-child`, `:only-child`, `:root`, `:link`, and the four ways of joining them. Who wins follows the
+  cascade of CSS: weight, `!important`, then order. `:hover`, `:focus` and what is before or after an element never match, nor `:not`, `:is` and the others with brackets.
+- The window is dark, so colours meant for a white page are turned: their lightness goes over and their hue stays. A page that is dark itself (its `body` or `html`) keeps its colours. Words are
+  always made light enough to be read on what is behind them, and a background that is a block becomes a box.
+- Our letters have six sizes, so a size in CSS becomes the nearest of them.
+- `scripts/palls.py` makes random pages with sheets, and asks Chromium how it shows every element: the disk test `palls` has 120 of them, and the test program `drape` says the same of all of them.
+  280 more were also the same. The screen test `styles` shows a saved page with a sheet of its own, one that it links to, and one for printing that it leaves out, then a page that is dark itself.
+  Tried by hand: Wikipedia, whose sheets hide its menus and take the lines away from its links.
+- Not done: the layout of whole pages, `float`, `position`, margins, widths and borders, `@import` and `@font-face`.
+
 ## Risks
 
 | Risk | What we do |
