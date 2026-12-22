@@ -99,6 +99,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/ouija_test.py` | Every command of `ouija`, between two VMs with that cable; part of `make test` |
 | `scripts/guest_test.py` | Guests, in QEMU on `crates/invis-box`; part of `make test`, skipped without KVM on an AMD processor |
+| `scripts/systems_test.py` | CATG64 and PwnSlopSy as guests; part of `make test`, skipped without `images/guests.img` or `INVISOS_GUESTS` |
 | `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; has `https` servers of its own that `get` must trust or refuse; run by hand, it needs a connection |
 | `scripts/signatures.py` | Makes the cases of `tests/disk/signatures` with OpenSSL (Python's `cryptography`); run by hand, only to add some |
 | `scripts/certificates.py` | Makes the cases of `tests/disk/certificates`, with real chains and OpenSSL's opinion; run by hand, it needs a connection |

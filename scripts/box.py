@@ -1,5 +1,6 @@
 """A machine of QEMU with InvisOS and no Linux below it (crates/invis-box): seen through its serial
 port, typed at through its keyboard. KVM lets it have guests of its own, if the PC has an AMD processor."""
+import fcntl
 import os
 import re
 import shutil
@@ -27,6 +28,16 @@ def missing():
         if not re.search(r"^flags.*\bsvm\b.*\bnpt\b", file.read(), re.M):
             return "the processor has no AMD-V"
     return None
+
+
+def build():
+    """What such a machine boots. One test at a time does this."""
+    os.makedirs(f"{ROOT}/build", exist_ok=True)
+    with open(f"{ROOT}/build/box.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        subprocess.run(["make", "--quiet", "kernel", "userspace"], check=True, stderr=subprocess.DEVNULL, cwd=ROOT)
+        subprocess.run(["cargo", "build", "--quiet", "--release", "--locked", "--offline"], check=True,
+                       cwd=f"{ROOT}/crates/invis-box")
 
 
 def key_name(letter):

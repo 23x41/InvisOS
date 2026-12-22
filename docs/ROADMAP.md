@@ -118,12 +118,12 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] `call`, `listen`, `knock`, `relay` and `serve`: `scripts/ouija_test.py`
     - [x] `trace`, with `OPTION_HOPS` in the kernel: `scripts/ouija_test.py`, with a made-up way of four machines,
       and the session test `sockets`
-- [ ] Other operating systems as guests (Q36), in PCs with an AMD processor
+- [x] Other operating systems as guests (Q36), in PCs with an AMD processor
     - [x] The device, in `docs/ISA.md`, and the VM's side of it: the unit tests of `crates/invis-vm`
     - [x] The guests themselves in `crates/invis-box`: `scripts/guest_test.py`
     - [x] `possess`, with all devices of their PCs in Veil: `scripts/guest_test.py`
     - [x] Stops a second measured: fast enough to leave the timer and the interrupt controllers in Veil
-    - [ ] A test with real systems: CATG64 and PwnSlopSy, alone and together
+    - [x] CATG64 and PwnSlopSy, alone and together: `scripts/systems_test.py`
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

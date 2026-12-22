@@ -1,13 +1,10 @@
 #!/usr/bin/env python3
 """Guests: other systems on virtual PCs of their own, beside InvisOS (docs/ISA.md, "Guests").
 
-Usage: guest_test.py [PACKED NAME WANTED]
-
 It boots InvisOS in QEMU without Linux below it, and lets it run two small guests that are written here
 in machine code: one that tries what a guest can do, with the test program tests/box/shades.veil,
-and one that needs a whole PC, with possess. PACKED is a disk of PWNY's os/pack.py with real systems: the one
-called NAME must then write WANTED, a regular expression, to its serial port. This needs QEMU, and KVM on a
-PC with an AMD processor; without them it only says so."""
+and one that needs a whole PC, with possess. systems_test.py does it with real systems. This needs QEMU, and
+KVM on a PC with an AMD processor; without them it only says so."""
 import os
 import re
 import struct
@@ -158,9 +155,7 @@ def main():
     if why:
         print(f"skipped: {why}")
         return 0
-    subprocess.run(["make", "--quiet", "kernel", "userspace"], check=True, stderr=subprocess.DEVNULL)
-    subprocess.run(["cargo", "build", "--quiet", "--release", "--locked", "--offline"], check=True,
-                   cwd="crates/invis-box")
+    box.build()
     failures = 0
 
     def check(name, good=True, output=""):
@@ -178,7 +173,7 @@ def main():
             with open(f"{directory}/{name}", "wb") as file:
                 file.write(content)
             disks.append(f"{directory}/{name}")
-        machine = box.Box(directory, disks[:2] + (sys.argv[1:2] or disks[2:]), "2G")
+        machine = box.Box(directory, disks, "2G")
         try:
             machine.sign_in()
             machine.run("/sbin/module load vessel")
@@ -186,11 +181,6 @@ def main():
             said, _, speed = output.partition("nanoseconds for each stop: ")
             check("two guests stop for the right reasons", said == EXPECTED, output)
             print("     one stop takes", speed.strip(), "ns")
-            if sys.argv[1:]:
-                machine.type(f"possess {sys.argv[2]}")
-                machine.wait(sys.argv[3], 40)
-                check(f"{sys.argv[2]} starts")
-                return failures > 0
             machine.type("possess small")
             machine.wait(r"\[small\] a guest speaks\n")
             check("a guest starts from its disk, and its serial port is heard")

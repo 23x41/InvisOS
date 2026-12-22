@@ -412,7 +412,7 @@ possess> show catg64
 | --- | --- |
 | `guests` | Lists them |
 | `start NAME` | Turns one on. Two can be on at once |
-| `show NAME` | Gives it the screen, the keyboard and the mouse. **Alt+F1 leads back**, and Alt+F2 and Alt+F3 go to the first and the second |
+| `show NAME` | Gives it the screen, the keyboard and the mouse. **Alt+F1 leads back.** From one guest, Alt+F2 and Alt+F3 go to the first and the second; at the prompt they do nothing |
 | `end NAME` | Turns it off, as if the power failed |
 | `count` | How often a second each was stopped since the last `count`, and why |
 | `leave` | Ends all of them, and `possess` |
