@@ -211,6 +211,58 @@ and there `nc 10.0.0.1 2000 < /bin/sh` sends a file. `/etc/network` can have two
 gateway, which passes on what goes to other networks, and the name server, as in
 `10.0.0.1/24 10.0.0.2 10.0.0.2`. Names are asked for there; only `localhost` is known without.
 
+### Talking to the other side: `ouija` {#ouija}
+
+`ouija` does most other work on the network. It has a command for each kind:
+
+```text
+$ ouija call -v 10.0.0.2 2000
+$ ouija listen -k 2000
+$ ouija knock 10.0.0.2 1-1024
+$ ouija relay 8000 10.0.0.2 80
+$ ouija serve 80 /home/ann/web
+$ ouija trace 10.0.0.2
+```
+
+`call` connects to a port and `listen` waits for someone; then each sends its input and writes what comes, as `nc`
+does. With `-k`, `listen` takes one client after another, and each gets the whole input if that is a file. `-u` uses
+datagrams (UDP): each piece of input is one, `listen` answers whoever spoke first, or last with `-k`, and since
+nobody says when it is over, end it with `-w` or Ctrl-C. `-x` shows the bytes that go both ways:
+
+```text
+$ echo hello | ouija call -x 10.0.0.2 2000
+> 00000000  68 65 6c 6c 6f 0a                                hello.
+< 00000000  68 69 20 74 68 65 72 65 0a                       hi there.
+```
+
+`knock` tries ports, sixteen at a time, and lists those that are open. *Closed* means that the machine refused, and
+*silent* that nothing came back within a second, or as long as `-w` says. Its status is 0 if any is open. Only knock
+on machines that are yours, or whose owner agrees.
+
+`relay` passes every connection to its port on to another machine. `serve` shows the files of a directory to web browsers, such as `medium` and
+`get`: a directory's `index.html`, or else a list of it. It only reads, and gives nothing above the directory, but
+it follows symbolic links, and it can read what its user can. Both take at most 16 clients at once.
+
+`trace` finds the machines that pass packets on to another: it asks with pings that only the first may pass on, then only the
+first two, and so on up to 30. Whoever gets one that may go no further usually says so:
+
+```text
+$ ouija trace 192.0.2.9
+ 1  10.0.0.9  412 us
+ 2  no answer
+ 3  198.51.100.7  655 us
+ 4  192.0.2.9  701 us
+```
+
+It asks three times at most for each line, and its status is 0 if it gets there. With `make run` it shows only the last
+line, for the machine itself, since `passt` sends pings on as its own and leaves out what is said on the way.
+
+Options for all but `serve`, which only has `-v`, and `trace`, which only has `-w`: `-v` says what happens, and `-w SECONDS` gives up when nothing has
+happened for so long. `relay` waits 10 seconds for the other machine without it.
+
+**Nothing here is encrypted or asks for a password.** Whoever can reach the port can use it. With `make run` that is only the machine itself,
+since nobody can connect to it from outside. Ports below 1024 are for root.
+
 ## The programs
 
 | Program | What it does |
@@ -269,6 +321,12 @@ gateway, which passes on what goes to other networks, and the name server, as in
 | `ping [-n N] HOST` | Asks a machine to answer, N times, 4 if left out. Status 0: it did |
 | `lookup NAME` | Asks the name server for an address |
 | `nc HOST PORT`, `nc -l PORT` | Connects to a port, or waits for one connection; sends its input and writes what comes |
+| `ouija call [-uvx] [-w SECONDS] HOST PORT` | [Connects to a port](#ouija), over TCP, or UDP with `-u`; sends its input and writes what comes |
+| `ouija listen [-kuvx] [-w SECONDS] PORT` | The same, with who connects; with `-k` one after another |
+| `ouija knock [-v] [-w SECONDS] HOST PORTS` | Says which ports are open. PORTS is such as `22,80-99` |
+| `ouija relay [-v] [-w SECONDS] PORT HOST PORT` | Passes connections on to another machine |
+| `ouija serve [-v] PORT DIRECTORY` | Shows files to web browsers |
+| `ouija trace [-w SECONDS] HOST` | Says which machines pass packets on to another |
 | `get [http[s]://]HOST[:PORT][/PATH] [FILE]` | Downloads from a web server, to FILE or its output. Goes where the server sends it, up to five times, but never from `https` to `http`. Status 0: it has the whole page |
 | `uname` | Names the kernel |
 

@@ -28,6 +28,7 @@ bin/mount
 bin/mv
 bin/nc
 bin/nice
+bin/ouija
 bin/passwd
 bin/ping
 bin/pwd
@@ -58,7 +59,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-44 files are the same
+45 files are the same
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp

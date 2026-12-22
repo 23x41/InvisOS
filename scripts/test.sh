@@ -172,7 +172,7 @@ for input in tests/session/*.input; do
     fi
 done
 
-# Disk tests: InvisOS is installed on a disk of 4096 blocks, or as many as the file
+# Disk tests: InvisOS is installed on a disk of 8192 blocks, or as many as the file
 # NAME/blocks says, with any programs in tests/disk/NAME/ as /test/FILE. It boots from
 # that disk once for each NAME/N.input, which is typed at its console, with an empty
 # second disk of 256 blocks. NAME.expected holds the output of all the boots. After
@@ -223,7 +223,7 @@ for dir in tests/disk/*/; do
     if [ -f "$dir/sources" ]; then
         mapfile -t -O "${#programs[@]}" programs < <(./scripts/sources.sh)
     fi
-    blocks=4096
+    blocks=8192
     [ ! -f "$dir/blocks" ] || blocks=$(cat "$dir/blocks")
     if ! disk_session "$dir" "$tmp/out1" "$tmp/disk1" || ! cmp "$tmp/out1" "$name.expected"; then
         fail "$dir: $(tail -n 3 "$tmp/out1")"
@@ -304,10 +304,20 @@ done
 truncate -s 32M "$tmp/net-disk"
 if ! ./scripts/install.sh "$tmp/net-disk" "$tmp/kernel.i" "$tmp/root"; then
     fail "the network test has no disk"
-elif timeout 600 python3 scripts/net_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk"; then
-    ok "two machines talk over a bad network"
 else
-    fail "two machines don't talk over a bad network"
+    # At the same time, since they mostly wait
+    timeout 600 python3 scripts/ouija_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk" >"$tmp/ouija" 2>&1 &
+    ouija=$!
+    if timeout 600 python3 scripts/net_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk"; then
+        ok "two machines talk over a bad network"
+    else
+        fail "two machines don't talk over a bad network"
+    fi
+    if wait "$ouija"; then
+        ok "two machines use ouija"
+    else
+        fail "ouija between two machines: $(cat "$tmp/ouija")"
+    fi
 fi
 
 # Debugger sessions: NAME.commands is typed while debugging tests/acceptance/NAME.i,

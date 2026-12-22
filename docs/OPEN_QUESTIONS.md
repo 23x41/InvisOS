@@ -261,6 +261,13 @@ Veil, with text, links, forms, pictures and some CSS, but without JavaScript.
 
 **Decided (2026-12-17):** as recommended.
 
+### Q35. What does the tool for all work on the network do? (Phase 4)
+**Recommend:** one program, `ouija`, in Veil, beside the small `nc`: `call` and `listen` (TCP and UDP, a timeout, several
+clients, bytes as numbers), `knock` (which ports are open), `relay`, `serve` (files for web browsers) and `trace` (the way to a
+machine, which needs the kernel). It doesn't run programs for who connects, since that would be a shell without a password.
+
+**Decided (2026-12-18):** as recommended: first everything but `trace`, then `trace`.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

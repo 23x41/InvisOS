@@ -18,8 +18,9 @@ MARK = "$ echo @@@ "
 
 
 def is_module(path):
-    """Modules of the library have a grave; the other files in lib/ are only summoned."""
-    return veil.show(path.read_text(encoding="utf-8")).startswith("grave ")
+    """Modules of the library and the kernel have a grave, without an address in the kernel; the
+    other files there are only summoned."""
+    return veil.show(path.read_text(encoding="utf-8")).split(maxsplit=1)[0] == "grave"
 
 
 def programs():

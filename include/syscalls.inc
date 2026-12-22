@@ -296,11 +296,12 @@
 .equ SHUT_WRITE, 1
 .equ SHUT_BOTH, 2
 
-; Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), which alone can be set
+; Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), and how many machines may pass on its packets (1 to 255, not for a stream). Only the last two can be set. An echo socket that has set the last also receives what others say about its questions: ICMP messages of kind 3 and 11
 .equ OPTION_ERROR, 1
 .equ OPTION_LOCAL, 2
 .equ OPTION_REMOTE, 3
 .equ OPTION_TIMEOUT, 4
+.equ OPTION_HOPS, 5
 
 ; ioctl of any socket: address, mask, gateway, the network card's address with its first byte lowest, which SET_NETWORK ignores, and the name server, 8 bytes each
 .equ GET_NETWORK, 16

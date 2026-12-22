@@ -220,6 +220,88 @@ echoes:
     CALL sendto
     LIT r1, -ENETUNREACH
     CALL check
+    ; 16-23: how far packets may go, usually 64 machines; not further than 255
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_HOPS
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL getsockopt
+    LIT r1, 0
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 64
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 0
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_HOPS
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL setsockopt
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 256
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_HOPS
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL setsockopt
+    LIT r1, -EINVAL
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 255
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_HOPS
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL setsockopt
+    LIT r1, 0
+    CALL check
+    LIT r1, BUFFER
+    LIT r2, 0
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_HOPS
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL getsockopt
+    LIT r1, 0
+    CALL check
+    LIT r1, BUFFER
+    LOAD64 r0, r1, 0
+    LIT r1, 255
+    CALL check
+    MOV r1, r10
+    CALL close
+    LIT r1, 0
+    CALL check
+    ; 24-25: not for a stream
+    LIT r1, NETWORK
+    LIT r2, SOCKET_STREAM
+    CLEAR r3
+    CALL socket
+    MOV r10, r0
+    LIT r1, BUFFER
+    LIT r2, 9
+    STORE64 r1, 0, r2
+    MOV r1, r10
+    CLEAR r2
+    LIT r3, OPTION_HOPS
+    LIT r4, BUFFER
+    LIT r5, 8
+    CALL setsockopt
+    LIT r1, -EOPNOTSUPP
+    CALL check
     MOV r1, r10
     CALL close
     LIT r1, 0

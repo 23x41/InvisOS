@@ -247,8 +247,8 @@ constants:
     values: { ADDRESS_HOST: 0, ADDRESS_PORT: 4, ADDRESS_BYTES: 8 }
   - title: "Flags for sendto and recvfrom, and what shutdown closes"
     values: { DONT_WAIT: 1, SHUT_READ: 0, SHUT_WRITE: 1, SHUT_BOTH: 2 }
-  - title: "Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), which alone can be set"
-    values: { OPTION_ERROR: 1, OPTION_LOCAL: 2, OPTION_REMOTE: 3, OPTION_TIMEOUT: 4 }
+  - title: "Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), and how many machines may pass on its packets (1 to 255, not for a stream). Only the last two can be set. An echo socket that has set the last also receives what others say about its questions: ICMP messages of kind 3 and 11"
+    values: { OPTION_ERROR: 1, OPTION_LOCAL: 2, OPTION_REMOTE: 3, OPTION_TIMEOUT: 4, OPTION_HOPS: 5 }
   - title: "ioctl of any socket: address, mask, gateway, the network card's address with its first byte lowest, which SET_NETWORK ignores, and the name server, 8 bytes each"
     values: { GET_NETWORK: 16, SET_NETWORK: 17, NETWORK_ADDRESS: 0, NETWORK_MASK: 8, NETWORK_GATEWAY: 16, NETWORK_CARD: 24, NETWORK_NAMES: 32, NETWORK_BYTES: 40 }
   - title: "How reboot stops the machine"

@@ -17,6 +17,7 @@
 | Disk tests | `tests/disk/` | The same for systems that boot several times from a disk; after each boot an independent checker finds no error on it |
 | Screen tests | `tests/screen/` | What is typed and what the pointer does, at fixed times, gives the expected pictures, pixel for pixel |
 | Network test | `scripts/net_test.py` | Two machines, of which one gets its address from a DHCP server in the test, find each other, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
+| `ouija` | `scripts/ouija_test.py` | Two machines use every command of `ouija` with each other, some of them while the cable loses and damages frames |
 | Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `calls.veil`, `errors.veil`, `numbers.veil`, `opcodes.veil` and `invisfs.veil` in `userspace/lib/` | They match `syscalls.yaml`, `opcodes.yaml` and `include/invisfs.inc` |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
 | Manual | `MANUAL/`, `docs/manual/` | The PDF was built from the current sources |
@@ -108,7 +109,7 @@ it. These files in the directory are optional:
 | `PROGRAM.iasm` | Linked with the library and installed as `/test/PROGRAM` |
 | `files/FILE` | Installed as it is, as `/test/files/FILE` |
 | `modules/NAME.veil` | A kernel module, installed unlinked as `/test/modules/NAME` |
-| `blocks` | The size of disk 0 in blocks; 4096 if there is no such file |
+| `blocks` | The size of disk 0 in blocks; 8192 if there is no such file |
 | `accounts` | Boot to the first-boot questions and `login`. Without it there is a root shell at once |
 | `sources` | The source of the programs and modules is on the disk too, in `/src` |
 | `again` | Install InvisOS again before every boot but the first, as an update does |

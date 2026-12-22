@@ -376,7 +376,7 @@ but an address is only two 4-byte numbers: the host and the port.
 | Driver | The module `card` gives the kernel every frame that comes, and sends those it gets |
 | ARP | Finds the card that belongs to an address. 16 are remembered, and one packet waits for each answer |
 | IP | Sends to the own network, or else to the gateway. Packets with options, or in fragments, are dropped |
-| ICMP | Answers pings, and says when nobody has a UDP port |
+| ICMP | Answers pings, and says when nobody has a UDP port. An echo socket with `OPTION_HOPS` also gets what others say about its questions |
 | UDP | Up to 8 datagrams of 1472 bytes wait in a socket; more are lost |
 | TCP | Up to 8 KiB wait in each direction at each end. What isn't confirmed in time is sent again, after a time that follows how long answers take |
 
@@ -384,6 +384,10 @@ Frames from the card are handled in its interrupt. Packets to the machine itself
 its own address, wait in a queue until the scheduler runs, which also looks at the timers: to send
 again, to give up, and to end `recvfrom` after the socket's `OPTION_TIMEOUT`. A call that waits starts again when
 something happens to its socket, like a `read` of a pipe.
+
+`OPTION_HOPS` is how many machines may pass on a socket's packets, usually 64. A machine that gets one which may go no further
+drops it and says so, with a message of kind 11, and one that knows no way says that with kind 3. An echo socket that has set the option receives these
+too: the ICMP message as it came, with the start of the question in it, and the address of who sent it. That is how `ouija trace` works.
 
 A socket whose program is done stays until the other side has everything. Only root can take a
 port below 1024, or set the machine's address.
