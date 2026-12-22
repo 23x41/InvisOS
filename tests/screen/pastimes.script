@@ -1,0 +1,108 @@
+# screen 760x620
+# Four quiet games: cairn, whose stones are pushed, turned and dropped; omens, by keys and by the pointer; patience, by
+# clicks and by dragging, and a move taken back; and regicide, where the machine answers.
+wait 100
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type /boot/bin/cairn\n
+wait 1500
+hold 203
+wait 600
+let 203
+hold 57
+wait 60
+let 57
+wait 300
+hold 200
+wait 60
+let 200
+wait 100
+hold 205
+wait 700
+let 205
+hold 208
+wait 1500
+let 208
+wait 600
+picture stones
+type \x1bOS
+wait 1000
+type /boot/bin/omens\n
+wait 1500
+hold 203
+wait 60
+let 203
+hold 57
+wait 60
+let 57
+wait 300
+picture field
+move -265 -150
+wait 100
+press 2
+wait 60
+release 2
+wait 200
+picture marked
+type \x1bOS
+wait 1000
+type /boot/bin/patience\n
+wait 1500
+move -10 90
+wait 100
+press 1
+wait 60
+release 1
+wait 200
+move 0 -135
+wait 100
+press 1
+wait 60
+release 1
+wait 300
+picture cards
+move 480 170
+wait 100
+press 1
+wait 60
+move -90 -10
+wait 200
+picture dragged
+release 1
+wait 200
+type u
+wait 200
+picture back
+type \x1bOS
+wait 1000
+type /boot/bin/regicide 1\n
+wait 1500
+move -129 97
+wait 100
+press 1
+wait 60
+release 1
+wait 200
+picture chosen
+move 0 -96
+wait 60
+press 1
+wait 60
+release 1
+wait 6000
+picture answer
+type \x1bOS
+wait 1000
+type \x1bOQ
+wait 1500
+type exit\n
+wait 1500
+move 152 316
+wait 200
+picture leave
+press 1
+release 1
+wait 1500
+type exit\n

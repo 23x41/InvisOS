@@ -3,6 +3,7 @@
 [kernel] disk 0 is the root file system
 $ rebuild -r /tmp
 bin/asm
+bin/cairn
 bin/cat
 bin/chmod
 bin/chown
@@ -31,17 +32,21 @@ bin/mount
 bin/mv
 bin/nc
 bin/nice
+bin/omens
 bin/ouija
 bin/passwd
+bin/patience
 bin/ping
 bin/possess
 bin/pwd
 bin/rebuild
+bin/regicide
 bin/requiem
 bin/rm
 bin/rmdir
 bin/seance
 bin/serpent
+bin/sexton
 bin/sh
 bin/sleep
 bin/su
@@ -65,7 +70,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-51 files are the same
+56 files are the same
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp

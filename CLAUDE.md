@@ -113,6 +113,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/pages.py` | Makes the trees of `tests/disk/skeletons` with `html5lib`, and the tables of `signs.veil`; run by hand |
 | `userspace/etc/trust` | The authorities for HTTPS, made by `make trust` from Debian's `ca-certificates`; installed as `/etc/trust` |
 | `scripts/virtualbox_test.py` | Boots a temporary VirtualBox machine and types at it; run by hand, it needs a connection |
+| `scripts/virtualbox_sound_test.py` | Records what the sound card of a temporary VirtualBox machine plays, and looks for gaps; run by hand |
 | `tests/disk/` | Sessions that boot several times from one disk, checked after each |
 | `docs/manual/` | Manual chapters, figures and style (Markdown) |
 | `MANUAL/` | The generated manual, committed |

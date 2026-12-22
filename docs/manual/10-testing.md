@@ -85,7 +85,8 @@ example session in [The shell and programs](#shell).
 `terminals/` has a program that runs shells on two terminals of its own.
 
 With a file `NAME.sound` the machine has a sound card, and what it played, a WAV file, must have the checksum in that file. Listen to it, or
-better measure it, before you renew the checksum. `chorus` plays tones, two of them at once, and `hymn` songs. `reals` calculates with real numbers.
+better measure it, before you renew the checksum. `chorus` plays tones, two of them at once, and `hymn` songs. `reals` calculates with real numbers. `crowns`
+counts how many ways a game of chess can go, which others have counted too, so it shows that the rules in `crown.veil` are right.
 
 `secrets/` checks the hashes and the cipher: `hashes` and `mists` print what they make of the examples in the standards, then of texts of every
 length. What is expected was made by Python's `hashlib` and `cryptography`, not by InvisOS, so never renew that part of it from our own output.

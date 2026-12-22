@@ -1,0 +1,13 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 10575 frames free
+$ /test/crowns
+right 8902
+right 2039
+right 43238
+right 9467
+right 1486
+d1d8
+a2a7
+c1g5
+$ exit
+[kernel] every process has ended; 10575 frames free

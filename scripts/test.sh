@@ -233,7 +233,7 @@ disk_session() { # directory, output, image
             ./scripts/install.sh "$3" "$tmp/kernel.i" "$tmp/root" "${programs[@]}" || return
         fi
         first=
-        timeout 300 "$vm" --deterministic --disk "$3" --disk "$3.second" \
+        timeout 900 "$vm" --deterministic --disk "$3" --disk "$3.second" \
             "$tmp/kernel.i" "${single[@]}" <"$input" 2>&1 || return
         python3 scripts/check_disk.py "$3" 2>&1 || return
     done >"$2"

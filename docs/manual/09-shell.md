@@ -274,6 +274,11 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `hour` | A clock, in a window of the desktop |
 | `serpent` | [A game](#games): a snake that grows |
 | `crypts [LEVEL]` | [A game](#games): a maze seen from inside |
+| `sexton [FILE]` | [Digs levels](#games) for `crypts`, in a window |
+| `cairn` | [A game](#games): falling stones that must leave no gaps |
+| `omens [1-3]` | [A game](#games): find what is buried in a field |
+| `patience` | [A game](#games): the card game for one |
+| `regicide [1-3]` | [A game](#games): chess against the machine |
 | `dirge [FILE or DIRECTORY]...` | [Plays songs and WAV files](#music), or a song from its input |
 | `requiem [FILE]` | [Writes songs](#music) |
 | `ivory [FILE]` | [A piano](#music), which records into a song |
@@ -372,6 +377,19 @@ Games run in windows of the desktop, so start them from a shell there. They have
 
 `serpent` is steered with the arrows. It ends at the walls and at the snake itself; Enter begins again.
 
+In `cairn` stones fall, and a full row crumbles. Left and right push a stone, up turns it and Z turns it the other way, down hurries it, and Space drops
+it. P waits. The more rows are gone, the faster they fall.
+
+`omens` hides things under a field of 9 × 9, 16 × 16 or 30 × 16 places; the number says which. The left button opens a place, and a number there says how many
+of the eight around it hold something. The right button marks a place. Once a number has as many marks around it, the left button on it opens the rest. The
+keys do the same: arrows, Space and M. Nothing is ever under the first place.
+
+`patience` is Klondike, one card at a time. Drag cards, or click on one and it goes where it can. A click on the pile at the upper left turns the next card,
+U takes a move back, as often as you like up to 256 moves, and N deals again.
+
+`regicide` knows all rules of chess, with castling, taking in passing, and the draws by repetition and by too few pieces, but not the one after fifty moves. Click on a
+piece, then on one of the places that light up. The machine thinks further ahead the higher the number is. S changes sides, U takes back your last move, and N begins again.
+
 `crypts` is a maze seen from inside. Light every candle, then find the gate, which leads to the next of three levels. Ghosts come through walls and
 take your light. Some walls can't be seen, only felt.
 
@@ -385,11 +403,15 @@ take your light. Some walls can't be seen, only felt.
 | Q, held | Lifts the veil: shows the walls that can't be seen |
 | Tab, held | A map of what you have seen |
 
-`crypts LEVEL` plays a level of your own, a text with up to 32 lines of 32 characters: `#`, `%` and `=` are walls, `+` a door, `i` a wall that can't be seen, `x` the
+`crypts LEVEL` plays a level of your own, and `sexton LEVEL` is where you dig it. Choose a tool on the right, or type its sign, and draw with the left button; the right one fills
+the ground in again. The arrows and Space do the same. It says whether every candle and the gate can be reached. S saves, P saves and plays, and U takes back. Without a
+name the file is `crypt` in your home directory.
+
+A level is a text with up to 32 lines of 32 characters: `#`, `%` and `=` are walls, `+` a door, `i` a wall that can't be seen, `x` the
 gate, `k` a candle, `g` a ghost, `@` the start, and anything else floor.
 
 A game of your own begins with `revel.veil`, which has the frames, keys, pictures, chance and best scores; `serpent.veil` is a short example. `chant.veil` makes sounds,
-and `tide.veil` has sines and roots.
+`tide.veil` has sines and roots, and `crown.veil` the rules of chess and the search for a good move.
 
 ## Music {#music}
 

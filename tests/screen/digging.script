@@ -1,0 +1,78 @@
+# screen 760x620
+# disk
+# Digging a level with sexton: a way in one stroke, the start, a candle that can't be reached and is put elsewhere, and a
+# gate. Then it is saved and played, and it is still there the next time.
+wait 100
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 1500
+type sexton /level\n
+wait 2000
+move -230 -180
+wait 100
+press 1
+wait 60
+move 120 30
+wait 60
+move 0 100
+wait 60
+release 1
+wait 200
+type @
+wait 100
+move 0 -50
+wait 60
+press 1
+release 1
+wait 200
+type k
+wait 100
+move -90 0
+wait 60
+press 1
+release 1
+wait 200
+type p
+wait 500
+picture lost
+type u
+wait 200
+move 90 36
+wait 60
+press 1
+release 1
+wait 200
+type x
+wait 100
+move 14 0
+wait 60
+press 1
+release 1
+wait 200
+picture dug
+type p
+wait 5000
+picture inside
+type \x1bOS
+wait 1000
+type \x1bOS
+wait 1000
+type wc </level\n
+wait 1000
+type sexton /level\n
+wait 2000
+picture again
+type \x1bOS
+wait 1000
+type \x1bOQ
+wait 1500
+type exit\n
+wait 1500
+move 232 367
+wait 100
+picture leave
+press 1
+release 1
+wait 1500
+type exit\n
