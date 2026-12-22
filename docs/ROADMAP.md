@@ -122,6 +122,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] The device, in `docs/ISA.md`, and the VM's side of it: the unit tests of `crates/invis-vm`
     - [x] The guests themselves in `crates/invis-box`: `scripts/guest_test.py`
     - [x] `possess`, with all devices of their PCs in Veil: `scripts/guest_test.py`
+    - [x] Stops a second measured: fast enough to leave the timer and the interrupt controllers in Veil
     - [ ] A test with real systems: CATG64 and PwnSlopSy, alone and together
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 

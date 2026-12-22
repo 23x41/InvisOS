@@ -429,6 +429,11 @@ screen with text, signs that aren't ASCII are replaced by what looks most like t
 it stops, and `possess` does what the PC would have done: `organs.veil` is its devices, `rites.veil` its BIOS. Each guest runs for up to 4
 milliseconds, then the next one.
 
+**How fast it is.** On a Ryzen 7 3700X, with QEMU between, a stop with the smallest answer takes 7 to 8 microseconds. While it reads its disk,
+CATG64 is stopped 50,000 times a second, and shows its prompt 3 seconds after `start`, against 1.9 directly in QEMU. PwnSlopSy needs 0.2 seconds in both. Two
+guests that wait, one with 1000 and one with 100 timer interrupts a second, take about an eighth of one of the PC's processors. That is fast enough
+to leave even the timer and the interrupt controllers in Veil.
+
 ## Writing a program {#writing}
 
 All programs are written in [Veil](#veil), and so is nearly all of their library. `main` gets the argument count, the
