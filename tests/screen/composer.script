@@ -1,0 +1,84 @@
+# screen 800x620
+# disk
+# sound
+# requiem: notes for three voices, another voice with a name, copying, the head of the table; it plays, is
+# written, and dirge makes the same of it. Then ivory plays along and puts what it heard into the song.
+wait 100
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 1500
+type requiem /tmp/tune\n
+wait 1500
+type z-c-b-q-.5-
+wait 200
+type \x1b[C\x1b[H[[z---v---N
+type \x1b[H\x1b[A\x1b[A\x1b[A\x1b[A\x1b[A\x7f\x7f\x7f\x7f\x7f\x7fbell\n
+type +\x1b[B---\x1b[B+++\x1b[B\x1b[B
+type ]]]q...q...CVI
+wait 300
+type >>>))))}}}}}}
+wait 300
+picture written
+type \x1b[H 
+wait 700
+picture playing
+type  
+wait 100
+type W
+wait 500
+picture saved
+type Q
+wait 1000
+type cat /tmp/tune\n
+wait 1000
+picture text
+type ivory /tmp/tune\n
+wait 1500
+hold 205
+let 205
+hold 44
+hold 46
+hold 48
+wait 200
+picture chord
+let 44
+let 46
+let 48
+hold 57
+let 57
+wait 2300
+hold 16
+wait 230
+let 16
+hold 18
+hold 34
+wait 480
+let 18
+wait 240
+let 34
+wait 300
+picture recording
+hold 57
+let 57
+wait 200
+hold 28
+let 28
+wait 500
+picture kept
+hold 1
+let 1
+wait 1000
+type cat /tmp/tune\n
+wait 800
+picture song
+type dirge -o /tmp/tune.wav /tmp/tune\n
+wait 4000
+type exit\n
+wait 1500
+move 90 283
+wait 100
+press 1
+release 1
+wait 1500
+type exit\n

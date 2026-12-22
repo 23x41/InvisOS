@@ -275,6 +275,8 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `serpent` | [A game](#games): a snake that grows |
 | `crypts [LEVEL]` | [A game](#games): a maze seen from inside |
 | `dirge [FILE or DIRECTORY]...` | [Plays songs and WAV files](#music), or a song from its input |
+| `requiem [FILE]` | [Writes songs](#music) |
+| `ivory [FILE]` | [A piano](#music), which records into a song |
 | `dirge -o NEW.wav FILE` | Makes a WAV file of a song or another WAV file |
 | `medium [ADDRESS or /PATH/FILE]` | [The browser](#browser), in a window of the desktop |
 | `/sbin/login` | Asks for a name and a password, and runs that user's shell |
@@ -406,7 +408,25 @@ lead c4 - e4 . | g#4 - - .      # a word for each step
 
 A note has its octave behind it; `a4` is 440 Hz. `-` holds the note before, `.` is silence, and `|` is only for the eye. A voice that has several lines goes
 on where the one before ended. There are up to eight voices of 2048 steps, and the waves are `square`, `saw`, `triangle`, `noise` and `smooth`. If a line isn't right, `dirge` says
-which. Programs read and play songs with `hymn.veil`, and WAV files with `knell.veil`.
+which. `requiem FILE` writes such songs on the desktop, without the text; without a name the file is `song` in your home directory. Each voice has a column, with its name and its sound at the top and
+a line for each step below. The arrows go anywhere, and on the lines at the top `+` and `-`, or the wheel, change the sound. Type on the first line to rename the voice. What
+remarks a file had is lost when it is written.
+
+| Key in `requiem` | What it does |
+| --- | --- |
+| `zsxdcvgbhnjm`, `q2w3er5t6y7ui` | Notes, on two rows that are laid out like a piano's keys; `[` and `]` change the octave |
+| `-`, `.`, Backspace | Holds the note before; silence; clears the step before |
+| Space | Plays from here, or stops |
+| `I`, `D` | Puts a step in here, or takes it out, in this voice |
+| `C`, `V` | Copies 16 steps, and puts them here |
+| `N`, `X` | A new voice; removes this one |
+| `<` `>`, `(` `)`, `{` `}` | Tempo; how late the echo is, and how loud |
+| `W`, `E`, `Q` | Writes the song; makes a WAV file beside it; ends |
+
+`ivory FILE` is a piano. The same two rows of keys play it, by where they are on the keyboard, or click on it. Up and down change the octave, left and right the sound, and Enter plays the song. Space
+records: after four beats the song plays, and you play with it until the next Space. Enter then puts it into the song as new voices, each note at the nearest step, and Backspace throws it away.
+
+Programs read and play songs with `hymn.veil`, and WAV files with `knell.veil`. `choir.veil` plays a song while the program does other things.
 
 ## The browser {#browser}
 

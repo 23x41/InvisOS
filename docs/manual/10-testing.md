@@ -98,7 +98,7 @@ takes 100 ns. A first line `# screen 1024x768` sets the size, which is 480 × 27
 `/test/FILE`, and the expected pictures are there too, as PNG files. `NAME.expected` is the console's output.
 
 With a line `# sound` the machine has a sound card. With a line `# disk` the machine boots from a disk to a root shell, with `# accounts` as well to the login, and what is in `NAME/files/` is
-`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, `looking` does in the file window, `reading` reads saved pages in the browser, `asking` fills in forms there, `portraits` shows pictures, `styles` pages with style sheets, and `revels` plays both games, `volume` turns the sound down and off, and `player` uses `dirge`. `stretch` draws pictures in other sizes. They use `seance calm`, as fog would be in the pictures.
+`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, `looking` does in the file window, `reading` reads saved pages in the browser, `asking` fills in forms there, `portraits` shows pictures, `styles` pages with style sheets, and `revels` plays both games, `volume` turns the sound down and off, `player` uses `dirge`, and `composer` writes a song with `requiem` and `ivory`. `stretch` draws pictures in other sizes. They use `seance calm`, as fog would be in the pictures.
 
 `scripts/picture.py --save TAKEN.ppm EXPECTED.png` makes a picture the expected one. Look at it first. `scripts/virtualbox_test.py` runs
 the test `draw` in VirtualBox too, and its screen must show the same pixels.

@@ -18,6 +18,7 @@ bin/get
 bin/head
 bin/hour
 bin/id
+bin/ivory
 bin/kill
 bin/ld
 bin/ln
@@ -36,6 +37,7 @@ bin/ping
 bin/possess
 bin/pwd
 bin/rebuild
+bin/requiem
 bin/rm
 bin/rmdir
 bin/seance
@@ -63,7 +65,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-49 files are the same
+51 files are the same
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp

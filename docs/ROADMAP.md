@@ -135,7 +135,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Volume in the desktop, and quiet sounds of its own: the screen test `volume`
     - [x] Playing WAV files and making them, with a list and a picture of the sound: the disk test `knells`, the screen test `player`
     - [ ] Sound tried in VirtualBox
-    - [ ] A tracker and a piano
+    - [x] A tracker, `requiem`, and a piano, `ivory`: the screen test `composer`
     - [ ] More games, a level editor, two players, real 3D
     - [ ] The shell and its tools; settings and desktop programs; the internet; packages; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
