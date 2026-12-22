@@ -178,7 +178,8 @@ at once, between the card and a kernel address, and sets the zero flag if it wor
 | 2 | Takes the frame that has waited longest, and puts at most `length` bytes of it at `address`. The rest is lost |
 
 Device register 4 turns the card on and off; it is off at first and after a restart, and frames that come then are
-lost. While it is on and a frame waits, interrupt 3 is pending. Device register 5 gives the
+lost. Any number above 1 is one more address whose frames the card takes, up to 15 of them, until it is turned off.
+While it is on and a frame waits, interrupt 3 is pending. Device register 5 gives the
 length of the frame that is next.
 
 ## The display and the pointer
@@ -249,7 +250,7 @@ made by the program that runs it. So `RUN` comes back whenever the guest wants s
 
 | What | |
 | --- | --- |
-| 1 `MAKE` | A new guest with *place* bytes of memory, a multiple of 2 MiB from 32 MiB to 3 GiB, all zero, and 16 MiB more for pixels at `0xe000_0000`. Its processor is as a BIOS leaves it: 16-bit mode, at `0x7c00`, disk `0x80` in `dl`. The block gets its registers. For a guest that is there already only the processor starts anew. It fails if there is no memory for it |
+| 1 `MAKE` | A new guest with *place* bytes of memory, a multiple of 2 MiB from 32 MiB to 3 GiB, all zero, 16 MiB more for pixels at `0xe000_0000`, and 2 MiB at `0xf000_0000` for the registers of a device. Its processor is as a BIOS leaves it: 16-bit mode, at `0x7c00`, disk `0x80` in `dl`. The block gets its registers. For a guest that is there already only the processor starts anew. It fails if there is no memory for it |
 | 2 `RUN` | Runs the guest with the registers in the block until something stops it, at most about a millisecond |
 | 3 `READ`, 4 `WRITE` | *Count* bytes from or to *place*. They must all be there |
 | 5 `END` | Ends the guest and frees its memory |
@@ -331,7 +332,7 @@ times larger its letters are. The other three IDE disks are InvisOS's disks 0, 1
 | Device register 2 | The battery clock, which must hold UTC |
 | Device register 3 | The processor's `RDRAND`. Without that, reading the register traps |
 | Network card | Intel 82540EM. Turning it on waits up to 6 seconds for the cable, as VirtualBox puts it in late |
-| Guests | The virtual machines of AMD's processors (SVM), with nested page tables. Two at a time, if there is memory for them; each needs 18 MiB more than it is given. Without all that, device register 9 is 0 |
+| Guests | The virtual machines of AMD's processors (SVM), with nested page tables. Two at a time, if there is memory for them; each needs 20 MiB more than it is given. Without all that, device register 9 is 0 |
 
 `HALT` with status 0 turns the PC off, and `REBOOT` restarts it. Any other end stays on the screen with its message. The
 processor sleeps in `WAIT_IRQ`, and wakes a thousand times a second to look at its hardware. `--deterministic` and
@@ -430,7 +431,7 @@ For `IN` and `OUT`. Any other register traps.
 | 1 | Console status: 0 nothing waiting, 1 a byte, 2 the end of input | – |
 | 2 | Seconds since 1970, from the host's clock | – |
 | 3 | 64 random bits from the host | – |
-| 4 | The network card's address as a number, 0 if there is no card | 1 turns the card on, 0 off |
+| 4 | The network card's address as a number, 0 if there is no card | 1 turns the card on, 0 off, and a larger number is one more address for it |
 | 5 | Length of the next frame that waits, 0 if none | – |
 | 6 | The console's rows times 65536, plus its columns; 0 if unknown, as in deterministic mode | – |
 | 7 | The screen's height times 65536, plus its width, in pixels; 0 if there is none | 1 shows what is drawn, 0 the console's text |

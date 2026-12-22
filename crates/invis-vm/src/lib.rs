@@ -124,6 +124,7 @@ pub mod device {
     pub const RANDOM: u64 = 3;
     /// Read: the network card's address as a number, 0 if there is no card. Write: 1 turns
     /// the card on and 0 off, as it is at first; frames that come while it is off are lost.
+    /// Any other number is one more address whose frames the card takes, until it is turned off.
     pub const NET_ADDRESS: u64 = 4;
     /// Read only: the length of the next frame that has arrived, 0 if there is none.
     pub const NET_LENGTH: u64 = 5;

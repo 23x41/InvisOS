@@ -7,6 +7,7 @@ and one that needs a whole PC, with possess. systems_test.py does it with real s
 KVM on a PC with an AMD processor; without them it only says so."""
 import os
 import re
+import socket
 import struct
 import subprocess
 import sys
@@ -119,6 +120,100 @@ f4               # hlt
 6120677565737420737065616b730d0a00 # text: db "a guest speaks",13,10,0
 """
 
+# Sends five frames, of which the second to fourth can't be right; waits for one, and says what its type ends with;
+# gives its card rings that make no sense; and starts the card anew.
+CARD = """
+                     # start:
+fa                   # cli
+31c0                 # xor ax,ax
+8ed8                 # mov ds,ax
+8ed0                 # mov ss,ax
+bc0070               # mov sp,0x7000
+0f0116687d           # lgdt [gdt_place]
+0f20c0               # mov eax,cr0
+0c01                 # or al,1
+0f22c0               # mov cr0,eax
+bb0800               # mov bx,8
+8edb                 # mov ds,bx
+24fe                 # and al,0xfe
+0f22c0               # mov cr0,eax
+31c0                 # xor ax,ax
+8ed8                 # mov ds,ax
+66bb000000f0         # mov ebx,0xf0000000
+67668b8300540000     # mov eax,[dword ebx+0x5400]
+66a30630             # mov [0x3006],eax
+678b8304540000       # mov ax,[dword ebx+0x5404]
+a30a30               # mov [0x300a],ax
+66c7060030ffffffff   # mov dword [0x3000],0xffffffff
+c7060430ffff         # mov word [0x3004],0xffff
+c7060c3088b5         # mov word [0x300c],0xb588
+be787d               # mov si,entries
+bf0020               # mov di,0x2000
+1e                   # push ds
+07                   # pop es
+b92800               # mov cx,40
+f3a5                 # rep movsw
+6766c7830038000000200000 # mov dword [dword ebx+0x3800],0x2000
+6766c7830838000080000000 # mov dword [dword ebx+0x3808],128
+6766c7831838000005000000 # mov dword [dword ebx+0x3818],5
+6766c7830004000002000000 # mov dword [dword ebx+0x400],2
+                     # sent:
+676683bb1038000005   # cmp dword [dword ebx+0x3810],5
+75f5                 # jne sent
+b073                 # mov al,'s'
+e8bd00               # call say
+66c706002800400000   # mov dword [0x2800],0x4000
+6766c7830028000000280000 # mov dword [dword ebx+0x2800],0x2800
+6766c7830828000020000000 # mov dword [dword ebx+0x2808],32
+6766c7831828000001000000 # mov dword [dword ebx+0x2818],1
+6766c7830001000002800004 # mov dword [dword ebx+0x100],0x04008002
+                     # got:
+f6060c2801           # test byte [0x280c],1
+74f9                 # jz got
+a00d40               # mov al,[0x400d]
+0430                 # add al,'0'
+e87500               # call say
+6766c78304380000ffffffff # mov dword [dword ebx+0x3804],0xffffffff
+6766c7831838000002000000 # mov dword [dword ebx+0x3818],2
+6766c78308280000ffffffff # mov dword [dword ebx+0x2808],0xffffffff
+6766c7830428000000000080 # mov dword [dword ebx+0x2804],0x80000000
+6766c78318280000f0ffffff # mov dword [dword ebx+0x2818],0xfffffff0
+668b0e6c04           # mov ecx,[0x46c]
+6683c104             # add ecx,4
+fb                   # sti
+                     # late:
+f4                   # hlt
+66390e6c04           # cmp [0x46c],ecx
+72f8                 # jb late
+6766c7830000000000000004 # mov dword [dword ebx],0x04000000
+                     # reset:
+6766f7830000000000000004 # test dword [dword ebx],0x04000000
+75f2                 # jnz reset
+b072                 # mov al,'r'
+e80800               # call say
+b00a                 # mov al,10
+e80300               # call say
+                     # end:
+f4                   # hlt
+ebfd                 # jmp end
+                     # say:
+baf803               # mov dx,0x3f8
+ee                   # out dx,al
+c3                   # ret
+909090               # align 8
+                     # gdt_place:
+0f00                 # dw 15
+687d0000             # dd gdt_place
+0000                 # dw 0
+ffff00000092cf00     # dq 0x00cf92000000ffff
+                     # entries:
+00300000000000003c00000b00000000 # dq 0x3000,0x0b00003c
+00f0ffffffffffff3c00000b00000000 # dq 0xfffffffffffff000,0x0b00003c
+00300000000000000000000b00000000 # dq 0x3000,0x0b000000
+0030000000000000ffff000b00000000 # dq 0x3000,0x0b00ffff
+00300000000000003c00000b00000000 # dq 0x3000,0x0b00003c
+"""
+
 # Two guests that do the same, one after the other. The numbers of `why` are in docs/ISA.md.
 ONE = """N: why 4 port 128 size 1 times 0 value 65
 N: why 3 port 96 size 2 times 0
@@ -143,10 +238,38 @@ def sector(code):
     return (code.ljust(510, b"\0") + b"\x55\xaa").ljust(1 << 20, b"\0")
 
 
-def packed(name, memory, disk):
-    """As PWNY's os/pack.py makes it"""
-    table = b"PWNYDISK" + struct.pack("<Q16sIIII", 1, name, 0, memory, 2048, len(disk) // 512)
-    return table.ljust(1 << 20, b"\0") + disk
+def packed(memory, **disks):
+    """As PWNY's os/pack.py makes it, with one disk of 1 MiB for each guest"""
+    table = b"PWNYDISK" + struct.pack("<Q", len(disks))
+    for i, (name, disk) in enumerate(disks.items()):
+        table += struct.pack("<16sIIII", name.encode(), 0, memory, 2048 * (i + 1), len(disk) // 512)
+    return table.ljust(1 << 20, b"\0") + b"".join(disks.values())
+
+
+class Cable:
+    """The other end of the network cable of a machine."""
+
+    def __init__(self, directory):
+        self.ours, self.theirs = f"{directory}/cable-end", f"{directory}/cable"
+        self.socket = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.socket.bind(self.ours)
+        self.socket.setblocking(False)
+        self.network = ["-netdev", f"dgram,id=cable,local.type=unix,local.path={self.theirs},"
+                        f"remote.type=unix,remote.path={self.ours}", "-device", "e1000,netdev=cable"]
+
+    def frames(self, kind):
+        """Those of this type that have come since the last time"""
+        found = []
+        while True:
+            try:
+                frame = self.socket.recv(2048)
+            except BlockingIOError:
+                return found
+            if frame[12:14] == kind:
+                found.append(frame)
+
+    def send(self, to, kind):
+        self.socket.sendto((to + b"\x02\0\0\0\0\x09" + kind).ljust(60, b"\0"), self.theirs)
 
 
 def main():
@@ -169,11 +292,12 @@ def main():
         subprocess.run(["target/debug/invis-ld", "--base", "0x1_0000", "tests/box/shades.i", "--library",
                         *libraries, "-o", program], check=True)
         disks = [box.disk_with_accounts(directory, f"/test/shades={program}")]
-        for name, content in [("tries", sector(TRIES)), ("speaks", packed(b"small", 32, sector(SPEAKS)))]:
+        for name, content in [("tries", sector(TRIES)), ("speaks", packed(32, small=sector(SPEAKS), card=sector(CARD)))]:
             with open(f"{directory}/{name}", "wb") as file:
                 file.write(content)
             disks.append(f"{directory}/{name}")
-        machine = box.Box(directory, disks, "2G")
+        cable = Cable(directory)
+        machine = box.Box(directory, disks, "2G", network=cable.network)
         try:
             machine.sign_in()
             machine.run("/sbin/module load vessel")
@@ -203,6 +327,24 @@ def main():
             check("the console has the keyboard again after possess is killed", machine.run("echo here") == "here\n")
             machine.type("possess small")
             machine.wait(r"\[small\] a guest speaks\n")
+            cable.frames(b"")
+            machine.type("start card")
+            machine.wait(r"\[card\] s")
+            # The address of QEMU's card, with one other bit for the second guest
+            card = bytes.fromhex("525400923456")
+            sent = cable.frames(b"\x88\xb5")
+            right = (b"\xff" * 6 + card + b"\x88\xb5").ljust(60, b"\0")
+            check("a guest sends frames, and those that can't be right are left out", sent == [right] * 2, sent)
+            cable.send(bytes.fromhex("525400000001"), b"\x88\x03")
+            cable.send(card, b"\x88\x05")
+            heard = machine.wait(r"r\n")
+            check("it gets a frame that is for it, and rings that make no sense do no harm",
+                  re.findall(r"\[card\] (\d)", heard) == ["5"] or "s5r" in heard, heard)
+            machine.type("guests")
+            listed = machine.wait(r"\npossess> ")
+            check("both guests are still on", listed.count(": on, ") == 2, listed)
+            machine.type("run id")
+            check("a program of InvisOS runs beside them", "root" in machine.wait(r"\npossess> "))
             machine.type("leave")
             machine.wait(r"\n[$#] ")
             check("and nothing stays of its guests")

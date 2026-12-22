@@ -245,6 +245,8 @@ constants:
     values: { DEVICE_LEFT: 255 }
   - title: "ioctl of /dev/vessel: a block of GUEST_BYTES about a guest, which docs/ISA.md describes; the bytes of its buffer; and what the block can ask for"
     values: { GUEST_ASK: 1, GUEST_BYTES: 512, GUEST_BUFFER: 4096, GUEST_MAKE: 1, GUEST_RUN: 2, GUEST_READ: 3, GUEST_WRITE: 4, GUEST_END: 5, GUEST_SHOW: 6, GUEST_KEYS: 7, GUEST_SAY: 8, GUEST_LETTERS: 9 }
+  - title: "More ioctls of /dev/vessel, with such a block too: gives a guest a place in the network, with the value as its card's address, first byte lowest, or takes it away with 0; sends count bytes of the buffer as a frame from its card; and puts the frame that has waited longest for it in the buffer, or makes count 0"
+    values: { GUEST_PLUG: 2, GUEST_SEND: 3, GUEST_TAKE: 4 }
   - title: "Why running a guest came back"
     values: { WHY_TICK: 1, WHY_READY: 2, WHY_IN: 3, WHY_OUT: 4, WHY_BIOS: 5, WHY_HALT: 6, WHY_MEMORY: 7, WHY_CRASH: 8, WHY_UNKNOWN: 9 }
   - title: "Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings"

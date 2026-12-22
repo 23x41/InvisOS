@@ -480,8 +480,12 @@ impl Devices for Host {
         match register {
             device::CONSOLE => self.output.write_all(&[value as u8]).ok(),
             device::NET_ADDRESS => {
-                self.cable.as_mut()?.on = value != 0;
-                self.console.frames.clear();
+                let cable = self.cable.as_mut()?;
+                // Another address is no news: this card takes every frame.
+                if value < 2 {
+                    cable.on = value != 0;
+                    self.console.frames.clear();
+                }
                 Some(())
             }
             device::SCREEN => self.display.as_mut().map(|d| d.pixels.fill(0)),

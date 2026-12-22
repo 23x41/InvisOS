@@ -297,6 +297,11 @@
 .equ GUEST_SAY, 8
 .equ GUEST_LETTERS, 9
 
+; More ioctls of /dev/vessel, with such a block too: gives a guest a place in the network, with the value as its card's address, first byte lowest, or takes it away with 0; sends count bytes of the buffer as a frame from its card; and puts the frame that has waited longest for it in the buffer, or makes count 0
+.equ GUEST_PLUG, 2
+.equ GUEST_SEND, 3
+.equ GUEST_TAKE, 4
+
 ; Why running a guest came back
 .equ WHY_TICK, 1
 .equ WHY_READY, 2

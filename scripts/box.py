@@ -61,7 +61,9 @@ def disk_with_accounts(directory, *programs):
 
 
 class Box:
-    def __init__(self, directory, disks, memory="1G", screen="1024x768"):
+    """NETWORK is QEMU's options for its network card, for example -nic user,model=e1000 for one with DHCP."""
+
+    def __init__(self, directory, disks, memory="1G", screen="1024x768", network=("-nic", "none")):
         self.directory, self.seen, self.width = directory, 0, int(screen.split("x")[0])
         boot, self.serial, monitor = (f"{directory}/{name}" for name in ("boot", "serial", "monitor"))
         subprocess.run([sys.executable, "scripts/box_disk.py", "target/box/x86_64-unknown-linux-gnu/release/invis-box",
@@ -69,7 +71,7 @@ class Box:
         drives = [part for i, disk in enumerate([boot, *disks])
                   for part in ("-drive", f"file={disk},format=raw,if=ide,index={i}")]
         self.process = subprocess.Popen([QEMU, "-enable-kvm", "-cpu", "host", "-m", memory, "-display", "none",
-                                         "-nic", "none", "-serial", f"file:{self.serial}", "-monitor",
+                                         *network, "-serial", f"file:{self.serial}", "-monitor",
                                          f"unix:{monitor},server,nowait", *drives], stdin=subprocess.DEVNULL)
         self.monitor = socket.socket(socket.AF_UNIX)
         for _ in range(100):

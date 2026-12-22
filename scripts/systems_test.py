@@ -37,7 +37,8 @@ class Host:
         os.mkdir(directory)
         for source, copy in [(disk, "disk"), (packed, "guests")]:
             subprocess.run(["cp", "--sparse=always", source, f"{directory}/{copy}"], check=True)
-        self.machine = box.Box(directory, [f"{directory}/disk", f"{directory}/guests"], "2G")
+        self.machine = box.Box(directory, [f"{directory}/disk", f"{directory}/guests"], "2G",
+                               network=("-nic", "user,model=e1000"))
         self.mark = 0
 
     def open(self):
@@ -52,10 +53,9 @@ class Host:
 
     def heard(self, name):
         """What a guest wrote to its serial port since the last question. possess may cut a line in two, so
-        the lines are joined again."""
+        the lines are joined again; and the console may have begun a line before it."""
         start = f"[{name}] "
-        return "".join(line[len(start):] for line in self.machine.text()[self.mark:].split("\n")
-                       if line.startswith(start))
+        return "".join(line.partition(start)[2] for line in self.machine.text()[self.mark:].split("\n"))
 
     def hear(self, name, wanted, seconds=40):
         end = time.monotonic() + seconds
@@ -119,6 +119,18 @@ def both(host, check):
     host.key("alt-f2")
     host.ask("catg64", "cat readme.txt", "Type a program's name to run it")
     check("each answers while the other is on, and Alt+F2 and Alt+F3 switch")
+    host.back()
+    host.show("pwnslopsy")
+    host.ask("pwnslopsy", "net", "gateway")
+    address = re.search(r"address (\d+\.\d+\.\d+\.\d+)", host.heard("pwnslopsy"))[1]
+    host.ask("pwnslopsy", "ping 10.0.2.2", "10.0.2.2 answers after")
+    host.key("alt-f2")
+    host.ask("catg64", f"ping {address} 2", "2 received")
+    check("both are online, and CATG64 pings PwnSlopSy")
+    host.back()
+    pinged = host.order(f"run ping -n 2 {address}")
+    check("so does InvisOS, while they go on", "2 of 2 answered" in pinged, pinged)
+    host.show("catg64")
     host.ask("catg64", "gui", "gui: ")
     host.key("alt-f3")
     host.ask("pwnslopsy", "time", "seconds since the start")

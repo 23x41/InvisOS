@@ -159,6 +159,10 @@ impl Devices for Host {
             device::CONSOLE => self.screen.put(value as u8),
             device::NET_ADDRESS => {
                 let card = self.card.as_mut()?;
+                if value > 1 {
+                    card.also(value);
+                    return Some(());
+                }
                 // What is sent before the cable is in gets lost, and with it the first questions.
                 let patience = self.clock.now() + CABLE;
                 while value != 0 && !card.linked() && self.clock.now() < patience {

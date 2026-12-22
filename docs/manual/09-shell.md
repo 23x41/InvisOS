@@ -415,6 +415,7 @@ possess> show catg64
 | `show NAME` | Gives it the screen, the keyboard and the mouse. **Alt+F1 leads back.** From one guest, Alt+F2 and Alt+F3 go to the first and the second; at the prompt they do nothing |
 | `end NAME` | Turns it off, as if the power failed |
 | `count` | How often a second each was stopped since the last `count`, and why |
+| `run COMMAND` | Runs a program of InvisOS and waits for it, while the guests go on: `run ping -n 2 10.0.2.16` |
 | `leave` | Ends all of them, and `possess` |
 
 `possess NAME...` starts the named ones at once. What a guest writes to its serial port goes to that of the PC, with its name in front. Its
@@ -422,8 +423,15 @@ disk is written for real, on the packed image, so shut a system down before you 
 
 **What a guest has.** A processor in 16-bit mode, as a BIOS leaves it; the memory it was packed with; up to four IDE disks; a PS/2 keyboard and
 mouse with a wheel; a timer, two interrupt controllers, a clock and a serial port that nobody can type at; and a graphics card like VirtualBox's, which offers pictures
-up to the size of your screen. A smaller one is in the middle, and of a larger one, which InvisOS as a guest may make, only the middle shows. It has no network, no sound, one processor, and no virtual machines of its own. On a
+up to the size of your screen. A smaller one is in the middle, and of a larger one, which InvisOS as a guest may make, only the middle shows. Its network card is
+described below. It has no sound, one processor, and no virtual machines of its own. On a
 screen with text, signs that aren't ASCII are replaced by what looks most like them.
+
+**Network.** Each guest has an Intel 82540EM card with an address of its own, made from that of the PC's card. The guests, InvisOS and
+whatever the PC's cable leads to are one network. So each guest gets its own IP address by DHCP, and all of them reach each other and the
+outside. If the PC has no card, only the guests reach each other. The card never interrupts, and `possess` looks at its registers a
+thousand times a second. That is enough for the drivers of CATG64, PwnSlopSy and InvisOS, but not for Linux's. Up to 127 frames wait for a
+guest that is busy; more are lost.
 
 **How it works.** The host, `crates/invis-box`, only runs the guest's processor. Whenever the guest uses a port, calls the BIOS or sleeps,
 it stops, and `possess` does what the PC would have done: `organs.veil` is its devices, `rites.veil` its BIOS. Each guest runs for up to 4

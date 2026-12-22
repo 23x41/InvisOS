@@ -23,6 +23,8 @@ const MOST: u64 = 3 << 30;
 /// Where a guest finds the pixels of its graphics card, and how many bytes they have.
 const PIXELS: u64 = 0xe000_0000;
 const PIXELS_SIZE: u64 = 16 << 20;
+/// And where memory for the registers of another device is, one big page.
+const REGISTERS: u64 = 0xf000_0000;
 
 /// Places in the big page that a guest needs for itself.
 const NESTED: u64 = PAGE; // six tables
@@ -215,11 +217,12 @@ struct Row {
 }
 
 struct Guest {
-    /// The big page for itself, which begins with the VMCB; then its memory and its pixels.
+    /// The big page for itself, which begins with the VMCB; then its memory, its pixels and the registers.
     own: u64,
     memory: u64,
     size: u64,
     pixels: u64,
+    registers: u64,
     /// An interrupt or error that has to come before anything else.
     event: u64,
     asked: Asked,
@@ -280,6 +283,7 @@ impl Guests {
         self.give_back(guest.own, BIG);
         self.give_back(guest.memory, guest.size);
         self.give_back(guest.pixels, PIXELS_SIZE);
+        self.give_back(guest.registers, BIG);
         true
     }
 
@@ -297,17 +301,15 @@ impl Guests {
             if !(LEAST..=MOST).contains(&size) || size % BIG != 0 {
                 return false;
             }
-            let Some(own) = self.take(1) else { return false };
-            let Some(memory) = self.take(size / BIG) else {
-                self.give_back(own, BIG);
+            let sizes = [BIG, size, PIXELS_SIZE, BIG];
+            let parts = sizes.map(|bytes| self.take(bytes / BIG));
+            let [Some(own), Some(memory), Some(pixels), Some(registers)] = parts else {
+                for (part, bytes) in parts.into_iter().zip(sizes) {
+                    part.inspect(|&address| self.give_back(address, bytes));
+                }
                 return false;
             };
-            let Some(pixels) = self.take(PIXELS_SIZE / BIG) else {
-                self.give_back(own, BIG);
-                self.give_back(memory, size);
-                return false;
-            };
-            let guest = Guest { own, memory, size, pixels, event: 0, asked: Asked::Nothing, stops: 0 };
+            let guest = Guest { own, memory, size, pixels, registers, event: 0, asked: Asked::Nothing, stops: 0 };
             guest.map();
             self.guests[number as usize] = Some(guest);
         }
@@ -368,13 +370,18 @@ impl Guest {
     }
 
     /// Where `len` bytes of the guest's memory really are, if it has them: they may lie in its
-    /// memory or among its pixels.
+    /// memory, among its pixels or among the registers.
     fn part(&self, place: u64, len: u64) -> Option<u64> {
         let inside = |start: u64, size: u64, real: u64| {
             let from = place.checked_sub(start)?;
             (from <= size && len <= size - from).then_some(real + from)
         };
-        inside(0, self.size, self.memory).or_else(|| inside(PIXELS, PIXELS_SIZE, self.pixels))
+        self.parts().into_iter().find_map(|(start, size, real)| inside(start, size, real))
+    }
+
+    /// All that the guest can reach: from where, how much, and where it really is.
+    fn parts(&self) -> [(u64, u64, u64); 3] {
+        [(0, self.size, self.memory), (PIXELS, PIXELS_SIZE, self.pixels), (REGISTERS, BIG, self.registers)]
     }
 
     /// The nested page tables: 4 GiB, in pages of 2 MiB.
@@ -382,7 +389,7 @@ impl Guest {
         let table = |n: u64| self.own + NESTED + n * PAGE;
         set(table(0), table(1) | 7);
         (0..4).for_each(|n| set(table(1) + 8 * n, table(2 + n) | 7));
-        for (start, size, real) in [(0, self.size, self.memory), (PIXELS, PIXELS_SIZE, self.pixels)] {
+        for (start, size, real) in self.parts() {
             for page in 0..size / BIG {
                 set(table(2) + 8 * (start / BIG + page), real + page * BIG | 0x87);
             }
