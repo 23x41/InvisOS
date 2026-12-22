@@ -10,7 +10,7 @@
     .extern device_register
     .extern net_attach, net_detach, net_input
     .extern to_user, from_user, veil_clear, veil_index, veil_divide
-    .extern fix_fault
+    .extern fix_fault, net_watch, net_send, net_receive, move_bytes
 
 ; export_list() -> r0 = where the list starts
 export_list:
@@ -107,5 +107,17 @@ exports:
     RET
     .string "fix_fault"
     LEA r0, fix_fault
+    RET
+    .string "net_watch"
+    LEA r0, net_watch
+    RET
+    .string "net_send"
+    LEA r0, net_send
+    RET
+    .string "net_receive"
+    LEA r0, net_receive
+    RET
+    .string "move_bytes"
+    LEA r0, move_bytes
     RET
     .string ""

@@ -15,6 +15,8 @@ const RECEIVE_RING: usize = 0x2800;
 const SEND_RING: usize = 0x3800;
 const MULTICAST: usize = 0x5200;
 const ADDRESS: usize = 0x5400;
+/// How many addresses the card can listen to, 8 bytes each.
+const ADDRESSES: usize = 16;
 /// In a ring's registers: its length, the card's place in it, and ours.
 const LENGTH: usize = 0x08;
 const HEAD: usize = 0x10;
@@ -121,9 +123,27 @@ impl Card {
     pub fn turn(&mut self, on: bool) {
         self.on = on;
         self.set(RECEIVE, if on { RECEIVE_ON } else { 0 });
+        if !on {
+            (1..ADDRESSES).for_each(|n| self.set(ADDRESS + 8 * n + 4, 0));
+        }
         while self.received().is_some() {
             self.done();
         }
+    }
+
+    /// Takes frames for this address too. False if there are too many.
+    pub fn also(&mut self, address: u64) -> bool {
+        let [_, _, bytes @ ..] = address.to_be_bytes();
+        let low = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
+        let high = 1 << 31 | u32::from(u16::from_le_bytes([bytes[4], bytes[5]]));
+        let place = |n: usize| ADDRESS + 8 * n;
+        let there = (0..ADDRESSES).any(|n| self.get(place(n)) == low && self.get(place(n) + 4) == high);
+        let free = (1..ADDRESSES).find(|&n| self.get(place(n) + 4) >> 31 == 0);
+        if let (false, Some(n)) = (there, free) {
+            self.set(place(n), low);
+            self.set(place(n) + 4, high);
+        }
+        there || free.is_some()
     }
 
     /// The length of the entry that comes next, if the card has filled it.

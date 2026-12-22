@@ -124,6 +124,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] `possess`, with all devices of their PCs in Veil: `scripts/guest_test.py`
     - [x] Stops a second measured: fast enough to leave the timer and the interrupt controllers in Veil
     - [x] CATG64 and PwnSlopSy, alone and together: `scripts/systems_test.py`
+    - [x] A network card for each guest, and a switch in the driver: both tests
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

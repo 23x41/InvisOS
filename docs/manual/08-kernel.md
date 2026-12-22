@@ -428,11 +428,16 @@ does what it does for the program itself, such as making a cleared page, and let
 pointer, 8 bytes each, and waits for the first; 64 can wait, and then the oldest are lost. When the last descriptor closes, also
 because the program crashed, the console's text is back.
 
-**Guests.** `vessel` is the driver of `/dev/vessel`, for [other systems beside InvisOS](#guests). There is only one request, `GUEST_ASK`, with
+**Guests.** `vessel` is the driver of `/dev/vessel`, for [other systems beside InvisOS](#guests). Its request `GUEST_ASK` comes with
 a block that says what the host should do with a guest, as [the machine chapter](#guest-blocks) describes. The host checks the block and
 reads it through the program's page table, so the driver only brings missing pages, as for the screen. One program at a time
 has the guests; others get `EBUSY`. When it ends, for whatever reason, so do its guests. On a machine that can't have
 any, loading the module fails with `ENXIO`.
+
+The driver is also the switch between the guests, this machine and the cable. `net_watch` lets it see every frame that comes from the
+card and every one that the kernel sends, and it takes out those that are only for a guest. What a guest sends goes to another guest, to
+`net_receive`, to the cable with `net_send`, or to all of them, by the address it is for. `possess`, which imitates the guests' cards, gives a guest its
+place with `GUEST_PLUG`, hands in frames with `GUEST_SEND`, and fetches them with `GUEST_TAKE`. For each guest 64 pages of memory hold those that wait.
 
 ## Loadable modules {#modules}
 
