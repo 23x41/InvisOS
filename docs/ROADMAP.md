@@ -138,6 +138,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] A tracker, `requiem`, and a piano, `ivory`: the screen test `composer`
     - [x] Quiet games, `cairn`, `omens`, `patience` and `regicide`: the screen test `pastimes`, and `crowns` for the rules of chess
     - [x] A level editor, `sexton`: the screen test `digging`
+    - [x] Two players over the network, in `serpent` and `regicide`: the screen tests `tied` and `rivals`, and `scripts/tether_test.py`
     - [ ] Two players, real 3D
     - [ ] The shell and its tools; settings and desktop programs; the internet; packages; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security

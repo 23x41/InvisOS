@@ -1,0 +1,65 @@
+# screen 1200x620
+# Two programs tied together over the network, here both on one machine. Both must show the same serpents, though
+# each only knows what its own player types: the one who waited turns up, the other one down and then into the wall. Then
+# both want another round.
+wait 100
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type serpent wait\n
+wait 1500
+picture waiting
+type \x1bOQ
+wait 1500
+type serpent 127.0.0.1\n
+wait 1500
+move -200 -185
+wait 60
+press 1
+wait 60
+move 520 -60
+wait 60
+release 1
+wait 200
+picture begun
+hold 208
+wait 60
+let 208
+wait 400
+picture turned
+wait 3000
+picture over
+hold 28
+wait 60
+let 28
+wait 500
+picture asked
+move -620 -2
+wait 60
+press 1
+release 1
+wait 200
+hold 28
+wait 60
+let 28
+wait 1200
+picture again
+type \x1bOS
+wait 1000
+picture gone
+move 700 2
+wait 60
+press 1
+release 1
+wait 200
+type \x1bOS
+wait 1000
+move -260 528
+wait 60
+wait 100
+picture leave
+press 1
+release 1
+wait 1500
+type exit\n

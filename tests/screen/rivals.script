@@ -1,0 +1,128 @@
+# screen 1360x760
+# Chess between two programs tied together over the network, here both on one machine: the fool's mate, and then another
+# game with the sides changed. Who waited has white at first. Clicks out of turn do nothing.
+wait 100
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type regicide wait\n
+wait 1500
+picture waiting
+type \x1bOQ
+wait 1500
+type regicide 127.0.0.1\n
+wait 1500
+move -280 -255
+wait 60
+press 1
+wait 60
+move 590 -60
+wait 60
+release 1
+wait 200
+picture begun
+move -83 332
+wait 60
+press 1
+release 1
+wait 200
+move 0 -96
+wait 60
+press 1
+release 1
+wait 200
+move -607 -238
+wait 60
+press 1
+release 1
+wait 200
+move 39 332
+wait 60
+press 1
+release 1
+wait 200
+move 0 -48
+wait 60
+press 1
+release 1
+wait 200
+move 568 50
+wait 60
+press 1
+release 1
+wait 200
+picture chosen
+move 0 -96
+wait 60
+press 1
+release 1
+wait 200
+move -520 94
+wait 60
+press 1
+release 1
+wait 200
+move 0 -96
+wait 60
+press 1
+release 1
+wait 200
+move 568 146
+wait 60
+press 1
+release 1
+wait 200
+move -192 -192
+wait 60
+press 1
+release 1
+wait 200
+wait 500
+picture dead
+type n
+wait 300
+picture asked
+move -463 -190
+wait 60
+press 1
+release 1
+wait 200
+type n
+wait 500
+picture changed
+move 655 334
+wait 60
+press 1
+release 1
+wait 200
+move 0 -96
+wait 60
+press 1
+release 1
+wait 200
+wait 300
+picture moved
+move -655 -238
+wait 60
+press 1
+release 1
+wait 200
+type \x1bOS
+wait 1000
+picture gone
+move 690 2
+wait 60
+press 1
+release 1
+wait 200
+type \x1bOS
+wait 1000
+move -170 668
+wait 60
+wait 100
+picture leave
+press 1
+release 1
+wait 1500
+type exit\n

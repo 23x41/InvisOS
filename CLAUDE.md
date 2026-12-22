@@ -97,8 +97,10 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `tests/screen/` | Scripts for the keyboard and pointer, with the expected pictures of the screen |
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
 | `tests/box/` | The test program of `scripts/guest_test.py` |
+| `tests/tether/` | The test program of `scripts/tether_test.py` |
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/ouija_test.py` | Every command of `ouija`, between two VMs with that cable; part of `make test` |
+| `scripts/tether_test.py` | `userspace/lib/tether.veil`, which games for two use, between two VMs with that cable; part of `make test` |
 | `scripts/guest_test.py` | Guests, in QEMU on `crates/invis-box`; part of `make test`, skipped without KVM on an AMD processor |
 | `scripts/sound_test.py` | The AC'97 card of `crates/invis-box`, in QEMU, sample by sample; part of `make test`, skipped without KVM |
 | `scripts/systems_test.py` | CATG64 and PwnSlopSy as guests; part of `make test`, skipped without `images/guests.img` or `INVISOS_GUESTS` |

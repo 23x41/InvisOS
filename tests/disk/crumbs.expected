@@ -1,7 +1,7 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16011 frames free
+[kernel] 16009 frames free
 [kernel] disk 0 is the root file system
 $ /test/visits /test/files/visits
 901 visits, as Chromium: 900, in another order: 1, wrong: 0
 $ exit
-[kernel] every process has ended; 16011 frames free
+[kernel] every process has ended; 16009 frames free

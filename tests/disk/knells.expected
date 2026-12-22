@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16011 frames free
+[kernel] 16009 frames free
 [kernel] disk 0 is the root file system
 $ dirge -o /tmp/new.wav /test/files/same.wav
 $ cmp /tmp/new.wav /test/files/same.made
@@ -30,4 +30,4 @@ dirge: there is no sound card
 $ dirge /test/files/none.wav
 dirge: there is no sound card
 $ exit
-[kernel] every process has ended; 16011 frames free
+[kernel] every process has ended; 16009 frames free

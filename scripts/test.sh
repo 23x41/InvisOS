@@ -350,6 +350,9 @@ else
     ouija=$!
     timeout 200 python3 scripts/sound_test.py >"$tmp/played" 2>&1 &
     played=$!
+    ( "$ld" --base "$user_base" tests/tether/knots.i --library userspace/lib/*.i -o "$tmp/knots" &&
+        timeout 200 python3 scripts/tether_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk" "$tmp/knots" ) >"$tmp/tied" 2>&1 &
+    tied=$!
     timeout 200 python3 scripts/guest_test.py >"$tmp/guests" 2>&1 &
     guests=$!
     timeout 300 python3 scripts/systems_test.py >"$tmp/systems" 2>&1 &
@@ -363,6 +366,11 @@ else
         ok "two machines use ouija"
     else
         fail "ouija between two machines: $(cat "$tmp/ouija")"
+    fi
+    if wait "$tied"; then
+        ok "programs on two machines are tied together over a bad network"
+    else
+        fail "tether between two machines: $(cat "$tmp/tied")"
     fi
     if wait "$played"; then
         ok "the sound card: $(tail -n 1 "$tmp/played")"

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16011 frames free
+[kernel] 16009 frames free
 [kernel] disk 0 is the root file system
 $ /test/drape /test/files/c000.html /test/files/c001.html /test/files/c002.html /test/files/c003.html /test/files/c004.html /test/files/c005.html /test/files/c006.html /test/files/c007.html /test/files/c008.html /test/files/c009.html > /tmp/looks
 $ cmp /tmp/looks /test/files/g00.looks
@@ -26,4 +26,4 @@ $ cmp /tmp/looks /test/files/g10.looks
 $ /test/drape /test/files/c110.html /test/files/c111.html /test/files/c112.html /test/files/c113.html /test/files/c114.html /test/files/c115.html /test/files/c116.html /test/files/c117.html /test/files/c118.html /test/files/c119.html > /tmp/looks
 $ cmp /tmp/looks /test/files/g11.looks
 $ exit
-[kernel] every process has ended; 16011 frames free
+[kernel] every process has ended; 16009 frames free

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16011 frames free
+[kernel] 16009 frames free
 [kernel] disk 0 is the root file system
 $ /test/skeleton signs /test/files/signs.txt
 3412 signs, wrong: 0
@@ -52,4 +52,4 @@ $ /test/skeleton damage /test/files/marks.html 60
 $ /test/skeleton damage /test/files/deeper.htm 3
 3 damaged pages, and every tree holds
 $ exit
-[kernel] every process has ended; 16011 frames free
+[kernel] every process has ended; 16009 frames free

@@ -272,13 +272,13 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `seance [calm]` | [The desktop](#desktop) |
 | `crypt [DIRECTORY]` | Files, in a window of the desktop |
 | `hour` | A clock, in a window of the desktop |
-| `serpent` | [A game](#games): a snake that grows |
+| `serpent [wait\|HOST]` | [A game](#games): a snake that grows, alone or against another player |
 | `crypts [LEVEL]` | [A game](#games): a maze seen from inside |
 | `sexton [FILE]` | [Digs levels](#games) for `crypts`, in a window |
 | `cairn` | [A game](#games): falling stones that must leave no gaps |
 | `omens [1-3]` | [A game](#games): find what is buried in a field |
 | `patience` | [A game](#games): the card game for one |
-| `regicide [1-3]` | [A game](#games): chess against the machine |
+| `regicide [1-3\|wait\|HOST]` | [A game](#games): chess against the machine or another player |
 | `dirge [FILE or DIRECTORY]...` | [Plays songs and WAV files](#music), or a song from its input |
 | `requiem [FILE]` | [Writes songs](#music) |
 | `ivory [FILE]` | [A piano](#music), which records into a song |
@@ -390,6 +390,11 @@ U takes a move back, as often as you like up to 256 moves, and N deals again.
 `regicide` knows all rules of chess, with castling, taking in passing, and the draws by repetition and by too few pieces, but not the one after fifty moves. Click on a
 piece, then on one of the places that light up. The machine thinks further ahead the higher the number is. S changes sides, U takes back your last move, and N begins again.
 
+`serpent` and `regicide` can be played by two, on two machines that reach each other over the network. One player types `serpent wait`, the other
+`serpent HOST` with the name or address of the first machine; the same goes for `regicide`. In `serpent` whoever hits a wall or a snake has lost, and the next round begins
+once both have pressed Enter. In `regicide` who waited has white, there is no undo, and when the game is over N begins another one with the sides changed,
+once both want it. The games use UDP port 2666. Nothing they send is encrypted.
+
 `crypts` is a maze seen from inside. Light every candle, then find the gate, which leads to the next of three levels. Ghosts come through walls and
 take your light. Some walls can't be seen, only felt.
 
@@ -411,7 +416,8 @@ A level is a text with up to 32 lines of 32 characters: `#`, `%` and `=` are wal
 gate, `k` a candle, `g` a ghost, `@` the start, and anything else floor.
 
 A game of your own begins with `revel.veil`, which has the frames, keys, pictures, chance and best scores; `serpent.veil` is a short example. `chant.veil` makes sounds,
-`tide.veil` has sines and roots, and `crown.veil` the rules of chess and the search for a good move.
+`tide.veil` has sines and roots, `crown.veil` the rules of chess and the search for a good move, and `tether.veil` ties two
+programs together over the network: every number that one says, the other hears once and in order, even if packets get lost.
 
 ## Music {#music}
 

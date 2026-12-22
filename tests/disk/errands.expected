@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16011 frames free
+[kernel] 16009 frames free
 [kernel] disk 0 is the root file system
 $ /test/errands /test/files/answers
 ## parts of 4000
@@ -311,4 +311,4 @@ usage: get [http[s]://]HOST[:PORT][/PATH] [FILE]
 $ get no.such.name
 get: no such host: no.such.name
 $ exit
-[kernel] every process has ended; 16011 frames free
+[kernel] every process has ended; 16009 frames free

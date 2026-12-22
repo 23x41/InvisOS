@@ -25,7 +25,7 @@ output=$("$vm" --deterministic --disk "$image" "$kernel" "${modules[@]}" </dev/n
     echo "$output" >&2
     exit 1
 }
-if ! grep -q '^install: .* are on disk 0$' <<<"$output"; then
+if ! grep -q '^install: .* are on disk 0$' <<<"$output" || grep -q 'too many named modules' <<<"$output"; then
     echo "$output" >&2
     exit 1
 fi

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 10488 frames free
+[kernel] 10418 frames free
 $ /test/measure
 third 4599676419421066581
 tenth 4591870180066957722
@@ -62,4 +62,4 @@ note 65.406391325
 3
 read -12.750000000
 $ exit
-[kernel] every process has ended; 10488 frames free
+[kernel] every process has ended; 10418 frames free
