@@ -1,0 +1,54 @@
+# screen 760x320
+# sound
+# The volume in the strip: the wheel, a click and the keyboard's keys change it, and /test/loud says what
+# the kernel makes of that. A desktop that begins later finds it as it was.
+wait 100
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 1500
+type /test/loud\n
+wait 500
+move 170 125
+wait 100
+wheel 1
+wheel 1
+wait 100
+picture softer
+type /test/loud\n
+wait 500
+press 1
+release 1
+wait 100
+type /test/loud\n
+wait 500
+picture quiet
+hold 176
+let 176
+wait 100
+hold 174
+let 174
+wait 100
+hold 174
+let 174
+wait 100
+type /test/loud\n
+wait 500
+picture keys
+type exit\n
+wait 1000
+move -80 0
+wait 100
+picture leave
+press 1
+release 1
+wait 1500
+type seance calm\n
+wait 6000
+picture again
+move 90 125
+wait 100
+press 1
+release 1
+wait 1500
+type exit\n

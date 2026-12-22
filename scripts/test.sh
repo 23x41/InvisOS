@@ -280,7 +280,7 @@ each disk_test tests/disk/*/
 # pictures that the script takes must be those in NAME/, pixel for pixel (scripts/picture.py).
 # A script can begin with "# screen WIDTHxHEIGHT"; otherwise it has 480 x 270 pixels. With a line
 # "# disk" it boots from a disk, to a root shell, or with "# accounts" as well to the login; files in
-# NAME/files/ are then /test/files/FILE.
+# NAME/files/ are then /test/files/FILE. With a line "# sound" it has a sound card.
 screen_test() {
     local script=$1
     name=${script%.script}
@@ -318,10 +318,12 @@ screen_test() {
             modules=()
         fi
     fi
+    sound=()
+    ! grep -q '^# sound$' "$script" || sound=(--sound "$own/sound")
     rm -rf "$own/pictures"
     mkdir "$own/pictures"
     status=0
-    timeout 120 "$vm" --deterministic "${disk[@]}" --screen "${size:-480x270}" --script "$script" \
+    timeout 120 "$vm" --deterministic "${disk[@]}" "${sound[@]}" --screen "${size:-480x270}" --script "$script" \
         --pictures "$own/pictures" "$tmp/kernel.i" "${modules[@]}" \
         </dev/null >"$own/out1" 2>"$own/err" || status=$?
     same=1

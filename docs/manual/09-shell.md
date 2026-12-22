@@ -274,7 +274,8 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `hour` | A clock, in a window of the desktop |
 | `serpent` | [A game](#games): a snake that grows |
 | `crypts [LEVEL]` | [A game](#games): a maze seen from inside |
-| `dirge [SONG]` | [Plays a song](#music), from its input if none is named |
+| `dirge [FILE or DIRECTORY]...` | [Plays songs and WAV files](#music), or a song from its input |
+| `dirge -o NEW.wav FILE` | Makes a WAV file of a song or another WAV file |
 | `medium [ADDRESS or /PATH/FILE]` | [The browser](#browser), in a window of the desktop |
 | `/sbin/login` | Asks for a name and a password, and runs that user's shell |
 | `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
@@ -342,7 +343,8 @@ password. F1 there, or *text login*, gives the login of the console instead. Wit
 Windows are apparitions in drifting fog. The one in use is nearly solid, with a green outline. The others fade until only an outline and a
 title are left, and come back when the pointer nears them. Drag a window by its title, and close it with the `x`.
 
-The strip at the bottom starts a `shell`, `files`, the `web` or the `hour`, hides the windows, switches to calm, leaves, and shows the time, in UTC.
+The strip at the bottom starts a `shell`, `files`, the `web` or the `hour`, hides the windows, switches to calm, leaves, and shows the time, in UTC. If there is a sound card, it also
+shows how loud all sound is: turn the wheel over it, or click on it for silence. The keys for that which some keyboards have work too.
 
 | Key | What it does |
 | --- | --- |
@@ -357,7 +359,7 @@ In the file window, files that end in `.i` or `.veil` are empty outlines until t
 a directory, or a `.veil` file or text that can be seen, such as `.iasm`, in `conjure`. The wheel moves the list, or, when the pointer is on the
 right, what is in the file.
 
-Calm mode has no fog, no fading and no tails. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`.
+Calm mode has no fog, no fading, no tails, and no sounds when windows come and go. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`.
 
 A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
 `happening` waits for a key, the pointer or the end. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
@@ -389,7 +391,11 @@ and `tide.veil` has sines and roots.
 
 ## Music {#music}
 
-`dirge /lib/songs/vigil` plays the song that comes with InvisOS. A song is a text:
+`dirge /lib/songs/vigil` plays the song that comes with InvisOS. It takes any number of songs, WAV files and directories with them, and plays one after another. From a shell in the
+desktop it has a window with the list and a picture of the sound. Space makes it wait, `n` and `p` go to the next one and the one before, and `q` ends it. Click on a name to hear it, or in a WAV
+file on the line to go there. WAV files may have 8 to 32 bits, whole numbers, any rate and up to eight ears, of which two are heard.
+
+A song is a text:
 
 ```text
 tempo 100                       # beats in a minute, each of four steps
@@ -400,7 +406,7 @@ lead c4 - e4 . | g#4 - - .      # a word for each step
 
 A note has its octave behind it; `a4` is 440 Hz. `-` holds the note before, `.` is silence, and `|` is only for the eye. A voice that has several lines goes
 on where the one before ended. There are up to eight voices of 2048 steps, and the waves are `square`, `saw`, `triangle`, `noise` and `smooth`. If a line isn't right, `dirge` says
-which. Programs play songs with `hymn.veil`.
+which. Programs read and play songs with `hymn.veil`, and WAV files with `knell.veil`.
 
 ## The browser {#browser}
 

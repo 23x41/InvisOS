@@ -1,0 +1,24 @@
+dirge -o /tmp/new.wav /test/files/same.wav
+cmp /tmp/new.wav /test/files/same.made
+dirge -o /tmp/new.wav /test/files/lower.wav
+cmp /tmp/new.wav /test/files/lower.made
+dirge -o /tmp/new.wav /test/files/old.wav
+cmp /tmp/new.wav /test/files/old.made
+dirge -o /tmp/new.wav /test/files/fine.wav
+cmp /tmp/new.wav /test/files/fine.made
+dirge -o /tmp/new.wav /test/files/finest.wav
+cmp /tmp/new.wav /test/files/finest.made
+dirge -o /tmp/new.wav /test/files/many.wav
+cmp /tmp/new.wav /test/files/many.made
+dirge -o /tmp/new.wav /test/files/cut.wav
+cmp /tmp/new.wav /test/files/cut.made
+dirge -o /tmp/new.wav /test/files/one.wav
+cmp /tmp/new.wav /test/files/one.made
+dirge -o /tmp/new.wav /test/files/none.wav
+cmp /tmp/new.wav /test/files/none.made
+dirge -o /tmp/new.wav /test/files/real.wav
+dirge -o /tmp/new.wav /test/files/short.wav
+dirge -o /tmp/new.wav /test/files/silly.wav
+dirge /test/files
+dirge /test/files/none.wav
+exit
