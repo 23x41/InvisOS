@@ -69,7 +69,7 @@ type \x1bOQ
 wait 1500
 type exit\n
 wait 1500
-move 232 367
+move 232 347
 wait 100
 picture leave
 press 1

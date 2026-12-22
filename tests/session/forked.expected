@@ -1,8 +1,8 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 10612 frames free
+[kernel] 10501 frames free
 $ /test/forked
 the thread was woken
 7
 0
 $ exit
-[kernel] every process has ended; 10612 frames free
+[kernel] every process has ended; 10501 frames free
