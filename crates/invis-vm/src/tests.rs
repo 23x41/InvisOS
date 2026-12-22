@@ -605,3 +605,72 @@ fn the_display_draws() {
     assert!(!vm.draw(0x4000, 100, true, d));
     assert_eq!(vm.ring, KERNEL_RING);
 }
+
+/// A host that gives the bytes of a block back in the other order, unless it is told to refuse.
+struct Mirror;
+
+impl Devices for Mirror {
+    fn read(&mut self, _: u64) -> Option<u64> {
+        None
+    }
+    fn write(&mut self, _: u64, _: u64) -> Option<()> {
+        None
+    }
+    fn guest(&mut self, fields: &mut guest::Fields, data: &mut [u8; guest::DATA]) -> bool {
+        data[..fields[guest::field::COUNT] as usize].reverse();
+        fields[guest::field::VALUE] += 1;
+        fields[guest::field::WHAT] != guest::what::END
+    }
+}
+
+#[test]
+fn blocks_about_guests_go_through_the_page_table() {
+    use guest::{BLOCK, field, what};
+    let mut memory = vec![0; 0x40000];
+    let table = map(&mut memory, 0x5000, 0x20000, page::WRITE | page::USER);
+    let mut vm = Vm::new(&mut memory, cache());
+    vm.set_page_table(table);
+    let set = |vm: &mut Vm, field: usize, value| vm.store(0x5000 + 8 * field as u64, 8, value).unwrap();
+    let ask = |vm: &mut Vm, at, len| {
+        let worked = vm.guest(at, len, &mut Mirror);
+        (worked, vm.control[control::FAULT_ADDRESS], vm.control[control::FAULT_ACCESS])
+    };
+    let size = BLOCK as u64;
+    set(&mut vm, field::WHAT, what::READ);
+    set(&mut vm, field::BUFFER, 0x5000);
+    set(&mut vm, field::COUNT, 0);
+    set(&mut vm, field::VALUE, 6);
+    assert!(ask(&mut vm, 0x5000, size).0);
+    assert_eq!(vm.load(0x5000 + 8 * field::VALUE as u64, 8), Ok(7));
+    assert_eq!(vm.ring, KERNEL_RING);
+    // A buffer must have room for all that could come back, so this one would need a second page.
+    set(&mut vm, field::BUFFER, 0x5800);
+    let fault = Access::Write as u64;
+    assert_eq!(ask(&mut vm, 0x5000, size), (false, 0x67ff, fault));
+    assert_eq!(vm.load(0x5000 + 8 * field::VALUE as u64, 8), Ok(7)); // the host wasn't asked
+    set(&mut vm, field::BUFFER, 0x5000);
+    // A block of another size, too many bytes, and what the host refuses
+    assert_eq!(ask(&mut vm, 0x5000, size - 8), (false, 0, 3));
+    set(&mut vm, field::COUNT, guest::DATA as u64 + 1);
+    assert_eq!(ask(&mut vm, 0x5000, size), (false, 0, 3));
+    set(&mut vm, field::COUNT, 0);
+    set(&mut vm, field::WHAT, what::END);
+    assert_eq!(ask(&mut vm, 0x5000, size), (false, 0, 3));
+    // The kernel's own memory is out of reach, although the kernel asks.
+    assert!(!ask(&mut vm, KERNEL_BASE + 0x20000, size).0);
+}
+
+#[test]
+fn bytes_that_belong_to_a_block_go_there_and_back() {
+    use guest::{BLOCK, field};
+    let mut memory = vec![0; 0x40000];
+    let table = map(&mut memory, 0x5000, 0x20000, page::WRITE | page::USER);
+    let mut vm = Vm::new(&mut memory, cache());
+    vm.set_page_table(table);
+    // The block is the buffer's end too: it is written last.
+    vm.store(0x5000 + 8 * field::BUFFER as u64, 8, 0x5000).unwrap();
+    vm.store(0x5000 + 8 * field::COUNT as u64, 8, 0x800).unwrap();
+    vm.store(0x5400, 8, 0x0807_0605_0403_0201).unwrap();
+    assert!(vm.guest(0x5000, BLOCK as u64, &mut Mirror));
+    assert_eq!(vm.load(0x5000 + 0x800 - 0x400 - 8, 8), Ok(0x0102_0304_0506_0708));
+}

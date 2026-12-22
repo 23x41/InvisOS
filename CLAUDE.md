@@ -18,7 +18,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q35 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q36 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.

@@ -223,6 +223,71 @@ The **pointer** is a mouse. While it has something to say, interrupt 4 is pendin
 one message: the buttons that are down in bits 0-2 (left, right, middle), bit 8 always 1, then how far it went to the right
 (bits 16-31) and down (bits 32-47), and the steps of its wheel, down above 0 (bits 48-55), all with a sign.
 
+## Guests
+
+A *guest* is another operating system on a virtual PC of its own, beside InvisOS. Device register 9 says how many the host
+can run at the same time, 0 if none; writing 0 to it ends them all. `DMA_SETUP 5, address, length` hands the host a
+*block* of 64 numbers, 512 bytes, about one guest. As for drawing, the address is one of the *user program*, and so is the
+buffer that the block names. The zero flag is set if it was done. If not, control registers 3 and 4 say why, as for a
+memory fault or, with 3 as the access, a block that makes no sense.
+
+The host has the processor and the memory of a guest, and nothing else: its timer, disks, keyboard, screen and BIOS are
+made by the program that runs it. So `RUN` comes back whenever the guest wants something from outside.
+
+| Offset | Field | |
+| --- | --- | --- |
+| 0 | What to do | See below |
+| 8 | Guest | Its number, from 0 |
+| 16, 24 | Buffer, count | Where bytes that belong to the block are, and how many: those that go to the host, and afterwards those that came back. The buffer always has 4096 bytes |
+| 32 | Place | An address of the guest's memory |
+| 40, 48, 56 | Width, height, row | For `SHOW` |
+| 64-136 | What `RUN` says and is told | See below |
+| 192-312 | Registers | `rax`, `rcx`, `rdx`, `rbx`, `rsp`, `rbp`, `rsi`, `rdi`, `r8` to `r15` |
+| 320, 328 | `rip`, flags | |
+| 336-360 | Where `es`, `cs`, `ss` and `ds` start | |
+| 368 | `cr0` | It can only be read |
+
+| What | |
+| --- | --- |
+| 1 `MAKE` | A new guest with *place* bytes of memory, a multiple of 2 MiB from 32 MiB to 3 GiB, all zero, and 16 MiB more for pixels at `0xe000_0000`. Its processor is as a BIOS leaves it: 16-bit mode, at `0x7c00`, disk `0x80` in `dl`. The block gets its registers. For a guest that is there already only the processor starts anew. It fails if there is no memory for it |
+| 2 `RUN` | Runs the guest with the registers in the block until something stops it, at most about a millisecond |
+| 3 `READ`, 4 `WRITE` | *Count* bytes from or to *place*. They must all be there |
+| 5 `END` | Ends the guest and frees its memory |
+| 6 `SHOW` | Puts the picture at *place* in the middle of the screen, as a program with the screen could draw it: *width* times *height* pixels, and *row* bytes from one row to the next |
+| 7 `KEYS` | *Value* 1: from now on the keyboard and the pointer are for guests, not for the console. 0: they are the console's again. 2: gives the codes that keys have sent since the last time, as the PC's keyboard sends them (set 1), in the buffer, and in *value* what the pointer did, as device register 8 |
+| 8 `SAY` | Sends *count* bytes to the PC's first serial port, and only there |
+| 9 `LETTERS` | The letters of the PC's font, 16 bytes each, the first at the top |
+
+After `RUN`, field 64 says why it came back:
+
+| Why | | More |
+| --- | --- | --- |
+| 1 | A millisecond is over | |
+| 2 | The guest can take an interrupt now, which was *wanted* | |
+| 3 | It reads a port | *Port*, *size* in bytes. The next `RUN` gives it *value* |
+| 4 | It writes to a port | *Value* |
+| 5 | It ran `vmmcall` in 16-bit mode, as the BIOS that the program puts there does | *Place*: where |
+| 6 | It ran `hlt`, and sleeps until an interrupt comes | |
+| 7 | It reached for memory that it doesn't have | *Place*: where |
+| 8 | It crashed so badly that a PC would restart | |
+| 9 | Something else, which can't be continued | *Value*: AMD's number for it |
+
+| Offset | Field | |
+| --- | --- | --- |
+| 72, 80, 88 | Port, size, value | |
+| 96 | Times | 0, or for `ins` and `outs` how many times *size* bytes. They are in the buffer then: after 4, and before the next `RUN` after 3 |
+| 104 | Interrupt | Given: 256 plus the number of the interrupt that the guest gets now, or 0. Only if it is *open* |
+| 112 | Wanted | Given: 1 to stop as soon as it can take an interrupt |
+| 120 | Open | 1 if it can take an interrupt now |
+| 128 | Now | Nanoseconds since the machine started, as `CLOCK_READ` |
+| 136 | Stops | How often the guest has been stopped, also when the host dealt with it by itself |
+
+The host deals with what belongs to the processor: `cpuid`, which doesn't mention what a guest can't have (virtual machines,
+`xsave`, the local interrupt controller), the special registers, and instructions that aren't allowed. A guest can't reach
+the memory of the host or of another guest, whatever the block says.
+
+The other virtual machines, on Linux and in the debugger, have no guests: register 9 is 0. No host has them yet.
+
 ## Boot
 
 The loader places each boot module's bytes, unchanged, at a page boundary after the
@@ -368,6 +433,7 @@ For `IN` and `OUT`. Any other register traps.
 | 6 | The console's rows times 65536, plus its columns; 0 if unknown, as in deterministic mode | – |
 | 7 | The screen's height times 65536, plus its width, in pixels; 0 if there is none | 1 shows what is drawn, 0 the console's text |
 | 8 | What the pointer did next, 0 if nothing | – |
+| 9 | How many guests can run at the same time; 0 if none | 0 ends them all and gives the keyboard back to the console |
 | 16 + N | Number of blocks on disk N, 0-3; 0 if there is no such disk | – |
 
 Interrupt 1 is raised while the console status is not 0, and stays pending until
