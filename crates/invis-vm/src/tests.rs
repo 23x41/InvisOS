@@ -638,6 +638,211 @@ fn the_display_draws() {
     assert_eq!(vm.ring, KERNEL_RING);
 }
 
+#[test]
+fn the_display_draws_triangles() {
+    const LIST: u64 = 0x10000;
+    const TO: u64 = 0x20000;
+    const DEPTH: u64 = 0x30000;
+    const TEXTURE: u64 = 0x40000;
+    const WIDTH: usize = 64;
+    const HEIGHT: usize = 48;
+    const ONE_SIDED: u64 = 1 << 32;
+    type Three = ([[f64; 6]; 3], u64);
+
+    let mut memory = vec![0; 0x100000];
+    let mut table = 0;
+    for page in [0x4000].into_iter().chain((LIST..TEXTURE + 0x2000).step_by(0x1000)) {
+        table = map(&mut memory, page, page + 0x40000, page::USER | page::WRITE);
+    }
+    let mut vm = Vm::new(&mut memory, cache());
+    vm.set_page_table(table);
+    let vm = &mut vm;
+    let d = &mut Display([0; 12]);
+
+    let put = |vm: &mut Vm, triangles: &[Three]| {
+        for (i, (corners, colour)) in triangles.iter().enumerate() {
+            let at = LIST + 152 * i as u64;
+            for (n, value) in corners.as_flattened().iter().enumerate() {
+                vm.store(at + 8 * n as u64, 8, value.to_bits()).unwrap();
+            }
+            vm.store(at + 144, 8, *colour).unwrap();
+        }
+    };
+    let command = |count: usize, depth: u64, texture: u64, strength: i64| -> [i64; 16] {
+        let (w, h) = (WIDTH as i64, HEIGHT as i64);
+        let (texture, across) = (texture as i64, if texture == 0 { 0 } else { 32 });
+        [7, TO as i64, w, h, 0, 0, w, h, texture, across, across, LIST as i64, count as i64, 0, strength, depth as i64]
+    };
+    let pixel = |vm: &mut Vm, x: usize, y: usize| vm.load(TO + 4 * (y * WIDTH + x) as u64, 4).unwrap() as u32;
+    let clear = |vm: &mut Vm, d: &mut Display| {
+        let (w, h) = (WIDTH as i64, HEIGHT as i64);
+        for to in [TO, DEPTH] {
+            assert_eq!(draw(vm, d, &[[1, to as i64, w, h, 0, 0, w, h, 0, 0, 0, 0, 0, 0, 255, 0]]), Ok(()));
+        }
+    };
+    let at = |x: f64, y: f64, near: f64| [x, y, near, 0.0, 0.0, 1.0];
+
+    // A fan around a point covers a square once, wherever that point is, and nothing around the square.
+    for n in 0..60 {
+        clear(vm, d);
+        let (x, y) = (10.0 + f64::from(n * 7 % 40) + 0.5, 8.0 + f64::from(n * 5 % 30) + f64::from(n % 4) / 4.0);
+        let square = [[10.0, 8.0], [50.0, 8.0], [50.5, 38.5], [10.0, 38.5]];
+        let fan: Vec<Three> = (0..4)
+            .map(|i| {
+                let ([ax, ay], [bx, by]) = (square[i], square[(i + 1) % 4]);
+                ([at(x, y, 0.5), at(ax, ay, 0.5), at(bx, by, 0.5)], 0x80_80_80)
+            })
+            .collect();
+        put(vm, &fan);
+        // Half the strength, so that a pixel that is drawn twice is brighter.
+        assert_eq!(draw(vm, d, &[command(4, 0, 0, 128)]), Ok(()));
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
+                let inside = px >= 10.0 && py >= 8.0 && py < 38.5 && px < 50.0;
+                let seen = pixel(vm, x, y) & 0xff;
+                // The right side is slanted by half a pixel.
+                if x != 50 {
+                    assert_eq!(seen, if inside { 64 } else { 0 }, "{n}: {x}, {y}");
+                } else {
+                    assert!(seen == 0 || seen == 64, "{n}: {x}, {y}");
+                }
+            }
+        }
+    }
+
+    // What is nearer stays, in whichever order the triangles come, also where they cut each other.
+    let all = |near: [f64; 3], colour| {
+        ([at(0.0, 0.0, near[0]), at(128.0, 0.0, near[1]), at(0.0, 96.0, near[2])], colour)
+    };
+    let (one, two) = (all([0.1, 0.9, 0.1], 0xff), all([0.5, 0.5, 0.5], 0xff00));
+    for order in [[one, two], [two, one]] {
+        clear(vm, d);
+        put(vm, &order);
+        assert_eq!(draw(vm, d, &[command(2, DEPTH, 0, 255)]), Ok(()));
+        // 0.1 + 0.8 * x / 128 is 0.5 at 64, beyond the picture, but a corner is lower.
+        assert_eq!([pixel(vm, 0, 0), pixel(vm, 63, 0)], [0xff00_ff00; 2]);
+        let held = vm.load(DEPTH, 4).unwrap();
+        assert_eq!(held, 1 << 31);
+    }
+    let one = all([0.1, 1.0, 0.1], 0xff);
+    for order in [[one, two], [two, one]] {
+        clear(vm, d);
+        put(vm, &order);
+        assert_eq!(draw(vm, d, &[command(2, DEPTH, 0, 255)]), Ok(()));
+        // 0.1 + 0.9 * x / 128 is 0.5 at 56.9.
+        assert_eq!([pixel(vm, 56, 0), pixel(vm, 57, 0)], [0xff00_ff00, 0xff00_00ff]);
+    }
+
+    // A floor: at row y it is 1 / y away, and the texture is as far away as that.
+    for y in 0..32 {
+        for x in 0..32 {
+            vm.store(TEXTURE + 4 * (32 * y + x), 4, 0xff00_0000 | y << 8 | x).unwrap();
+        }
+    }
+    let ground = |x: f64, y: f64| {
+        let near = y / 64.0;
+        [x, y, near, (x - 32.03) / near, 100.03 / near, 1.0]
+    };
+    put(vm, &[
+        ([ground(0.0, 8.0), ground(64.0, 8.0), ground(64.0, 48.0)], 0),
+        ([ground(0.0, 8.0), ground(64.0, 48.0), ground(0.0, 48.0)], 0),
+    ]);
+    clear(vm, d);
+    assert_eq!(draw(vm, d, &[command(2, DEPTH, TEXTURE, 255)]), Ok(()));
+    for y in 8..HEIGHT {
+        for x in 0..WIDTH {
+            let near = (y as f64 + 0.5) / 64.0;
+            let u = ((x as f64 + 0.5 - 32.03) / near).floor() as i64;
+            let v = (100.03 / near).floor() as i64;
+            let texel = 0xff00_0000 | (v.rem_euclid(32) as u32) << 8 | u.rem_euclid(32) as u32;
+            assert_eq!(pixel(vm, x, y), texel, "{x}, {y}");
+        }
+    }
+    assert_eq!(pixel(vm, 5, 7), 0);
+
+    // Light, holes in a texture, and sides.
+    let mut dim = all([0.5; 3], 0xc8_64_32);
+    dim.0.iter_mut().for_each(|corner| corner[5] = 0.5);
+    clear(vm, d);
+    put(vm, &[dim]);
+    let mut foggy = command(1, 0, 0, 255);
+    foggy[13] = 0xff;
+    assert_eq!(draw(vm, d, &[foggy]), Ok(()));
+    // 128 parts of the colour and 127 of the fog
+    assert_eq!(pixel(vm, 3, 3), 0xff64_3298);
+    vm.store(TEXTURE, 4, 0x12_3456).unwrap();
+    clear(vm, d);
+    let mut flat = all([1.0; 3], 0);
+    for (corner, [u, v]) in flat.0.iter_mut().zip([[0.0, 0.0], [128.0, 0.0], [0.0, 96.0]]) {
+        [corner[3], corner[4]] = [u, v];
+    }
+    put(vm, &[flat]);
+    assert_eq!(draw(vm, d, &[command(1, DEPTH, TEXTURE, 255)]), Ok(()));
+    assert_eq!([pixel(vm, 0, 0), pixel(vm, 1, 0), pixel(vm, 32, 0)], [0, 0xff00_0001, 0]);
+    assert_eq!(vm.load(DEPTH, 4), Ok(0));
+    for (turned, sided, shows) in [(false, false, true), (false, true, true), (true, false, true), (true, true, false)] {
+        clear(vm, d);
+        let mut triangle = all([0.5; 3], 0xff | if sided { ONE_SIDED } else { 0 });
+        if turned {
+            triangle.0.swap(1, 2);
+        }
+        put(vm, &[triangle]);
+        assert_eq!(draw(vm, d, &[command(1, 0, 0, 255)]), Ok(()));
+        assert_eq!(pixel(vm, 0, 0) != 0, shows, "{turned} {sided}");
+    }
+
+    // Only a part, and the screen.
+    clear(vm, d);
+    let mut some = command(1, 0, 0, 255);
+    [some[4], some[5], some[6], some[7]] = [2, -1, 1, 3];
+    assert_eq!(draw(vm, d, &[some]), Ok(()));
+    let here = [(1, 0), (2, 0), (3, 0), (2, 1), (2, 2)].map(|(x, y)| pixel(vm, x, y) != 0);
+    put(vm, &[all([0.5; 3], 0xff)]);
+    assert_eq!(here, [false; 5]); // it was the one that faces away
+    assert_eq!(draw(vm, d, &[some]), Ok(()));
+    let here = [(1, 0), (2, 0), (3, 0), (2, 1), (2, 2)].map(|(x, y)| pixel(vm, x, y) != 0);
+    assert_eq!(here, [false, true, false, true, false]);
+    let mut seen = command(1, 0, 0, 255);
+    [seen[1], seen[2], seen[3]] = [0; 3];
+    assert_eq!(draw(vm, d, &[seen]), Ok(()));
+    assert_eq!(d.0, [0xff00_00ff; 12]);
+
+    // Corners as far away as they may be: the sums still fit.
+    let most = 16_777_216.0;
+    for turned in [false, true] {
+        clear(vm, d);
+        let mut huge = ([at(-most, -most, 1.0), at(most, -most, 1.0), at(20.0, most, 1.0)], 0xff);
+        if turned {
+            huge.0.swap(0, 1);
+        }
+        put(vm, &[huge]);
+        assert_eq!(draw(vm, d, &[command(1, DEPTH, 0, 255)]), Ok(()));
+        assert!((0..WIDTH * HEIGHT).all(|n| pixel(vm, n % WIDTH, n / WIDTH) == 0xff00_00ff));
+    }
+
+    // What can't be done is not begun, even if only the last triangle is wrong.
+    clear(vm, d);
+    let good = all([0.5; 3], 0xff);
+    for (n, bad) in [(0, f64::NAN), (1, 1e9), (2, 0.0), (2, 1.5), (3, f64::INFINITY), (4, -1e30), (5, 1.1), (5, -0.1)] {
+        let mut triangle = good;
+        triangle.0[2][n] = bad;
+        put(vm, &[good, triangle]);
+        assert_eq!(draw(vm, d, &[command(2, 0, 0, 255)]), Err([0, 3, 0]), "{n} {bad}");
+    }
+    put(vm, &[(good.0, 1 << 33)]);
+    assert_eq!(draw(vm, d, &[command(1, 0, 0, 255)]), Err([0, 3, 0]));
+    put(vm, &[good]);
+    assert_eq!(draw(vm, d, &[command(1, 0x50000, 0, 255)]), Err([0x50000, 1, 0]));
+    assert_eq!(draw(vm, d, &[command(1, 0, 0x60000, 255)]), Err([0x60000, 0, 0]));
+    assert_eq!(draw(vm, d, &[command(1, 0, TO, 255)]), Err([0, 3, 0]));
+    for count in [0, 4097] {
+        assert_eq!(draw(vm, d, &[command(count, 0, 0, 255)]), Err([0, 3, 0]));
+    }
+    assert_eq!(pixel(vm, 0, 0), 0);
+    assert_eq!(vm.ring, KERNEL_RING);
+}
+
 /// A host that gives the bytes of a block back in the other order, unless it is told to refuse.
 struct Mirror;
 

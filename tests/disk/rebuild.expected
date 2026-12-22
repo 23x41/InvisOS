@@ -14,9 +14,11 @@ bin/crypt
 bin/crypts
 bin/dirge
 bin/echo
+bin/effigy
 bin/false
 bin/get
 bin/head
+bin/hearse
 bin/hour
 bin/id
 bin/ivory
@@ -70,7 +72,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-56 files are the same
+58 files are the same
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp

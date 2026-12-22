@@ -156,7 +156,8 @@ A disk transfer moves its block at once, and the machine remembers when to repor
 
 `src/draw.rs` is the display. It is in the core, so that a list of commands gives the same pixels on every host; a
 host only lends it the memory of its screen. `draw_one()` first looks whether the program may use every page that a command
-touches, then mixes a row at a time.
+touches, then mixes a row at a time. `src/triangles.rs` draws triangles with a texture and a depth for each pixel, in
+floating point, whose sums `docs/ISA.md` fixes so that they too are the same everywhere.
 
 `src/main.rs` is the Linux side: it reads the files, boots the VM, connects the console to the
 terminal and each disk to its image file, writes the trace, and turns the result into an exit status. A thread reads the

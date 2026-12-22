@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 10394 frames free
+[kernel] 10037 frames free
 $ /test/crowns
 right 8902
 right 2039
@@ -10,4 +10,4 @@ d1d8
 a2a7
 c1g5
 $ exit
-[kernel] every process has ended; 10394 frames free
+[kernel] every process has ended; 10037 frames free

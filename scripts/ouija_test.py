@@ -111,8 +111,10 @@ def main():
             two.start("ouija listen -k 2000 </tmp/hi")
             for _ in range(3):
                 expect("numbers", one.run("echo q | ouija call -x two.test 2000"),
-                       r"(?m)^> 00000000  71 0a +q\.\n(.*\n)*< 00000000  68 69 20 74 68 65 72 65 0a +hi there\.\n"
-                       r"|^< 00000000  68 69 .*\n> 00000000  71 0a")
+                       # The two bytes may go out one by one.
+                       r"(?m)^> 00000000  71 (0a +q\.| +q\n(.*\n)*> 00000001  0a +\.)\n"
+                       r"(.*\n)*< 00000000  68 69 20 74 68 65 72 65 0a +hi there\.\n"
+                       r"|^< 00000000  68 69 .*\n> 00000000  71 (0a| +q\n> 00000001  0a)")
             expect("listen -k", two.stop(), "q\nq\nq\n")
             expect("refused", one.run("ouija call two.test 2000"), "two.test: connection refused")
             begun = time.monotonic()

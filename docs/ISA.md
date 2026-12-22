@@ -197,10 +197,10 @@ mode, so a program can only draw from and to its own memory. A command is 128 by
 | 8, 16, 24 | The picture that changes: its address, width and height. Address 0 is the screen, whose size the display knows |
 | 32, 40, 48, 56 | Where in it: from the left, from the top, width, height. What lies outside the picture is left out |
 | 64, 72, 80 | The picture to take from, in the same way |
-| 88, 96 | Where in that one to begin, from the left and the top. It repeats in all directions |
+| 88, 96 | Where in that one to begin, from the left and the top. It repeats in all directions. For 7: the address of the triangles, and how many, 1 to 4096 |
 | 104 | A colour, as a pixel |
 | 112 | The strength, 0-255 |
-| 120 | For 5 and 6: the part's width, plus its height times 2^32, each 1 to 4096. Otherwise 0 |
+| 120 | For 5 and 6: the part's width, plus its height times 2^32, each 1 to 4096. For 7: the address of the depths, or 0. Otherwise 0 |
 
 | What | Each pixel is mixed with | By the amount |
 | --- | --- | --- |
@@ -210,6 +210,7 @@ mode, so a program can only draw from and to its own memory. A command is 128 by
 | 4 | The colour. The other picture is a *shape*, one byte for each pixel, and isn't the screen | The shape's byte times the strength |
 | 5 | A pixel of a part of the other picture, made larger or smaller | The strength |
 | 6 | The same, with 255 as its fourth byte | Its fourth byte times the strength |
+| 7 | What [triangles](#triangles) show there | The strength |
 
 For 5 and 6 the part begins at 88 and 96 and has the size at 120. It fills the place given by 32 to 56: pixel number *i* there, from the
 left or the top, is taken from *begin* + ⌊(2*i* + 1) × *part* / (2 × *whole*)⌋. The part also repeats at the picture's edges. A picture can't be
@@ -218,6 +219,36 @@ stretched onto itself.
 To mix is (old × (255 − amount) + new × amount) / 255 for each of the four bytes, and an amount of two factors
 is their product / 255, all rounded to the nearest. Rows are done from the top, or from the bottom if
 a picture is drawn over itself and what is taken lies above. Pictures are at most 4096 pixels wide and high.
+
+### Triangles
+
+Command 7 draws the triangles of a list, one after another, inside the place given by 32 to 56. The picture to take from is their texture, and
+0 as its address means none; it can't be the picture that changes. The *depths* are 4 bytes for each pixel of the picture that changes, row by row: larger is nearer,
+so fill them with 0 before a new view. The list, the texture, the depths and the picture that changes must not overlap.
+
+A triangle is 152 bytes: three corners of six floating-point numbers, then a number for its colour.
+
+| Offset in a corner | Field |
+| --- | --- |
+| 0, 8 | *x* and *y*, in pixels of the picture, −2^24 to 2^24 |
+| 16 | *near*: 1 divided by how far away it is, with the nearest distance that a program uses as 1. Above 0, at most 1 |
+| 24, 32 | *u* and *v*, the place in the texture, in its pixels, −2^24 to 2^24. It repeats in all directions |
+| 40 | *Light*, 0 to 1 |
+
+The colour counts if there is no texture. Its bit 32 says that the triangle only shows if its corners go round like a clock on the screen; the bits above must be 0. If a
+number of any triangle is not in its range, the command makes no sense, and nothing of it is drawn.
+
+These are the exact sums. *x* and *y* are cut down to sixteenths of a pixel: ⌊16*x*⌋. If the corners don't go round like a clock, the second and the third change places. A triangle
+without an area shows nothing. A pixel belongs to it if its middle is inside, or exactly on a side that goes up, or on one that goes level to the right, so triangles that share a side never both
+draw a pixel there. For *near*, *u* × *near*, *v* × *near* and *light*, with the values *a*, *b*, *c* at the corners, and *B* and *C* the way from the first corner to the others in
+sixteenths, and *P* the way to the pixel's middle:
+
+- right = ((*b* − *a*) × *C*y − (*c* − *a*) × *B*y) / (*B*x *C*y − *B*y *C*x), and down = ((*c* − *a*) × *B*x − (*b* − *a*) × *C*x) / the same
+- the value is (*a* + *P*y × down) + *P*x × right, all in 64-bit floating point
+
+The pixel's depth is ⌊value of *near* × 2^32⌋, at most 2^32 − 1. It is drawn if that is above 0 and above the depth that is there. Its place in the texture is ⌊(*u near*) × (1 / *near*)⌋ and
+the same for *v*; if the texture's fourth byte is 0 there, nothing is drawn. Then the command's colour is mixed with the texture's pixel or the triangle's colour, by the amount
+⌊*light* × 255 + 0.5⌋: so light 0 gives the command's colour, which is darkness or fog. The fourth byte becomes 255. The picture's pixel is mixed with that by the strength, and the depth replaces the old one.
 
 The zero flag is set if all was done. If not, nothing of the command at fault was drawn, control register 8 says how many
 bytes came before it, and registers 3 and 4 say what was wrong, as for a memory fault. So the kernel can put a

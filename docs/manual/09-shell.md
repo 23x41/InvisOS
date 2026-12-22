@@ -279,6 +279,8 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `omens [1-3]` | [A game](#games): find what is buried in a field |
 | `patience` | [A game](#games): the card game for one |
 | `regicide [1-3\|wait\|HOST]` | [A game](#games): chess against the machine or another player |
+| `hearse [1-3]` | [A game](#games): a race of hearses, in three dimensions; the number is the course |
+| `effigy [FILE.obj]` | Shows a [model](#models) in space, which can be turned |
 | `dirge [FILE or DIRECTORY]...` | [Plays songs and WAV files](#music), or a song from its input |
 | `requiem [FILE]` | [Writes songs](#music) |
 | `ivory [FILE]` | [A piano](#music), which records into a song |
@@ -408,6 +410,9 @@ take your light. Some walls can't be seen, only felt.
 | Q, held | Lifts the veil: shows the walls that can't be seen |
 | Tab, held | A map of what you have seen |
 
+`hearse` is a race over three laps through a graveyard at night, against three others. Up and down or W and S drive and brake, left and right or A and D steer.
+On the grass a hearse is slow and slides. P waits, and Enter begins again when the race is over. The best time of each course is kept.
+
 `crypts LEVEL` plays a level of your own, and `sexton LEVEL` is where you dig it. Choose a tool on the right, or type its sign, and draw with the left button; the right one fills
 the ground in again. The arrows and Space do the same. It says whether every candle and the gate can be reached. S saves, P saves and plays, and U takes back. Without a
 name the file is `crypt` in your home directory.
@@ -418,6 +423,15 @@ gate, `k` a candle, `g` a ghost, `@` the start, and anything else floor.
 A game of your own begins with `revel.veil`, which has the frames, keys, pictures, chance and best scores; `serpent.veil` is a short example. `chant.veil` makes sounds,
 `tide.veil` has sines and roots, `crown.veil` the rules of chess and the search for a good move, and `tether.veil` ties two
 programs together over the network: every number that one says, the other hears once and in order, even if packets get lost.
+
+A game in space summons `aether.veil`: a *body* of corners and faces, with or without a texture, is shown where a *turn* says, as an eye sees it, with light and fog. The
+display draws the triangles. `carcass.veil` makes bodies from boxes and wheels, and `effigy.veil` is a short example.
+
+## Models {#models}
+
+`effigy statue.obj` shows a model from a file of the usual format `.obj`, which most programs for models can write. Drag it with the left button or use the arrows; W and S come nearer and
+go away, Space stops it and lets it turn, and L moves the light. It takes corners, faces and, from the file that `mtllib` names, plain colours; textures and
+smooth shading are left out. A model may have 8192 corners and 12,000 triangles. Without a file it shows the hearse of the game.
 
 ## Music {#music}
 

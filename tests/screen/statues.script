@@ -1,0 +1,50 @@
+# screen 900x660
+# disk
+# Models in space, in effigy: an urn from a file, with colours from another one, dragged, brought nearer and in another
+# light; the hearse that comes with it; and files that are wrong.
+wait 100
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 1500
+type cd /test/files\n
+type effigy empty.obj\n
+wait 500
+type effigy corner.obj\n
+wait 500
+type effigy none.obj\n
+wait 500
+picture wrong
+type effigy urn.obj\n
+wait 2500
+type  
+wait 300
+picture urn
+press 1
+wait 200
+move 60 80
+wait 200
+release 1
+wait 300
+picture dragged
+type l
+hold 17
+wait 900
+let 17
+wait 300
+picture nearer
+type \x1bOS
+wait 1000
+type effigy\n
+wait 1500
+type  
+wait 300
+picture hearse
+type \x1bOS
+wait 1000
+move 80 223
+wait 100
+press 1
+release 1
+wait 1500
+type exit\n

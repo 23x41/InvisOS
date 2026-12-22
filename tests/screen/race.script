@@ -1,0 +1,31 @@
+# screen 900x620
+# A race of hearses: before the start, then off, to the right and onto the grass, and waiting.
+wait 100
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type hearse\n
+wait 4000
+picture starts
+wait 11000
+hold 200
+wait 3000
+picture drives
+hold 205
+wait 2500
+let 205
+picture grass
+type p
+wait 1000
+picture waits
+let 200
+type \x1bOS
+wait 1000
+picture empty
+move 140 283
+wait 100
+press 1
+release 1
+wait 1500
+type exit\n

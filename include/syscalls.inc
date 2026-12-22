@@ -274,6 +274,13 @@
 .equ DRAW_SHAPE, 4
 .equ DRAW_STRETCH, 5
 .equ DRAW_STRETCH_BLEND, 6
+.equ DRAW_TRIANGLES, 7
+
+; DRAW_TRIANGLES: DRAW_FROM_X is the address of the list, DRAW_FROM_Y how many follow, DRAW_PART the address of the depths or 0. A triangle has three corners of six reals each, x, y, near, u, v and light, and its colour
+.equ TRIANGLES_MOST, 0x1000
+.equ TRIANGLE_BYTES, 152
+.equ TRIANGLE_COLOUR, 144
+.equ TRIANGLE_ONE_SIDED, 0x100000000
 
 ; What /dev/screen gives to read, 8 bytes for each thing the pointer did: the buttons that are down in the lowest byte, then from bit 16 on 2 bytes right, 2 bytes down and a byte of the wheel, all with a sign
 .equ POINTER_BYTES, 8

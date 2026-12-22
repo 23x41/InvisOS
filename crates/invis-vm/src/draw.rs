@@ -2,6 +2,7 @@
 //! memory that they name goes through the page table, as if the program itself read or wrote
 //! it. docs/ISA.md describes the commands and the exact sums.
 
+use crate::triangles::{self, Part, Triangles};
 use crate::{Access, Devices, Trap, USER_RING, Vm, control};
 use core::mem::replace;
 use invis_isa::PAGE_SIZE;
@@ -20,6 +21,7 @@ const SHAPE: u64 = 4;
 /// COPY and BLEND from a part of another size.
 const STRETCH: u64 = 5;
 const STRETCH_BLEND: u64 = 6;
+const TRIANGLES: u64 = 7;
 
 /// The pixels of a screen, row by row: blue in the lowest byte, then green and red.
 pub struct Screen<'a> {
@@ -28,25 +30,25 @@ pub struct Screen<'a> {
     pub height: usize,
 }
 
-type Row = [u32; MOST as usize];
+pub(crate) type Row = [u32; MOST as usize];
 
 /// A picture in a program's memory, or the screen if the address is 0.
 #[derive(Clone, Copy, PartialEq)]
-struct Picture {
-    address: u64,
-    width: u64,
-    height: u64,
+pub(crate) struct Picture {
+    pub address: u64,
+    pub width: u64,
+    pub height: u64,
 }
 
 impl Picture {
-    fn at(&self, x: u64, y: u64, size: u64) -> u64 {
+    pub fn at(&self, x: u64, y: u64, size: u64) -> u64 {
         self.address.wrapping_add((y * self.width + x) * size)
     }
 }
 
 /// `to` times (255 - amount) plus `from` times amount, divided by 255 and rounded, for each byte.
 #[inline(always)]
-fn mix(to: u32, from: u32, amount: u32) -> u32 {
+pub(crate) fn mix(to: u32, from: u32, amount: u32) -> u32 {
     let half = |to: u32, from: u32| {
         let sum = (to & 0xff00ff) * (255 - amount) + (from & 0xff00ff) * amount + 0x800080;
         sum.wrapping_add(sum >> 8 & 0xff00ff) >> 8 & 0xff00ff
@@ -131,9 +133,19 @@ impl Vm<'_> {
             STRETCH | STRETCH_BLEND if from != to.address => {
                 Some(picture(from, from_width, from_height)?)
             }
+            TRIANGLES if from == 0 => None,
+            // From the picture that changes it would read what it has just drawn.
+            TRIANGLES if from != to.address => Some(picture(from, from_width, from_height)?),
             SHAPE if from != 0 => Some(picture(from, from_width, from_height)?),
             _ => return Err(wrong),
         };
+        // For triangles these say where they are, how many, and where the depths are.
+        let (list, many, depth) = (from_x, from_y, rest);
+        let three = what == TRIANGLES;
+        let (from_x, from_y, rest) = if three { (0, 0, 0) } else { (from_x, from_y, rest) };
+        if three && !(1..=triangles::COUNT).contains(&many) {
+            return Err(wrong);
+        }
         // Far more than a picture has, and far less than what could overflow.
         let near = -1 << 32..=1i64 << 32;
         let [x, y, from_x, from_y] = [x, y, from_x, from_y].map(|n| n as i64);
@@ -158,6 +170,12 @@ impl Vm<'_> {
             return Ok(());
         }
         let (count, lines) = (count as u64, lines as u64);
+        if three {
+            let (left, top) = (left as u64, top as u64);
+            let part = Part { left, top, right: left + count, bottom: top + lines };
+            let all = Triangles { list, count: many, to, depth, texture: source, part, dark: colour, strength };
+            return self.draw_triangles(&all, rows, &mut screen);
+        }
         // The source repeats in all directions.
         let place = |line: u64| {
             let from = source?;
@@ -299,7 +317,7 @@ impl Vm<'_> {
     }
 
     /// Whether the program may use all of these bytes.
-    fn check(&mut self, at: u64, len: u64, access: Access) -> Result<(), Trap> {
+    pub(crate) fn check(&mut self, at: u64, len: u64, access: Access) -> Result<(), Trap> {
         let mut done = 0;
         while done < len {
             let va = at.wrapping_add(done);
@@ -309,7 +327,7 @@ impl Vm<'_> {
         Ok(())
     }
 
-    fn load_pixels(&mut self, at: u64, pixels: &mut [u32]) -> Result<(), Trap> {
+    pub(crate) fn load_pixels(&mut self, at: u64, pixels: &mut [u32]) -> Result<(), Trap> {
         if let [pixel] = pixels {
             *pixel = self.load(at, 4)? as u32;
             return Ok(());
@@ -325,7 +343,7 @@ impl Vm<'_> {
         Ok(())
     }
 
-    fn store_pixels(&mut self, at: u64, pixels: &[u32]) -> Result<(), Trap> {
+    pub(crate) fn store_pixels(&mut self, at: u64, pixels: &[u32]) -> Result<(), Trap> {
         if let [pixel] = pixels {
             return self.store(at, 4, (*pixel).into());
         }
