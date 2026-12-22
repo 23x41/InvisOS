@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16017 frames free
+[kernel] 16011 frames free
 [kernel] disk 0 is the root file system
 $ unveil /src/userspace/bin/wc.veil | head -n 3
 vvv wc: counts the lines, words and bytes of its input, and writes the three counts.
@@ -443,4 +443,4 @@ $ chmod 755 /tmp/odd
 $ /tmp/odd
 usage: asm PROGRAM.iasm -o PROGRAM.i
 $ exit
-[kernel] every process has ended; 16017 frames free
+[kernel] every process has ended; 16011 frames free

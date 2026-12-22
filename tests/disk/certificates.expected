@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16017 frames free
+[kernel] 16011 frames free
 [kernel] disk 0 is the root file system
 $ /test/certificates
 certificates in /etc/trust that can't be read: 0
@@ -279,9 +279,9 @@ www.cloudflare.com in 2080: a certificate was good until 2027-02-13, and today i
 0 passed
 257 cases, wrong: 0
 $ exit
-[kernel] every process has ended; 16017 frames free
+[kernel] every process has ended; 16011 frames free
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16017 frames free
+[kernel] 16011 frames free
 [kernel] disk 0 is the root file system
 $ /test/certificates
 certificates in /etc/trust that can't be read: 5
@@ -292,4 +292,4 @@ certificates: /etc/trust: no such file
 three certificates, with the authority's own left out: /etc/trust can't be read
 1 cases, wrong: 0
 $ exit
-[kernel] every process has ended; 16017 frames free
+[kernel] every process has ended; 16011 frames free

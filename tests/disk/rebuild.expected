@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16017 frames free
+[kernel] 16011 frames free
 [kernel] disk 0 is the root file system
 $ rebuild -r /tmp
 bin/asm
@@ -10,6 +10,8 @@ bin/cmp
 bin/conjure
 bin/cp
 bin/crypt
+bin/crypts
+bin/dirge
 bin/echo
 bin/false
 bin/get
@@ -37,6 +39,7 @@ bin/rebuild
 bin/rm
 bin/rmdir
 bin/seance
+bin/serpent
 bin/sh
 bin/sleep
 bin/su
@@ -60,7 +63,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-46 files are the same
+49 files are the same
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
@@ -74,9 +77,9 @@ $ ls -l /bin/sh /sbin/init
 -r-xr-xr-x 1 0 0 137592 /bin/sh
 -r-xr-xr-x 1 0 0 149064 /sbin/init
 $ exit
-[kernel] every process has ended; 16017 frames free
+[kernel] every process has ended; 16011 frames free
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16017 frames free
+[kernel] 16011 frames free
 [kernel] disk 0 is the root file system
 $ rebuild su cmp
 bin/cmp
@@ -141,4 +144,4 @@ hello.i
 hello.iasm
 sbin
 $ exit
-[kernel] every process has ended; 16017 frames free
+[kernel] every process has ended; 16011 frames free

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16017 frames free
+[kernel] 16011 frames free
 [kernel] disk 0 is the root file system
 $ /test/signatures /test/files/vectors
 sums with 4 words
@@ -31,4 +31,4 @@ RSA with 4096 bits and the exponent 65537
 RSA with a key that is too short
 697 cases, wrong: 0
 $ exit
-[kernel] every process has ended; 16017 frames free
+[kernel] every process has ended; 16011 frames free

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16017 frames free
+[kernel] 16011 frames free
 [kernel] disk 0 is the root file system
 $ cat /test/files/authorities >> /etc/trust
 $ /test/conversations /test/files/cases
@@ -235,4 +235,4 @@ $ rm /dev/random
 $ /test/conversations random
 /dev/random gives no random numbers
 $ exit
-[kernel] every process has ended; 16017 frames free
+[kernel] every process has ended; 16011 frames free
