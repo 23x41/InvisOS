@@ -112,7 +112,7 @@ in a general register. There are the console, the sizes of the disks, the networ
 
 {{section:docs/ISA.md#The display and the pointer}}
 
-### Guests
+### Guests {#guest-blocks}
 
 {{section:docs/ISA.md#Guests}}
 

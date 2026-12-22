@@ -400,7 +400,7 @@ also keeps the name server's address for programs, and doesn't use it itself.
 ## The drivers
 
 The drivers of terminals, the screen and disks are linked into the kernel, since they are needed before anything can
-be loaded (question 9). Others are [modules](#modules): `zero`, and `card` for the network card.
+be loaded (question 9). Others are [modules](#modules): `zero`, `card` for the network card, and `vessel` for guests.
 
 **The console.** The VM
 raises interrupt 1 while input is waiting. The driver takes every byte at once and edits a
@@ -428,6 +428,12 @@ does what it does for the program itself, such as making a cleared page, and let
 pointer, 8 bytes each, and waits for the first; 64 can wait, and then the oldest are lost. When the last descriptor closes, also
 because the program crashed, the console's text is back.
 
+**Guests.** `vessel` is the driver of `/dev/vessel`, for [other systems beside InvisOS](#guests). There is only one request, `GUEST_ASK`, with
+a block that says what the host should do with a guest, as [the machine chapter](#guest-blocks) describes. The host checks the block and
+reads it through the program's page table, so the driver only brings missing pages, as for the screen. One program at a time
+has the guests; others get `EBUSY`. When it ends, for whatever reason, so do its guests. On a machine that can't have
+any, loading the module fails with `ENXIO`.
+
 ## Loadable modules {#modules}
 
 A module is kernel code that root adds while the system runs, and can remove again. It is one
@@ -445,7 +451,8 @@ This is the whole driver for `/dev/zero`:
 The kernel calls `module_start`, which gives 0, or minus an error and then the module is
 gone again. There `device_register` connects a device number, 4-15 or 32-255, with the functions
 for `read`, `write` and `ioctl`. `modules.veil` describes what they get and give. `ghost NAME` is the
-address of a function. One that has to wait gives `wait_for channel`, and is called again after a `wakeup` of that channel.
+address of a function. The one for `ioctl` is also called with the request `DEVICE_LEFT` when the last descriptor of the device closes, and must
+not wait then. One that has to wait gives `wait_for channel`, and is called again after a `wakeup` of that channel.
 
 A module can have a `module_stop`, which returns 0 if the module may go. `unload_module` fails
 with `EBUSY` if it returns anything else, and always while a program has one of the module's devices

@@ -447,8 +447,12 @@ impl Guest {
         }
         fields[field::CR0] = self.get(vmcb::CR0);
         fields[field::STOPS] = self.stops;
-        let open = self.event == 0 && fields[field::RFLAGS] & 0x200 != 0 && self.get(vmcb::SHADOW) & 1 == 0;
-        fields[field::OPEN] = open.into();
+        fields[field::OPEN] = self.open(fields).into();
+    }
+
+    /// Can the guest take an interrupt now?
+    fn open(&self, fields: &Fields) -> bool {
+        self.event == 0 && fields[field::RFLAGS] & 0x200 != 0 && self.get(vmcb::SHADOW) & 1 == 0
     }
 
     /// Where a guest's address really is, through its own page tables if it has turned them on.
@@ -514,9 +518,8 @@ impl Guest {
         fields[field::COUNT] = 0;
         fields[field::TIMES] = 0;
         // One interrupt, if the guest can take it.
-        self.tell(fields);
         let interrupt = core::mem::take(&mut fields[field::INTERRUPT]);
-        if interrupt & GIVEN != 0 && fields[field::OPEN] == 1 {
+        if interrupt & GIVEN != 0 && self.open(fields) {
             self.event = interrupt & 255 | VALID;
         }
         while fields[field::WHY] == 0 {
@@ -536,7 +539,13 @@ impl Guest {
             self.set(vmcb::RIP, fields[field::RIP]);
             self.set(vmcb::RFLAGS, fields[field::RFLAGS] & 0x3f_7fd5 | 2);
             for (n, segment) in [vmcb::ES, vmcb::CS, vmcb::SS, vmcb::DS].into_iter().enumerate() {
-                self.set(segment + 8, fields[field::SEGMENTS + n]);
+                let start = fields[field::SEGMENTS + n];
+                if start != self.get(segment + 8) {
+                    self.set(segment + 8, start);
+                    // In 16-bit mode the guest sees its start in the register itself.
+                    let selector = (self.own + segment) as *mut u16;
+                    unsafe { selector.write_volatile((start >> 4) as u16) };
+                }
             }
             unsafe { guest_enter(&raw mut fields[field::REGISTERS], self.own, self.own + VECTORS) };
             self.stops += 1;

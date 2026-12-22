@@ -218,7 +218,7 @@ constants:
   - title: "A file's mode: its type, three special bits, and nine permission bits for the owner, the group and others"
     values: { MODE_TYPE: 0xf000, MODE_FILE: 0x8000, MODE_DIRECTORY: 0x4000, MODE_LINK: 0xa000, MODE_CHARACTER: 0x2000, MODE_BLOCK: 0x6000, MODE_PERMISSIONS: 0x1ff, MODE_EXECUTE: 0x49, MODE_CHANGEABLE: 0xfff, MODE_SET_USER: 0x800, MODE_SET_GROUP: 0x400, MODE_STICKY: 0x200 }
   - title: "Device numbers, for mknod. DEVICE_DISK + N is disk N"
-    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_RANDOM: 3, DEVICE_ZERO: 4, DEVICE_SCREEN: 5, DEVICE_TERMINAL: 6, DEVICE_DISK: 16 }
+    values: { DEVICE_CONSOLE: 1, DEVICE_NULL: 2, DEVICE_RANDOM: 3, DEVICE_ZERO: 4, DEVICE_SCREEN: 5, DEVICE_TERMINAL: 6, DEVICE_VESSEL: 7, DEVICE_DISK: 16 }
   - title: "What stat fills in: offsets of 8-byte fields"
     values: { STAT_INODE: 0, STAT_MODE: 8, STAT_LINKS: 16, STAT_USER: 24, STAT_GROUP: 32, STAT_SIZE: 40, STAT_TIME: 48, STAT_BLOCKS: 56, STAT_DEVICE: 64, STAT_BYTES: 72 }
   - title: "fcntl commands"
@@ -241,6 +241,12 @@ constants:
     values: { DRAW_WHAT: 0, DRAW_TO: 8, DRAW_TO_WIDTH: 16, DRAW_TO_HEIGHT: 24, DRAW_X: 32, DRAW_Y: 40, DRAW_WIDTH: 48, DRAW_HEIGHT: 56, DRAW_FROM: 64, DRAW_FROM_WIDTH: 72, DRAW_FROM_HEIGHT: 80, DRAW_FROM_X: 88, DRAW_FROM_Y: 96, DRAW_COLOUR: 104, DRAW_STRENGTH: 112, DRAW_BYTES: 128, DRAW_FILL: 1, DRAW_COPY: 2, DRAW_BLEND: 3, DRAW_SHAPE: 4 }
   - title: "What /dev/screen gives to read, 8 bytes for each thing the pointer did: the buttons that are down in the lowest byte, then from bit 16 on 2 bytes right, 2 bytes down and a byte of the wheel, all with a sign"
     values: { POINTER_BYTES: 8, POINTER_LEFT: 1, POINTER_RIGHT: 2, POINTER_MIDDLE: 4, POINTER_X_SHIFT: 16, POINTER_Y_SHIFT: 32, POINTER_WHEEL_SHIFT: 48 }
+  - title: "What a device of a module gets as its request when the last program has closed it"
+    values: { DEVICE_LEFT: 255 }
+  - title: "ioctl of /dev/vessel: a block of GUEST_BYTES about a guest, which docs/ISA.md describes; the bytes of its buffer; and what the block can ask for"
+    values: { GUEST_ASK: 1, GUEST_BYTES: 512, GUEST_BUFFER: 4096, GUEST_MAKE: 1, GUEST_RUN: 2, GUEST_READ: 3, GUEST_WRITE: 4, GUEST_END: 5, GUEST_SHOW: 6, GUEST_KEYS: 7, GUEST_SAY: 8, GUEST_LETTERS: 9 }
+  - title: "Why running a guest came back"
+    values: { WHY_TICK: 1, WHY_READY: 2, WHY_IN: 3, WHY_OUT: 4, WHY_BIOS: 5, WHY_HALT: 6, WHY_MEMORY: 7, WHY_CRASH: 8, WHY_UNKNOWN: 9 }
   - title: "Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings"
     values: { NETWORK: 2, SOCKET_STREAM: 1, SOCKET_DATAGRAM: 2, SOCKET_ECHO: 3 }
   - title: "The address of a socket, ADDRESS_BYTES long: two 4-byte numbers. 10.0.0.1 is 0x0a000001"

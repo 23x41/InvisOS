@@ -244,7 +244,7 @@ made by the program that runs it. So `RUN` comes back whenever the guest wants s
 | 64-136 | What `RUN` says and is told | See below |
 | 192-312 | Registers | `rax`, `rcx`, `rdx`, `rbx`, `rsp`, `rbp`, `rsi`, `rdi`, `r8` to `r15` |
 | 320, 328 | `rip`, flags | |
-| 336-360 | Where `es`, `cs`, `ss` and `ds` start | |
+| 336-360 | Where `es`, `cs`, `ss` and `ds` start | Whoever changes one also changes the register, as 16-bit mode has it |
 | 368 | `cr0` | It can only be read |
 
 | What | |

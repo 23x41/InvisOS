@@ -190,6 +190,7 @@
 .equ DEVICE_ZERO, 4
 .equ DEVICE_SCREEN, 5
 .equ DEVICE_TERMINAL, 6
+.equ DEVICE_VESSEL, 7
 .equ DEVICE_DISK, 16
 
 ; What stat fills in: offsets of 8-byte fields
@@ -278,6 +279,34 @@
 .equ POINTER_X_SHIFT, 16
 .equ POINTER_Y_SHIFT, 32
 .equ POINTER_WHEEL_SHIFT, 48
+
+; What a device of a module gets as its request when the last program has closed it
+.equ DEVICE_LEFT, 255
+
+; ioctl of /dev/vessel: a block of GUEST_BYTES about a guest, which docs/ISA.md describes; the bytes of its buffer; and what the block can ask for
+.equ GUEST_ASK, 1
+.equ GUEST_BYTES, 0x200
+.equ GUEST_BUFFER, 0x1000
+.equ GUEST_MAKE, 1
+.equ GUEST_RUN, 2
+.equ GUEST_READ, 3
+.equ GUEST_WRITE, 4
+.equ GUEST_END, 5
+.equ GUEST_SHOW, 6
+.equ GUEST_KEYS, 7
+.equ GUEST_SAY, 8
+.equ GUEST_LETTERS, 9
+
+; Why running a guest came back
+.equ WHY_TICK, 1
+.equ WHY_READY, 2
+.equ WHY_IN, 3
+.equ WHY_OUT, 4
+.equ WHY_BIOS, 5
+.equ WHY_HALT, 6
+.equ WHY_MEMORY, 7
+.equ WHY_CRASH, 8
+.equ WHY_UNKNOWN, 9
 
 ; Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings
 .equ NETWORK, 2

@@ -26,6 +26,8 @@ module
 mknod /dev/refused 41
 cat /dev/refused
 module unload box taken
+module load vessel
+possess
 manifest /src/modules/zero.veil -o /tmp/mine.iasm
 asm /tmp/mine.iasm -o /tmp/mine.i
 cmp /tmp/mine.i /lib/modules/zero
