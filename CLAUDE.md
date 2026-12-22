@@ -18,7 +18,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q35 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q36 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
@@ -82,7 +82,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `include/` | For the kernel and programs: generated `syscalls.inc`, and `invisfs.inc`, the disk layout |
 | `crates/invis-isa` | Opcode table generated from `opcodes.yaml`, encoding (`no_std`) |
 | `crates/invis-vm` | Virtual machine: `lib.rs` is the `no_std` core, `main.rs` the Linux host |
-| `crates/invis-box` | The VM's other host: boot code and drivers for VirtualBox, without Linux. A workspace of its own; run cargo in its directory |
+| `crates/invis-box` | The VM's other host: boot code and drivers for VirtualBox and QEMU, without Linux, and guests (AMD-V). A workspace of its own; run cargo in its directory |
 | `crates/invis-asm` | Assembler |
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
@@ -95,8 +95,11 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `tests/system/` | User programs booted under the kernel, with expected output |
 | `tests/screen/` | Scripts for the keyboard and pointer, with the expected pictures of the screen |
 | `tests/session/` | Keys typed at the booted shell, with the expected screen |
+| `tests/box/` | The test program of `scripts/guest_test.py` |
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/ouija_test.py` | Every command of `ouija`, between two VMs with that cable; part of `make test` |
+| `scripts/guest_test.py` | Guests, in QEMU on `crates/invis-box`; part of `make test`, skipped without KVM on an AMD processor |
+| `scripts/systems_test.py` | CATG64 and PwnSlopSy as guests; part of `make test`, skipped without `images/guests.img` or `INVISOS_GUESTS` |
 | `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; has `https` servers of its own that `get` must trust or refuse; run by hand, it needs a connection |
 | `scripts/signatures.py` | Makes the cases of `tests/disk/signatures` with OpenSSL (Python's `cryptography`); run by hand, only to add some |
 | `scripts/certificates.py` | Makes the cases of `tests/disk/certificates`, with real chains and OpenSSL's opinion; run by hand, it needs a connection |

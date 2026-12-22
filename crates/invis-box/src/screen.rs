@@ -93,7 +93,8 @@ fn display(register: u16, value: u16) {
 
 impl Graphics {
     fn start() -> Option<Graphics> {
-        let card = pci_find(0xbeef_80ee)?;
+        // VirtualBox's, or QEMU's
+        let card = pci_find(0xbeef_80ee).or_else(|| pci_find(0x1111_1234))?;
         out16(0x1ce, 0);
         if in16(0x1cf) & 0xfff0 != 0xb0c0 {
             return None;
@@ -195,6 +196,33 @@ impl Screen {
         Some((graphics.pixels(), width, height))
     }
 
+    /// Puts a picture in the middle, or as much of its middle as fits. `row` is the bytes from one of
+    /// its rows to the next. False if no program draws.
+    ///
+    /// # Safety
+    /// All of the picture must be memory that nothing else uses now.
+    pub unsafe fn show(&mut self, picture: *const u8, width: usize, height: usize, row: usize) -> bool {
+        let Some(graphics) = self.graphics.as_mut().filter(|_| self.drawing) else { return false };
+        let place = |size: usize, room: usize| (size.saturating_sub(room) / 2, room.saturating_sub(size) / 2);
+        let ((from_x, to_x), (from_y, to_y)) = (place(width, graphics.width), place(height, graphics.height));
+        let columns = width.min(graphics.width);
+        for y in 0..height.min(graphics.height) {
+            unsafe {
+                let from = picture.add((from_y + y) * row + 4 * from_x);
+                let to = graphics.pixels.add((to_y + y) * graphics.width + to_x);
+                core::ptr::copy_nonoverlapping(from, to.cast(), 4 * columns);
+            }
+        }
+        true
+    }
+
+    /// The PC's letters, 16 bytes each.
+    pub fn letters(&self) -> [u8; 256 * LETTER_HEIGHT] {
+        let [offset, segment] = unsafe { font_place };
+        let font = (usize::from(segment) * 16 + usize::from(offset)) as *const u8;
+        unsafe { font.cast::<[u8; 256 * LETTER_HEIGHT]>().read() }
+    }
+
     /// Gives the display to a program that draws, all black, or brings back the text.
     pub fn draw(&mut self, drawing: bool) {
         let Some(graphics) = &mut self.graphics else { return };
@@ -264,7 +292,8 @@ impl Screen {
         }
     }
 
-    pub fn put(&mut self, byte: u8) {
+    /// Sends a byte to the serial port only.
+    pub fn send(&self, byte: u8) {
         if self.serial {
             let mut patience = 100_000;
             while in8(SERIAL + 5) & 0x20 == 0 && patience > 0 {
@@ -272,6 +301,10 @@ impl Screen {
             }
             out8(SERIAL, byte);
         }
+    }
+
+    pub fn put(&mut self, byte: u8) {
+        self.send(byte);
         match self.state {
             State::Text => self.text(byte),
             State::Escape => {

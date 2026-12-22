@@ -132,7 +132,7 @@ A new disk has these directories. `install` makes them.
 | `/tmp` | Temporary files. Everyone can make them, and remove only their own |
 | `/etc` | The accounts |
 | `/mnt` | Nothing: a place to mount a second disk |
-| `/lib/modules` | Kernel modules. There are two: `zero`, the driver of `/dev/zero`, and `card`, that of the network card |
+| `/lib/modules` | Kernel modules. There are three: `zero`, the driver of `/dev/zero`, `card`, that of the network card, and `vessel`, that of [guests](#guests) |
 | `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
 | `/etc/trust` | The authorities whose certificates count, for `https` addresses. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
 | `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
@@ -283,6 +283,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `/sbin/net ADDRESS/BITS [GATEWAY [NAMES]]` | Sets them, until the machine stops. Only for root |
 | `/sbin/net auto` | Asks the network for them. Only for root. `net boot`, which init runs, takes them from `/etc/network` if it exists, and otherwise does this |
 | `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
+| `possess [NAME...]` | [Runs other systems as guests](#guests). Only for root |
 | `/sbin/mkfs DEVICE` | Makes an empty file system. **Erases the disk** |
 | `/sbin/fsck [-r] DEVICE` | Checks a file system, and with `-r` repairs it. Status 0: no errors; 1: repaired; 4: errors left; 8: can't check it |
 | `/sbin/install` | Puts InvisOS on disk 0. Only for `scripts/install.sh`, which boots it as init |
@@ -387,6 +388,52 @@ page is never sent without encryption.
 
 > Our encryption was made for InvisOS and nobody else has examined it. Don't give `medium` secrets that matter.
 
+## Other systems as guests {#guests}
+
+InvisOS can run other operating systems beside itself, each on a virtual PC of its own: PWNY's PwnSlopSy, CATG64, or another InvisOS. That needs
+a PC with an AMD processor, and InvisOS on it without Linux below. On Linux, QEMU with KVM gives such a PC. `scripts/qemu.sh` boots the
+same disk as `make run` in it, with a second disk that has the guests:
+
+```sh
+python3 os/pack.py guests.img catg64:512=os.img,apps.img pwnslopsy:128=pwnslopsy.img
+scripts/qemu.sh guests.img
+```
+
+The first command is from the PWNY project. It packs copies of the systems' disks into one image, with the memory that each gets in MiB. A system boots from
+its first disk. In InvisOS, as root:
+
+```text
+$ possess catg64
+help shows the commands.
+possess> show catg64
+```
+
+| Command | What it does |
+| --- | --- |
+| `guests` | Lists them |
+| `start NAME` | Turns one on. Two can be on at once |
+| `show NAME` | Gives it the screen, the keyboard and the mouse. **Alt+F1 leads back.** From one guest, Alt+F2 and Alt+F3 go to the first and the second; at the prompt they do nothing |
+| `end NAME` | Turns it off, as if the power failed |
+| `count` | How often a second each was stopped since the last `count`, and why |
+| `leave` | Ends all of them, and `possess` |
+
+`possess NAME...` starts the named ones at once. What a guest writes to its serial port goes to that of the PC, with its name in front. Its
+disk is written for real, on the packed image, so shut a system down before you end it.
+
+**What a guest has.** A processor in 16-bit mode, as a BIOS leaves it; the memory it was packed with; up to four IDE disks; a PS/2 keyboard and
+mouse with a wheel; a timer, two interrupt controllers, a clock and a serial port that nobody can type at; and a graphics card like VirtualBox's, which offers pictures
+up to the size of your screen. A smaller one is in the middle, and of a larger one, which InvisOS as a guest may make, only the middle shows. It has no network, no sound, one processor, and no virtual machines of its own. On a
+screen with text, signs that aren't ASCII are replaced by what looks most like them.
+
+**How it works.** The host, `crates/invis-box`, only runs the guest's processor. Whenever the guest uses a port, calls the BIOS or sleeps,
+it stops, and `possess` does what the PC would have done: `organs.veil` is its devices, `rites.veil` its BIOS. Each guest runs for up to 4
+milliseconds, then the next one.
+
+**How fast it is.** On a Ryzen 7 3700X, with QEMU between, a stop with the smallest answer takes 7 to 8 microseconds. While it reads its disk,
+CATG64 is stopped 50,000 times a second, and shows its prompt 3 seconds after `start`, against 1.9 directly in QEMU. PwnSlopSy needs 0.2 seconds in both. Two
+guests that wait, one with 1000 and one with 100 timer interrupts a second, take about an eighth of one of the PC's processors. That is fast enough
+to leave even the timer and the interrupt controllers in Veil.
+
 ## Writing a program {#writing}
 
 All programs are written in [Veil](#veil), and so is nearly all of their library. `main` gets the argument count, the
@@ -429,6 +476,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `bones.veil` | `bones_begin`, `bones_take` and `bones_end`: the tree of a web page, read piece by piece. `bone`, `bone_text` and `bone_says` look at it. No page is an error |
 | `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use` |
 | `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG and JPEG into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
+| `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |
 | `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
 | `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment and whether it is shown |
 | `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |

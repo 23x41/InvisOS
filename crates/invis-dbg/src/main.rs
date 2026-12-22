@@ -49,8 +49,9 @@ impl<W: Write> Devices for Console<W> {
                 Some(byte.map_or(u64::MAX, |&b| b.into()))
             }
             device::CONSOLE_STATUS => Some(self.status()),
-            // The debugger has no disks or screen, and always the same time and random number.
-            device::REAL_TIME | device::RANDOM | device::CONSOLE_SIZE | device::SCREEN | device::POINTER => Some(0),
+            // The debugger has no disks, screen or guests, and always the same time and random number.
+            device::REAL_TIME | device::RANDOM | device::CONSOLE_SIZE | device::SCREEN | device::POINTER
+            | device::GUESTS => Some(0),
             device::DISK_SIZE.. if register < device::DISK_SIZE + device::DISKS => Some(0),
             _ => None,
         }

@@ -112,6 +112,10 @@ in a general register. There are the console, the sizes of the disks, the networ
 
 {{section:docs/ISA.md#The display and the pointer}}
 
+### Guests {#guest-blocks}
+
+{{section:docs/ISA.md#Guests}}
+
 ## Traps
 
 A trap is the machine refusing to carry out an instruction. If a user program caused it and

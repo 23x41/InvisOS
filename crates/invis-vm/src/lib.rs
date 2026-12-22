@@ -8,6 +8,7 @@
 mod cache;
 mod draw;
 mod float;
+pub mod guest;
 pub use cache::Cache;
 pub use draw::Screen;
 
@@ -133,6 +134,9 @@ pub mod device {
     pub const SCREEN: u64 = 7;
     /// Read only: what the pointer did next, 0 if nothing; see [`pointer`](super::pointer).
     pub const POINTER: u64 = 8;
+    /// Read: how many guests this host can run at the same time, 0 if none; see
+    /// [`guest`](super::guest). Write: 0 ends them all, and the keyboard is the console's again.
+    pub const GUESTS: u64 = 9;
     /// Read only: register DISK_SIZE + N is how many blocks disk N has, 0 if there
     /// is no such disk.
     pub const DISK_SIZE: u64 = 16;
@@ -163,6 +167,9 @@ pub mod dma {
     pub const DRAW: u64 = 3;
     /// The same, but none of the commands can read or change the screen.
     pub const DRAW_PICTURES: u64 = 4;
+    /// The host does what the block there says about a guest. This too is an address of the user
+    /// program.
+    pub const GUEST: u64 = 5;
 }
 
 /// Values of the disk control register.
@@ -273,6 +280,11 @@ pub trait Devices {
     /// The screen to draw on, if there is one.
     fn screen(&mut self) -> Option<Screen<'_>> {
         None
+    }
+    /// Does what a block about a guest says, and answers in it; see [`guest`]. `data` holds the
+    /// bytes that belong to it, before and after. False if it makes no sense, or there are no guests.
+    fn guest(&mut self, _fields: &mut guest::Fields, _data: &mut [u8; guest::DATA]) -> bool {
+        false
     }
     /// A message from LOG.
     fn log(&mut self, _message: &[u8]) {}
@@ -1243,6 +1255,7 @@ impl<'m> Vm<'m> {
                     device @ (dma::DRAW | dma::DRAW_PICTURES) => {
                         self.draw(r!(b), r!(c), device == dma::DRAW, devices)
                     }
+                    dma::GUEST => self.guest(r!(b), r!(c), devices),
                     device => self.network_transfer([device, r!(b), r!(c)], devices)?,
                 };
                 self.succeed(worked);

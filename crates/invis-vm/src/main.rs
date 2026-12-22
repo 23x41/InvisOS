@@ -463,6 +463,7 @@ impl Devices for Host {
             device::POINTER => {
                 Some(self.display.as_mut().and_then(|d| d.pointer.pop_front()).unwrap_or(0))
             }
+            device::GUESTS => Some(0), // only crates/invis-box can run them
             device::NET_ADDRESS => Some(self.cable.as_ref().map_or(0, |cable| cable.address)),
             device::NET_LENGTH => {
                 self.frames_wait();

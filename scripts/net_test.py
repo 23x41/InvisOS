@@ -98,16 +98,16 @@ def name_server(frame):
 class AddressServer:
     """A DHCP server for the second machine. It doesn't hear the first message of each kind, so
     that the machine must ask again, and it sends its offer to the new address, as passt does, but
-    the confirmation to everyone."""
+    the confirmation to everyone. More offers come when the machine already waits for that."""
     ADDRESS, EVERYONE = NAMES[b"two.test"], b"\xff" * 4
 
     def __init__(self):
         self.heard, self.errors = [], []
 
     def answer(self, side, frame):
-        """Its answer to a frame, or None; the second value says whether the frame was for it."""
+        """Its answers to a frame; the second value says whether the frame was for it."""
         if frame[12:14] != b"\x08\x00" or frame[23] != 17 or frame[34:38] != b"\0\x44\0\x43":
-            return None, False
+            return [], False
         body, card = frame[42:], frame[6:12]
         options, at = {}, 240
         while body[at] != 255:
@@ -122,17 +122,20 @@ class AddressServer:
                 or body[236:240] != b"\x63\x82\x53\x63" or kind not in (1, 3) or options != wanted):
             self.errors.append(f"bad DHCP question: {frame.hex()}")
         if side == 0:
-            return None, True  # no addresses for the first machine
+            return [], True  # no addresses for the first machine
         self.heard.append(kind)
-        if self.heard.count(kind) == 1:
-            return None, True
+        late = kind == 3 and self.heard.count(kind) == 1
+        if late:
+            kind = 1
+        elif self.heard.count(kind) == 1:
+            return [], True
         given = (b"\x35\1" + (b"\2" if kind == 1 else b"\5") + b"\x36\4" + NAME_SERVER + b"\0\1\4\xff\xff\xff\0"
                  + b"\x33\4" + b"\xff" * 4 + b"\3\4" + bytes([10, 0, 0, 1]) + b"\6\x08" + NAME_SERVER + bytes(4) + b"\xff")
         answer = b"\2" + body[1:16] + self.ADDRESS + body[20:240] + given
         udp = struct.pack(">HHHH", 67, 68, 8 + len(answer), 0) + answer
         if kind == 1:
-            return packet(card, NAME_SERVER, self.ADDRESS, 17, udp), True
-        return packet(b"\xff" * 6, NAME_SERVER, self.EVERYONE, 17, udp), True
+            return [packet(card, NAME_SERVER, self.ADDRESS, 17, udp)] * (5 if late else 1), True
+        return [packet(b"\xff" * 6, NAME_SERVER, self.EVERYONE, 17, udp)], True
 
 
 class Cable:
@@ -177,11 +180,11 @@ class Cable:
                 wrong = frame_error(frame)
                 if wrong:
                     self.errors.append(f"machine {side + 1} sent a bad frame: {wrong}: {frame.hex()}")
-                answer, taken = self.addresses.answer(side, frame)
-                answer = answer or name_server(frame)
-                if answer:
+                answers, taken = self.addresses.answer(side, frame)
+                answers = answers or [answer for answer in [name_server(frame)] if answer]
+                for answer in answers:
                     self.give(side, answer)
-                if answer or taken:
+                if answers or taken:
                     continue
                 frames = [frame]
                 if self.random.random() < self.bad:

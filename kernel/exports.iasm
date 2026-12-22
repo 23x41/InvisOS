@@ -10,6 +10,7 @@
     .extern device_register
     .extern net_attach, net_detach, net_input
     .extern to_user, from_user, veil_clear, veil_index, veil_divide
+    .extern fix_fault
 
 ; export_list() -> r0 = where the list starts
 export_list:
@@ -103,5 +104,8 @@ exports:
     RET
     .string "veil_divide"
     LEA r0, veil_divide
+    RET
+    .string "fix_fault"
+    LEA r0, fix_fault
     RET
     .string ""

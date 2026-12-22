@@ -56,6 +56,10 @@ cat: /dev/refused: no such device
 $ module unload box taken
 [box] goodbye
 module: taken: no such file
+$ module load vessel
+module: vessel: no such device
+$ possess
+possess: only a PC with an AMD processor can have guests, when InvisOS runs on it without Linux
 $ manifest /src/modules/zero.veil -o /tmp/mine.iasm
 $ asm /tmp/mine.iasm -o /tmp/mine.i
 $ cmp /tmp/mine.i /lib/modules/zero

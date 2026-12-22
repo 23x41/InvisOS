@@ -268,6 +268,14 @@ machine, which needs the kernel). It doesn't run programs for who connects, sinc
 
 **Decided (2026-12-18):** as recommended: first everything but `trace`, then `trace`.
 
+### Q36. Can InvisOS run other operating systems? (Phase 4)
+The plan for that is in the PWNY project (`PLANHYPER.md`): each of the owner's three systems runs the other two.
+**Recommend:** as a new device of the machine, `DMA_SETUP 5` in `docs/ISA.md`. `crates/invis-box` does what only the PC's processor
+can, with AMD-V, so it is a piece of Rust that is temporary like the rest. All the devices of the virtual PCs are in Veil, in a
+program. The other way would be an x86 emulator in Veil, which is far too slow.
+
+**Decided (2026-12-22):** as recommended: Rust for the processor, Veil for the devices.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

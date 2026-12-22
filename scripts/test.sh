@@ -308,6 +308,10 @@ else
     # At the same time, since they mostly wait
     timeout 600 python3 scripts/ouija_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk" >"$tmp/ouija" 2>&1 &
     ouija=$!
+    timeout 200 python3 scripts/guest_test.py >"$tmp/guests" 2>&1 &
+    guests=$!
+    timeout 300 python3 scripts/systems_test.py >"$tmp/systems" 2>&1 &
+    systems=$!
     if timeout 600 python3 scripts/net_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk"; then
         ok "two machines talk over a bad network"
     else
@@ -317,6 +321,16 @@ else
         ok "two machines use ouija"
     else
         fail "ouija between two machines: $(cat "$tmp/ouija")"
+    fi
+    if wait "$guests"; then
+        ok "guests: $(tail -n 1 "$tmp/guests")"
+    else
+        fail "guests: $(cat "$tmp/guests")"
+    fi
+    if wait "$systems"; then
+        ok "real systems as guests: $(tail -n 1 "$tmp/systems")"
+    else
+        fail "real systems as guests: $(cat "$tmp/systems")"
     fi
 fi
 
