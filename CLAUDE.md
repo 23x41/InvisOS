@@ -18,7 +18,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q36 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q37 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
@@ -87,9 +87,10 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |
 | `kernel/` | The kernel; `kernel.veil` holds the shapes and numbers its modules share. About 400 lines stay assembly: `entry.iasm`, `exports.iasm`, `veil.iasm` |
-| `drivers/` | Drivers of terminals, the screen and disks, linked into the kernel |
+| `drivers/` | Drivers of terminals, the screen, sound and disks, linked into the kernel |
 | `modules/` | Drivers loaded at run time: object files, installed as `/lib/modules/NAME` |
 | `userspace/` | `sbin/` (init, login, setup, mkfs, fsck and more), `bin/` programs and `lib/`, the library each links with |
+| `userspace/songs` | Songs for `dirge`, installed in `/lib/songs` |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
 | `tests/system/` | User programs booted under the kernel, with expected output |
@@ -99,6 +100,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/ouija_test.py` | Every command of `ouija`, between two VMs with that cable; part of `make test` |
 | `scripts/guest_test.py` | Guests, in QEMU on `crates/invis-box`; part of `make test`, skipped without KVM on an AMD processor |
+| `scripts/sound_test.py` | The AC'97 card of `crates/invis-box`, in QEMU, sample by sample; part of `make test`, skipped without KVM |
 | `scripts/systems_test.py` | CATG64 and PwnSlopSy as guests; part of `make test`, skipped without `images/guests.img` or `INVISOS_GUESTS` |
 | `scripts/internet_test.py` | Boots like `make run`, with and without `passt`, and downloads; has `https` servers of its own that `get` must trust or refuse; run by hand, it needs a connection |
 | `scripts/signatures.py` | Makes the cases of `tests/disk/signatures` with OpenSSL (Python's `cryptography`); run by hand, only to add some |
@@ -144,7 +146,7 @@ A directory `NAME/` of modules is linked first, with any files `NAME/link` lists
 A system test `tests/system/NAME/` holds user programs (linked at `0x1_0000`, booted in
 name order) and `tests/system/NAME.expected`; it runs twice and the traces must match.
 A session test `tests/session/NAME.input` is typed at the shell, a line whenever the
-machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`.
+machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`. With `NAME.sound` it has a sound card, and what it played must have that checksum.
 A screen test `tests/screen/NAME.script` types, points and takes pictures at fixed times; `NAME/` has its programs and the
 expected pictures (`scripts/picture.py --save` makes one; look at it first), and `NAME.expected` is the console's output. Lines `# disk` and `# accounts` in the script
 boot it from a disk and to the login. Use `seance calm`: without it the fog is in the picture.

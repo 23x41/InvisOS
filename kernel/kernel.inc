@@ -19,6 +19,7 @@
 .equ DISK_IRQ, 2
 .equ NETWORK_IRQ, 3
 .equ POINTER_IRQ, 4
+.equ SOUND_IRQ, 5
 
 ; In a process: the context block that the VM fills, and then the kernel's own
 .equ CTX_R0, 0

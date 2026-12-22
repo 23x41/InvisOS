@@ -125,6 +125,17 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Stops a second measured: fast enough to leave the timer and the interrupt controllers in Veil
     - [x] CATG64 and PwnSlopSy, alone and together: `scripts/systems_test.py`
     - [x] A network card for each guest, and a switch in the driver: both tests
+- [ ] Sound, games and more programs (Q37)
+    - [x] Stretched pictures: the unit tests of `crates/invis-vm`, the screen test `stretch`
+    - [x] Real numbers in Veil: the session test `reals`
+    - [x] Keys that go down and up, and a library for games: the screen test `revels`
+    - [x] The sound card and the driver that mixes: the session test `chorus`, `scripts/sound_test.py`
+    - [x] A synthesizer, and songs with `dirge`: the session test `hymn`
+    - [x] The first games, `serpent` and `crypts`: the screen test `revels`
+    - [ ] Volume in the desktop, and sound tried in VirtualBox
+    - [ ] A tracker, a piano and playing WAV files
+    - [ ] More games, a level editor, two players, real 3D
+    - [ ] The shell and its tools; settings and desktop programs; the internet; packages; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

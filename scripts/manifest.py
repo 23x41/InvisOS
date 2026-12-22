@@ -5,16 +5,22 @@ The compiler is itself written in Veil (userspace/bin/manifest.veil), so this bo
 with the manifest.i that is here, and lets it do the work. FILE.veil becomes
 DIRECTORY/FILE.iasm, with the directories it is in. Without files it takes every program of
 userspace/ and tests/. Build the tools first.
+
+No file needs what another one makes, so several machines share the work, each with a disk of its own.
 """
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import veil
 
 ROOT = Path(__file__).resolve().parent.parent
 MARK = "$ echo @@@ "
+MACHINES = max(1, min(6, (os.cpu_count() or 1) // 2))
 
 
 def is_module(path):
@@ -52,12 +58,23 @@ def main():
         sources = {*files, *(str(p.relative_to(ROOT)) for d in ("userspace/lib", "kernel", "drivers")
                              for p in (ROOT / d).glob("*.veil"))}
         run("scripts/install.sh", disk, kernel, root, *(f"/src/{f}={ROOT / f}" for f in sorted(sources)))
-        typed = "".join(f"echo @@@ {f}\nmanifest /src/{f} -o /tmp/made\ncat /tmp/made\nrm /tmp/made\n"
-                        for f in files)
-        screen = run("target/debug/invis-vm", "--deterministic", "--disk", disk, kernel,
-                     "/single=/dev/null", input=typed + "exit\n", timeout=900)
+
+        def work(number):
+            """Every MACHINESth file, the largest first, so that all take about as long."""
+            mine = sorted(files, key=lambda f: -(ROOT / f).stat().st_size)[number::MACHINES]
+            if not mine:
+                return ""
+            own = Path(tmp, f"disk{number}")
+            shutil.copyfile(disk, own)
+            typed = "".join(f"echo @@@ {f}\nmanifest /src/{f} -o /tmp/made\ncat /tmp/made\nrm /tmp/made\n"
+                            for f in mine)
+            return run("target/debug/invis-vm", "--deterministic", "--disk", own, kernel,
+                       "/single=/dev/null", input=typed + "exit\n", timeout=900)
+
+        with ThreadPoolExecutor(MACHINES) as pool:
+            screens = list(pool.map(work, range(MACHINES)))
     failed = False
-    for part in screen.split(MARK)[1:]:
+    for part in (part for screen in screens for part in screen.split(MARK)[1:]):
         name, _, rest = part.partition("\n")
         said, _, rest = rest.partition("$ cat /tmp/made\n")
         said = said.split("\n", 2)[-1]  # after the echo and the command

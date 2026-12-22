@@ -38,7 +38,7 @@ if ! VBoxManage showvminfo "$machine" >/dev/null 2>&1; then
         ${INVISOS_FOLDER:+--basefolder "$INVISOS_FOLDER"} >/dev/null
     VBoxManage modifyvm "$machine" --memory 128 --vram 16 --cpus 1 --firmware bios --acpi on \
         --ioapic on --rtc-use-utc on --graphicscontroller vboxvga --mouse ps2 --keyboard ps2 \
-        --boot1 disk --boot2 none --boot3 none --boot4 none --audio-enabled off \
+        --boot1 disk --boot2 none --boot3 none --boot4 none --audio-driver default --audio-controller ac97 --audio-codec ad1980 --audio-enabled on --audio-out on --audio-in off \
         --nic1 nat --nic-type1 82540EM --cableconnected1 on
     VBoxManage storagectl "$machine" --name IDE --add ide --controller PIIX4
     # Without this the network's cable is only put in after five seconds.

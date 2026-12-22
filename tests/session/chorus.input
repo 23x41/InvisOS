@@ -1,0 +1,5 @@
+/test/sing 64 256 6
+/test/sing 64 256 14 | /test/sing 100 128 14
+sleep 1
+/test/sing 7 0 2
+/test/sing 9 256 1

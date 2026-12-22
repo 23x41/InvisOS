@@ -21,6 +21,31 @@ passed=0
 ok() { passed=$((passed + 1)); echo "ok: $1"; }
 fail() { failed=$((failed + 1)); echo "FAILED: $1" >&2; }
 
+# each FUNCTION ARGUMENT...: calls it once for each argument, a few at the same time, since none of
+# them needs another. Each has a directory of its own, $own, and what it says comes in order.
+at_once=$(($(nproc) / 3))
+[ "$at_once" -ge 1 ] || at_once=1
+[ "$at_once" -le 5 ] || at_once=5
+each() {
+    local work=$1 argument i=0 count
+    shift
+    for argument in "$@"; do
+        while [ "$(jobs -rp | wc -l)" -ge "$at_once" ]; do wait -n || true; done
+        mkdir "$tmp/$work-$i"
+        (own=$tmp/$work-$i && "$work" "$argument" >"$own/said" 2>&1) &
+        i=$((i + 1))
+    done
+    wait || true
+    count=$i
+    for ((i = 0; i < count; i++)); do
+        cat "$tmp/$work-$i/said"
+        passed=$((passed + $(grep -c '^ok: ' "$tmp/$work-$i/said" || true)))
+        failed=$((failed + $(grep -c '^FAILED: ' "$tmp/$work-$i/said" || true)))
+        grep -q '^ok: \|^FAILED: ' "$tmp/$work-$i/said" || fail "$work $((i + 1)) ended without a result"
+        rm -rf "$tmp/$work-$i"
+    done
+}
+
 # Every .iasm, and what the compiler makes of every program in Veil, must produce the
 # committed .i, and survive disassembly.
 if scripts/manifest.py "$tmp/veil"; then
@@ -115,35 +140,39 @@ if "$ld" --base "$kernel_base" kernel/*.i drivers/*.i -o "$tmp/kernel.i"; then
 else
     fail "the kernel does not link"
 fi
-for dir in tests/system/*/; do
+system_test() {
+    local dir=$1
     name=${dir%/}
     programs=()
     for program in "$dir"*.i; do
-        image=$tmp/$(basename "$program")
+        image=$own/$(basename "$program")
         "$ld" --base "$user_base" "$program" -o "$image" || fail "$program does not link"
         programs+=("$image")
     done
     status=0
     for run in 1 2; do
-        timeout 60 "$vm" --deterministic --trace "$tmp/trace$run" "$tmp/kernel.i" "${programs[@]}" \
-            >"$tmp/out$run" 2>"$tmp/err" </dev/null || status=$?
+        timeout 60 "$vm" --deterministic --trace "$own/trace$run" "$tmp/kernel.i" "${programs[@]}" \
+            >"$own/out$run" 2>"$own/err" </dev/null || status=$?
     done
-    if [ "$status" -ne 0 ] || ! cmp "$tmp/out1" "$name.expected"; then
-        fail "$dir: status $status $(cat "$tmp/err")"
-    elif ! cmp -s "$tmp/trace1" "$tmp/trace2" || ! cmp -s "$tmp/out1" "$tmp/out2"; then
+    if [ "$status" -ne 0 ] || ! cmp "$own/out1" "$name.expected"; then
+        fail "$dir: status $status $(cat "$own/err")"
+    elif ! cmp -s "$own/trace1" "$own/trace2" || ! cmp -s "$own/out1" "$own/out2"; then
         fail "$dir: two deterministic runs differ"
     else
         ok "$dir runs, the same way twice"
     fi
-done
+}
+each system_test tests/system/*/
 
 # Session tests: InvisOS boots with the kernel, the programs in userspace/ under
 # their paths, and any programs in tests/session/NAME/ as /test/FILE, linked with
 # the library. NAME.input is typed at its console; NAME.expected holds the exact
 # output, which must end with status 0. Two deterministic runs must leave
-# identical traces.
+# identical traces. With a file NAME.sound the machine has a sound card, and what it played,
+# a WAV file, must have the checksum in it.
 ./scripts/userspace.sh "$tmp/root"
-for input in tests/session/*.input; do
+session_test() {
+    local input=$1
     name=${input%.input}
     modules=()
     while read -r image; do
@@ -152,7 +181,7 @@ for input in tests/session/*.input; do
     done < <(find "$tmp/root" -name '*.i' | sort)
     if [ -d "$name" ]; then
         for program in "$name"/*.i; do
-            image=$tmp/test-$(basename "$program")
+            image=$own/test-$(basename "$program")
             "$ld" --base "$user_base" "$program" --library userspace/lib/*.i -o "$image" ||
                 fail "$program does not link"
             modules+=("/test/$(basename "$program" .i)=$image")
@@ -160,17 +189,22 @@ for input in tests/session/*.input; do
     fi
     status=0
     for run in 1 2; do
-        timeout 60 "$vm" --deterministic --trace "$tmp/trace$run" "$tmp/kernel.i" "${modules[@]}" \
-            <"$input" >"$tmp/out$run" 2>"$tmp/err" || status=$?
+        sound=()
+        [ ! -f "$name.sound" ] || sound=(--sound "$own/sound$run")
+        timeout 60 "$vm" --deterministic "${sound[@]}" --trace "$own/trace$run" "$tmp/kernel.i" "${modules[@]}" \
+            <"$input" >"$own/out$run" 2>"$own/err" || status=$?
     done
-    if [ "$status" -ne 0 ] || ! cmp "$tmp/out1" "$name.expected"; then
-        fail "$input: status $status $(cat "$tmp/err")"
-    elif ! cmp -s "$tmp/trace1" "$tmp/trace2" || ! cmp -s "$tmp/out1" "$tmp/out2"; then
+    if [ "$status" -ne 0 ] || ! cmp "$own/out1" "$name.expected"; then
+        fail "$input: status $status $(cat "$own/err")"
+    elif ! cmp -s "$own/trace1" "$own/trace2" || ! cmp -s "$own/out1" "$own/out2"; then
         fail "$input: two deterministic runs differ"
+    elif [ -f "$name.sound" ] && ! { sha256sum <"$own/sound1" | cmp - "$name.sound" && cmp "$own/sound1" "$own/sound2"; }; then
+        fail "$input: it sounds different"
     else
         ok "$input runs, the same way twice"
     fi
-done
+}
+each session_test tests/session/*.input
 
 # Disk tests: InvisOS is installed on a disk of 8192 blocks, or as many as the file
 # NAME/blocks says, with any programs in tests/disk/NAME/ as /test/FILE. It boots from
@@ -204,12 +238,13 @@ disk_session() { # directory, output, image
         python3 scripts/check_disk.py "$3" 2>&1 || return
     done >"$2"
 }
-for dir in tests/disk/*/; do
+disk_test() {
+    local dir=$1
     name=${dir%/}
     programs=()
     for program in "$dir"*.i; do
         [ -f "$program" ] || continue
-        image=$tmp/disk-$(basename "$program")
+        image=$own/disk-$(basename "$program")
         "$ld" --base "$user_base" "$program" --library userspace/lib/*.i -o "$image" ||
             fail "$program does not link"
         programs+=("/test/$(basename "$program" .i)=$image")
@@ -225,19 +260,20 @@ for dir in tests/disk/*/; do
     fi
     blocks=8192
     [ ! -f "$dir/blocks" ] || blocks=$(cat "$dir/blocks")
-    if ! disk_session "$dir" "$tmp/out1" "$tmp/disk1" || ! cmp "$tmp/out1" "$name.expected"; then
-        fail "$dir: $(tail -n 3 "$tmp/out1")"
-    elif ! disk_session "$dir" "$tmp/out2" "$tmp/disk2" || ! cmp -s "$tmp/out1" "$tmp/out2" ||
-        ! cmp -s "$tmp/disk1" "$tmp/disk2"; then
+    if ! disk_session "$dir" "$own/out1" "$own/disk1" || ! cmp "$own/out1" "$name.expected"; then
+        fail "$dir: $(tail -n 3 "$own/out1")"
+    elif ! disk_session "$dir" "$own/out2" "$own/disk2" || ! cmp -s "$own/out1" "$own/out2" ||
+        ! cmp -s "$own/disk1" "$own/disk2"; then
         fail "$dir: two deterministic runs differ"
     elif [ -f "$dir/everywhere" ] &&
-        ! python3 scripts/stop_test.py "$vm" "$tmp/kernel.i" "$tmp/disk1.new" "${dir}1.input" \
+        ! python3 scripts/stop_test.py "$vm" "$tmp/kernel.i" "$own/disk1.new" "${dir}1.input" \
             "${dir}everywhere" "${single[@]}"; then
         fail "$dir: a sudden stop did harm"
     else
         ok "$dir runs, the same way twice"
     fi
-done
+}
+each disk_test tests/disk/*/
 
 # Screen tests: booted as a session test, on a machine with a screen. NAME.script says what is
 # typed and what the pointer does, and when; NAME.expected is the console's output, and the
@@ -245,7 +281,8 @@ done
 # A script can begin with "# screen WIDTHxHEIGHT"; otherwise it has 480 x 270 pixels. With a line
 # "# disk" it boots from a disk, to a root shell, or with "# accounts" as well to the login; files in
 # NAME/files/ are then /test/files/FILE.
-for script in tests/screen/*.script; do
+screen_test() {
+    local script=$1
     name=${script%.script}
     modules=()
     while read -r image; do
@@ -254,7 +291,7 @@ for script in tests/screen/*.script; do
     done < <(find "$tmp/root" -name '*.i' | sort)
     for program in "$name"/*.i; do
         [ -f "$program" ] || continue
-        image=$tmp/screen-$(basename "$program")
+        image=$own/screen-$(basename "$program")
         "$ld" --base "$user_base" "$program" --library userspace/lib/*.i -o "$image" ||
             fail "$program does not link"
         modules+=("/test/$(basename "$program" .i)=$image")
@@ -265,39 +302,40 @@ for script in tests/screen/*.script; do
         extra=()
         for program in "$name"/*.i; do
             [ -f "$program" ] || continue
-            extra+=("/test/$(basename "$program" .i)=$tmp/screen-$(basename "$program")")
+            extra+=("/test/$(basename "$program" .i)=$own/screen-$(basename "$program")")
         done
         for file in "$name"/files/*; do
             [ -f "$file" ] || continue
             extra+=("/test/files/$(basename "$file")=$file")
         done
-        rm -f "$tmp/screen-disk"
-        truncate -s 32M "$tmp/screen-disk"
-        ./scripts/install.sh "$tmp/screen-disk" "$tmp/kernel.i" "$tmp/root" "${extra[@]}" ||
+        rm -f "$own/screen-disk"
+        truncate -s 32M "$own/screen-disk"
+        ./scripts/install.sh "$own/screen-disk" "$tmp/kernel.i" "$tmp/root" "${extra[@]}" ||
             fail "$script has no disk"
-        disk=(--disk "$tmp/screen-disk")
+        disk=(--disk "$own/screen-disk")
         modules=(/single=/dev/null)
         if grep -q '^# accounts$' "$script"; then
             modules=()
         fi
     fi
-    rm -rf "$tmp/pictures"
-    mkdir "$tmp/pictures"
+    rm -rf "$own/pictures"
+    mkdir "$own/pictures"
     status=0
     timeout 120 "$vm" --deterministic "${disk[@]}" --screen "${size:-480x270}" --script "$script" \
-        --pictures "$tmp/pictures" "$tmp/kernel.i" "${modules[@]}" \
-        </dev/null >"$tmp/out1" 2>"$tmp/err" || status=$?
+        --pictures "$own/pictures" "$tmp/kernel.i" "${modules[@]}" \
+        </dev/null >"$own/out1" 2>"$own/err" || status=$?
     same=1
-    for picture in "$name"/*.png "$tmp/pictures"/*.ppm; do
+    for picture in "$name"/*.png "$own/pictures"/*.ppm; do
         picture=$(basename "${picture%.*}")
-        python3 scripts/picture.py "$tmp/pictures/$picture.ppm" "$name/$picture.png" || same=0
+        python3 scripts/picture.py "$own/pictures/$picture.ppm" "$name/$picture.png" || same=0
     done
-    if [ "$status" -ne 0 ] || [ "$same" -eq 0 ] || ! cmp "$tmp/out1" "$name.expected"; then
-        fail "$script: status $status $(cat "$tmp/err")"
+    if [ "$status" -ne 0 ] || [ "$same" -eq 0 ] || ! cmp "$own/out1" "$name.expected"; then
+        fail "$script: status $status $(cat "$own/err")"
     else
         ok "$script gives the expected pictures"
     fi
-done
+}
+each screen_test tests/screen/*.script
 
 # The network: two machines joined by a cable that loses and damages frames. This one runs in
 # real time, so it isn't the same each time, and only says what went wrong.
@@ -308,6 +346,8 @@ else
     # At the same time, since they mostly wait
     timeout 600 python3 scripts/ouija_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk" >"$tmp/ouija" 2>&1 &
     ouija=$!
+    timeout 200 python3 scripts/sound_test.py >"$tmp/played" 2>&1 &
+    played=$!
     timeout 200 python3 scripts/guest_test.py >"$tmp/guests" 2>&1 &
     guests=$!
     timeout 300 python3 scripts/systems_test.py >"$tmp/systems" 2>&1 &
@@ -321,6 +361,11 @@ else
         ok "two machines use ouija"
     else
         fail "ouija between two machines: $(cat "$tmp/ouija")"
+    fi
+    if wait "$played"; then
+        ok "the sound card: $(tail -n 1 "$tmp/played")"
+    else
+        fail "the sound card: $(cat "$tmp/played")"
     fi
     if wait "$guests"; then
         ok "guests: $(tail -n 1 "$tmp/guests")"

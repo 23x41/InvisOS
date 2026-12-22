@@ -12,7 +12,7 @@
     .include "kernel.inc"
     .global start, on_console, resume, start_user, switch, schedule
     .extern boot, on_fault, console_interrupt, disk_interrupt, net_interrupt
-    .extern pointer_interrupt, call_ended, before_return, choose, print
+    .extern pointer_interrupt, sound_interrupt, call_ended, before_return, choose, print
 
 idle_stack: .zero 8             ; the stack pointer the scheduler starts with
 
@@ -51,6 +51,9 @@ each_fault:
     LIT r2, POINTER_IRQ
     LEA r1, on_pointer
     SET_IRQ_HANDLER r2, r1
+    LIT r2, SOUND_IRQ
+    LEA r1, on_sound
+    SET_IRQ_HANDLER r2, r1
 
     MOV r1, r10
     CALL boot
@@ -71,6 +74,9 @@ on_network:
     JMP resume
 on_pointer:
     CALL pointer_interrupt
+    JMP resume
+on_sound:
+    CALL sound_interrupt
     JMP resume
 on_console:
     CALL console_interrupt

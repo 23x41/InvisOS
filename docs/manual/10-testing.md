@@ -18,6 +18,7 @@
 | Screen tests | `tests/screen/` | What is typed and what the pointer does, at fixed times, gives the expected pictures, pixel for pixel |
 | Network test | `scripts/net_test.py` | Two machines, of which one gets its address from a DHCP server in the test, find each other, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
 | `ouija` | `scripts/ouija_test.py` | Two machines use every command of `ouija` with each other, some of them while the cable loses and damages frames |
+| Sound card | `scripts/sound_test.py` | In QEMU, without Linux below InvisOS, every sample of a tone reaches the AC'97 card, and two programs play together without a gap. Without KVM it is skipped, and says so |
 | Guests | `scripts/guest_test.py` | In QEMU, without Linux below InvisOS, two guests of a few instructions stop for exactly the expected reasons, and one uses its disk, screen, keyboard and serial port under `possess`. A third sends and gets frames, and fills the rings of its network card with nonsense. Without KVM or an AMD processor it is skipped, and says so |
 | Real systems | `scripts/systems_test.py` | CATG64 and PwnSlopSy reach their prompts as guests and answer, each alone and both together, also while CATG64 shows its desktop. They get addresses and ping each other, and InvisOS pings them. It needs a disk with both, `images/guests.img` or what `INVISOS_GUESTS` names, made as in [Guests](#guests). Without one it is skipped, and says so |
 | Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `calls.veil`, `errors.veil`, `numbers.veil`, `opcodes.veil` and `invisfs.veil` in `userspace/lib/` | They match `syscalls.yaml`, `opcodes.yaml` and `include/invisfs.inc` |
@@ -83,18 +84,21 @@ example session in [The shell and programs](#shell).
 
 `terminals/` has a program that runs shells on two terminals of its own.
 
+With a file `NAME.sound` the machine has a sound card, and what it played, a WAV file, must have the checksum in that file. Listen to it, or
+better measure it, before you renew the checksum. `chorus` plays tones, two of them at once, and `hymn` songs. `reals` calculates with real numbers.
+
 `secrets/` checks the hashes and the cipher: `hashes` and `mists` print what they make of the examples in the standards, then of texts of every
 length. What is expected was made by Python's `hashlib` and `cryptography`, not by InvisOS, so never renew that part of it from our own output.
 
 ## Adding a screen test
 
 `tests/screen/NAME.script` says what happens at the keyboard and the pointer, and when: `wait 100`, `type ls\n`, `move 10 -5`,
-`press 1`, `release 1`, `wheel 3` and `picture NAME`. Times are in milliseconds of the deterministic machine, in which an instruction
+`press 1`, `release 1`, `wheel 3`, `hold 17` and `let 17` for a key by its number, and `picture NAME`. Times are in milliseconds of the deterministic machine, in which an instruction
 takes 100 ns. A first line `# screen 1024x768` sets the size, which is 480 × 270 otherwise. Programs in `tests/screen/NAME/` become
 `/test/FILE`, and the expected pictures are there too, as PNG files. `NAME.expected` is the console's output.
 
 With a line `# disk` the machine boots from a disk to a root shell, with `# accounts` as well to the login, and what is in `NAME/files/` is
-`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, `looking` does in the file window, `reading` reads saved pages in the browser, `asking` fills in forms there, `portraits` shows pictures, and `styles` pages with style sheets. They use `seance calm`, as fog would be in the pictures.
+`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, `looking` does in the file window, `reading` reads saved pages in the browser, `asking` fills in forms there, `portraits` shows pictures, `styles` pages with style sheets, and `revels` plays both games. `stretch` draws pictures in other sizes. They use `seance calm`, as fog would be in the pictures.
 
 `scripts/picture.py --save TAKEN.ppm EXPECTED.png` makes a picture the expected one. Look at it first. `scripts/virtualbox_test.py` runs
 the test `draw` in VirtualBox too, and its screen must show the same pixels.

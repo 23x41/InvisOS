@@ -14,19 +14,21 @@ mod guest;
 mod keyboard;
 mod network;
 mod screen;
+mod sound;
 
 use core::fmt::Write;
 use cpu::Clock;
 use disk::{Disk, SECTOR};
 use invis_vm::{
     BLOCK_SIZE, CONSOLE_IRQ, Cache, Devices, FRAME_SIZE, MEMORY_SIZE, NETWORK_IRQ,
-    POINTER_IRQ, Trap, Vm, device,
+    POINTER_IRQ, SOUND_BLOCK, SOUND_IRQ, Trap, Vm, device,
 };
 use guest::Guests;
 use invis_vm::guest::{DATA, Fields, field, what};
 use keyboard::Keyboard;
 use network::Card;
 use screen::Screen;
+use sound::Sound;
 
 /// The text of kernel.i.
 const KERNEL: usize = 0x40_0000;
@@ -53,8 +55,11 @@ struct Host {
     screen: Screen,
     keyboard: Keyboard,
     card: Option<Card>,
+    sound: Option<Sound>,
     disks: [Option<Disk>; 3],
     guests: Guests,
+    /// The card is on and has room: asking it takes long, so it is asked now and then.
+    sound_room: bool,
     steps: u32,
     next_poll: u64,
     polls: u32,
@@ -68,6 +73,7 @@ impl Host {
 
     /// Looks at the keyboard and the mouse.
     fn look(&mut self) {
+        self.look_at_sound();
         let typed = self.keyboard.waiting();
         self.keyboard.poll();
         if self.keyboard.for_guests {
@@ -97,12 +103,17 @@ impl Host {
         }
     }
 
+    fn look_at_sound(&mut self) {
+        self.sound_room = self.sound.as_ref().is_some_and(|s| s.on && s.room() > 0);
+    }
+
     fn raised(&mut self) -> u64 {
         let frame = self.card.as_mut().is_some_and(|card| card.waiting() > 0);
         let console = !self.keyboard.for_guests;
         u64::from(console && self.keyboard.waiting()) << CONSOLE_IRQ
             | u64::from(frame) << NETWORK_IRQ
             | u64::from(console && self.keyboard.has_moved()) << POINTER_IRQ
+            | u64::from(self.sound_room) << SOUND_IRQ
     }
 
     /// The keys that were typed for guests, and what the mouse did.
@@ -143,6 +154,7 @@ impl Devices for Host {
             }
             device::POINTER if self.keyboard.for_guests => Some(0),
             device::POINTER => Some(self.keyboard.take_move()),
+            device::SOUND => Some(self.sound.as_ref().map_or(0, |s| 1 + s.room() as u64)),
             device::GUESTS => Some(self.guests.most()),
             device::NET_ADDRESS => Some(self.card.as_ref().map_or(0, |card| card.address)),
             device::NET_LENGTH => Some(self.card.as_mut().map_or(0, |card| card.waiting() as u64)),
@@ -174,6 +186,14 @@ impl Devices for Host {
                 self.screen.picture()?;
                 self.screen.draw(value != 0);
                 self.keyboard.point(value != 0);
+            }
+            device::SOUND => {
+                self.sound.as_mut()?.turn(value != 0);
+                self.look_at_sound();
+            }
+            device::POINTER => {
+                self.screen.picture()?;
+                self.keyboard.tell_keys(value != 0);
             }
             device::GUESTS if value == 0 => {
                 self.guests.end_all();
@@ -225,6 +245,12 @@ impl Devices for Host {
 
     fn write_block(&mut self, disk: u64, block: u64, data: &[u8; BLOCK_SIZE]) -> Option<bool> {
         Some(self.disk(disk, block)?.write(block * BLOCK_SECTORS, data))
+    }
+
+    fn play(&mut self, samples: &[u8; SOUND_BLOCK]) -> bool {
+        let done = self.sound.as_mut().is_some_and(|sound| sound.play(samples));
+        self.look_at_sound();
+        done
     }
 
     fn send_frame(&mut self, frame: &[u8]) -> bool {
@@ -351,8 +377,10 @@ extern "C" fn box_main() -> ! {
         screen,
         keyboard: Keyboard::new(),
         card: Card::find(),
+        sound: Sound::find(),
         disks: [1, 2, 3].map(Disk::find),
         guests: Guests::new((CACHE + size_of::<Cache>()) as u64, cpu::memory_size()),
+        sound_room: false,
         steps: 0,
         next_poll: 0,
         polls: 0,

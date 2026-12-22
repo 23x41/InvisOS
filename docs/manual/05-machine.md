@@ -96,7 +96,7 @@ In detail:
 ## Devices
 
 A device is reached with `IN` and `OUT` and a *device register* number, which is itself held
-in a general register. There are the console, the sizes of the disks, the network card, the display and the pointer:
+in a general register. There are the console, the sizes of the disks, the network card, the display, the pointer and the sound card:
 
 {{section:docs/ISA.md#Device registers}}
 
@@ -111,6 +111,14 @@ in a general register. There are the console, the sizes of the disks, the networ
 ### The display and the pointer {#display}
 
 {{section:docs/ISA.md#The display and the pointer}}
+
+### Keys that go down and up {#keys}
+
+{{section:docs/ISA.md#Keys that go down and up}}
+
+### Sound {#sound-card}
+
+{{section:docs/ISA.md#Sound}}
 
 ### Guests {#guest-blocks}
 

@@ -200,7 +200,7 @@ mode, so a program can only draw from and to its own memory. A command is 128 by
 | 88, 96 | Where in that one to begin, from the left and the top. It repeats in all directions |
 | 104 | A colour, as a pixel |
 | 112 | The strength, 0-255 |
-| 120 | 0 |
+| 120 | For 5 and 6: the part's width, plus its height times 2^32, each 1 to 4096. Otherwise 0 |
 
 | What | Each pixel is mixed with | By the amount |
 | --- | --- | --- |
@@ -208,6 +208,12 @@ mode, so a program can only draw from and to its own memory. A command is 128 by
 | 2 | The other picture's pixel | The strength |
 | 3 | The other picture's pixel, with 255 as its fourth byte | Its fourth byte times the strength |
 | 4 | The colour. The other picture is a *shape*, one byte for each pixel, and isn't the screen | The shape's byte times the strength |
+| 5 | A pixel of a part of the other picture, made larger or smaller | The strength |
+| 6 | The same, with 255 as its fourth byte | Its fourth byte times the strength |
+
+For 5 and 6 the part begins at 88 and 96 and has the size at 120. It fills the place given by 32 to 56: pixel number *i* there, from the
+left or the top, is taken from *begin* + ⌊(2*i* + 1) × *part* / (2 × *whole*)⌋. The part also repeats at the picture's edges. A picture can't be
+stretched onto itself.
 
 To mix is (old × (255 − amount) + new × amount) / 255 for each of the four bytes, and an amount of two factors
 is their product / 255, all rounded to the nearest. Rows are done from the top, or from the bottom if
@@ -223,6 +229,23 @@ on its own pictures.
 The **pointer** is a mouse. While it has something to say, interrupt 4 is pending, and each reading of device register 8 gives
 one message: the buttons that are down in bits 0-2 (left, right, middle), bit 8 always 1, then how far it went to the right
 (bits 16-31) and down (bits 32-47), and the steps of its wheel, down above 0 (bits 48-55), all with a sign.
+
+## Keys that go down and up
+
+The console gives typed characters. After a 1 was written to device register 8, register 8 also tells of keys, among what the pointer did:
+bit 9 is set, bits 16-23 are the key's number, and bit 0 is 1 if it went down and 0 if it came up. The number is that of
+the key's place on the keyboard, scan code set 1, plus 128 for keys that send `0xe0` first. A key that is held is told once. Its characters still
+come from the console. Writing 0 to register 8, or anything to register 7, ends it.
+
+## Sound
+
+`DMA_SETUP 6, address, 4096` hands the sound card a block of 1024 pairs of samples, for the left ear and then the right one, signed
+and 16 bits each. It plays 48,000 pairs a second, so a block lasts 21.3 ms. Up to 3 blocks wait; the zero flag is set if the card took this one.
+
+Device register 10 is 0 if there is no card, and otherwise 1 plus the number of blocks it has room for. Writing 1 turns it on, 0 off, which forgets
+what waits. While it is on and has room, interrupt 5 is pending. If nothing waits, it is silent.
+
+`invis-vm` has a card with `--sound FILE`, and writes what it plays to that WAV file. `crates/invis-box` uses an AC'97 card.
 
 ## Guests
 
@@ -435,8 +458,9 @@ For `IN` and `OUT`. Any other register traps.
 | 5 | Length of the next frame that waits, 0 if none | – |
 | 6 | The console's rows times 65536, plus its columns; 0 if unknown, as in deterministic mode | – |
 | 7 | The screen's height times 65536, plus its width, in pixels; 0 if there is none | 1 shows what is drawn, 0 the console's text |
-| 8 | What the pointer did next, 0 if nothing | – |
+| 8 | What the pointer or a key did next, 0 if nothing | 1 tells of keys that go down and up, 0 doesn't |
 | 9 | How many guests can run at the same time; 0 if none | 0 ends them all and gives the keyboard back to the console |
+| 10 | The sound card: 1 plus how many blocks it has room for; 0 if there is none | 1 turns it on, 0 off |
 | 16 + N | Number of blocks on disk N, 0-3; 0 if there is no such disk | – |
 
 Interrupt 1 is raised while the console status is not 0, and stays pending until

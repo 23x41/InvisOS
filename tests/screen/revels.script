@@ -1,0 +1,68 @@
+# screen 760x520
+# Two games in windows: serpent goes where the arrows say and into the wall, and in crypts one walks
+# while a key is held, opens a door, turns behind it and looks at the map.
+wait 100
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 1500
+type /boot/bin/serpent\n
+wait 1800
+hold 200
+wait 60
+let 200
+wait 700
+picture up
+hold 203
+wait 60
+let 203
+wait 4000
+picture end
+type \x1bOS
+wait 1000
+type /boot/bin/crypts\n
+wait 4000
+hold 32
+wait 1100
+let 32
+hold 17
+wait 450
+let 17
+wait 100
+picture door
+hold 18
+wait 60
+let 18
+wait 300
+picture opening
+wait 500
+hold 17
+wait 1100
+let 17
+hold 205
+wait 700
+let 205
+wait 100
+picture through
+hold 15
+wait 200
+picture map
+let 15
+type \x1bOS
+wait 1000
+type \x1bOS
+wait 1000
+picture empty
+type \x1bOQ
+wait 1500
+type exit\n
+wait 1500
+move 0 233
+wait 100
+move 140 0
+wait 100
+picture leave
+press 1
+release 1
+wait 1500
+type exit\n

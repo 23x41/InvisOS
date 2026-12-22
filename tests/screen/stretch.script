@@ -1,0 +1,8 @@
+# Pictures in other sizes.
+wait 100
+type /test/stretch\n
+wait 700
+picture stretched
+type \n
+wait 100
+type exit\n

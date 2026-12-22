@@ -5,10 +5,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cargo build --quiet --workspace --locked --offline
 python3 scripts/syscalls.py
-find kernel drivers modules userspace tests -name '*.iasm' | sort | while read -r source; do
-    target/debug/invis-asm "$source" -o "${source%.iasm}.i"
-    echo "assembled: $source"
-done
+# No file needs what another one becomes, so they are done several at a time.
+find kernel drivers modules userspace tests -name '*.iasm' | sort |
+    xargs -P 6 -I{} sh -c 'target/debug/invis-asm "$1" -o "${1%.iasm}.i" && echo "assembled: $1"' sh {}
 
 # The Veil compiler is one of those programs. If it changes, the new one has to make them
 # all again, itself included, until nothing changes any more.
@@ -18,11 +17,8 @@ compiler=userspace/bin/manifest.i
 for round in 1 2 3 4; do
     before=$(cat "$compiler")
     scripts/manifest.py "$tmp"
-    while read -r made; do
-        source=${made#"$tmp/"}
-        target/debug/invis-asm "$made" -o "${source%.iasm}.i"
-        echo "compiled: ${source%.iasm}.veil"
-    done < <(find "$tmp" -name '*.iasm' | sort)
+    (cd "$tmp" && find . -name '*.iasm' | sed 's|^\./||' | sort) |
+        xargs -P 6 -I{} sh -c 'target/debug/invis-asm "$1/$2" -o "${2%.iasm}.i" && echo "compiled: ${2%.iasm}.veil"' sh "$tmp" {}
     [ "$before" != "$(cat "$compiler")" ] || exit 0
     echo "assemble: the compiler has changed, so once more ($round)"
 done

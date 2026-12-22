@@ -6,6 +6,7 @@
 //! | `wait N` | What follows comes N milliseconds later |
 //! | `type TEXT` | Bytes for the console; `\n`, `\e`, `\\` and `\xNN` as elsewhere |
 //! | `move X Y` | The pointer goes so far right and down |
+//! | `hold KEY`, `let KEY` | A key goes down or up; KEY is its number (docs/ISA.md). It types nothing |
 //! | `press N`, `release N` | A button: 1 left, 2 right, 3 middle |
 //! | `wheel N` | The wheel, down if N is above 0 |
 //! | `picture NAME` | The screen goes into NAME.ppm |
@@ -18,6 +19,7 @@ pub enum Action {
     Move(i16, i16),
     Button(u8, bool),
     Wheel(i8),
+    Key(u8, bool),
     Picture(String),
 }
 
@@ -54,6 +56,8 @@ fn action(line: &str) -> Option<Action> {
             let (x, y) = rest.split_once(' ')?;
             Action::Move(x.parse().ok()?, y.parse().ok()?)
         }
+        "hold" => Action::Key(rest.parse().ok()?, true),
+        "let" => Action::Key(rest.parse().ok()?, false),
         "press" => Action::Button(button()?, true),
         "release" => Action::Button(button()?, false),
         "wheel" => Action::Wheel(rest.parse().ok()?),

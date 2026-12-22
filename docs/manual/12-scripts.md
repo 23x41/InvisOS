@@ -19,6 +19,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `virtualbox_test.py` | By hand | Boots a VirtualBox machine of its own, types at it, and removes it |
 | `qemu.sh` | By hand | Boots InvisOS in QEMU, without Linux below it, with a disk of [guests](#guests) |
 | `box.py` | `guest_test.py`, `systems_test.py` | Starts such a machine for a test, types at it, and reads its serial port |
+| `sound_test.py` | `test.sh` | Plays tones on the sound card of a machine in QEMU, and checks each sample |
 | `guest_test.py` | `test.sh` | Lets InvisOS have small guests, made for the test |
 | `systems_test.py` | `test.sh`, or by hand with a packed disk | Lets InvisOS have CATG64 and PwnSlopSy as guests |
 | `install.sh` | `disk.sh`, `test.sh` | Boots InvisOS's own installer to put the programs and `/etc/trust` on a disk image |

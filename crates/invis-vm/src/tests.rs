@@ -603,6 +603,38 @@ fn the_display_draws() {
         assert_eq!(draw(vm, d, &[wrong]), Err([0, 3, 0]), "{wrong:?}");
     }
     assert!(!vm.draw(0x4000, 100, true, d));
+
+    // Stretched: each pixel takes what lies under its middle.
+    for i in 0..4 {
+        vm.store(0x5000 + 4 * i, 4, i + 1).unwrap();
+    }
+    let stretch = |x, y, width, height, from_x, from_y, part: i64| {
+        [5, 0, 0, 0, x, y, width, height, 0x5000, 2, 2, from_x, from_y, 0, 255, part]
+    };
+    let part = |width: i64, height: i64| width | height << 32;
+    assert_eq!(draw(vm, d, &[stretch(0, 0, 4, 3, 0, 0, part(2, 2))]), Ok(()));
+    assert_eq!(d.0, [1, 1, 2, 2, 3, 3, 4, 4, 3, 3, 4, 4]);
+    // The same as working out each pixel by itself, also beyond the edges of both.
+    for n in 0..2000i64 {
+        let of = |by: i64, most: i64| n * by % 1009 % most;
+        let (x, y, width, height) = (of(7, 13) - 6, of(11, 11) - 5, of(13, 14) + 1, of(17, 14) + 1);
+        let (from_x, from_y, wide, high) = (of(19, 7) - 3, of(23, 7) - 3, of(29, 5) + 1, of(31, 5) + 1);
+        d.0.fill(9);
+        assert_eq!(draw(vm, d, &[stretch(x, y, width, height, from_x, from_y, part(wide, high))]), Ok(()));
+        for (i, pixel) in d.0.iter().enumerate() {
+            let (px, py) = (i as i64 % 4 - x, i as i64 / 4 - y);
+            let there = (0..width).contains(&px) && (0..height).contains(&py);
+            let sx = (from_x + (2 * px + 1) * wide / (2 * width)).rem_euclid(2);
+            let sy = (from_y + (2 * py + 1) * high / (2 * height)).rem_euclid(2);
+            assert_eq!(i64::from(*pixel), if there { 2 * sy + sx + 1 } else { 9 }, "{n}: {i}");
+        }
+    }
+    // Not from the picture itself, and not without a size.
+    let mut own = stretch(0, 0, 1, 1, 0, 0, part(1, 1));
+    [own[1], own[2], own[3]] = [0x5000, 2, 2];
+    for wrong in [own, stretch(0, 0, 1, 1, 0, 0, 0), stretch(0, 0, 1, 1, 0, 0, part(1, 4097))] {
+        assert_eq!(draw(vm, d, &[wrong]), Err([0, 3, 0]), "{wrong:?}");
+    }
     assert_eq!(vm.ring, KERNEL_RING);
 }
 

@@ -1,0 +1,16 @@
+dirge
+tempo 120
+voice a square 100 0 20
+voice b smooth 100 10 50
+a a4 - - - | . . a5 - # a remark
+b . . . . c#4 - - - . . . .
+b e4 - - -
+dirge
+tempo 120
+voice a square 100 0 20
+a a4 h4
+dirge
+voice a round 100 0 20
+dirge
+b a4
+dirge /lib/none

@@ -2,7 +2,7 @@
 //! which comes the same way.
 
 use crate::cpu::{in8, out8};
-use invis_vm::pointer;
+use invis_vm::{key, pointer};
 
 const DATA: u16 = 0x60;
 const STATUS: u16 = 0x64;
@@ -21,8 +21,12 @@ const WAITING: usize = 256;
 /// Messages of the mouse that can wait.
 const MOVES: usize = 64;
 
-/// Buttons, how far right and down, and the wheel.
-type Move = (u8, i16, i16, i8);
+/// Buttons, how far right and down, and the wheel; or a key.
+#[derive(Clone, Copy)]
+enum Move {
+    Pointer(u8, i16, i16, i8),
+    Key(u8, bool),
+}
 
 /// Waits until the controller can be written to, or has something to read.
 fn ready(to_read: bool) -> bool {
@@ -69,6 +73,9 @@ pub struct Keyboard {
     mouse_length: usize,
     /// A program draws, and gets what the mouse does. Otherwise only the wheel counts.
     pointing: bool,
+    /// It also gets which keys go down and up. Those that are down have a bit each.
+    keys: bool,
+    down: [u64; 4],
     /// The keyboard and the mouse are for guests: `bytes` has the codes of keys as they come.
     pub for_guests: bool,
     moves: [Move; MOVES],
@@ -99,8 +106,10 @@ impl Keyboard {
             mouse_count: 0,
             mouse_length,
             pointing: false,
+            keys: false,
+            down: [0; 4],
             for_guests: false,
-            moves: [(0, 0, 0, 0); MOVES],
+            moves: [Move::Key(0, false); MOVES],
             first_move: 0,
             move_count: 0,
             wheel: 0,
@@ -141,28 +150,55 @@ impl Keyboard {
                 // Nine bits each, the ninth among the flags; up is above 0.
                 let x = i16::from(x) - (i16::from(flags) << 4 & 0x100);
                 let y = i16::from(y) - (i16::from(flags) << 3 & 0x100);
-                self.moved((flags & 7, x, -y, wheel));
+                self.moved(flags & 7, x, -y, wheel);
             }
         }
     }
 
     /// Keeps a message, together with the last one if only the place is different.
-    fn moved(&mut self, (buttons, x, y, wheel): Move) {
+    fn moved(&mut self, buttons: u8, x: i16, y: i16, wheel: i8) {
         if self.move_count > 0 {
             let last = &mut self.moves[(self.first_move + self.move_count - 1) % MOVES];
-            if last.0 == buttons && last.3 == 0 && wheel == 0 || self.move_count == MOVES {
-                let wheel = last.3.saturating_add(wheel);
-                *last = (buttons, last.1.saturating_add(x), last.2.saturating_add(y), wheel);
+            if let Move::Pointer(old, old_x, old_y, old_wheel) = *last
+                && (old == buttons && old_wheel == 0 && wheel == 0 || self.move_count == MOVES)
+            {
+                let (x, y) = (old_x.saturating_add(x), old_y.saturating_add(y));
+                *last = Move::Pointer(buttons, x, y, old_wheel.saturating_add(wheel));
                 return;
             }
         }
-        self.moves[(self.first_move + self.move_count) % MOVES] = (buttons, x, y, wheel);
+        self.keep(Move::Pointer(buttons, x, y, wheel));
+    }
+
+    /// If there is no room the oldest goes.
+    fn keep(&mut self, message: Move) {
+        if self.move_count == MOVES {
+            self.first_move = (self.first_move + 1) % MOVES;
+            self.move_count -= 1;
+        }
+        self.moves[(self.first_move + self.move_count) % MOVES] = message;
         self.move_count += 1;
+    }
+
+    /// A key went down or up. One that is held sends its code again and again; that isn't news.
+    fn key(&mut self, number: u8, pressed: bool) {
+        let (word, bit) = (usize::from(number >> 6), 1 << (number & 63));
+        if self.keys && (self.down[word] & bit != 0) != pressed {
+            self.down[word] ^= bit;
+            self.keep(Move::Key(number, pressed));
+        }
+    }
+
+    /// Whether to tell of keys too, from now on.
+    pub fn tell_keys(&mut self, keys: bool) {
+        self.keys = keys;
+        self.down = [0; 4];
     }
 
     pub fn point(&mut self, pointing: bool) {
         self.pointing = pointing;
         self.move_count = 0;
+        self.tell_keys(false);
     }
 
     /// Gives the keyboard and the mouse to guests, or back to the console. Nothing that was
@@ -170,6 +206,7 @@ impl Keyboard {
     pub fn give_to_guests(&mut self, guests: bool) {
         self.for_guests = guests;
         (self.first, self.count, self.move_count) = (0, 0, 0);
+        self.down = [0; 4];
         (self.shift, self.control, self.extended, self.skip) = ([false; 2], false, false, 0);
     }
 
@@ -182,10 +219,13 @@ impl Keyboard {
         if self.move_count == 0 {
             return 0;
         }
-        let (buttons, x, y, wheel) = self.moves[self.first_move];
+        let message = self.moves[self.first_move];
         self.first_move = (self.first_move + 1) % MOVES;
         self.move_count -= 1;
-        pointer(buttons, x, y, wheel)
+        match message {
+            Move::Pointer(buttons, x, y, wheel) => pointer(buttons, x, y, wheel),
+            Move::Key(number, pressed) => key(number, pressed),
+        }
     }
 
     /// Adds bytes as if they had been typed, if there is room.
@@ -230,6 +270,10 @@ impl Keyboard {
             0xe0 => return self.extended = true,
             0xe1 => return self.skip = 2,
             _ => {}
+        }
+        // Print Screen and the arrows send false Shift keys, with 0xe0.
+        if !(extended && matches!(key, 0x2a | 0x36)) {
+            self.key(key | u8::from(extended) << 7, pressed);
         }
         match key {
             // Print Screen and the arrows send false Shift keys, with 0xe0.

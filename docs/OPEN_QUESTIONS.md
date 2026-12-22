@@ -276,6 +276,16 @@ program. The other way would be an x86 emulator in Veil, which is far too slow.
 
 **Decided (2026-12-22):** as recommended: Rust for the processor, Veil for the devices.
 
+### Q37. What comes next: sound, games, programs? (Phase 4)
+The owner asked for a long plan of improvements: what games need, sound, music, games, a better shell, desktop programs, the internet,
+packages, a stronger kernel, and more hardware.
+**Recommend:** sound and games first. The display learns to stretch pictures, the keyboard tells when keys go down and up, and Veil gets real
+numbers. The desktop, games and live sound are for VirtualBox; on Linux sound goes to a file, for tests. Everything inside InvisOS is
+in Veil; Rust only where the machine needs a device. Programs that sound together are mixed by the kernel's driver, in the card's interrupt, so
+that no program has to run in time for it.
+
+**Decided (2026-12-22):** as recommended, parts 1 to 10 of that plan. The last part, a translator to machine code, is Phase 5 and waits.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

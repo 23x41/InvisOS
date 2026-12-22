@@ -272,6 +272,9 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `seance [calm]` | [The desktop](#desktop) |
 | `crypt [DIRECTORY]` | Files, in a window of the desktop |
 | `hour` | A clock, in a window of the desktop |
+| `serpent` | [A game](#games): a snake that grows |
+| `crypts [LEVEL]` | [A game](#games): a maze seen from inside |
+| `dirge [SONG]` | [Plays a song](#music), from its input if none is named |
 | `medium [ADDRESS or /PATH/FILE]` | [The browser](#browser), in a window of the desktop |
 | `/sbin/login` | Asks for a name and a password, and runs that user's shell |
 | `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
@@ -358,6 +361,46 @@ Calm mode has no fog, no fading and no tails. `seance calm` begins with it, and 
 
 A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
 `happening` waits for a key, the pointer or the end. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
+
+## Games {#games}
+
+Games run in windows of the desktop, so start them from a shell there. They have sound if the machine has a sound card.
+
+`serpent` is steered with the arrows. It ends at the walls and at the snake itself; Enter begins again.
+
+`crypts` is a maze seen from inside. Light every candle, then find the gate, which leads to the next of three levels. Ghosts come through walls and
+take your light. Some walls can't be seen, only felt.
+
+| Key in `crypts` | What it does |
+| --- | --- |
+| W, S, up, down | Walk; with Shift, run |
+| A, D | Step aside |
+| Left, right | Turn |
+| E | Opens a door |
+| Space | The lantern: drives off ghosts in front of you |
+| Q, held | Lifts the veil: shows the walls that can't be seen |
+| Tab, held | A map of what you have seen |
+
+`crypts LEVEL` plays a level of your own, a text with up to 32 lines of 32 characters: `#`, `%` and `=` are walls, `+` a door, `i` a wall that can't be seen, `x` the
+gate, `k` a candle, `g` a ghost, `@` the start, and anything else floor.
+
+A game of your own begins with `revel.veil`, which has the frames, keys, pictures, chance and best scores; `serpent.veil` is a short example. `chant.veil` makes sounds,
+and `tide.veil` has sines and roots.
+
+## Music {#music}
+
+`dirge /lib/songs/vigil` plays the song that comes with InvisOS. A song is a text:
+
+```text
+tempo 100                       # beats in a minute, each of four steps
+echo 300 90                     # milliseconds late, up to 680, and how loud, 0 to 200
+voice lead square 90 10 60      # name, wave, loudness 0 to 256, milliseconds to rise and to fade
+lead c4 - e4 . | g#4 - - .      # a word for each step
+```
+
+A note has its octave behind it; `a4` is 440 Hz. `-` holds the note before, `.` is silence, and `|` is only for the eye. A voice that has several lines goes
+on where the one before ended. There are up to eight voices of 2048 steps, and the waves are `square`, `saw`, `triangle`, `noise` and `smooth`. If a line isn't right, `dirge` says
+which. Programs play songs with `hymn.veil`.
 
 ## The browser {#browser}
 

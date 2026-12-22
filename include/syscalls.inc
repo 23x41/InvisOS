@@ -191,6 +191,7 @@
 .equ DEVICE_SCREEN, 5
 .equ DEVICE_TERMINAL, 6
 .equ DEVICE_VESSEL, 7
+.equ DEVICE_SOUND, 8
 .equ DEVICE_DISK, 16
 
 ; What stat fills in: offsets of 8-byte fields
@@ -265,11 +266,14 @@
 .equ DRAW_FROM_Y, 96
 .equ DRAW_COLOUR, 104
 .equ DRAW_STRENGTH, 112
+.equ DRAW_PART, 120
 .equ DRAW_BYTES, 128
 .equ DRAW_FILL, 1
 .equ DRAW_COPY, 2
 .equ DRAW_BLEND, 3
 .equ DRAW_SHAPE, 4
+.equ DRAW_STRETCH, 5
+.equ DRAW_STRETCH_BLEND, 6
 
 ; What /dev/screen gives to read, 8 bytes for each thing the pointer did: the buttons that are down in the lowest byte, then from bit 16 on 2 bytes right, 2 bytes down and a byte of the wheel, all with a sign
 .equ POINTER_BYTES, 8
@@ -279,6 +283,41 @@
 .equ POINTER_X_SHIFT, 16
 .equ POINTER_Y_SHIFT, 32
 .equ POINTER_WHEEL_SHIFT, 48
+
+; ioctl of /dev/screen, with 1 or 0: whether it also gives which keys go down and up. Such a message has KEY_GIVEN in it, KEY_IS_DOWN if the key is down now, and from KEY_NUMBER_SHIFT on its number, a byte
+.equ SET_KEYS, 9
+.equ KEY_GIVEN, 0x200
+.equ KEY_IS_DOWN, 1
+.equ KEY_NUMBER_SHIFT, 16
+
+; Numbers of keys: the codes of a PC's keyboard, plus 128 for those that came later
+.equ HOLD_ESCAPE, 1
+.equ HOLD_TAB, 15
+.equ HOLD_ENTER, 28
+.equ HOLD_CONTROL, 29
+.equ HOLD_W, 17
+.equ HOLD_A, 30
+.equ HOLD_S, 31
+.equ HOLD_D, 32
+.equ HOLD_Q, 16
+.equ HOLD_E, 18
+.equ HOLD_SHIFT_LEFT, 42
+.equ HOLD_SHIFT_RIGHT, 54
+.equ HOLD_ALT, 56
+.equ HOLD_SPACE, 57
+.equ HOLD_UP, 200
+.equ HOLD_LEFT, 203
+.equ HOLD_RIGHT, 205
+.equ HOLD_DOWN, 208
+
+; /dev/sound: pairs of samples a second, and bytes of a pair. Its ioctls: the volume of this voice and of everything, 0 to VOLUME_FULL, and how many bytes of this voice still wait
+.equ SOUND_RATE, 0xbb80
+.equ SOUND_PAIR, 4
+.equ VOLUME_FULL, 0x100
+.equ SET_VOLUME, 1
+.equ SET_LOUDNESS, 2
+.equ GET_LOUDNESS, 3
+.equ SOUND_WAITING, 4
 
 ; What a device of a module gets as its request when the last program has closed it
 .equ DEVICE_LEFT, 255

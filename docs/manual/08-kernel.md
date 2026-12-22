@@ -72,6 +72,7 @@ leaked.
 | `veil.iasm`, `kernel.inc` | What Veil needs while it runs, and the few numbers that the assembly needs |
 | `drivers/terminals.veil` | Terminals, of which the console is one: line editing, echo, Ctrl-C |
 | `drivers/screen.veil` | The screen and the pointer |
+| `drivers/sound.veil` | `/dev/sound`: mixes what programs play |
 | `drivers/disk.veil` | The disk driver: one transfer at a time |
 
 Except for about 400 lines that no language can say, the kernel is written in [Veil](#veil), and so has no
@@ -399,7 +400,7 @@ also keeps the name server's address for programs, and doesn't use it itself.
 
 ## The drivers
 
-The drivers of terminals, the screen and disks are linked into the kernel, since they are needed before anything can
+The drivers of terminals, the screen, sound and disks are linked into the kernel, since they are needed before anything can
 be loaded (question 9). Others are [modules](#modules): `zero`, `card` for the network card, and `vessel` for guests.
 
 **The console.** The VM
@@ -427,6 +428,13 @@ but lets any program draw on pictures in its own memory. Writing gives
 does what it does for the program itself, such as making a cleared page, and lets it go on. Reading gives the messages of the
 pointer, 8 bytes each, and waits for the first; 64 can wait, and then the oldest are lost. When the last descriptor closes, also
 because the program crashed, the console's text is back.
+
+With the request `SET_KEYS`, reading also tells [when keys go down and up](#keys), until the descriptor closes.
+
+**Sound.** `/dev/sound` is for up to eight programs at once, opened for writing. A program writes pairs of samples of 16 bits, 48,000 a second. Each
+open file is a *voice* with room for 16 KiB, 85 ms; who writes more waits. When the card asks for its next block, the interrupt adds up all voices, each with
+its volume (`SET_VOLUME`, 0 to 256) and the one for everything (`SET_LOUDNESS`), and cuts off what is too loud. A lone voice at full volume is only copied.
+What a program has written is still heard after it ends. `SOUND_WAITING` says how much waits. Without a card, opening it gives `ENXIO`.
 
 **Guests.** `vessel` is the driver of `/dev/vessel`, for [other systems beside InvisOS](#guests). Its request `GUEST_ASK` comes with
 a block that says what the host should do with a guest, as [the machine chapter](#guest-blocks) describes. The host checks the block and

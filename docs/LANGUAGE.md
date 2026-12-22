@@ -71,6 +71,7 @@ This is all of the language. A value is a 64-bit signed number unless `as` says 
 - Numbers are decimal or `0x`, and `_` may stand between digits: `1_000`, `0xff_00`. `'c'` is the number
   of a character. A text in `"` ends with a byte 0 and is the address of its first byte.
 - In both, `\n`, `\t`, `\r`, `\0`, `\\`, `\"`, `\'` and `\x41` stand for what they do in C.
+- `1.5` is a real number, with a digit on both sides of the point and at most 15 digits.
 - Only printable ASCII characters and newlines exist. Indentation is made of spaces; how many is free, but the
   lines of a block have the same.
 - A line goes on below if it ends in a comma, `and`, `or` or `plus`.
@@ -87,6 +88,9 @@ This is all of the language. A value is a 64-bit signed number unless `as` says 
 | `minus`, `flip`, `unveil` in front | `flip` turns every bit over |
 | A call | See below |
 | `v` | Goes down into a field or an element: `p v next v left`, `text v 3` |
+
+`plus`, `minus`, `times`, `split` and the comparisons also work with real numbers, if both sides are real. A whole number that is written out becomes
+real by itself; for any other say `as real`. `as number` cuts off what is behind the point. Since `as` is loosest, group it: `<x times 64.0 as number> plus 1`.
 
 There are no parentheses. `<` and `>` around a part group it: `<2 plus 3> times 4`. A `<` that has no `>` on
 its line is the one that puts a value into something.
@@ -117,6 +121,7 @@ ghost sum_of numbers as many number, count as length
 | Type | What it is |
 | --- | --- |
 | `number` | 64 bits, signed |
+| `real` | 64 bits, floating point. Not for `rest`, bits, indexes or conditions, and never veiled |
 | `byte`, `pair`, `quad` | 1, 2 and 4 bytes in memory, read without a sign |
 | `Pair`, a shape | The address of one |
 | `many T` | The address of any number of T, one after another |

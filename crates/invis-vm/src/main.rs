@@ -3,12 +3,14 @@
 //! under the name before `=` if there is one.
 
 mod script;
+mod sound;
 
 use invis_vm::{
     BLOCK_SIZE, CONSOLE_IRQ, Cache, Devices, Event, FRAME_SIZE, MEMORY_SIZE, Module, NETWORK_IRQ,
-    POINTER_IRQ, Screen, Trap, Vm, cause, device, pointer,
+    POINTER_IRQ, SOUND_BLOCK, SOUND_IRQ, Screen, Trap, Vm, cause, device, key, pointer,
 };
 use script::{Action, Script};
+use sound::Sound;
 use std::collections::VecDeque;
 use std::io::{self, BufWriter, IsTerminal, Read, Write};
 use std::os::unix::{fs::FileExt, net::{UnixListener, UnixStream}};
@@ -27,6 +29,7 @@ const CUT_OFF: i32 = 75;
 const USAGE: &str = "usage: invis-vm [--deterministic] [--trace FILE] [--disk IMAGE]...
                 [--net SOCKET] [--stop-after-writes N]
                 [--screen WIDTHxHEIGHT] [--script FILE] [--pictures DIRECTORY]
+                [--sound FILE.wav]
                 PROGRAM.i [[NAME=]MODULE...]";
 
 /// Typing this (Ctrl-]) at a terminal stops the VM, since Ctrl-C goes to InvisOS.
@@ -304,6 +307,8 @@ struct Display {
     script: Script,
     pictures: String,
     buttons: u8,
+    /// Whether the kernel wants to know which keys go down and up.
+    keys: bool,
     /// What the pointer did that the kernel doesn't know yet.
     pointer: VecDeque<u64>,
 }
@@ -320,6 +325,7 @@ impl Display {
             script: Script::new(),
             pictures: ".".into(),
             buttons: 0,
+            keys: false,
             pointer: VecDeque::new(),
         })
     }
@@ -344,6 +350,8 @@ impl Display {
                     self.buttons = self.buttons & !(1 << button) | u8::from(down) << button;
                     pointer(self.buttons, 0, 0, 0)
                 }
+                Action::Key(..) if !self.keys => continue,
+                Action::Key(number, down) => key(number, down),
                 Action::Wheel(steps) => pointer(self.buttons, 0, 0, steps),
             };
             self.pointer.push_back(message);
@@ -360,6 +368,9 @@ impl Display {
 
 struct Host {
     display: Option<Display>,
+    sound: Option<Sound>,
+    /// The time when the VM last asked for interrupts.
+    time: u64,
     disks: Vec<Disk>,
     /// Deterministic mode: the state of the random numbers.
     random: Option<u64>,
@@ -410,6 +421,11 @@ impl Host {
         mixed = (mixed ^ mixed >> 30).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         mixed = (mixed ^ mixed >> 27).wrapping_mul(0x94d0_49bb_1331_11eb);
         Some(mixed ^ mixed >> 31)
+    }
+
+    /// The time now, or in deterministic mode when the VM last said it.
+    fn moment(&self) -> u64 {
+        if self.random.is_some() { self.time } else { self.started.elapsed().as_nanos() as u64 }
     }
 
     fn frames_wait(&mut self) -> bool {
@@ -463,6 +479,10 @@ impl Devices for Host {
             device::POINTER => {
                 Some(self.display.as_mut().and_then(|d| d.pointer.pop_front()).unwrap_or(0))
             }
+            device::SOUND => {
+                let time = self.moment();
+                Some(self.sound.as_ref().map_or(0, |s| 1 + s.room(time) as u64))
+            }
             device::GUESTS => Some(0), // only crates/invis-box can run them
             device::NET_ADDRESS => Some(self.cable.as_ref().map_or(0, |cable| cable.address)),
             device::NET_LENGTH => {
@@ -488,7 +508,12 @@ impl Devices for Host {
                 }
                 Some(())
             }
-            device::SCREEN => self.display.as_mut().map(|d| d.pixels.fill(0)),
+            device::SCREEN => self.display.as_mut().map(|d| {
+                d.pixels.fill(0);
+                d.keys = false;
+            }),
+            device::SOUND => self.sound.as_mut().map(|s| s.on = value != 0),
+            device::POINTER => self.display.as_mut().map(|d| d.keys = value != 0),
             _ => None,
         }
     }
@@ -498,6 +523,7 @@ impl Devices for Host {
     }
 
     fn interrupts(&mut self, time: u64) -> u64 {
+        self.time = time;
         let mut moved = false;
         if let Some(display) = &mut self.display {
             display.act(time, &mut self.console);
@@ -506,10 +532,13 @@ impl Devices for Host {
         let typed = u64::from(self.console.status() != device::NOTHING) << CONSOLE_IRQ;
         let arrived = self.frames_wait();
         typed | u64::from(arrived) << NETWORK_IRQ | u64::from(moved) << POINTER_IRQ
+            | u64::from(self.sound.as_ref().is_some_and(|s| s.wants(time))) << SOUND_IRQ
     }
 
     fn next_event(&mut self) -> Option<u64> {
-        self.display.as_ref()?.script.front().map(|next| next.0)
+        let action = self.display.as_ref().and_then(|d| d.script.front()).map(|next| next.0);
+        let sound = self.sound.as_ref().and_then(Sound::next_event);
+        action.into_iter().chain(sound).min()
     }
 
     fn screen(&mut self) -> Option<Screen<'_>> {
@@ -524,6 +553,7 @@ impl Devices for Host {
             console.offering = until.is_none();
             return console.status() != device::NOTHING;
         }
+        let sound = self.sound.as_ref().and_then(Sound::next_event);
         if console.status() != device::NOTHING {
             return true;
         }
@@ -531,7 +561,10 @@ impl Devices for Host {
             if console.peeked.is_some() && !console.ended || self.cable.as_ref().is_some_and(|c| c.on) && console.poll_frames() {
                 return true;
             }
-            let left = until.map(|at| Duration::from_nanos(at).saturating_sub(self.started.elapsed()));
+            let left = until.into_iter().chain(sound).min().map(|at| Duration::from_nanos(at).saturating_sub(self.started.elapsed()));
+            if left == Some(Duration::ZERO) && sound.is_some_and(|at| until.is_none_or(|until| at < until)) {
+                return true;
+            }
             if left == Some(Duration::ZERO) || (left.is_none() && self.cable.is_none() && console.ended) {
                 return false;
             }
@@ -542,6 +575,11 @@ impl Devices for Host {
                 Err(RecvTimeoutError::Disconnected) => thread::sleep(left.unwrap_or_default()),
             }
         }
+    }
+
+    fn play(&mut self, samples: &[u8; SOUND_BLOCK]) -> bool {
+        let time = self.moment();
+        self.sound.as_mut().is_some_and(|sound| sound.play(time, samples))
     }
 
     fn send_frame(&mut self, frame: &[u8]) -> bool {
@@ -582,6 +620,7 @@ fn run(args: &[String]) -> Result<u8, String> {
     let (mut deterministic, mut trace, mut files) = (false, None, Vec::new());
     let (mut disks, mut writes_left, mut net) = (Vec::new(), None, None);
     let (mut display, mut script, mut pictures) = (None, None, None);
+    let mut sound = None;
     while let Some(arg) = args.next() {
         match arg {
             "--deterministic" => deterministic = true,
@@ -595,6 +634,10 @@ fn run(args: &[String]) -> Result<u8, String> {
             }
             "--net" => net = Some(args.next().ok_or(USAGE)?),
             "--screen" => display = Some(args.next().and_then(Display::new).ok_or(USAGE)?),
+            "--sound" => {
+                let path = args.next().ok_or(USAGE)?;
+                sound = Some(Sound::new(path).map_err(|e| format!("{path}: {e}"))?);
+            }
             "--script" => script = Some(args.next().ok_or(USAGE)?),
             "--pictures" => pictures = Some(args.next().ok_or(USAGE)?),
             "--stop-after-writes" => {
@@ -641,6 +684,8 @@ fn run(args: &[String]) -> Result<u8, String> {
     let (console, frames) = Console::new(deterministic);
     let mut host = Host {
         display,
+        sound,
+        time: 0,
         disks,
         random: deterministic.then_some(0),
         writes_left,
@@ -660,6 +705,10 @@ fn run(args: &[String]) -> Result<u8, String> {
     while let Err(Trap::Reboot) = result {
         vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}"))?;
         host.started = Instant::now();
+        host.time = 0;
+        if let Some(sound) = &mut host.sound {
+            sound.restart();
+        }
         if let Some(cable) = &mut host.cable {
             cable.on = false; // until the driver is there again
         }
@@ -668,6 +717,9 @@ fn run(args: &[String]) -> Result<u8, String> {
     }
     terminal_restore();
     host.output.flush().map_err(|e| format!("console: {e}"))?;
+    if let Some(sound) = host.sound {
+        sound.finish().map_err(|e| format!("sound: {e}"))?;
+    }
     if let Some(trace) = &mut host.trace {
         trace.flush().map_err(|e| format!("trace: {e}"))?;
     }

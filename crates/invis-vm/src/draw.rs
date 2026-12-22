@@ -17,6 +17,9 @@ const FILL: u64 = 1;
 const COPY: u64 = 2;
 const BLEND: u64 = 3;
 const SHAPE: u64 = 4;
+/// COPY and BLEND from a part of another size.
+const STRETCH: u64 = 5;
+const STRETCH_BLEND: u64 = 6;
 
 /// The pixels of a screen, row by row: blue in the lowest byte, then green and red.
 pub struct Screen<'a> {
@@ -63,7 +66,7 @@ impl Vm<'_> {
     /// aren't, and the control registers say why.
     pub(crate) fn draw(&mut self, at: u64, len: u64, on_screen: bool, devices: &mut impl Devices) -> bool {
         let ring = replace(&mut self.ring, USER_RING);
-        let mut rows = [[0; MOST as usize]; 2];
+        let mut rows = [[0; MOST as usize]; 3];
         let mut done = 0;
         let result = loop {
             if done == len {
@@ -94,7 +97,7 @@ impl Vm<'_> {
     fn draw_one(
         &mut self,
         at: u64,
-        rows: &mut [Row; 2],
+        rows: &mut [Row; 3],
         on_screen: bool,
         devices: &mut impl Devices,
     ) -> Result<(), Trap> {
@@ -124,6 +127,10 @@ impl Vm<'_> {
         let source = match what {
             FILL => None,
             COPY | BLEND => Some(picture(from, from_width, from_height)?),
+            // Onto itself it would read what it has just drawn.
+            STRETCH | STRETCH_BLEND if from != to.address => {
+                Some(picture(from, from_width, from_height)?)
+            }
             SHAPE if from != 0 => Some(picture(from, from_width, from_height)?),
             _ => return Err(wrong),
         };
@@ -131,7 +138,10 @@ impl Vm<'_> {
         let near = -1 << 32..=1i64 << 32;
         let [x, y, from_x, from_y] = [x, y, from_x, from_y].map(|n| n as i64);
         let (width, height) = (width as i64, height as i64);
-        if rest != 0
+        let stretched = matches!(what, STRETCH | STRETCH_BLEND);
+        let (part_width, part_height) = ((rest & 0xffff_ffff) as i64, (rest >> 32) as i64);
+        let sizes = 1..=MOST as i64;
+        if (if stretched { !sizes.contains(&part_width) || !sizes.contains(&part_height) } else { rest != 0 })
             || fields[14] > 255
             || ![x, y, from_x, from_y].iter().all(|n| near.contains(n))
             || !(0..=1 << 32).contains(&width)
@@ -156,13 +166,50 @@ impl Vm<'_> {
             Some((from, x, y))
         };
         let size = if what == SHAPE { 1 } else { 4 };
+        // Where pixel `at` of `whole` comes from, in a part of `part` pixels: what lies under its middle.
+        let under = |at: i64, whole: i64, part: i64| (2 * at + 1) * part / (2 * whole);
+        // For a stretched one: the source's row, and the columns that are needed of it.
+        let stretch = |line: u64| {
+            let from = source.filter(|_| stretched)?;
+            let (across, down) = (from.width as i64, from.height as i64);
+            let y = (from_y + under(top - y + line as i64, height, part_height)).rem_euclid(down);
+            let first = from_x + under(left - x, width, part_width);
+            let last = from_x + under(left - x + count as i64 - 1, width, part_width);
+            // If it goes over an edge, all of them.
+            let inside = first.div_euclid(across) == last.div_euclid(across);
+            let (begin, end) = if inside {
+                (first.rem_euclid(across), last.rem_euclid(across) + 1)
+            } else {
+                (0, across)
+            };
+            Some((from, y as u64, begin as u64, end as u64))
+        };
 
+        // Rows of a narrow picture often share a page, which needs only one look.
+        let page = |at: u64, len: u64| {
+            let first = at / PAGE_SIZE;
+            (first == at.wrapping_add(len - 1) / PAGE_SIZE).then_some(first)
+        };
+        let (mut written, mut read) = (None, None);
         for line in 0..lines {
             if to.address != 0 {
                 let at = to.at(left as u64, top as u64 + line, 4);
-                self.check(at, 4 * count, Access::Write)?;
+                let whole = page(at, 4 * count);
+                if whole.is_none() || whole != written {
+                    self.check(at, 4 * count, Access::Write)?;
+                    written = whole;
+                }
             }
-            if let Some((from, x, y)) = place(line).filter(|p| p.0.address != 0) {
+            if let Some((from, y, begin, end)) = stretch(line) {
+                if from.address != 0 {
+                    let (at, len) = (from.at(begin, y, 4), 4 * (end - begin));
+                    let whole = page(at, len);
+                    if whole.is_none() || whole != read {
+                        self.check(at, len, Access::Read)?;
+                        read = whole;
+                    }
+                }
+            } else if let Some((from, x, y)) = place(line).filter(|p| p.0.address != 0) {
                 if x + count <= from.width {
                     self.check(from.at(x, y, size), size * count, Access::Read)?;
                 } else {
@@ -171,18 +218,36 @@ impl Vm<'_> {
             }
         }
 
-        let whole = strength == 255 && matches!(what, FILL | COPY);
+        let whole = strength == 255 && matches!(what, FILL | COPY | STRETCH);
         // Moving a part of a picture down over itself has to begin at the bottom.
         let upward = source == Some(to) && from_y < y;
         let count = count as usize;
-        let [old, new] = rows;
+        let [old, new, wide] = rows;
+        let mut held = None;
         let (old, new) = (&mut old[..count], &mut new[..count]);
         if source.is_none() {
             new.fill(colour);
         }
         for line in 0..lines {
             let line = if upward { lines - 1 - line } else { line };
-            if let Some((from, mut x, y)) = place(line) {
+            if let Some((from, row, begin, end)) = stretch(line) {
+                // Rows that are stretched down come from the same one many times.
+                if held != Some(row) {
+                    held = Some(row);
+                    let part = &mut wide[..(end - begin) as usize];
+                    match &screen {
+                        Some(screen) if from.address == 0 => {
+                            let at = (row * from.width + begin) as usize;
+                            part.copy_from_slice(&screen.pixels[at..at + part.len()]);
+                        }
+                        _ => self.load_pixels(from.at(begin, row, 4), part)?,
+                    }
+                    for (i, pixel) in new.iter_mut().enumerate() {
+                        let at = from_x + under(left - x + i as i64, width, part_width);
+                        *pixel = wide[(at.rem_euclid(from.width as i64) as u64 - begin) as usize];
+                    }
+                }
+            } else if let Some((from, mut x, y)) = place(line) {
                 let mut filled = 0;
                 while filled < count {
                     let some = (from.width - x).min((count - filled) as u64) as usize;
@@ -219,8 +284,8 @@ impl Vm<'_> {
             }
             let pixels = old.iter_mut().zip(new.iter());
             match what {
-                FILL | COPY => pixels.for_each(|(old, new)| *old = mix(*old, *new, strength)),
-                BLEND => pixels.for_each(|(old, new)| {
+                FILL | COPY | STRETCH => pixels.for_each(|(old, new)| *old = mix(*old, *new, strength)),
+                BLEND | STRETCH_BLEND => pixels.for_each(|(old, new)| {
                     *old = mix(*old, *new | 0xff00_0000, part(*new >> 24, strength))
                 }),
                 _ => pixels.for_each(|(old, new)| *old = mix(*old, colour, part(*new, strength))),
@@ -245,6 +310,10 @@ impl Vm<'_> {
     }
 
     fn load_pixels(&mut self, at: u64, pixels: &mut [u32]) -> Result<(), Trap> {
+        if let [pixel] = pixels {
+            *pixel = self.load(at, 4)? as u32;
+            return Ok(());
+        }
         let mut bytes = [0; 1024];
         for (i, pixels) in pixels.chunks_mut(256).enumerate() {
             let bytes = &mut bytes[..4 * pixels.len()];
@@ -257,6 +326,9 @@ impl Vm<'_> {
     }
 
     fn store_pixels(&mut self, at: u64, pixels: &[u32]) -> Result<(), Trap> {
+        if let [pixel] = pixels {
+            return self.store(at, 4, (*pixel).into());
+        }
         let mut bytes = [0; 1024];
         for (i, pixels) in pixels.chunks(256).enumerate() {
             let bytes = &mut bytes[..4 * pixels.len()];

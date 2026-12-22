@@ -106,9 +106,18 @@ pub const DISK_IRQ: u64 = 2;
 pub const NETWORK_IRQ: u64 = 3;
 /// The pointer has moved, or a button of it.
 pub const POINTER_IRQ: u64 = 4;
+/// The sound card is on and has room for more.
+pub const SOUND_IRQ: u64 = 5;
 
 /// The longest network frame: an Ethernet header and 1500 bytes.
 pub const FRAME_SIZE: usize = 1514;
+
+/// Sound is 48000 times a second a sample for the left and one for the right, 16 bits each and
+/// signed, and goes to the card in blocks of 1024 of those pairs.
+pub const SOUND_RATE: u64 = 48_000;
+pub const SOUND_BLOCK: usize = 4096;
+/// Blocks that can wait in the card, with the one it is playing.
+pub const SOUND_AHEAD: usize = 3;
 
 /// Device registers, for IN and OUT.
 pub mod device {
@@ -133,11 +142,15 @@ pub mod device {
     /// Read: the screen's height times 65536, plus its width, in pixels; 0 if there is none.
     /// Write: 1 shows what is drawn, black at first, and 0 the console's text again.
     pub const SCREEN: u64 = 7;
-    /// Read only: what the pointer did next, 0 if nothing; see [`pointer`](super::pointer).
+    /// Read: what the pointer did next, 0 if nothing; see [`pointer`](super::pointer). Write: 1 to
+    /// be told of keys here too, see [`key`](super::key), and 0 not to be, as after a write to SCREEN.
     pub const POINTER: u64 = 8;
     /// Read: how many guests this host can run at the same time, 0 if none; see
     /// [`guest`](super::guest). Write: 0 ends them all, and the keyboard is the console's again.
     pub const GUESTS: u64 = 9;
+    /// Read: 0 if there is no sound card, otherwise 1 plus the number of blocks it has room for.
+    /// Write: 1 turns it on, and 0 off, as it is at first; what waits in it is thrown away.
+    pub const SOUND: u64 = 10;
     /// Read only: register DISK_SIZE + N is how many blocks disk N has, 0 if there
     /// is no such disk.
     pub const DISK_SIZE: u64 = 16;
@@ -158,6 +171,14 @@ pub fn pointer(buttons: u8, right: i16, down: i16, wheel: i8) -> u64 {
 }
 pub const POINTER_MESSAGE: u64 = 1 << 8;
 
+/// The message of a key, among those of the pointer: KEY_MESSAGE is always in it, bit 0 says
+/// whether the key is down now, and bits 16-23 which one it is: its code in the PC's set 1, plus 128
+/// for those that send 0xe0 first.
+pub fn key(number: u8, down: bool) -> u64 {
+    KEY_MESSAGE | u64::from(down) | u64::from(number) << 16
+}
+pub const KEY_MESSAGE: u64 = 1 << 9;
+
 /// What DMA_SETUP can give a memory area to.
 pub mod dma {
     /// The network card sends the frame there.
@@ -171,6 +192,8 @@ pub mod dma {
     /// The host does what the block there says about a guest. This too is an address of the user
     /// program.
     pub const GUEST: u64 = 5;
+    /// The sound card plays the block there, after those that wait.
+    pub const SOUND: u64 = 6;
 }
 
 /// Values of the disk control register.
@@ -281,6 +304,10 @@ pub trait Devices {
     /// The screen to draw on, if there is one.
     fn screen(&mut self) -> Option<Screen<'_>> {
         None
+    }
+    /// Plays a block after those that wait. False if the card is off or full, or there is none.
+    fn play(&mut self, _samples: &[u8; SOUND_BLOCK]) -> bool {
+        false
     }
     /// Does what a block about a guest says, and answers in it; see [`guest`]. `data` holds the
     /// bytes that belong to it, before and after. False if it makes no sense, or there are no guests.
@@ -1257,6 +1284,11 @@ impl<'m> Vm<'m> {
                         self.draw(r!(b), r!(c), device == dma::DRAW, devices)
                     }
                     dma::GUEST => self.guest(r!(b), r!(c), devices),
+                    dma::SOUND if r!(c) == SOUND_BLOCK as u64 => {
+                        let mut samples = [0; SOUND_BLOCK];
+                        self.load_bytes(r!(b), &mut samples)?;
+                        devices.play(&samples)
+                    }
                     device => self.network_transfer([device, r!(b), r!(c)], devices)?,
                 };
                 self.succeed(worked);
