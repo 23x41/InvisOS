@@ -69,6 +69,8 @@ pub struct Keyboard {
     mouse_length: usize,
     /// A program draws, and gets what the mouse does. Otherwise only the wheel counts.
     pointing: bool,
+    /// The keyboard and the mouse are for guests: `bytes` has the codes of keys as they come.
+    pub for_guests: bool,
     moves: [Move; MOVES],
     first_move: usize,
     move_count: usize,
@@ -97,6 +99,7 @@ impl Keyboard {
             mouse_count: 0,
             mouse_length,
             pointing: false,
+            for_guests: false,
             moves: [(0, 0, 0, 0); MOVES],
             first_move: 0,
             move_count: 0,
@@ -132,7 +135,7 @@ impl Keyboard {
             self.mouse_count = 0;
             let [flags, x, y, wheel] = self.mouse;
             let wheel = if self.mouse_length == 4 { wheel as i8 } else { 0 };
-            if !self.pointing {
+            if !self.pointing && !self.for_guests {
                 self.wheel -= isize::from(wheel);
             } else if flags & 0xc0 == 0 {
                 // Nine bits each, the ninth among the flags; up is above 0.
@@ -160,6 +163,14 @@ impl Keyboard {
     pub fn point(&mut self, pointing: bool) {
         self.pointing = pointing;
         self.move_count = 0;
+    }
+
+    /// Gives the keyboard and the mouse to guests, or back to the console. Nothing that was
+    /// typed for one is for the other.
+    pub fn give_to_guests(&mut self, guests: bool) {
+        self.for_guests = guests;
+        (self.first, self.count, self.move_count) = (0, 0, 0);
+        (self.shift, self.control, self.extended, self.skip) = ([false; 2], false, false, 0);
     }
 
     pub fn has_moved(&self) -> bool {
@@ -206,6 +217,9 @@ impl Keyboard {
     }
 
     fn code(&mut self, code: u8) {
+        if self.for_guests {
+            return self.give(&[code]);
+        }
         if self.skip > 0 {
             self.skip -= 1;
             return;

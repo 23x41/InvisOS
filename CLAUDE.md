@@ -82,7 +82,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `include/` | For the kernel and programs: generated `syscalls.inc`, and `invisfs.inc`, the disk layout |
 | `crates/invis-isa` | Opcode table generated from `opcodes.yaml`, encoding (`no_std`) |
 | `crates/invis-vm` | Virtual machine: `lib.rs` is the `no_std` core, `main.rs` the Linux host |
-| `crates/invis-box` | The VM's other host: boot code and drivers for VirtualBox, without Linux. A workspace of its own; run cargo in its directory |
+| `crates/invis-box` | The VM's other host: boot code and drivers for VirtualBox and QEMU, without Linux, and guests (AMD-V). A workspace of its own; run cargo in its directory |
 | `crates/invis-asm` | Assembler |
 | `crates/invis-ld` | Linker |
 | `crates/invis-dbg` | Debugger |

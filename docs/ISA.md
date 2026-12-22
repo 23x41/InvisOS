@@ -286,7 +286,7 @@ The host deals with what belongs to the processor: `cpuid`, which doesn't mentio
 `xsave`, the local interrupt controller), the special registers, and instructions that aren't allowed. A guest can't reach
 the memory of the host or of another guest, whatever the block says.
 
-The other virtual machines, on Linux and in the debugger, have no guests: register 9 is 0. No host has them yet.
+Only the host without Linux has guests, on a PC with an AMD processor. On Linux and in the debugger register 9 is 0.
 
 ## Boot
 
@@ -318,18 +318,20 @@ times larger its letters are. The other three IDE disks are InvisOS's disks 0, 1
 | `0x40_0000` | The text of the kernel |
 | `0x100_0000` | The machine's 64 MiB |
 | `0x500_0000` | What the virtual machine remembers to be fast: translations and decoded instructions |
+| After it, from the next multiple of 2 MiB | The memory of guests, up to where the PC's ends below 4 GiB |
 
 | Part | Hardware |
 | --- | --- |
-| Console output | VirtualBox's display, with the letters of the PC's font, 8 × 16 pixels; without that display, the text screen, 80 × 25. It knows the escape sequences `A B C D H J K m`, and keeps the lines that scroll off; characters without a width stay invisible, and others that aren't ASCII show as `?`. The first serial port, if there is one, gets a copy |
+| Console output | VirtualBox's display, or the like one of QEMU, with the letters of the PC's font, 8 × 16 pixels; without that display, the text screen, 80 × 25. It knows the escape sequences `A B C D H J K m`, and keeps the lines that scroll off; characters without a width stay invisible, and others that aren't ASCII show as `?`. The first serial port, if there is one, gets a copy |
 | Console input | A PS/2 keyboard with a US layout. It gives the bytes a terminal would. The wheel of a PS/2 mouse, and Shift with Page Up or Down, look back at older lines; InvisOS doesn't see that. A program that turned on `ESC [ ? 2004 h`, as `conjure` does, gets arrow and page keys instead |
-| The display | The same one, in the same size. Without VirtualBox's display there is none |
+| The display | The same one, in the same size. Without such a display there is none |
 | The pointer | The PS/2 mouse, while a program draws |
 | Disks | IDE. A write is flushed before its interrupt |
 | Clock | The processor's cycle counter, measured against the PC's timer at the start |
 | Device register 2 | The battery clock, which must hold UTC |
 | Device register 3 | The processor's `RDRAND`. Without that, reading the register traps |
 | Network card | Intel 82540EM. Turning it on waits up to 6 seconds for the cable, as VirtualBox puts it in late |
+| Guests | The virtual machines of AMD's processors (SVM), with nested page tables. Two at a time, if there is memory for them; each needs 18 MiB more than it is given. Without all that, device register 9 is 0 |
 
 `HALT` with status 0 turns the PC off, and `REBOOT` restarts it. Any other end stays on the screen with its message. The
 processor sleeps in `WAIT_IRQ`, and wakes a thousand times a second to look at its hardware. `--deterministic` and

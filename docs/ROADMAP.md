@@ -120,6 +120,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
       and the session test `sockets`
 - [ ] Other operating systems as guests (Q36), in PCs with an AMD processor
     - [x] The device, in `docs/ISA.md`, and the VM's side of it: the unit tests of `crates/invis-vm`
+    - [ ] The guests themselves in `crates/invis-box`
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

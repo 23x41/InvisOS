@@ -10,6 +10,7 @@
 mod boot;
 mod cpu;
 mod disk;
+mod guest;
 mod keyboard;
 mod network;
 mod screen;
@@ -21,6 +22,8 @@ use invis_vm::{
     BLOCK_SIZE, CONSOLE_IRQ, Cache, Devices, FRAME_SIZE, MEMORY_SIZE, NETWORK_IRQ,
     POINTER_IRQ, Trap, Vm, device,
 };
+use guest::Guests;
+use invis_vm::guest::{DATA, Fields, field, what};
 use keyboard::Keyboard;
 use network::Card;
 use screen::Screen;
@@ -51,6 +54,7 @@ struct Host {
     keyboard: Keyboard,
     card: Option<Card>,
     disks: [Option<Disk>; 3],
+    guests: Guests,
     steps: u32,
     next_poll: u64,
     polls: u32,
@@ -66,6 +70,9 @@ impl Host {
     fn look(&mut self) {
         let typed = self.keyboard.waiting();
         self.keyboard.poll();
+        if self.keyboard.for_guests {
+            return;
+        }
         if !typed && self.keyboard.waiting() {
             self.screen.look_now();
         }
@@ -92,9 +99,22 @@ impl Host {
 
     fn raised(&mut self) -> u64 {
         let frame = self.card.as_mut().is_some_and(|card| card.waiting() > 0);
-        u64::from(self.keyboard.waiting()) << CONSOLE_IRQ
+        let console = !self.keyboard.for_guests;
+        u64::from(console && self.keyboard.waiting()) << CONSOLE_IRQ
             | u64::from(frame) << NETWORK_IRQ
-            | u64::from(self.keyboard.has_moved()) << POINTER_IRQ
+            | u64::from(console && self.keyboard.has_moved()) << POINTER_IRQ
+    }
+
+    /// The keys that were typed for guests, and what the mouse did.
+    fn keys(&mut self, fields: &mut Fields, data: &mut [u8; DATA]) {
+        self.keyboard.poll();
+        let mut count = 0;
+        while let Some(code) = self.keyboard.take() {
+            data[count] = code;
+            count += 1;
+        }
+        fields[field::COUNT] = count as u64;
+        fields[field::VALUE] = self.keyboard.take_move();
     }
 }
 
@@ -105,14 +125,14 @@ impl Devices for Host {
                 self.screen.flush();
                 loop {
                     self.look();
-                    if let Some(byte) = self.keyboard.take() {
+                    if !self.keyboard.for_guests && let Some(byte) = self.keyboard.take() {
                         return Some(byte.into());
                     }
                     cpu::sleep();
                 }
             }
             device::CONSOLE_STATUS => {
-                Some(if self.keyboard.waiting() { device::BYTE } else { device::NOTHING })
+                Some(if !self.keyboard.for_guests && self.keyboard.waiting() { device::BYTE } else { device::NOTHING })
             }
             device::REAL_TIME => Some(cpu::real_time()),
             device::RANDOM => cpu::random(),
@@ -121,7 +141,9 @@ impl Devices for Host {
                 let size = self.screen.picture().map(|(_, width, height)| height << 16 | width);
                 Some(size.unwrap_or(0) as u64)
             }
+            device::POINTER if self.keyboard.for_guests => Some(0),
             device::POINTER => Some(self.keyboard.take_move()),
+            device::GUESTS => Some(self.guests.most()),
             device::NET_ADDRESS => Some(self.card.as_ref().map_or(0, |card| card.address)),
             device::NET_LENGTH => Some(self.card.as_mut().map_or(0, |card| card.waiting() as u64)),
             _ => {
@@ -148,6 +170,10 @@ impl Devices for Host {
                 self.screen.picture()?;
                 self.screen.draw(value != 0);
                 self.keyboard.point(value != 0);
+            }
+            device::GUESTS if value == 0 => {
+                self.guests.end_all();
+                self.keyboard.give_to_guests(false);
             }
             _ => return None,
         }
@@ -208,6 +234,49 @@ impl Devices for Host {
     fn screen(&mut self) -> Option<invis_vm::Screen<'_>> {
         let (pixels, width, height) = self.screen.picture()?;
         Some(invis_vm::Screen { pixels, width, height })
+    }
+
+    fn guest(&mut self, fields: &mut Fields, data: &mut [u8; DATA]) -> bool {
+        let (number, count, place) =
+            (fields[field::GUEST], fields[field::COUNT] as usize, fields[field::PLACE]);
+        match fields[field::WHAT] {
+            what::MAKE => self.guests.make(number, place, fields),
+            what::RUN => {
+                let worked = self.guests.run(number, fields, data);
+                fields[field::NOW] = self.clock.now();
+                self.steps = STEPS; // look at the hardware soon
+                worked
+            }
+            what::READ => self.guests.copy(number, place, &mut data[..count], false),
+            what::WRITE => {
+                fields[field::COUNT] = 0;
+                self.guests.copy(number, place, &mut data[..count], true)
+            }
+            what::END => self.guests.end(number),
+            what::SHOW => self.guests.picture(number, fields).is_some_and(|(at, width, height, row)| {
+                // SAFETY: it lies in the guest's memory, and the guest isn't running.
+                unsafe { self.screen.show(at as *const u8, width, height, row) }
+            }),
+            what::KEYS => {
+                match fields[field::VALUE] {
+                    guests @ (0 | 1) => self.keyboard.give_to_guests(guests == 1),
+                    2 if self.keyboard.for_guests => self.keys(fields, data),
+                    _ => return false,
+                }
+                true
+            }
+            what::SAY => {
+                data[..count].iter().for_each(|&byte| self.screen.send(byte));
+                fields[field::COUNT] = 0;
+                true
+            }
+            what::LETTERS => {
+                *data = self.screen.letters();
+                fields[field::COUNT] = DATA as u64;
+                true
+            }
+            _ => false,
+        }
     }
 
     fn log(&mut self, message: &[u8]) {
@@ -279,6 +348,7 @@ extern "C" fn box_main() -> ! {
         keyboard: Keyboard::new(),
         card: Card::find(),
         disks: [1, 2, 3].map(Disk::find),
+        guests: Guests::new((CACHE + size_of::<Cache>()) as u64, cpu::memory_size()),
         steps: 0,
         next_poll: 0,
         polls: 0,
