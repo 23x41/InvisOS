@@ -80,7 +80,16 @@ def main():
         os.replace(qemu.disk_with_accounts(directory, f"/test/sing={sing}"), f"{directory}/disk")
         machine = vb.Box(directory)
         try:
-            subprocess.run(["scripts/virtualbox.sh"], check=True, env=machine.env | {"INVISOS_PREPARE": "1"})
+            def prepare():
+                subprocess.run(["scripts/virtualbox.sh"], check=True, env=machine.env | {"INVISOS_PREPARE": "1"})
+                said = vb.manage("showvminfo", vb.NAME, "--machinereadable")
+                return 'audio="none"' not in said and 'audio_out="on"' in said
+
+            check("a new machine has a sound card", prepare())
+            vb.manage("modifyvm", vb.NAME, "--audio-enabled", "off")
+            check("one turned off stays off", not prepare())
+            vb.manage("setextradata", vb.NAME, "InvisOS/Sound")
+            check("a machine from before sound gets one", prepare())
             vb.manage("modifyvm", vb.NAME, "--audio-driver", "null")
             for key, value in (("Enabled", "1"), ("PathOut", sounds)):
                 vb.manage("setextradata", vb.NAME, f"VBoxInternal2/Audio/Debug/{key}", value)

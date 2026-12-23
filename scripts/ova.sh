@@ -16,6 +16,8 @@ mkdir "$tmp/home"
 export CARGO_BUILD_RUSTFLAGS="--remap-path-prefix=$PWD=/invisos"
 INVISOS_DISK=$tmp/invisos.img INVISOS_MACHINE=InvisOS INVISOS_FOLDER=$tmp/machines INVISOS_PREPARE=1 \
     ./scripts/virtualbox.sh
+# Whoever imports it may have no PulseAudio, or no Linux: there VirtualBox chooses.
+VBoxManage modifyvm InvisOS --audio-driver default
 mkdir -p "$(dirname "$file")"
 rm -f "$file"
 VBoxManage export InvisOS -o "$file" --ovf20 --options manifest,nomacs --vsys 0 --product InvisOS \

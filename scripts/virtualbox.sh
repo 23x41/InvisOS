@@ -2,7 +2,7 @@
 # virtualbox.sh [--headless]: boots InvisOS in VirtualBox, without Linux underneath, from the same
 # disk image as boot.sh: images/invisos.img, or the one in INVISOS_DISK. The machine is called
 # InvisOS, or as INVISOS_MACHINE says, and is made if there is none; its settings are then left
-# alone. --headless opens no window.
+# alone, but for a sound card if it was made without one. --headless opens no window.
 #
 # INVISOS_SCREEN is the size of the screen, 1600x900 if not given. 1920x1080x2 has letters twice as
 # large.
@@ -38,7 +38,7 @@ if ! VBoxManage showvminfo "$machine" >/dev/null 2>&1; then
         ${INVISOS_FOLDER:+--basefolder "$INVISOS_FOLDER"} >/dev/null
     VBoxManage modifyvm "$machine" --memory 128 --vram 16 --cpus 1 --firmware bios --acpi on \
         --ioapic on --rtc-use-utc on --graphicscontroller vboxvga --mouse ps2 --keyboard ps2 \
-        --boot1 disk --boot2 none --boot3 none --boot4 none --audio-driver default --audio-controller ac97 --audio-codec ad1980 --audio-enabled on --audio-out on --audio-in off \
+        --boot1 disk --boot2 none --boot3 none --boot4 none \
         --nic1 nat --nic-type1 82540EM --cableconnected1 on
     VBoxManage storagectl "$machine" --name IDE --add ide --controller PIIX4
     # Without this the network's cable is only put in after five seconds.
@@ -52,6 +52,17 @@ if ! VBoxManage showvminfo "$machine" >/dev/null 2>&1; then
             "VBoxInternal/Devices/piix3ide/0/LUN#$place/Config/IgnoreFlush" 0
         place=$((place + 1))
     done
+fi
+# The sound card is added once, also to machines made before InvisOS had sound: whoever then changes it in
+# VirtualBox keeps what they chose. VirtualBox's own choice of a driver doesn't know PipeWire, and takes
+# ALSA, which often can't open the card then, so PulseAudio's socket, which PipeWire has too, decides.
+if [ "$(VBoxManage getextradata "$machine" InvisOS/Sound)" != "Value: 1" ]; then
+    driver=default
+    [ ! -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/pulse/native" ] || driver=pulse
+    echo "virtualbox: giving $machine a sound card" >&2
+    VBoxManage modifyvm "$machine" --audio-driver "$driver" --audio-controller ac97 --audio-codec ad1980 \
+        --audio-enabled on --audio-out on --audio-in off
+    VBoxManage setextradata "$machine" InvisOS/Sound 1
 fi
 echo "$machine" >"$image.machine"
 if [ -n "${INVISOS_SERIAL-}" ]; then
