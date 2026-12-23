@@ -135,7 +135,7 @@ in a window, from the same disk as `make run`. There is no Linux in it. [Virtual
   works too. Typing goes back to the newest line. In `conjure` the wheel moves through the file.
 - **Another size:** `INVISOS_SCREEN=1920x1080x2 make virtualbox`. The last number, which can be left out, makes the letters larger. Without
   `INVISOS_SCREEN` it is 1600x900, which has 56 rows of 200 characters. A machine that is running keeps its size until it starts again.
-- **Sound:** `dirge /lib/songs/vigil` plays a song. `make virtualbox` gives the machine a sound card once, also a machine made before InvisOS
+- **Sound:** *music* in the strip at the bottom starts [the music player](#player). `make virtualbox` gives the machine a sound card once, also a machine made before InvisOS
   had sound. If you then change it in VirtualBox's settings, it stays as you left it.
 - **Turning it off:** type `halt` as root. If you close the window, choose "Power off the machine".
 

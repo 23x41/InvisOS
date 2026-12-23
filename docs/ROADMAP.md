@@ -136,6 +136,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Playing WAV files and making them, with a list and a picture of the sound: the disk test `knells`, the screen test `player`
     - [x] Sound tried in VirtualBox: `scripts/virtualbox_sound_test.py`, by hand
     - [x] A tracker, `requiem`, and a piano, `ivory`: the screen test `composer`
+    - [x] A music player, `elegy`, and fourteen more songs: the screen test `listening`
     - [x] Quiet games, `cairn`, `omens`, `patience` and `regicide`: the screen test `pastimes`, and `crowns` for the rules of chess
     - [x] A level editor, `sexton`: the screen test `digging`
     - [x] Two players over the network, in `serpent` and `regicide`: the screen tests `tied` and `rivals`, and `scripts/tether_test.py`

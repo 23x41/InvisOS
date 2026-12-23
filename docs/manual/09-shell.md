@@ -282,6 +282,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `hearse [1-3]` | [A game](#games): a race of hearses, in three dimensions; the number is the course |
 | `effigy [FILE.obj]` | Shows a [model](#models) in space, which can be turned |
 | `dirge [FILE or DIRECTORY]...` | [Plays songs and WAV files](#music), or a song from its input |
+| `elegy [FILE or DIRECTORY]...` | [The music player](#player), in a window of the desktop |
 | `requiem [FILE]` | [Writes songs](#music) |
 | `ivory [FILE]` | [A piano](#music), which records into a song |
 | `dirge -o NEW.wav FILE` | Makes a WAV file of a song or another WAV file |
@@ -353,7 +354,7 @@ Windows are apparitions in drifting fog. The one in use is nearly solid, with a 
 title are left, and come back when the pointer nears them. Drag a window by its title, and close it with the `x`.
 
 The strip at the bottom starts a `shell`, `files`, the `web` or the `hour`, hides the windows, switches to calm, leaves, and shows the time, in UTC. If there is a sound card, it also
-shows how loud all sound is: turn the wheel over it, or click on it for silence. The keys for that which some keyboards have work too.
+starts [the music player](#player) with `music`, and shows how loud all sound is: turn the wheel over it, or click on it for silence. The keys for that which some keyboards have work too.
 
 | Key | What it does |
 | --- | --- |
@@ -433,11 +434,35 @@ display draws the triangles. `carcass.veil` makes bodies from boxes and wheels, 
 go away, Space stops it and lets it turn, and L moves the light. It takes corners, faces and, from the file that `mtllib` names, plain colours; textures and
 smooth shading are left out. A model may have 8192 corners and 12,000 triangles. Without a file it shows the hearse of the game.
 
+## The music player {#player}
+
+*music* in the strip starts `elegy`, or `elegy FILE` or `elegy DIRECTORY` in a shell, which plays that at once. Without one it lists the songs in `/lib/songs` and
+what is in the directory `music` in your home, if there is one: songs and WAV files. Files that are neither don't show. Click on a title to hear it. The picture beside it is a different one for each
+title, and the ghost in it sings as loud as the music is. Below are the tones that are heard now, from low to high.
+
+Click on the line at the bottom, or drag its mark, to go to another place in the song. *shuffle* mixes the list, and *repeat* plays all of it again and again, or with another click only this song. The line on the right is the
+volume of this program alone; the wheel changes it too, when the pointer is in the lower part. A click on the heart before a title says that you love it, and *loved* shows only those. The hearts, the volume, *shuffle* and *repeat* are kept
+in the file `.elegy` in your home.
+
+| Key in `elegy` | What it does |
+| --- | --- |
+| Space | Waits, or goes on |
+| Up, down, Enter | Chooses a title in the list, and plays it |
+| Left, right | Five seconds back, or on |
+| `n`, `p` | The next one, the one before |
+| `f`, `l` | Loves the chosen title, or no longer; shows the loved ones, or all |
+| `s`, `r` | Shuffle; repeat |
+| `+`, `-` | Louder, softer |
+| `q` | Ends it |
+
+Fifteen songs come with InvisOS. *Overpass*, *Cellar*, *Fog*, *Catacombs*, *Waltz of the Uninvited*, *Lullaby for a Small Ghost* and *Vigil* are its own. The others are arrangements of old music:
+*For Elise* and *Moonlight* after Beethoven, *The Mountain King* after Grieg, *Funeral March* after Chopin, *Gymnopedie* after Satie, and *Greensleeves*, *The Pedlar* and *Day of Wrath*, whose authors nobody knows.
+
 ## Music {#music}
 
-`dirge /lib/songs/vigil` plays the song that comes with InvisOS. It takes any number of songs, WAV files and directories with them, and plays one after another. From a shell in the
-desktop it has a window with the list and a picture of the sound. Space makes it wait, `n` and `p` go to the next one and the one before, and `q` ends it. Click on a name to hear it, or in a WAV
-file on the line to go there. WAV files may have 8 to 32 bits, whole numbers, any rate and up to eight ears, of which two are heard.
+`dirge /lib/songs/vigil` plays a song without the mouse, and without the desktop too. It takes any number of songs, WAV files and directories with them, and plays one after another. From a shell in the
+desktop it has a window with the list and a picture of the sound. Space makes it wait, `n` and `p` go to the next one and the one before, and `q` ends it. Click on a name to hear it, or
+on the line to go there. WAV files may have 8 to 32 bits, whole numbers, any rate and up to eight ears, of which two are heard.
 
 A song is a text:
 
@@ -468,7 +493,10 @@ remarks a file had is lost when it is written.
 `ivory FILE` is a piano. The same two rows of keys play it, by where they are on the keyboard, or click on it. Up and down change the octave, left and right the sound, and Enter plays the song. Space
 records: after four beats the song plays, and you play with it until the next Space. Enter then puts it into the song as new voices, each note at the nearest step, and Backspace throws it away.
 
-Programs read and play songs with `hymn.veil`, and WAV files with `knell.veil`. `choir.veil` plays a song while the program does other things.
+If the first line of a song is a remark such as `# Vigil: a slow round for an empty house`, `elegy` shows it as the title and what is said about it.
+
+Programs read and play songs with `hymn.veil`, and WAV files with `knell.veil`. `choir.veil` plays a song while the program does other things, and `procession.veil`
+is the list and the player that `dirge` and `elegy` share.
 
 ## The browser {#browser}
 

@@ -1,12 +1,93 @@
 # screen 760x620
 # disk
 # sound
-# elegy, which "music" in the strip starts: it plays, waits, goes on and is clicked everywhere. What is loved, the
-# volume and the order are there again the next time, and with a file it plays that at once.
+# elegy, which "music" in the strip starts: it plays, waits, and is clicked everywhere. What is loved, the volume and
+# the order are there again the next time. With a directory it plays what is in there at once, without what is no music.
 wait 100
-type cp -r /test/files /music || mkdir /music; cp /test/files/rise.wav /test/files/low /test/files/none /music\n
-wait 500
-type export HOME=/\n
-wait 200
+type cp /test/files/passwd /etc/passwd\n
+wait 300
+type su\n
+wait 600
 type seance calm\n
 wait 4000
+move -108 283
+wait 200
+press 1
+release 1
+wait 6000
+move 108 -400
+wait 200
+picture begins
+move -260 41
+wait 100
+press 1
+release 1
+wait 1500
+picture clicked
+move -72 -60
+wait 100
+press 1
+release 1
+wait 100
+move 60 -112
+press 1
+release 1
+wait 1200
+picture loved
+move -52 0
+press 1
+release 1
+wait 100
+move 292 328
+press 1
+wait 50
+move 60 9
+wait 700
+picture dragged
+release 1
+wait 900
+picture sought
+move -162 28
+press 1
+release 1
+wait 100
+move 240 0
+press 1
+release 1
+wait 100
+move 172 0
+press 1
+wait 50
+move -40 0
+release 1
+wait 100
+move -242 0
+press 1
+release 1
+wait 1200
+picture waits
+type q
+wait 800
+type \x1bOQ
+wait 1500
+type cat /.elegy\n
+wait 500
+picture kept
+type elegy /test/files\n
+wait 1700
+picture again
+type p
+wait 900
+picture around
+type  
+type q
+wait 700
+type exit\n
+wait 1000
+move 74 197
+press 1
+release 1
+wait 2000
+type exit\n
+wait 500
+type exit\n

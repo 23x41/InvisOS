@@ -7,7 +7,7 @@ type seance calm\n
 wait 4000
 type \x1bOQ
 wait 1500
-type dirge /test/files /lib/songs\n
+type dirge /test/files /lib/songs/vigil\n
 wait 2600
 picture plays
 type n

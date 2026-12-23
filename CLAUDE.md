@@ -90,7 +90,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `drivers/` | Drivers of terminals, the screen, sound and disks, linked into the kernel |
 | `modules/` | Drivers loaded at run time: object files, installed as `/lib/modules/NAME` |
 | `userspace/` | `sbin/` (init, login, setup, mkfs, fsck and more), `bin/` programs and `lib/`, the library each links with |
-| `userspace/songs` | Songs for `dirge`, installed in `/lib/songs` |
+| `userspace/songs` | Songs for `elegy` and `dirge`, installed in `/lib/songs` |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
 | `tests/system/` | User programs booted under the kernel, with expected output |
