@@ -77,7 +77,7 @@ def main():
         os.mkdir(sounds)
         subprocess.run(["target/debug/invis-ld", "--base", "0x1_0000", "tests/session/chorus/sing.i", "--library",
                         *sorted(glob.glob("userspace/lib/*.i")), "-o", sing], check=True)
-        os.replace(qemu.disk_with_accounts(directory, f"/test/sing={sing}"), f"{directory}/disk")
+        os.replace(qemu.disk_with_accounts(directory, f"/test/sing={sing}", calm=True), f"{directory}/disk")
         machine = vb.Box(directory)
         try:
             def prepare():

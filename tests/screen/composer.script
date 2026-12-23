@@ -76,7 +76,7 @@ type dirge -o /tmp/tune.wav /tmp/tune\n
 wait 4000
 type exit\n
 wait 1500
-move 90 283
+move 122 283
 wait 100
 press 1
 release 1

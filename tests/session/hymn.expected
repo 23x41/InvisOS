@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 10097 frames free
+[kernel] 9897 frames free
 $ dirge
 tempo 120
 voice a square 100 0 20
@@ -21,4 +21,4 @@ dirge: the song: line 1 isn't right
 $ dirge /lib/none
 dirge: /lib/none: no such file
 $ exit
-[kernel] every process has ended; 10097 frames free
+[kernel] every process has ended; 9897 frames free

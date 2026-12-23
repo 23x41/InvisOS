@@ -15,6 +15,7 @@ bin/crypts
 bin/dirge
 bin/echo
 bin/effigy
+bin/elegy
 bin/false
 bin/get
 bin/head
@@ -72,7 +73,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-58 files are the same
+59 files are the same
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
@@ -84,7 +85,7 @@ bin/sh
 sbin/init
 $ ls -l /bin/sh /sbin/init
 -r-xr-xr-x 1 0 0 137592 /bin/sh
--r-xr-xr-x 1 0 0 149064 /sbin/init
+-r-xr-xr-x 1 0 0 149940 /sbin/init
 $ exit
 [kernel] every process has ended; 16009 frames free
 [kernel] InvisOS, 65536 KiB of memory

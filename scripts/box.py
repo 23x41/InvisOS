@@ -47,15 +47,15 @@ def key_name(letter):
     return NAMES.get(letter, letter)
 
 
-def disk_with_accounts(directory, *programs):
+def disk_with_accounts(directory, *programs, calm=False):
     """An image with InvisOS that has been booted once: root's password is rootpass. PROGRAMS are
-    more files for it, as PATH=FILE."""
+    more files for it, as PATH=FILE. If it is calm, its start makes no sound."""
     image = f"{directory}/disk"
     with open(image, "wb") as file:
         file.truncate(64 << 20)
     subprocess.run(["scripts/install.sh", image, "build/kernel.i", "build/root", *programs], check=True, cwd=ROOT)
     subprocess.run(["target/debug/invis-vm", "--deterministic", "--disk", image, "build/kernel.i"], cwd=ROOT,
-                   input=b"rootpass\nrootpass\nann\nannpass\nannpass\nroot\nrootpass\nhalt\n",
+                   input=b"rootpass\nrootpass\nann\nannpass\nannpass\nroot\nrootpass\n" + b"echo > /etc/calm\n" * calm + b"halt\n",
                    stdout=subprocess.DEVNULL, check=True, timeout=60)
     return image
 

@@ -348,7 +348,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 ## The desktop {#desktop}
 
 `seance` is the desktop, written in Veil. On a machine with a screen, as in VirtualBox, init starts it, and it asks for a name and a
-password. F1 there, or *text login*, gives the login of the console instead. With a screen, `seance` also starts from a shell.
+password. When the machine has just started and has a sound card, a few bells sound then. F1 there, or *text login*, gives the login of the console instead. With a screen, `seance` also starts from a shell.
 
 Windows are apparitions in drifting fog. The one in use is nearly solid, with a green outline. The others fade until only an outline and a
 title are left, and come back when the pointer nears them. Drag a window by its title, and close it with the `x`.
@@ -369,7 +369,7 @@ In the file window, files that end in `.i` or `.veil` are empty outlines until t
 a directory, or a `.veil` file or text that can be seen, such as `.iasm`, in `conjure`. The wheel moves the list, or, when the pointer is on the
 right, what is in the file.
 
-Calm mode has no fog, no fading, no tails, and no sounds when windows come and go. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`.
+Calm mode has no fog, no fading, no tails, no bells at the start, and no sounds when windows come and go. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`.
 
 A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
 `happening` waits for a key, the pointer or the end. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.

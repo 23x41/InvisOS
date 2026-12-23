@@ -9,7 +9,7 @@ type \x1bOQ
 wait 1500
 type /test/loud\n
 wait 500
-move 170 125
+move 202 125
 wait 100
 wheel 1
 wheel 1
@@ -46,7 +46,7 @@ wait 1500
 type seance calm\n
 wait 6000
 picture again
-move 90 125
+move 122 125
 wait 100
 press 1
 release 1

@@ -84,7 +84,7 @@ type q
 wait 700
 type exit\n
 wait 1000
-move 74 197
+move 128 166
 press 1
 release 1
 wait 2000

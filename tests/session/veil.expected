@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 10033 frames free
+[kernel] 9833 frames free
 $ /test/words last word
 numbers
 19
@@ -142,4 +142,4 @@ usage: head [-n LINES]
 $ cmp
 usage: cmp FILE1 FILE2
 $ exit
-[kernel] every process has ended; 10033 frames free
+[kernel] every process has ended; 9833 frames free

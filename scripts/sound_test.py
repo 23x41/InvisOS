@@ -43,7 +43,7 @@ def main():
         library = [f"userspace/lib/{name}" for name in sorted(os.listdir(f"{box.ROOT}/userspace/lib")) if name.endswith(".i")]
         subprocess.run(["target/debug/invis-ld", "--base", "0x1_0000", "tests/session/chorus/sing.i", "--library",
                         *library, "-o", sing], check=True, cwd=box.ROOT)
-        disk = box.disk_with_accounts(directory, f"/test/sing={sing}")
+        disk = box.disk_with_accounts(directory, f"/test/sing={sing}", calm=True)
         wav = f"{directory}/played"
         machine = box.Box(directory, [disk], network=(
             "-nic", "none", "-audiodev", f"wav,id=card,path={wav},out.frequency=48000", "-device", "AC97,audiodev=card"))
