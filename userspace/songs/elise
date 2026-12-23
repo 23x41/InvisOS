@@ -1,0 +1,142 @@
+# For Elise: after Ludwig van Beethoven, on a piano in another room
+tempo 74
+echo 240 60
+voice right smooth 52 2 520
+voice string triangle 12 2 240
+voice left smooth 35 2 460
+voice wood triangle 8 2 200
+
+right  .   .   .   .   | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string .   .   .   .   | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   .   .   .   .   | .   .   .   .   | .   .   .   .
+wood   .   .   .   .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+wood   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  a4  -   .   .   | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string a4  -   .   .   | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+wood   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+wood   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  a4  -   .   b4  | c5  d5  e5  -   | -   g4  f5  e5
+string a4  -   .   b4  | c5  d5  e5  -   | -   g4  f5  e5
+left   a2  e3  a3  .   | .   .   c3  g3  | c4  .   .   .
+wood   a2  e3  a3  .   | .   .   c3  g3  | c4  .   .   .
+
+right  d5  -   -   f4  | e5  d5  c5  -   | -   e4  d5  c5
+string d5  -   -   f4  | e5  d5  c5  -   | -   e4  d5  c5
+left   g2  g3  b3  .   | .   .   a2  e3  | a3  .   .   .
+wood   g2  g3  b3  .   | .   .   a2  e3  | a3  .   .   .
+
+right  b4  -   .   e4  | e5  .   .   e5  | e6  .   .   d#5
+string b4  -   .   e4  | e5  .   .   e5  | e6  .   .   d#5
+left   e2  e3  e4  .   | .   .   .   .   | .   .   .   .
+wood   e2  e3  e4  .   | .   .   .   .   | .   .   .   .
+
+right  e5  .   .   d#5 | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string e5  .   .   d#5 | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   .   .   .   .   | .   .   .   .   | .   .   .   .
+wood   .   .   .   .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+wood   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  a4  -   .   .   | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string a4  -   .   .   | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+wood   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+wood   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  a4  -   .   b4  | c5  d5  e5  -   | -   g4  f5  e5
+string a4  -   .   b4  | c5  d5  e5  -   | -   g4  f5  e5
+left   a2  e3  a3  .   | .   .   c3  g3  | c4  .   .   .
+wood   a2  e3  a3  .   | .   .   c3  g3  | c4  .   .   .
+
+right  d5  -   -   f4  | e5  d5  c5  -   | -   e4  d5  c5
+string d5  -   -   f4  | e5  d5  c5  -   | -   e4  d5  c5
+left   g2  g3  b3  .   | .   .   a2  e3  | a3  .   .   .
+wood   g2  g3  b3  .   | .   .   a2  e3  | a3  .   .   .
+
+right  b4  -   .   e4  | e5  .   .   e5  | e6  .   .   d#5
+string b4  -   .   e4  | e5  .   .   e5  | e6  .   .   d#5
+left   e2  e3  e4  .   | .   .   .   .   | .   .   .   .
+wood   e2  e3  e4  .   | .   .   .   .   | .   .   .   .
+
+right  e5  .   .   d#5 | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string e5  .   .   d#5 | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   .   .   .   .   | .   .   .   .   | .   .   .   .
+wood   .   .   .   .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  g#4 b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+string c5  -   .   e4  | e5  d#5 e5  d#5 | e5  b4  d5  c5
+left   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+wood   a2  e3  a3  .   | .   .   .   .   | .   .   .   .
+
+right  a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+string a4  -   .   c4  | e4  a4  b4  -   | .   e4  c5  b4
+left   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+wood   a2  e3  a3  .   | .   .   e2  e3  | g#3 .   .   .
+
+right  a4  -   -   -   | -   -   -   -   | -   -   -   -
+string a4  -   -   -   | -   -   -   -   | -   -   -   -
+left   a2  e3  a3  -   | -   -   -   -   | -   -   -   -
+wood   a2  e3  a3  -   | -   -   -   -   | -   -   -   -

@@ -1,0 +1,227 @@
+# Lullaby for a Small Ghost: from a music box that nobody winds
+tempo 92
+echo 420 80
+voice box smooth 59 0 700
+voice shade triangle 17 60 300
+voice comb smooth 26 0 320
+voice low triangle 29 40 300
+
+box   .   .   .   .   | .   .   .   .   | .   .   .   .
+shade .   .   .   .   | .   .   .   .   | .   .   .   .
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   .   .   .   .   | .   .   .   .   | .   .   .   .
+shade .   .   .   .   | .   .   .   .   | .   .   .   .
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   d6  -   -   -   | c6  -   -   -   | a#5 -   -   -
+shade d5  -   -   -   | c5  -   -   -   | a#4 -   -   -
+comb  d4  .   f4  .   | a#4 .   d5  .   | a#4 .   f4  .
+low   a#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+box   a5  -   -   -   | -   -   -   -   | -   -   -   -
+shade a4  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   g5  -   -   -   | a5  -   -   -   | a#5 -   -   -
+shade g4  -   -   -   | a4  -   -   -   | a#4 -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   e6  -   -   -   | -   -   -   -   | c6  -   -   -
+shade e5  -   -   -   | -   -   -   -   | c5  -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f6  -   -   -   | c6  -   -   -   | a5  -   -   -
+shade f5  -   -   -   | c5  -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f5  -   -   -   | -   -   -   -   | -   -   -   -
+shade f4  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   d6  -   -   -   | -   -   -   -   | f6  -   -   -
+shade d5  -   -   -   | -   -   -   -   | f5  -   -   -
+comb  d4  .   f4  .   | a#4 .   d5  .   | a#4 .   f4  .
+low   a#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   a#5 -   -   -   | g5  -   -   -   | e5  -   -   -
+shade a#4 -   -   -   | g4  -   -   -   | e4  -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f5  -   -   -   | a5  -   -   -   | c6  -   -   -
+shade f4  -   -   -   | a4  -   -   -   | c5  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   d6  -   -   -   | f6  -   -   -   | d6  -   -   -
+shade d5  -   -   -   | f5  -   -   -   | d5  -   -   -
+comb  d4  .   f4  .   | a#4 .   d5  .   | a#4 .   f4  .
+low   a#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   g5  -   -   -   | a#5 -   -   -   | e5  -   -   -
+shade g4  -   -   -   | a#4 -   -   -   | e4  -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f5  -   -   -   | -   -   -   -   | -   -   -   -
+shade f4  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   d6  -   -   -   | c6  -   -   -   | a#5 -   -   -
+shade d5  -   -   -   | c5  -   -   -   | a#4 -   -   -
+comb  d4  .   f4  .   | a#4 .   d5  .   | a#4 .   f4  .
+low   a#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+box   a5  -   -   -   | -   -   -   -   | -   -   -   -
+shade a4  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   g5  -   -   -   | a5  -   -   -   | a#5 -   -   -
+shade g4  -   -   -   | a4  -   -   -   | a#4 -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   e6  -   -   -   | -   -   -   -   | c6  -   -   -
+shade e5  -   -   -   | -   -   -   -   | c5  -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f6  -   -   -   | c6  -   -   -   | a5  -   -   -
+shade f5  -   -   -   | c5  -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f5  -   -   -   | -   -   -   -   | -   -   -   -
+shade f4  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   d6  -   -   -   | -   -   -   -   | f6  -   -   -
+shade d5  -   -   -   | -   -   -   -   | f5  -   -   -
+comb  d4  .   f4  .   | a#4 .   d5  .   | a#4 .   f4  .
+low   a#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   a#5 -   -   -   | g5  -   -   -   | e5  -   -   -
+shade a#4 -   -   -   | g4  -   -   -   | e4  -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f5  -   -   -   | a5  -   -   -   | c6  -   -   -
+shade f4  -   -   -   | a4  -   -   -   | c5  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   d6  -   -   -   | f6  -   -   -   | d6  -   -   -
+shade d5  -   -   -   | f5  -   -   -   | d5  -   -   -
+comb  d4  .   f4  .   | a#4 .   d5  .   | a#4 .   f4  .
+low   a#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   g5  -   -   -   | a#5 -   -   -   | e5  -   -   -
+shade g4  -   -   -   | a#4 -   -   -   | e4  -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f5  -   -   -   | -   -   -   -   | -   -   -   -
+shade f4  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   c6  -   -   -   | -   -   -   -   | a5  -   -   -
+shade c5  -   -   -   | -   -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   d6  -   -   -   | c6  -   -   -   | a#5 -   -   -
+shade d5  -   -   -   | c5  -   -   -   | a#4 -   -   -
+comb  d4  .   f4  .   | a#4 .   d5  .   | a#4 .   f4  .
+low   a#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+box   a5  -   -   -   | -   -   -   -   | -   -   -   -
+shade a4  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   g5  -   -   -   | a5  -   -   -   | a#5 -   -   -
+shade g4  -   -   -   | a4  -   -   -   | a#4 -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   e6  -   -   -   | -   -   -   -   | c6  -   -   -
+shade e5  -   -   -   | -   -   -   -   | c5  -   -   -
+comb  c4  .   e4  .   | a#4 .   c5  .   | a#4 .   e4  .
+low   c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f6  -   -   -   | c6  -   -   -   | a5  -   -   -
+shade f5  -   -   -   | c5  -   -   -   | a4  -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f5  -   -   -   | -   -   -   -   | -   -   -   -
+shade f4  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   f6  -   -   -   | -   -   -   -   | -   -   -   -
+shade f5  -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -
+
+box   -   -   -   -   | -   -   -   -   | -   -   -   -
+shade -   -   -   -   | -   -   -   -   | -   -   -   -
+comb  c4  .   f4  .   | a4  .   c5  .   | a4  .   f4  .
+low   f2  -   -   -   | -   -   -   -   | -   -   -   -

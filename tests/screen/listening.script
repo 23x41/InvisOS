@@ -1,0 +1,12 @@
+# screen 760x620
+# disk
+# sound
+# elegy, which "music" in the strip starts: it plays, waits, goes on and is clicked everywhere. What is loved, the
+# volume and the order are there again the next time, and with a file it plays that at once.
+wait 100
+type cp -r /test/files /music || mkdir /music; cp /test/files/rise.wav /test/files/low /test/files/none /music\n
+wait 500
+type export HOME=/\n
+wait 200
+type seance calm\n
+wait 4000

@@ -1,0 +1,140 @@
+# Moonlight: after Ludwig van Beethoven, the beginning of the sonata
+tempo 42
+echo 300 60
+voice three smooth 34 6 700
+voice sung triangle 34 20 700
+voice high smooth 22 20 700
+voice low triangle 33 20 600
+voice deep smooth 33 20 600
+
+three g#3 c#4 e4  g#3 | c#4 e4  g#3 c#4 | e4  g#3 c#4 e4
+sung  .   .   .   .   | .   .   .   .   | .   .   .   .
+high  .   .   .   .   | .   .   .   .   | .   .   .   .
+low   c#2 -   -   -   | -   -   -   -   | -   -   -   -
+deep  c#3 -   -   -   | -   -   -   -   | -   -   -   -
+
+three g#3 c#4 e4  g#3 | c#4 e4  g#3 c#4 | e4  g#3 c#4 e4
+sung  .   .   .   .   | .   .   .   .   | .   .   .   .
+high  .   .   .   .   | .   .   .   .   | .   .   .   .
+low   b1  -   -   -   | -   -   -   -   | -   -   -   -
+deep  b2  -   -   -   | -   -   -   -   | -   -   -   -
+
+three a3  c#4 e4  a3  | c#4 e4  a3  d4  | f#4 a3  d4  f#4
+sung  .   .   .   .   | .   .   .   .   | .   .   .   .
+high  .   .   .   .   | .   .   .   .   | .   .   .   .
+low   a1  -   -   -   | -   -   f#1 -   | -   -   -   -
+deep  a2  -   -   -   | -   -   f#2 -   | -   -   -   -
+
+three g#3 c4  f#4 g#3 | c#4 e4  g#3 c#4 | d#4 f#3 c4  d#4
+sung  .   .   .   .   | .   .   .   .   | .   .   .   .
+high  .   .   .   .   | .   .   .   .   | .   .   .   .
+low   g#1 -   -   -   | -   -   -   -   | -   -   -   -
+deep  g#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+three e3  g#3 c#4 g#3 | c#4 e4  g#3 c#4 | e4  g#3 c#4 e4
+sung  .   .   .   .   | .   .   .   .   | .   g#4 -   g#4
+high  .   .   .   .   | .   .   .   .   | .   g#4 -   g#4
+low   c#2 -   -   -   | -   -   -   -   | -   -   -   -
+deep  c#3 -   -   -   | -   -   -   -   | -   -   -   -
+
+three g#3 d#4 f#4 g#3 | d#4 f#4 g#3 d#4 | f#4 g#3 d#4 f#4
+sung  g#4 -   -   -   | -   -   -   -   | -   g#4 -   g#4
+high  g#4 -   -   -   | -   -   -   -   | -   g#4 -   g#4
+low   c2  -   -   -   | -   -   -   -   | -   -   -   -
+deep  c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+three g#3 c#4 e4  g#3 | c#4 e4  a3  c#4 | f#4 a3  c#4 f#4
+sung  g#4 -   -   -   | -   -   a4  -   | -   -   -   -
+high  g#4 -   -   -   | -   -   a4  -   | -   -   -   -
+low   c#2 -   -   -   | -   -   f#1 -   | -   -   -   -
+deep  c#3 -   -   -   | -   -   f#2 -   | -   -   -   -
+
+three g#3 b3  e4  g#3 | b3  e4  a3  b3  | d#4 a3  b3  d#4
+sung  g#4 -   -   -   | -   -   f#4 -   | -   b4  -   -
+high  g#4 -   -   -   | -   -   f#4 -   | -   b4  -   -
+low   b1  -   -   -   | -   -   -   -   | -   -   -   -
+deep  b2  -   -   -   | -   -   -   -   | -   -   -   -
+
+three g#3 b3  e4  g#3 | b3  e4  g#3 b3  | e4  g#3 b3  e4
+sung  e4  -   -   -   | -   -   -   -   | -   -   -   -
+high  e4  -   -   -   | -   -   -   -   | -   -   -   -
+low   e2  -   -   -   | -   -   -   -   | -   -   -   -
+deep  e3  -   -   -   | -   -   -   -   | -   -   -   -
+
+three a3  c#4 f#4 a3  | c#4 f#4 g#3 c4  | d#4 f#3 c4  d#4
+sung  f#4 -   -   -   | -   -   d#4 -   | -   -   -   -
+high  f#4 -   -   -   | -   -   d#4 -   | -   -   -   -
+low   a1  -   -   -   | -   -   g#1 -   | -   -   -   -
+deep  a2  -   -   -   | -   -   g#2 -   | -   -   -   -
+
+three e3  g#3 c#4 g#3 | c#4 e4  g#3 c#4 | e4  g#3 c#4 e4
+sung  .   .   .   .   | .   .   .   .   | .   g#4 -   g#4
+high  .   .   .   .   | .   .   .   .   | .   g#4 -   g#4
+low   c#2 -   -   -   | -   -   -   -   | -   -   -   -
+deep  c#3 -   -   -   | -   -   -   -   | -   -   -   -
+
+three g#3 d#4 f#4 g#3 | d#4 f#4 g#3 d#4 | f#4 g#3 d#4 f#4
+sung  g#4 -   -   -   | -   -   -   -   | -   g#4 -   g#4
+high  g#4 -   -   -   | -   -   -   -   | -   g#4 -   g#4
+low   c2  -   -   -   | -   -   -   -   | -   -   -   -
+deep  c3  -   -   -   | -   -   -   -   | -   -   -   -
+
+three g#3 c#4 e4  g#3 | c#4 e4  a3  c#4 | f#4 a3  c#4 f#4
+sung  g#4 -   -   -   | -   -   a4  -   | -   -   -   -
+high  g#4 -   -   -   | -   -   a4  -   | -   -   -   -
+low   c#2 -   -   -   | -   -   f#1 -   | -   -   -   -
+deep  c#3 -   -   -   | -   -   f#2 -   | -   -   -   -
+
+three g#3 b3  e4  g#3 | b3  e4  a3  b3  | d#4 a3  b3  d#4
+sung  g#4 -   -   -   | -   -   f#4 -   | -   b4  -   -
+high  g#4 -   -   -   | -   -   f#4 -   | -   b4  -   -
+low   b1  -   -   -   | -   -   -   -   | -   -   -   -
+deep  b2  -   -   -   | -   -   -   -   | -   -   -   -
+
+three g#3 b3  e4  g#3 | b3  e4  g#3 b3  | e4  g#3 b3  e4
+sung  e4  -   -   -   | -   -   -   -   | -   -   -   -
+high  e4  -   -   -   | -   -   -   -   | -   -   -   -
+low   e2  -   -   -   | -   -   -   -   | -   -   -   -
+deep  e3  -   -   -   | -   -   -   -   | -   -   -   -
+
+three a3  c#4 f#4 a3  | c#4 f#4 g#3 c4  | d#4 f#3 c4  d#4
+sung  f#4 -   -   -   | -   -   d#4 -   | -   -   -   -
+high  f#4 -   -   -   | -   -   d#4 -   | -   -   -   -
+low   a1  -   -   -   | -   -   g#1 -   | -   -   -   -
+deep  a2  -   -   -   | -   -   g#2 -   | -   -   -   -
+
+three g#3 c#4 e4  g#3 | c#4 e4  g#3 c#4 | e4  g#3 c#4 e4
+sung  .   .   .   .   | .   .   .   .   | .   .   .   .
+high  .   .   .   .   | .   .   .   .   | .   .   .   .
+low   c#2 -   -   -   | -   -   -   -   | -   -   -   -
+deep  c#3 -   -   -   | -   -   -   -   | -   -   -   -
+
+three g#3 c#4 e4  g#3 | c#4 e4  g#3 c#4 | e4  g#3 c#4 e4
+sung  .   .   .   .   | .   .   .   .   | .   .   .   .
+high  .   .   .   .   | .   .   .   .   | .   .   .   .
+low   b1  -   -   -   | -   -   -   -   | -   -   -   -
+deep  b2  -   -   -   | -   -   -   -   | -   -   -   -
+
+three a3  c#4 e4  a3  | c#4 e4  a3  d4  | f#4 a3  d4  f#4
+sung  .   .   .   .   | .   .   .   .   | .   .   .   .
+high  .   .   .   .   | .   .   .   .   | .   .   .   .
+low   a1  -   -   -   | -   -   f#1 -   | -   -   -   -
+deep  a2  -   -   -   | -   -   f#2 -   | -   -   -   -
+
+three g#3 c4  f#4 g#3 | c#4 e4  g#3 c#4 | d#4 f#3 c4  d#4
+sung  .   .   .   .   | .   .   .   .   | .   .   .   .
+high  .   .   .   .   | .   .   .   .   | .   .   .   .
+low   g#1 -   -   -   | -   -   -   -   | -   -   -   -
+deep  g#2 -   -   -   | -   -   -   -   | -   -   -   -
+
+three e3  g#3 c#4 g#3 | c#4 e4  c#4 e4  | g#4 e4  g#4 c#5
+sung  c#4 -   -   -   | -   -   -   -   | -   -   -   -
+high  c#4 -   -   -   | -   -   -   -   | -   -   -   -
+low   c#2 -   -   -   | -   -   -   -   | -   -   -   -
+deep  c#3 -   -   -   | -   -   -   -   | -   -   -   -
+
+three c#4 -   -   -   | -   -   -   -   | -   -   -   -
+sung  -   -   -   -   | -   -   -   -   | -   -   -   -
+high  -   -   -   -   | -   -   -   -   | -   -   -   -
+low   -   -   -   -   | -   -   -   -   | -   -   -   -
+deep  -   -   -   -   | -   -   -   -   | -   -   -   -

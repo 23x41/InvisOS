@@ -1,0 +1,302 @@
+# Greensleeves: a tune that was old four hundred years ago
+tempo 104
+echo 280 60
+voice flute triangle 48 24 160
+voice breath smooth 27 24 200
+voice lute saw 11 0 260
+voice gut smooth 30 0 300
+voice low triangle 41 6 260
+
+flute  .   .   .   .   | .   .   .   .   | .   .   a4  -
+breath .   .   .   .   | .   .   .   .   | .   .   a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+breath c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+breath c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  b4  -   -   -   | g#4 -   e4  -   | -   -   a4  -
+breath b4  -   -   -   | g#4 -   e4  -   | -   -   a4  -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+breath c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+breath c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  a4  -   -   -   | -   -   a4  -   | -   -   a4  -
+breath a4  -   -   -   | -   -   a4  -   | -   -   a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+breath c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+breath c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  b4  -   -   -   | g#4 -   e4  -   | -   -   a4  -
+breath b4  -   -   -   | g#4 -   e4  -   | -   -   a4  -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+breath c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+breath c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  a4  -   -   -   | -   -   a4  -   | -   -   -   -
+breath a4  -   -   -   | -   -   a4  -   | -   -   -   -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+breath g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+lute   e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+gut    e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+low    c3  -   -   -   | -   -   g3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+breath c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  b4  -   -   -   | g#4 -   e4  -   | -   -   -   -
+breath b4  -   -   -   | g#4 -   e4  -   | -   -   -   -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+breath g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+lute   e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+gut    e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+low    c3  -   -   -   | -   -   g3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+breath c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  a4  -   -   -   | -   -   a4  -   | -   -   -   -
+breath a4  -   -   -   | -   -   a4  -   | -   -   -   -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+breath g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+lute   e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+gut    e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+low    c3  -   -   -   | -   -   g3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+breath c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  b4  -   -   -   | g#4 -   e4  -   | -   -   -   -
+breath b4  -   -   -   | g#4 -   e4  -   | -   -   -   -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+breath g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+lute   e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+gut    e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+low    c3  -   -   -   | -   -   g3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+breath c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  a4  -   -   -   | -   -   a4  -   | -   -   a4  -
+breath a4  -   -   -   | -   -   a4  -   | -   -   a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+breath c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+breath c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  b4  -   -   -   | g#4 -   e4  -   | -   -   a4  -
+breath b4  -   -   -   | g#4 -   e4  -   | -   -   a4  -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+breath c5  -   -   -   | d5  -   e5  -   | -   f5  e5  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+breath c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  a4  -   -   -   | -   -   a4  -   | -   -   -   -
+breath a4  -   -   -   | -   -   a4  -   | -   -   -   -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+breath g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+lute   e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+gut    e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+low    c3  -   -   -   | -   -   g3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+breath c5  -   -   -   | a4  -   a4  -   | -   g#4 a4  -
+lute   e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+gut    e3  .   a3  .   | c4  .   e4  .   | c4  .   a3  .
+low    a2  -   -   -   | -   -   e3  -   | -   -   -   -
+
+flute  b4  -   -   -   | g#4 -   e4  -   | -   -   -   -
+breath b4  -   -   -   | g#4 -   e4  -   | -   -   -   -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+breath g5  -   -   -   | -   -   g5  -   | -   f#5 e5  -
+lute   e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+gut    e3  .   g3  .   | c4  .   e4  .   | c4  .   g3  .
+low    c3  -   -   -   | -   -   g3  -   | -   -   -   -
+
+flute  d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+breath d5  -   -   -   | b4  -   g4  -   | -   a4  b4  -
+lute   g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+gut    g3  .   b3  .   | d4  .   g4  .   | d4  .   b3  .
+low    g2  -   -   -   | -   -   d3  -   | -   -   -   -
+
+flute  c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+breath c5  -   -   b4  | a4  -   g#4 -   | -   f#4 g#4 -
+lute   e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+gut    e3  .   g#3 .   | b3  .   e4  .   | b3  .   g#3 .
+low    e2  -   -   -   | -   -   b2  -   | -   -   -   -
+
+flute  a4  -   -   -   | -   -   -   -   | -   -   -   -
+breath a4  -   -   -   | -   -   -   -   | -   -   -   -
+lute   a3  -   -   -   | -   -   -   -   | -   -   -   -
+gut    a3  -   -   -   | -   -   -   -   | -   -   -   -
+low    a2  -   -   -   | -   -   -   -   | -   -   -   -

@@ -1,0 +1,264 @@
+# Cellar: something small runs down there
+tempo 150
+echo 200 40
+voice lead square 32 2 70
+voice second square 15 0 60
+voice low triangle 74 0 60
+voice kick smooth 74 0 90
+voice snare noise 16 0 70
+
+lead   .   .   .   .   | .   .   .   .   | .   .   .   .   | .   .   .   .
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   .   .   .   .   | .   .   .   .   | .   .   .   .   | .   .   .   .
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   g5  -   | b5  -   g5  -   | e5  -   -   -   | d5  -   -   -
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   c5  -   e5  -   | g5  -   e5  -   | c5  -   -   -   | e5  -   -   -
+second c4  .   e4  .   | g4  .   e4  .   | c4  .   e4  .   | g4  .   e4  .
+low    c3  .   c3  .   | c4  .   c3  .   | c3  .   c3  .   | c4  .   g3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   d5  -   f#5 -   | a5  -   f#5 -   | d5  -   -   -   | f#5 -   -   -
+second d4  .   f#4 .   | a4  .   f#4 .   | d4  .   f#4 .   | a4  .   f#4 .
+low    d3  .   d3  .   | d4  .   d3  .   | d3  .   d3  .   | d4  .   a3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   -   -   | -   -   -   -   | b4  -   -   -   | .   .   .   .
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   b5  -   -   a5  | g5  -   -   -   | e5  -   -   -   | g5  -   -   -
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   a5  -   -   g5  | e5  -   -   -   | c5  -   -   -   | e5  -   -   -
+second c4  .   e4  .   | g4  .   e4  .   | c4  .   e4  .   | g4  .   e4  .
+low    c3  .   c3  .   | c4  .   c3  .   | c3  .   c3  .   | c4  .   g3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   d#5 -   -   -   | f#5 -   -   -   | b5  -   -   -   | a5  -   -   -
+second b3  .   d#4 .   | f#4 .   d#4 .   | b3  .   d#4 .   | f#4 .   d#4 .
+low    b2  .   b2  .   | b3  .   b2  .   | b2  .   b2  .   | b3  .   f#3 .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   f#5 -   -   -   | -   -   -   -   | d#5 -   -   -   | b4  -   -   -
+second b3  .   d#4 .   | f#4 .   d#4 .   | b3  .   d#4 .   | f#4 .   d#4 .
+low    b2  .   b2  .   | b3  .   b2  .   | b2  .   b2  .   | b3  .   f#3 .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   g5  -   | b5  -   g5  -   | e5  -   -   -   | d5  -   -   -
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   c5  -   e5  -   | g5  -   e5  -   | c5  -   -   -   | e5  -   -   -
+second c4  .   e4  .   | g4  .   e4  .   | c4  .   e4  .   | g4  .   e4  .
+low    c3  .   c3  .   | c4  .   c3  .   | c3  .   c3  .   | c4  .   g3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   d5  -   f#5 -   | a5  -   f#5 -   | d5  -   -   -   | f#5 -   -   -
+second d4  .   f#4 .   | a4  .   f#4 .   | d4  .   f#4 .   | a4  .   f#4 .
+low    d3  .   d3  .   | d4  .   d3  .   | d3  .   d3  .   | d4  .   a3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   -   -   | -   -   -   -   | b4  -   -   -   | .   .   .   .
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   b5  -   -   a5  | g5  -   -   -   | e5  -   -   -   | g5  -   -   -
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   a5  -   -   g5  | e5  -   -   -   | c5  -   -   -   | e5  -   -   -
+second c4  .   e4  .   | g4  .   e4  .   | c4  .   e4  .   | g4  .   e4  .
+low    c3  .   c3  .   | c4  .   c3  .   | c3  .   c3  .   | c4  .   g3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   d#5 -   -   -   | f#5 -   -   -   | b5  -   -   -   | a5  -   -   -
+second b3  .   d#4 .   | f#4 .   d#4 .   | b3  .   d#4 .   | f#4 .   d#4 .
+low    b2  .   b2  .   | b3  .   b2  .   | b2  .   b2  .   | b3  .   f#3 .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   f#5 -   -   -   | -   -   -   -   | d#5 -   -   -   | b4  -   -   -
+second b3  .   d#4 .   | f#4 .   d#4 .   | b3  .   d#4 .   | f#4 .   d#4 .
+low    b2  .   b2  .   | b3  .   b2  .   | b2  .   b2  .   | b3  .   f#3 .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   c6  -   b5  -   | a5  -   -   -   | e5  -   -   -   | a5  -   -   -
+second c4  .   e4  .   | a4  .   e4  .   | c4  .   e4  .   | a4  .   e4  .
+low    a2  .   a2  .   | a3  .   a2  .   | a2  .   a2  .   | a3  .   e3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   a5  -   g5  -   | f#5 -   -   -   | d5  -   -   -   | f#5 -   -   -
+second d4  .   f#4 .   | a4  .   f#4 .   | d4  .   f#4 .   | a4  .   f#4 .
+low    d3  .   d3  .   | d4  .   d3  .   | d3  .   d3  .   | d4  .   a3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   b5  -   a5  -   | g5  -   -   -   | d5  -   -   -   | g5  -   -   -
+second b3  .   d4  .   | g4  .   d4  .   | b3  .   d4  .   | g4  .   d4  .
+low    g2  .   g2  .   | g3  .   g2  .   | g2  .   g2  .   | g3  .   d3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   g5  -   f#5 -   | e5  -   -   -   | c5  -   -   -   | e5  -   -   -
+second c4  .   e4  .   | g4  .   e4  .   | c4  .   e4  .   | g4  .   e4  .
+low    c3  .   c3  .   | c4  .   c3  .   | c3  .   c3  .   | c4  .   g3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   a5  -   -   -   | c6  -   -   -   | e5  -   -   -   | a5  -   -   -
+second c4  .   e4  .   | a4  .   e4  .   | c4  .   e4  .   | a4  .   e4  .
+low    a2  .   a2  .   | a3  .   a2  .   | a2  .   a2  .   | a3  .   e3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   b5  -   -   -   | a5  -   f#5 -   | d#5 -   -   -   | -   -   -   -
+second b3  .   d#4 .   | f#4 .   d#4 .   | b3  .   d#4 .   | f#4 .   d#4 .
+low    b2  .   b2  .   | b3  .   b2  .   | b2  .   b2  .   | b3  .   f#3 .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   -   -   | g5  -   -   -   | b5  -   -   -   | g5  -   -   -
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   -   -   | -   -   -   -   | -   -   -   -   | .   .   .   .
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   g5  -   | b5  -   g5  -   | e5  -   -   -   | d5  -   -   -
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   c5  -   e5  -   | g5  -   e5  -   | c5  -   -   -   | e5  -   -   -
+second c4  .   e4  .   | g4  .   e4  .   | c4  .   e4  .   | g4  .   e4  .
+low    c3  .   c3  .   | c4  .   c3  .   | c3  .   c3  .   | c4  .   g3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   d5  -   f#5 -   | a5  -   f#5 -   | d5  -   -   -   | f#5 -   -   -
+second d4  .   f#4 .   | a4  .   f#4 .   | d4  .   f#4 .   | a4  .   f#4 .
+low    d3  .   d3  .   | d4  .   d3  .   | d3  .   d3  .   | d4  .   a3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   -   -   | -   -   -   -   | b4  -   -   -   | .   .   .   .
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   b5  -   -   a5  | g5  -   -   -   | e5  -   -   -   | g5  -   -   -
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   a5  -   -   g5  | e5  -   -   -   | c5  -   -   -   | e5  -   -   -
+second c4  .   e4  .   | g4  .   e4  .   | c4  .   e4  .   | g4  .   e4  .
+low    c3  .   c3  .   | c4  .   c3  .   | c3  .   c3  .   | c4  .   g3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   d#5 -   -   -   | f#5 -   -   -   | b5  -   -   -   | a5  -   -   -
+second b3  .   d#4 .   | f#4 .   d#4 .   | b3  .   d#4 .   | f#4 .   d#4 .
+low    b2  .   b2  .   | b3  .   b2  .   | b2  .   b2  .   | b3  .   f#3 .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   f#5 -   -   -   | -   -   -   -   | d#5 -   -   -   | b4  -   -   -
+second b3  .   d#4 .   | f#4 .   d#4 .   | b3  .   d#4 .   | f#4 .   d#4 .
+low    b2  .   b2  .   | b3  .   b2  .   | b2  .   b2  .   | b3  .   f#3 .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   c6  -   b5  -   | a5  -   -   -   | e5  -   -   -   | a5  -   -   -
+second c4  .   e4  .   | a4  .   e4  .   | c4  .   e4  .   | a4  .   e4  .
+low    a2  .   a2  .   | a3  .   a2  .   | a2  .   a2  .   | a3  .   e3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   a5  -   g5  -   | f#5 -   -   -   | d5  -   -   -   | f#5 -   -   -
+second d4  .   f#4 .   | a4  .   f#4 .   | d4  .   f#4 .   | a4  .   f#4 .
+low    d3  .   d3  .   | d4  .   d3  .   | d3  .   d3  .   | d4  .   a3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   b5  -   a5  -   | g5  -   -   -   | d5  -   -   -   | g5  -   -   -
+second b3  .   d4  .   | g4  .   d4  .   | b3  .   d4  .   | g4  .   d4  .
+low    g2  .   g2  .   | g3  .   g2  .   | g2  .   g2  .   | g3  .   d3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   g5  -   f#5 -   | e5  -   -   -   | c5  -   -   -   | e5  -   -   -
+second c4  .   e4  .   | g4  .   e4  .   | c4  .   e4  .   | g4  .   e4  .
+low    c3  .   c3  .   | c4  .   c3  .   | c3  .   c3  .   | c4  .   g3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   a5  -   -   -   | c6  -   -   -   | e5  -   -   -   | a5  -   -   -
+second c4  .   e4  .   | a4  .   e4  .   | c4  .   e4  .   | a4  .   e4  .
+low    a2  .   a2  .   | a3  .   a2  .   | a2  .   a2  .   | a3  .   e3  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   b5  -   -   -   | a5  -   f#5 -   | d#5 -   -   -   | -   -   -   -
+second b3  .   d#4 .   | f#4 .   d#4 .   | b3  .   d#4 .   | f#4 .   d#4 .
+low    b2  .   b2  .   | b3  .   b2  .   | b2  .   b2  .   | b3  .   f#3 .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   -   -   | g5  -   -   -   | b5  -   -   -   | g5  -   -   -
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   -   -   | -   -   -   -   | -   -   -   -   | .   .   .   .
+second b3  .   e4  .   | g4  .   e4  .   | b3  .   e4  .   | g4  .   e4  .
+low    e2  .   e2  .   | e3  .   e2  .   | e2  .   e2  .   | e3  .   b2  .
+kick   a1  .   .   .   | .   .   a1  .   | a1  .   .   .   | .   .   .   .
+snare  .   .   .   .   | g6  .   .   .   | .   .   .   .   | g6  .   g6  .
+
+lead   e5  -   -   -   | -   -   -   -   | -   -   -   -   | -   -   -   -
+second b3  -   -   -   | -   -   -   -   | -   -   -   -   | -   -   -   -
+low    e2  -   -   -   | -   -   -   -   | -   -   -   -   | -   -   -   -
