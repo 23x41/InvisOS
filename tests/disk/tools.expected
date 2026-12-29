@@ -1,0 +1,360 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ cd /test/files
+$ grep -n 'e 1[02]$' verses
+10:verse 10
+12:verse 12
+$ grep -c verse verses verses.new
+verses:30
+verses.new:29
+$ grep -v '^verse' verses.new
+a new one
+and another
+$ grep -i -l NINE verses verses.new
+verses.new
+$ grep -q nothing verses; echo $?
+1
+$ grep 'ne*w? on+e' verses.new
+a new one
+$ grep '[!v]' verses; echo $?
+verse 1
+verse 2
+verse 3
+verse 4
+verse 5
+verse 6
+verse 7
+verse 8
+verse 9
+verse 10
+verse 11
+verse 12
+verse 13
+verse 14
+verse 15
+verse 16
+verse 17
+verse 18
+verse 19
+verse 20
+verse 21
+verse 22
+verse 23
+verse 24
+verse 25
+verse 26
+verse 27
+verse 28
+verse 29
+verse 30
+0
+$ grep -n '[^a-z0-9 ]' verses /none; echo $?
+grep: /none: no such file
+2
+$ diff verses verses.new; echo $?
+3d2
+< verse 3
+9c8
+< verse 9
+---
+> verse nine
+20a20,21
+> a new one
+> and another
+1
+$ diff verses verses; echo $?
+0
+$ diff -q verses verses.new
+the files verses and verses.new differ
+$ echo Verse 1 > /tmp/one
+$ head -n 1 < verses > /tmp/two
+$ diff /tmp/one /tmp/two > /dev/null; echo $?
+1
+$ diff -i /tmp/one /tmp/two; echo $?
+0
+$ tail -n 2 verses
+verse 29
+verse 30
+$ tail -n 0 verses
+$ tail -c 5 verses
+e 30
+$ tail -n 1 verses verses.new
+==> verses <==
+verse 30
+
+==> verses.new <==
+verse 30
+$ tail -n
+usage: tail [-n LINES] [-c BYTES] [FILE...]
+$ head -n 12 < verses | sort -r | tail -n 3
+verse 11
+verse 10
+verse 1
+$ cat verses verses.new | sort | uniq -c | head -n 4
+   1 a new one
+   1 and another
+   2 verse 1
+   2 verse 10
+$ cat verses verses.new | sort | uniq -u
+a new one
+and another
+verse 3
+verse 9
+verse nine
+$ cat verses verses.new | sort | uniq -d | wc -l
+28 56 245
+$ (echo 10; echo 9; echo -3; echo 9) > /tmp/numbers
+$ sort /tmp/numbers
+-3
+10
+9
+9
+$ sort -n /tmp/numbers
+-3
+9
+9
+10
+$ sort -n -r -u /tmp/numbers
+10
+9
+-3
+$ sort /none; echo $?
+sort: /none: no such file
+1
+$ date -s '2024-02-29 23:59:59'
+$ date '+%A %d %B %Y, day %j, %F %D %R, %s%%'
+Thursday 29 February 2024, day 060, 2024-02-29 02/29/24 23:59, 1709251199%
+$ date -s @0
+$ date +%c%a%b%e%y
+%cThuJan 170
+$ date -s 2023-02-29; echo $?
+date: 2023-02-29: invalid argument
+1
+$ date -s '2026-12-31 12:00:00'
+$ date +%F; echo $?
+2026-12-31
+0
+$ gzip -d < urn.tar.gz > /tmp/urn.tar
+$ cd /tmp
+$ tar -t -v -f urn.tar
+urn  0
+urn/a-directory-with-a-rather-long-name  0
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too  0
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third  0
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third/leaf-of-the-tree  9
+urn/ashes  0
+urn/ashes/note  13
+urn/candles  13092
+urn/link  0
+$ tar -x -v -f urn.tar
+urn
+urn/a-directory-with-a-rather-long-name
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third/leaf-of-the-tree
+urn/ashes
+urn/ashes/note
+urn/candles
+urn/link
+$ ls -l urn urn/ashes
+drwxr-xr-x 3 0 0 4096 a-directory-with-a-rather-long-name
+drwxr-xr-x 2 0 0 4096 ashes
+-rw-rw-r-- 1 0 0 13092 candles
+lrwxrwxrwx 1 10 link -> ashes/note
+-rw-r----- 1 0 0 13 note
+$ cat urn/link
+from GNU tar
+$ tail -n 1 urn/candles
+400 little candles, all in a row
+$ find urn
+urn
+urn/a-directory-with-a-rather-long-name
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third/leaf-of-the-tree
+urn/ashes
+urn/ashes/note
+urn/candles
+urn/link
+$ find urn -type l
+urn/link
+$ find urn -type f -name '*[on]*e*'
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third/leaf-of-the-tree
+urn/ashes/note
+urn/candles
+$ find urn -maxdepth 1 -type d
+urn
+urn/a-directory-with-a-rather-long-name
+urn/ashes
+$ find urn -mindepth 4
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third/leaf-of-the-tree
+$ find urn -size +4
+urn/candles
+$ find urn -type x; echo $?
+find: x: invalid argument
+2
+$ find /none; echo $?
+find: /none: no such file
+1
+$ grep -r -l 'down|candles' urn; echo $?
+1
+$ grep -r down urn
+urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third/leaf-of-the-tree:far down
+$ du -a urn
+4	urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third/leaf-of-the-tree
+8	urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too/and-a-third
+12	urn/a-directory-with-a-rather-long-name/and-another-one-below-it-that-is-long-too
+16	urn/a-directory-with-a-rather-long-name
+4	urn/ashes/note
+8	urn/ashes
+16	urn/candles
+0	urn/link
+44	urn
+$ du -s urn urn/candles
+44	urn
+16	urn/candles
+$ tar -c -f ours.tar urn
+$ rm urn/candles
+$ rmdir urn/ashes
+rmdir: urn/ashes: directory not empty
+$ tar -x -f ours.tar urn/candles
+$ cp urn/candles kept
+$ chmod 640 kept
+$ gzip kept
+$ ls -l kept kept.gz
+ls: kept: no such file
+-rw-r----- 1 0 0 1571 kept.gz
+$ cp urn/ashes/note kept
+$ gzip -d kept.gz
+gzip: kept: it is there already; -f writes over it
+$ cat kept
+from GNU tar
+$ gzip -d -f kept
+$ ls -l kept kept.gz
+-rw-r----- 1 0 0 13092 kept
+ls: kept.gz: no such file
+$ cmp kept urn/candles; echo $?
+0
+$ gzip -c kept | gzip -c -d | tail -n 1
+400 little candles, all in a row
+$ head -n 3 < urn/candles > broken.gz
+$ gzip -d broken; echo $?
+gzip: broken.gz: this is not a gzip file, or it is broken
+1
+$ gzip urn nosuch; echo $?
+gzip: urn: it is not a plain file
+gzip: nosuch: no such file
+1
+$ tar -x -f /test/files/sly.tar; echo $?
+tar: ../../outside is outside, and is left out
+1
+$ find / -name outside
+$ cat tmp/absolute good
+below the working directory
+fine
+$ tar -t -f kept; echo $?
+tar: this is not an archive, or it is broken
+1
+$ tar -t -f numbers; echo $?
+tar: the archive stops before its end
+1
+$ tar -c -f self.tar numbers self.tar
+tar: self.tar is the archive itself, and is left out
+$ tar -t -f self.tar
+numbers
+$ tar -c numbers /tmp/good | gzip | gzip -d | tar -t
+numbers
+/tmp/good
+$ tar -c -f - numbers | tar -t -f -
+numbers
+$ tar -c /none | tar -t; echo $?
+tar: /none: no such file
+0
+$ mkdir heap heap/a heap/a/b heap/a/b/c heap/a/b/c/d
+$ for d in a a/b a/b/c a/b/c/d; do echo in $d > heap/$d/file; done
+$ ln -s /nowhere heap/lost
+$ ln -s /tmp/numbers heap/link
+$ grep -r in heap
+heap/a/b/c/d/file:in a/b/c/d
+heap/a/b/c/file:in a/b/c
+heap/a/b/file:in a/b
+heap/a/file:in a
+$ find heap -empty
+$ find heap -name file -delete
+$ find heap
+heap
+heap/a
+heap/a/b
+heap/a/b/c
+heap/a/b/c/d
+heap/lost
+heap/link
+$ find heap -empty
+heap/a/b/c/d
+$ find heap -newer /bin/sh -type d -name a
+heap/a
+$ find heap -delete
+$ ls heap
+ls: heap: no such file
+$ cat numbers | wc -l
+4 4 10
+$ df | head -n 1
+   BLOCKS      USED      FREE  USE  FILES  SPARE PATH
+$ df / /none | grep -c %
+df: /none: no such file
+1
+$ sleep 20 &
+[1] 148
+$ ps | grep -c sleep
+1
+[1] done   sleep 20
+$ ps -l | grep -c '1 init$'
+1
+$ ps -x
+usage: ps [-l]
+$ top | cat
+top: there is no terminal
+$ less /lib/man/true
+[2J[Htrue: does nothing, successfully.[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K
+[K[7m/lib/man/true  the end  q leaves[m[K[K$ less numbers | sort
+-3
+10
+9
+9
+$ man true | cat
+true: does nothing, successfully.
+$ man -k 'real-time clock' | wc -l
+1 17 98
+$ man overview | head -n 1
+# Overview {#overview}
+$ man nosuch; echo $?
+man: nosuch: no such file
+1
+$ man chapters; echo $?
+man: chapters: no such file
+1
+$ exit
+[kernel] every process has ended; 16008 frames free

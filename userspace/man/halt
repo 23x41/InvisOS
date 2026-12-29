@@ -1,0 +1,1 @@
+halt [-r]: stops the machine at once, or with -r boots it again. Only for root.

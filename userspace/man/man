@@ -1,0 +1,9 @@
+man [NAME]: what a program does, and the chapters of the manual.
+
+  man NAME      the page of that program, or the chapter of that name
+  man -k WORD   the pages whose first line has that word in it
+  man           the names of all the pages there are
+
+A page is a file in /lib/man, and a chapter one in /lib/man/chapters; the pages of the
+programs are the comments at the top of their source. If what reads this is a terminal,
+the page is shown by less, which q leaves.

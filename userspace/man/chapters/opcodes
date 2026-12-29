@@ -1,0 +1,204 @@
+# Opcodes {#opcodes .appendix}
+
+All 145 assigned opcodes, from `opcodes.yaml`.
+
+- **Groups**: how the opcode itself is written. Operands follow it.
+- **Instruction**: the name and its operands in order. `reg` is a register, `num` a number and
+  `label` an address. The destination comes first.
+- **K**: privileged, for kernel mode only.
+- **Runs**: whether today's VM supports it. The others trap as "not implemented yet".
+
+## Data movement and stack (0–27)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 1 | `<<<v` | `MOV` reg, reg | yes | Copy a register |
+| 2 | `<<<>` | `LIT` reg, num | yes | Load a number; this is the plan's literal prefix |
+| 3 | `<<v<` | `LEA` reg, label | yes | Load the address of a label |
+| 4 | `<<vv` | `LOAD8` reg, reg, num | yes | Load 8 bits from base + offset, zero-extended |
+| 5 | `<<v>` | `LOAD16` reg, reg, num | yes | Load 16 bits from base + offset, zero-extended |
+| 6 | `<<><` | `LOAD32` reg, reg, num | yes | Load 32 bits from base + offset, zero-extended |
+| 7 | `<<>v` | `LOAD64` reg, reg, num | yes | Load 64 bits from base + offset, zero-extended |
+| 8 | `<<>>` | `STORE8` reg, num, reg | yes | Store the low 8 bits of a register at base + offset |
+| 9 | `<v<<` | `STORE16` reg, num, reg | yes | Store the low 16 bits of a register at base + offset |
+| 10 | `<v<v` | `STORE32` reg, num, reg | yes | Store the low 32 bits of a register at base + offset |
+| 11 | `<v<>` | `STORE64` reg, num, reg | yes | Store the low 64 bits of a register at base + offset |
+| 12 | `<vv<` | `PUSH` reg | yes | Push a register |
+| 13 | `<vvv` | `POP` reg | yes | Pop into a register |
+| 14 | `<vv>` | `CLEAR` reg | yes | Set a register to zero |
+| 15 | `<v><` | `XCHG` reg, reg | yes | Swap two registers |
+| 16 | `<v>v` | `SEXT8` reg, reg | yes | Sign-extend the low 8 bits |
+| 17 | `<v>>` | `SEXT16` reg, reg | yes | Sign-extend the low 16 bits |
+| 18 | `<><<` | `SEXT32` reg, reg | yes | Sign-extend the low 32 bits |
+| 19 | `<><v` | `ZEXT8` reg, reg | yes | Zero-extend the low 8 bits |
+| 20 | `<><>` | `ZEXT16` reg, reg | yes | Zero-extend the low 16 bits |
+| 21 | `<>v<` | `ZEXT32` reg, reg | yes | Zero-extend the low 32 bits |
+| 22 | `<>vv` | `GETSP` reg | yes | Read the stack pointer |
+| 23 | `<>v>` | `SETSP` reg | yes | Write the stack pointer |
+| 24 | `<>><` | `GETFLAGS` reg | yes | Read the arithmetic flags |
+| 25 | `<>>v` | `SETFLAGS` reg | yes | Write the arithmetic flags |
+
+## Arithmetic and logic (28–59)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 28 | `v<<v` | `ADD` reg, reg, reg | yes | Add |
+| 29 | `v<<>` | `ADDI` reg, reg, num | yes | Add a number |
+| 30 | `v<v<` | `SUB` reg, reg, reg | yes | Subtract |
+| 31 | `v<vv` | `ADC` reg, reg, reg | yes | Add with carry |
+| 32 | `v<v>` | `SBB` reg, reg, reg | yes | Subtract with borrow |
+| 33 | `v<><` | `MUL` reg, reg, reg | yes | Multiply, low 64 bits |
+| 34 | `v<>v` | `MULHU` reg, reg, reg | yes | Unsigned multiply, high 64 bits |
+| 35 | `v<>>` | `MULHS` reg, reg, reg | yes | Signed multiply, high 64 bits |
+| 36 | `vv<<` | `DIVU` reg, reg, reg | yes | Unsigned divide |
+| 37 | `vv<v` | `DIVS` reg, reg, reg | yes | Signed divide |
+| 38 | `vv<>` | `MODU` reg, reg, reg | yes | Unsigned remainder |
+| 39 | `vvv<` | `MODS` reg, reg, reg | yes | Signed remainder |
+| 40 | `vvvv` | `NEG` reg, reg | yes | Negate |
+| 41 | `vvv>` | `INC` reg | yes | Add one |
+| 42 | `vv><` | `DEC` reg | yes | Subtract one |
+| 43 | `vv>v` | `AND` reg, reg, reg | yes | Bitwise and |
+| 44 | `vv>>` | `OR` reg, reg, reg | yes | Bitwise or |
+| 45 | `v><<` | `XOR` reg, reg, reg | yes | Bitwise exclusive or |
+| 46 | `v><v` | `NOT` reg, reg | yes | Bitwise not |
+| 47 | `v><>` | `SHL` reg, reg, reg | yes | Shift left |
+| 48 | `v>v<` | `SHR` reg, reg, reg | yes | Shift right, filling with zeros |
+| 49 | `v>vv` | `SAR` reg, reg, reg | yes | Shift right, keeping the sign |
+| 50 | `v>v>` | `ROL` reg, reg, reg | yes | Rotate left |
+| 51 | `v>><` | `ROR` reg, reg, reg | yes | Rotate right |
+| 52 | `v>>v` | `CMP` reg, reg | yes | Compare two registers and set flags |
+| 53 | `v>>>` | `CMPI` reg, num | yes | Compare a register with a number and set flags |
+| 54 | `><<<` | `TEST` reg, reg | yes | Bitwise and, flags only |
+| 55 | `><<v` | `POPCNT` reg, reg | yes | Count one bits |
+| 56 | `><<>` | `CLZ` reg, reg | yes | Count leading zero bits |
+| 57 | `><v<` | `CTZ` reg, reg | yes | Count trailing zero bits |
+| 58 | `><vv` | `BSWAP` reg, reg | yes | Reverse byte order |
+
+## Control flow (60–79)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 60 | `><><` | `NOP` | yes | Do nothing |
+| 61 | `><>v` | `JMP` label | yes | Jump |
+| 62 | `><>>` | `JMPR` reg | yes | Jump to the address in a register |
+| 63 | `>v<<` | `JZ` label | yes | Jump if zero or equal |
+| 64 | `>v<v` | `JNZ` label | yes | Jump if not zero or not equal |
+| 65 | `>v<>` | `JC` label | yes | Jump if carry, or unsigned less |
+| 66 | `>vv<` | `JNC` label | yes | Jump if no carry, or unsigned greater or equal |
+| 67 | `>vvv` | `JA` label | yes | Jump if unsigned greater |
+| 68 | `>vv>` | `JBE` label | yes | Jump if unsigned less or equal |
+| 69 | `>v><` | `JL` label | yes | Jump if signed less |
+| 70 | `>v>v` | `JGE` label | yes | Jump if signed greater or equal |
+| 71 | `>v>>` | `JG` label | yes | Jump if signed greater |
+| 72 | `>><<` | `JLE` label | yes | Jump if signed less or equal |
+| 73 | `>><v` | `JO` label | yes | Jump if signed overflow |
+| 74 | `>><>` | `JNO` label | yes | Jump if no signed overflow |
+| 75 | `>>v<` | `LOOP` reg, label | yes | Subtract one and jump if not zero |
+| 76 | `>>vv` | `CALL` label | yes | Call a function |
+| 77 | `>>v>` | `CALLR` reg | yes | Call the address in a register |
+| 78 | `>>><` | `RET` | yes | Return from a function |
+| 79 | `>>>v` | `SYSCALL` | yes | Enter the kernel; number and arguments are in registers |
+
+## Conditional moves and atomics (80–91)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 80 | `>>>> <<<<` | `CMOVZ` reg, reg | yes | Copy if zero or equal |
+| 81 | `>>>> <<<v` | `CMOVNZ` reg, reg | yes | Copy if not zero or not equal |
+| 82 | `>>>> <<<>` | `CMOVC` reg, reg | yes | Copy if unsigned less |
+| 83 | `>>>> <<v<` | `CMOVNC` reg, reg | yes | Copy if unsigned greater or equal |
+| 84 | `>>>> <<vv` | `CMOVL` reg, reg | yes | Copy if signed less |
+| 85 | `>>>> <<v>` | `CMOVGE` reg, reg | yes | Copy if signed greater or equal |
+| 86 | `>>>> <<><` | `ATOMIC_XCHG` reg, reg, reg | yes | Atomically swap a register with memory |
+| 87 | `>>>> <<>v` | `ATOMIC_CAS` reg, reg, reg | yes | Atomically compare and swap memory |
+| 88 | `>>>> <<>>` | `ATOMIC_ADD` reg, reg, reg | yes | Atomically add to memory, returning the old value |
+| 89 | `>>>> <v<<` | `ATOMIC_AND` reg, reg, reg | yes | Atomically and into memory, returning the old value |
+| 90 | `>>>> <v<v` | `ATOMIC_OR` reg, reg, reg | yes | Atomically or into memory, returning the old value |
+
+## Memory management and protection (92–103)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 92 | `>>>> <vv<` | `MAP_PAGE` reg, reg, reg, reg **K** | yes | In a page table, map a virtual page to a frame with permissions; zero flag clear if a table level is missing |
+| 93 | `>>>> <vvv` | `UNMAP_PAGE` reg, reg **K** | yes | In a page table, remove a virtual page |
+| 94 | `>>>> <vv>` | `SET_PERMISSIONS` reg, reg, reg **K** | yes | In a page table, change a virtual page's permissions |
+| 95 | `>>>> <v><` | `FLUSH_TLB` reg **K** | yes | Forget the cached translation of one page |
+| 96 | `>>>> <v>v` | `FLUSH_TLB_ALL` **K** | yes | Forget all cached translations |
+| 97 | `>>>> <v>>` | `ALLOC_PHYS` reg, reg, reg **K** | yes | Claim the first free frame in a bitmap of the given address and bit count; zero flag clear if none is free |
+| 98 | `>>>> <><<` | `FREE_PHYS` reg, reg **K** | yes | Mark a frame free in the bitmap at an address |
+| 99 | `>>>> <><v` | `COPY_PAGE` reg, reg **K** | yes | Copy a 4 KiB page to the first address from the second |
+| 100 | `>>>> <><>` | `ZERO_PAGE` reg **K** | yes | Clear a 4 KiB page |
+| 101 | `>>>> <>v<` | `FENCE` | yes | Order memory accesses |
+
+## Process and scheduling (104–115)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 104 | `>>>> <>><` | `SPAWN` reg, reg, reg, reg **K** | yes | Fill in a context block for a new user program: block, entry point, stack, page table |
+| 105 | `>>>> <>>v` | `EXIT` reg, reg **K** | yes | Mark a context block as ended, with an exit status |
+| 106 | `>>>> <>>>` | `YIELD` | yes | Enter the kernel as if the timer had fired |
+| 107 | `>>>> v<<<` | `WAIT` reg, reg **K** | yes | Read the exit status in a context block; zero flag clear if it has not ended |
+| 108 | `>>>> v<<v` | `SIGNAL` reg, reg **K** | yes | Atomically mark a signal as pending in a context block |
+| 109 | `>>>> v<<>` | `SET_PRIORITY` reg, reg **K** | yes | Set the priority in a context block |
+| 110 | `>>>> v<v<` | `GET_PID` reg **K** | yes | Read the id in the current context block |
+| 111 | `>>>> v<vv` | `CONTEXT_SAVE` reg, label **K** | yes | Save the registers to a context block, to be resumed at the label |
+| 112 | `>>>> v<v>` | `CONTEXT_RESTORE` reg **K** | yes | Load the registers, page table and ring from a context block and continue there |
+| 113 | `>>>> v<><` | `CREATE_THREAD` reg, reg, reg **K** | yes | Like SPAWN, with the current page table: block, entry point, stack |
+
+## I/O and devices (116–129)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 116 | `>>>> vv<<` | `IN` reg, reg **K** | yes | Read a device register |
+| 117 | `>>>> vv<v` | `OUT` reg, reg **K** | yes | Write a device register |
+| 118 | `>>>> vv<>` | `READ_BLOCK` reg, reg, reg **K** | yes | Start reading from a disk: disk, block number, memory address |
+| 119 | `>>>> vvv<` | `WRITE_BLOCK` reg, reg, reg **K** | yes | Start writing to a disk: disk, block number, memory address |
+| 120 | `>>>> vvvv` | `DMA_SETUP` reg, reg, reg **K** | yes | Give a device a memory area to use: device, address, length |
+| 121 | `>>>> vvv>` | `SET_IRQ_HANDLER` reg, reg **K** | yes | Set the handler for an interrupt |
+| 122 | `>>>> vv><` | `INTERRUPT_ACK` reg **K** | yes | Acknowledge an interrupt |
+| 123 | `>>>> vv>v` | `IRQ_ENABLE` **K** | yes | Allow interrupts |
+| 124 | `>>>> vv>>` | `IRQ_DISABLE` **K** | yes | Block interrupts |
+| 125 | `>>>> v><<` | `WAIT_IRQ` **K** | yes | Sleep until an interrupt |
+| 126 | `>>>> v><v` | `CLOCK_READ` reg | yes | Read the clock, in nanoseconds |
+| 127 | `>>>> v><>` | `TIMER_SET` reg **K** | yes | Interrupt after this many nanoseconds; 0 turns the timer off |
+
+## System and privileged (130–143)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 130 | `>>>> v>v>` | `HALT` reg **K** | yes | Stop the machine with an exit status |
+| 131 | `>>>> v>><` | `REBOOT` **K** | yes | Restart the machine |
+| 132 | `>>>> v>>v` | `PANIC` reg, reg **K** | yes | Stop after a fatal error, with a message: address, length in bytes |
+| 133 | `>>>> v>>>` | `LOAD_MODULE` reg, reg, reg, reg **K** | yes | Decode invisible text to groups: group count, where to, text address, text length; zero flag clear if damaged |
+| 134 | `>>>> ><<<` | `SET_PAGE_TABLE` reg **K** | yes | Switch to another page table |
+| 135 | `>>>> ><<v` | `GET_CONTROL` reg, num **K** | yes | Read a control register |
+| 136 | `>>>> ><<>` | `SET_CONTROL` num, reg **K** | yes | Write a control register |
+| 137 | `>>>> ><v<` | `SET_TRAP_HANDLER` reg, reg **K** | yes | Set the handler for a fault or SYSCALL |
+| 138 | `>>>> ><vv` | `SYSRET` **K** | yes | Return to user mode after SYSCALL, keeping the registers |
+| 139 | `>>>> ><v>` | `JMP_RING` reg, reg **K** | yes | Jump to an address in a ring |
+| 140 | `>>>> ><><` | `CHECK_CAPABILITY` reg, reg, reg **K** | yes | Read whether a capability is in the set at an address: result, set, capability number |
+| 141 | `>>>> ><>v` | `LOG` reg, reg **K** | yes | Write a debug message to the host log: address, length in bytes |
+| 142 | `>>>> ><>>` | `BREAK` | yes | Trap to the debugger |
+
+## Floating point (144–159)
+
+| Code | Groups | Instruction | Runs | Summary |
+| --- | --- | --- | --- | --- |
+| 144 | `>>>> >v<v` | `FADD` reg, reg, reg | yes | Add |
+| 145 | `>>>> >v<>` | `FSUB` reg, reg, reg | yes | Subtract |
+| 146 | `>>>> >vv<` | `FMUL` reg, reg, reg | yes | Multiply |
+| 147 | `>>>> >vvv` | `FDIV` reg, reg, reg | yes | Divide |
+| 148 | `>>>> >vv>` | `FMA` reg, reg, reg, reg | yes | Multiply then add, rounding once |
+| 149 | `>>>> >v><` | `FSQRT` reg, reg | yes | Square root |
+| 150 | `>>>> >v>v` | `FNEG` reg, reg | yes | Negate |
+| 151 | `>>>> >v>>` | `FABS` reg, reg | yes | Absolute value |
+| 152 | `>>>> >><<` | `FCMP` reg, reg | yes | Compare and set zero and carry like CMP of unsigned numbers; overflow if either is not a number |
+| 153 | `>>>> >><v` | `INT_TO_F` reg, reg | yes | Signed integer to 64-bit float |
+| 154 | `>>>> >><>` | `F_TO_INT` reg, reg | yes | 64-bit float to signed integer, dropping the fraction and limiting to the range |
+| 155 | `>>>> >>v<` | `F32_TO_F` reg, reg | yes | 32-bit float to 64-bit float |
+| 156 | `>>>> >>vv` | `F_TO_F32` reg, reg | yes | 64-bit float to 32-bit float |
+
+
+## Free codes
+
+26, 27, 59, 91, 102, 103, 114, 115, 128, 129, 143, 157, 158, 159. Code 0 is never assigned.

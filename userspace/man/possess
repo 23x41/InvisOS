@@ -1,0 +1,15 @@
+possess [NAME...]: other operating systems as guests, each on a virtual PC of its own beside InvisOS. The
+guests with these names are started; then it takes commands:
+
+  guests          which there are
+  start NAME      turns one on
+  show NAME       gives it the screen, the keyboard and the mouse
+  end NAME        turns it off, as if the power failed
+  count           how often each was stopped since the last time, and why
+  run COMMAND     runs a program of InvisOS, such as ping, while the guests go on
+  leave           ends all
+
+While a guest has the screen, Alt+F1 leads back here, and Alt+F2 and Alt+F3 to the first and the second.
+
+Their disks are packed on a disk of their own, which PWNY's os/pack.py makes. The host runs a guest's
+processor (docs/ISA.md); all the rest of its PC is made here, in organs.veil and rites.veil.

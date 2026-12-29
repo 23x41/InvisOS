@@ -1,0 +1,11 @@
+diff [-i] [-q] OLD NEW: says which lines differ between two files, as diff does on Unix:
+
+  3,4c3,4   the lines 3 and 4 of the old file became the lines 3 and 4 of the new one
+  5d4       line 5 of the old file is gone
+  6a7,8     the lines 7 and 8 of the new file were added
+
+Lines of the old file begin with <, those of the new one with >. With -i capitals and small
+letters count as the same, and with -q it only says whether the files differ. If a file is a
+directory the file of the same name in it is taken. Status 0: they are the same; 1: they
+differ; 2: something went wrong. - instead of a file means its input. It doesn't notice if only
+the newline at the very end is missing: cmp does. A line has at most 4095 bytes.

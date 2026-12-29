@@ -1,0 +1,4 @@
+uniq [-c] [-d] [-u] [FILE]: leaves out a line that is the same as the one before it. With
+-c each line says first how often it came, with -d only those that came more than once are
+written, and with -u only those that came once. Without a file it reads its input. A line has
+at most 4095 bytes; what is longer is cut, which it says.

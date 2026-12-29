@@ -7,6 +7,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `check.sh` | `make check` | Looks for tools, validates opcodes, runs `cargo check` offline |
 | `check_opcodes.py` | `check.sh`, the hook | Checks fields, ranges, duplicates and operand kinds in `opcodes.yaml` |
 | `syscalls.py` | `make invis`, `check.sh`, `test.sh` | Checks `syscalls.yaml`, and writes the files made from it and the opcode table for `asm` |
+| `manpages.py` | `make invis`, `test.sh` | Writes the pages that `man` shows, from the comments at the top of the programs and from this manual |
 | `manifest.py` | `make invis`, `test.sh` | Boots InvisOS and lets its compiler turn programs in Veil into assembly |
 | `veil.py` | By hand, git | `show` prints a `.veil` file in readable form, `hide` makes one |
 | `userspace.sh` | `make userspace`, `test.sh` | Links each program with the library |

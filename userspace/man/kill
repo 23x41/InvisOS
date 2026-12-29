@@ -1,0 +1,2 @@
+kill [-SIGNAL] PID...: sends a signal (by number; SIGTERM if not given) to each
+process. A negative PID is a process group, as for the system call.

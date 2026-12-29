@@ -1,0 +1,2 @@
+time COMMAND [ARGUMENT...]: runs a command, then says how long that took and how much of
+it the command was running, in thousandths of a second. Ends with the command's status.

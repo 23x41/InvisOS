@@ -1,0 +1,3 @@
+ln [-s] OLD NEW: gives the file OLD another name. With -s, NEW becomes a symbolic
+link: a file that stands for the path OLD, whether that exists or not. If NEW is a
+directory, the name goes in it.

@@ -1,0 +1,3 @@
+nc HOST PORT, or nc -l PORT: connects to a port, or waits for one connection on it. What it
+reads goes to the other side, and what comes from there is written. Ends when the other
+side closes and, unless it reads from the keyboard, its own input has been sent.

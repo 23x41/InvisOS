@@ -1,0 +1,7 @@
+asm INPUT.iasm -o OUTPUT.i: the assembler. It makes exactly the file that the one in
+Rust (crates/invis-asm) makes. docs/ISA.md describes the language. At the first mistake
+it says where that is, and ends with status 1.
+
+It goes through the source once, a line at a time, and includes other files where they
+are named. An instruction that uses a label gets an address of 0 and an entry in the
+list of fixups, which are filled in at the end, when every label is known.

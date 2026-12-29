@@ -1,0 +1,12 @@
+fsck [-r] DEVICE: checks an InvisFS file system, and with -r repairs it. It says
+nothing about a good one. The exit status is 0 if all is well, 1 if it repaired
+everything, 4 if there are problems left, and 8 if it can't check the disk at all.
+
+It goes through the directories from the root. Every inode it reaches claims its
+blocks, and every entry counts as a link. Then inodes that were not reached are
+freed, the link counts corrected, and the bitmap made to say what was claimed. In
+that order, stopping a repair halfway does no harm.
+
+A moved directory can have its new name and its old one (Q25). The right name is in
+the directory that its .. says; so entries where that is another one wait until
+everything else has been reached.

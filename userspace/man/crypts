@@ -1,0 +1,11 @@
+crypts [LEVEL]: a maze seen from inside. Light every candle, then find the gate. Ghosts drain your light and go
+through walls; the lantern sends them away. Some walls can't be seen, only felt, until you lift the veil.
+
+W and S or the arrows walk, A and D step aside, left and right turn, Shift runs, E opens doors, Space is
+the lantern, Q held lifts the veil, and Tab shows the map.
+
+A level is a text of up to 32 rows and columns: # % = are walls, + a door, i a wall that can't be seen, x the
+gate, k a candle, g a ghost, @ where one begins, and anything else is floor. LEVEL is a file with one.
+
+Each column of the picture is one ray: where it first meets a wall says how high that is there, and the display
+stretches a column of the wall's picture to that height.

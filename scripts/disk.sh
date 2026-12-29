@@ -19,10 +19,11 @@ if [ -e "$image.machine" ] && command -v VBoxManage >/dev/null &&
     exit 1
 fi
 # What is on the image: the checksums of the programs, and of their source, which goes in
-# /src, when they were last installed.
+# /src, the songs and the pages of man, when they were last installed.
 mapfile -t sources < <(./scripts/sources.sh)
 programs=$(cd build/root && find . -name '*.i' | sort | xargs sha256sum)
-programs+=$'\n'$(sha256sum "${sources[@]#*=}" userspace/etc/trust userspace/songs/*)
+programs+=$'\n'$(sha256sum "${sources[@]#*=}" userspace/etc/trust userspace/songs/* \
+    userspace/man/chapters/* $(find userspace/man -maxdepth 1 -type f | sort))
 if [ "$programs" != "$(cat "$image.programs" 2>/dev/null)" ]; then
     echo "disk: installing the programs on $image" >&2
     ./scripts/install.sh "$image" build/kernel.i build/root "${sources[@]}"

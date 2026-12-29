@@ -1,0 +1,9 @@
+less [FILE...]: shows text a screenful at a time. Without a file it reads its input, so
+that it can be at the end of a pipeline. If it doesn't write to a terminal it only copies the
+text. A line that is too wide goes on below, at a blank if it has one.
+
+  Space, f, Page Down   a screen forward        b, Page Up   a screen back
+  Enter, j, Down        a line forward          k, Up        a line back
+  g, Home               the start               G, End       the end
+  /TEXT                 looks forward for it    n            the same text again
+  q                     leaves

@@ -1,0 +1,5 @@
+regicide [1-3]: chess against the machine, which thinks further ahead the higher the number is. Click on a piece,
+then on where it should go. S changes sides, U takes back your last move, and N begins again.
+
+regicide wait waits for a player on another machine, and has white first; regicide HOST plays with one who waits
+there. When the game is over, N begins another one with the sides changed, once both want it.

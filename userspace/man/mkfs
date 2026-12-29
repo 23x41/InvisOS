@@ -1,0 +1,3 @@
+mkfs DEVICE: makes an empty InvisFS file system on a whole disk. What was on it is
+gone. It has one inode for every four blocks. The superblock is written last, so a
+disk that was stopped halfway does not look like a file system.

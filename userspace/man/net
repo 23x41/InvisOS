@@ -1,0 +1,7 @@
+net [ADDRESS/BITS [GATEWAY [NAMES]] | auto | boot]: the network. Alone, it shows this machine's
+address. With one it sets it, only for root: BITS is how many bits of the address belong to
+the network, GATEWAY passes on what goes to others, and NAMES is the name server.
+
+"net auto" asks the network for all of them, with DHCP (RFC 2131). "net boot", which init
+runs, sets what /etc/network says if there is such a file, and otherwise does the same as
+"net auto" if there is a card.

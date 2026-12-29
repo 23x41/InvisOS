@@ -1,0 +1,2 @@
+login: asks for a name and a password, and runs that account's shell as that user, in
+its home directory. init starts it, as root, again each time a shell ends.

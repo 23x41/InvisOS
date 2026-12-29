@@ -1,0 +1,2 @@
+mv OLD NEW, or mv OLD... DIRECTORY: renames or moves files and directories. To
+another file system it copies a file and removes the old one.

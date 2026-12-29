@@ -1,0 +1,587 @@
+# System calls {#syscalls .appendix}
+
+Every system call InvisOS has or will have, made from `syscalls.yaml` (question 12).
+92 of the 92 are built; the others fail with `ENOSYS` until
+the phase shown.
+
+A program puts the number in `r0` and the arguments in `r1`-`r6`, then runs `SYSCALL`. The
+result comes back in `r0`: 0 or more on success, or minus one of the error numbers below.
+Every other register is kept. Strings are bytes ending in 0; a buffer is an address and a
+length. A status from `wait` is the exit status shifted left 8 bits, or the number of the
+signal that ended the process, as on Unix.
+
+## Processes (1–19)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 1 | `exit`(status) | **built** | End the calling process; its parent's wait gets the status |
+| 2 | `fork`() | **built** | Copy the calling process; returns the child's id, and 0 in the child |
+| 3 | `exec`(path, argv, envp) | **built** | Run a program in place of the calling one; returns only on failure |
+| 4 | `wait`(pid, status, options) | **built** | Wait for a child (pid, or -1 for any) to end; returns its id |
+| 5 | `getpid`() | **built** | The calling process's id |
+| 6 | `getppid`() | **built** | The parent's id, or 0 if it has none |
+| 7 | `kill`(pid, signal) | **built** | Send a signal to a process, or to process group -pid |
+| 8 | `sigaction`(signal, handler, restorer) | **built** | Set what a signal does: 0 default, 1 ignore, or a handler; returns the old one |
+| 9 | `sigreturn`() | **built** | Resume the program a signal handler interrupted |
+| 10 | `sigprocmask`(how, set) | **built** | Block (0), unblock (1) or set (2) signals; returns the old mask |
+| 11 | `pause`() | **built** | Sleep until a signal is handled; returns -EINTR |
+| 12 | `setpgid`(pid, pgid) | **built** | Put a process (0 = the caller) in a process group (0 = its own id) |
+| 13 | `getpgid`(pid) | **built** | A process's group (0 = the caller) |
+| 14 | `setsid`() | **built** | Start a new session and process group; returns its id |
+| 15 | `yield`() | **built** | Let another process run |
+| 16 | `nice`(change) | **built** | Add to the caller's nice value, -20 to 19; returns the new one plus 20 |
+| 17 | `thread_create`(entry, stack, argument) | **built** | Start a thread of the calling process; returns its id, for wait |
+| 18 | `thread_exit`(status) | **built** | End only the calling thread; wait gives its status |
+| 19 | `alarm`(nanoseconds) | **built** | Send SIGALRM to the caller after a time, or 0 for never; returns what was left of the last one |
+
+## Files and devices (20–49)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 20 | `read`(fd, buffer, length) | **built** | Read up to length bytes; 0 means the end |
+| 21 | `write`(fd, buffer, length) | **built** | Write up to length bytes; returns how many |
+| 22 | `open`(path, flags, mode) | **built** | Open a file; returns a descriptor |
+| 23 | `close`(fd) | **built** | Close a descriptor |
+| 24 | `dup`(fd) | **built** | A new descriptor, the lowest free, for the same file |
+| 25 | `dup2`(fd, new) | **built** | Make descriptor new refer to fd's file, closing it first |
+| 26 | `pipe`(fds) | **built** | Make a pipe; stores its read and write descriptors as two 8-byte words |
+| 27 | `seek`(fd, offset, whence) | **built** | Move a file's position |
+| 28 | `stat`(path, buffer) | **built** | Information about a file |
+| 29 | `fstat`(fd, buffer) | **built** | Information about an open file |
+| 30 | `mkdir`(path, mode) | **built** | Make a directory |
+| 31 | `rmdir`(path) | **built** | Remove an empty directory |
+| 32 | `unlink`(path) | **built** | Remove a name for a file |
+| 33 | `link`(old, new) | **built** | Give a file another name |
+| 34 | `symlink`(target, path) | **built** | Make a symbolic link |
+| 35 | `readlink`(path, buffer, length) | **built** | Read a symbolic link |
+| 36 | `rename`(old, new) | **built** | Rename a file |
+| 37 | `chdir`(path) | **built** | Change the working directory |
+| 38 | `getcwd`(buffer, length) | **built** | The working directory |
+| 39 | `getdents`(fd, buffer, length) | **built** | Read directory entries |
+| 40 | `chmod`(path, mode) | **built** | Change a file's permissions |
+| 41 | `chown`(path, user, group) | **built** | Change a file's owner |
+| 42 | `truncate`(path, length) | **built** | Change a file's length |
+| 43 | `fsync`(fd) | **built** | Write a file's changes to disk |
+| 44 | `ioctl`(fd, request, argument) | **built** | Device control; for the console: 1 get and 2 set the foreground group, 3 raw mode on (1) or off (0), 6 its size, rows * 65536 + columns |
+| 45 | `mknod`(path, mode, device) | **built** | Make a device node |
+| 46 | `mount`(device, path, type) | **built** | Attach a file system |
+| 47 | `umount`(path) | **built** | Detach a file system |
+| 48 | `fcntl`(fd, command, argument) | **built** | Descriptor flags |
+| 49 | `umask`(mask) | **built** | Set the permissions new files leave out |
+
+## Memory (50–56)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 50 | `brk`(address) | **built** | Move the end of the heap |
+| 51 | `mmap`(address, length, protection, flags, fd, offset) | **built** | Map memory or a file |
+| 52 | `munmap`(address, length) | **built** | Unmap memory |
+| 53 | `mprotect`(address, length, protection) | **built** | Change memory permissions |
+| 54 | `shmget`(key, length) | **built** | Make or find shared memory; a key of 0 always makes it |
+| 55 | `shmat`(id, address) | **built** | Map shared memory at an address, or anywhere (0); returns the address |
+| 56 | `shmdt`(address) | **built** | Unmap shared memory |
+
+## Time (57–61)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 57 | `clock`() | **built** | Nanoseconds since the machine started |
+| 58 | `sleep`(nanoseconds) | **built** | Sleep for a time; -EINTR if a signal is handled first |
+| 59 | `time`() | **built** | Seconds since 1970, from the real-time clock |
+| 60 | `settime`(seconds) | **built** | Set the real-time clock |
+| 61 | `times`(buffer) | **built** | Nanoseconds that the caller has run, then its children, 8 bytes each |
+
+## Users (62–69)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 62 | `getuid`() | **built** | The real user id |
+| 63 | `geteuid`() | **built** | The effective user id |
+| 64 | `getgid`() | **built** | The real group id |
+| 65 | `getegid`() | **built** | The effective group id |
+| 66 | `setuid`(user) | **built** | Set the user id |
+| 67 | `setgid`(group) | **built** | Set the group id |
+| 68 | `getgroups`(buffer, count) | **built** | The supplementary groups |
+| 69 | `setgroups`(buffer, count) | **built** | Set the supplementary groups |
+
+## InvisOS (70–79)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 70 | `kernel_info`(buffer, length) | **built** | Write the kernel's name and version as text; returns its length |
+| 71 | `load_module`(path) | **built** | Load a kernel module from an object file; its name is that of the file, without .i |
+| 72 | `unload_module`(name) | **built** | Unload a kernel module |
+| 73 | `reboot`(how) | **built** | Stop or restart the machine |
+| 74 | `send`(pid, buffer, length) | **built** | Put a message in a process's mailbox; waits while that is full |
+| 75 | `receive`(buffer, length) | **built** | Take a message from the caller's mailbox, or wait for one; returns its length with the sender's id and user in front |
+| 76 | `log`(buffer, length) | **built** | Write a line of text to the console, as the kernel does |
+| 77 | `wait_word`(address, value) | **built** | Sleep while an 8-byte word has this value, until wake_word |
+| 78 | `wake_word`(address) | **built** | Let those who wait for a word look at it again |
+| 79 | `realtime`(pid, priority) | **built** | Give a process (0 = the caller) a real-time priority 1-4, or 0 for none; returns the old one |
+
+## Networking (80–89)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 80 | `socket`(domain, type, protocol) | **built** | Make a socket; protocol is 0 |
+| 81 | `bind`(fd, address, length) | **built** | Give a socket an address of this machine (0 = any) and a port (0 = a free one) |
+| 82 | `listen`(fd, backlog) | **built** | Accept connections on a socket; at most backlog wait for accept |
+| 83 | `accept`(fd, address, length) | **built** | Take a connection, or wait for one; returns its descriptor and stores who it is with |
+| 84 | `connect`(fd, address, length) | **built** | Connect a stream, or say where datagrams go |
+| 85 | `sendto`(fd, buffer, length, flags, address, address_length) | **built** | Send data; the address is for datagrams, and 0 means where connect said |
+| 86 | `recvfrom`(fd, buffer, length, flags, address, address_length) | **built** | Receive data, or wait for it, and store who sent it unless address is 0 |
+| 87 | `shutdown`(fd, how) | **built** | Close one direction of a connection, or both |
+| 88 | `getsockopt`(fd, level, name, value, length) | **built** | Read a socket option |
+| 89 | `setsockopt`(fd, level, name, value, length) | **built** | Set a socket option |
+
+## Kernel modules (90–90)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 90 | `list_modules`(buffer, length) | **built** | The kernel modules, a MODULE_ENTRY each; returns the bytes stored |
+
+## What the system is doing (91–99)
+
+| Number | Call | Phase | Summary |
+| --- | --- | --- | --- |
+| 91 | `list_processes`(buffer, length) | **built** | The processes, a WRAITH_ENTRY each; returns the bytes stored |
+| 92 | `statfs`(path, buffer) | **built** | FS_BYTES about the file system that holds the path |
+
+
+## Errors
+
+| Number | Name | Meaning |
+| --- | --- | --- |
+| 1 | `EPERM` | Not allowed |
+| 2 | `ENOENT` | No such file |
+| 3 | `ESRCH` | No such process |
+| 4 | `EINTR` | Interrupted by a signal |
+| 5 | `EIO` | Input or output error |
+| 6 | `ENXIO` | No such device |
+| 7 | `E2BIG` | Argument list too long |
+| 8 | `ENOEXEC` | Not a program |
+| 9 | `EBADF` | Bad file descriptor |
+| 10 | `ECHILD` | No child to wait for |
+| 11 | `EAGAIN` | Try again |
+| 12 | `ENOMEM` | Out of memory |
+| 13 | `EACCES` | Permission denied |
+| 14 | `EFAULT` | Bad address |
+| 16 | `EBUSY` | Busy |
+| 17 | `EEXIST` | Already exists |
+| 18 | `EXDEV` | On another file system |
+| 20 | `ENOTDIR` | Not a directory |
+| 21 | `EISDIR` | Is a directory |
+| 22 | `EINVAL` | Invalid argument |
+| 23 | `ENFILE` | Too many files in use |
+| 24 | `EMFILE` | Too many open files |
+| 25 | `ENOTTY` | Not a terminal |
+| 28 | `ENOSPC` | No space left |
+| 29 | `ESPIPE` | Cannot seek |
+| 30 | `EROFS` | Read-only file system |
+| 32 | `EPIPE` | Broken pipe |
+| 34 | `ERANGE` | Result too large |
+| 36 | `ENAMETOOLONG` | Name too long |
+| 38 | `ENOSYS` | Not implemented yet |
+| 39 | `ENOTEMPTY` | Directory not empty |
+| 40 | `ELOOP` | Too many symbolic links |
+| 88 | `ENOTSOCK` | Not a socket |
+| 89 | `EDESTADDRREQ` | No address given |
+| 90 | `EMSGSIZE` | Message too long |
+| 93 | `EPROTONOSUPPORT` | No such kind of socket |
+| 95 | `EOPNOTSUPP` | Not for this kind of socket |
+| 98 | `EADDRINUSE` | Address in use |
+| 99 | `EADDRNOTAVAIL` | Not an address of this machine |
+| 101 | `ENETUNREACH` | No network goes there |
+| 104 | `ECONNRESET` | The other side broke the connection |
+| 106 | `EISCONN` | Already connected |
+| 107 | `ENOTCONN` | Not connected |
+| 110 | `ETIMEDOUT` | No answer |
+| 111 | `ECONNREFUSED` | Connection refused |
+
+## Signals
+
+| Number | Name | Without a handler | Meaning |
+| --- | --- | --- | --- |
+| 1 | `SIGHUP` | ends the process | The terminal went away |
+| 2 | `SIGINT` | ends the process | Ctrl-C |
+| 3 | `SIGQUIT` | ends the process | Quit |
+| 4 | `SIGILL` | ends the process | Illegal or privileged instruction |
+| 5 | `SIGTRAP` | ends the process | Breakpoint |
+| 8 | `SIGFPE` | ends the process | Division by zero |
+| 9 | `SIGKILL` | ends the process | End now |
+| 11 | `SIGSEGV` | ends the process | Memory fault |
+| 13 | `SIGPIPE` | ends the process | Write to a pipe nobody reads |
+| 14 | `SIGALRM` | ends the process | Alarm |
+| 15 | `SIGTERM` | ends the process | Please end |
+| 17 | `SIGCHLD` | ignored | A child ended |
+
+## Constants
+
+**How open opens a file. At least O_READ or O_WRITE:**
+
+| Name | Value |
+| --- | --- |
+| `O_READ` | 1 |
+| `O_WRITE` | 2 |
+| `O_CREATE` | 4 |
+| `O_TRUNCATE` | 8 |
+| `O_APPEND` | 16 |
+| `O_EXCLUSIVE` | 32 |
+| `O_DIRECTORY` | 64 |
+| `O_CLOEXEC` | 128 |
+
+**Where seek counts from:**
+
+| Name | Value |
+| --- | --- |
+| `SEEK_START` | 0 |
+| `SEEK_CURRENT` | 1 |
+| `SEEK_END` | 2 |
+
+**A file's mode: its type, three special bits, and nine permission bits for the owner, the group and others:**
+
+| Name | Value |
+| --- | --- |
+| `MODE_TYPE` | 0xf000 |
+| `MODE_FILE` | 0x8000 |
+| `MODE_DIRECTORY` | 0x4000 |
+| `MODE_LINK` | 0xa000 |
+| `MODE_CHARACTER` | 0x2000 |
+| `MODE_BLOCK` | 0x6000 |
+| `MODE_PERMISSIONS` | 511 |
+| `MODE_EXECUTE` | 73 |
+| `MODE_CHANGEABLE` | 0xfff |
+| `MODE_SET_USER` | 0x800 |
+| `MODE_SET_GROUP` | 0x400 |
+| `MODE_STICKY` | 512 |
+
+**Device numbers, for mknod. DEVICE_DISK + N is disk N:**
+
+| Name | Value |
+| --- | --- |
+| `DEVICE_CONSOLE` | 1 |
+| `DEVICE_NULL` | 2 |
+| `DEVICE_RANDOM` | 3 |
+| `DEVICE_ZERO` | 4 |
+| `DEVICE_SCREEN` | 5 |
+| `DEVICE_TERMINAL` | 6 |
+| `DEVICE_VESSEL` | 7 |
+| `DEVICE_SOUND` | 8 |
+| `DEVICE_DISK` | 16 |
+
+**What stat fills in: offsets of 8-byte fields:**
+
+| Name | Value |
+| --- | --- |
+| `STAT_INODE` | 0 |
+| `STAT_MODE` | 8 |
+| `STAT_LINKS` | 16 |
+| `STAT_USER` | 24 |
+| `STAT_GROUP` | 32 |
+| `STAT_SIZE` | 40 |
+| `STAT_TIME` | 48 |
+| `STAT_BLOCKS` | 56 |
+| `STAT_DEVICE` | 64 |
+| `STAT_BYTES` | 72 |
+
+**fcntl commands:**
+
+| Name | Value |
+| --- | --- |
+| `GET_FLAGS` | 1 |
+| `SET_FLAGS` | 2 |
+| `GET_CLOEXEC` | 3 |
+| `SET_CLOEXEC` | 4 |
+
+**mmap and mprotect. Mappings are private; an address of 0 lets the kernel choose:**
+
+| Name | Value |
+| --- | --- |
+| `PROT_READ` | 1 |
+| `PROT_WRITE` | 2 |
+| `PROT_EXECUTE` | 4 |
+| `MAP_ANONYMOUS` | 1 |
+
+**Signal handlers that are not functions:**
+
+| Name | Value |
+| --- | --- |
+| `SIG_DEFAULT` | 0 |
+| `SIG_IGNORE` | 1 |
+
+**Option for wait: return 0 if no child has ended:**
+
+| Name | Value |
+| --- | --- |
+| `WAIT_NO_HANG` | 1 |
+
+**What receive stores: the sender's id and effective user, then the text. Most bytes of text, and of a log line:**
+
+| Name | Value |
+| --- | --- |
+| `MESSAGE_SENDER` | 0 |
+| `MESSAGE_USER` | 8 |
+| `MESSAGE_TEXT` | 16 |
+| `MESSAGE_MOST` | 0x400 |
+| `LOG_MOST` | 256 |
+
+**What list_modules stores for each module: the bytes its code takes, and its name, which ends in 0:**
+
+| Name | Value |
+| --- | --- |
+| `MODULE_BYTES` | 0 |
+| `MODULE_NAME` | 8 |
+| `MODULE_NAME_ROOM` | 32 |
+| `MODULE_ENTRY` | 40 |
+
+**Console requests for ioctl, which other terminals have too. GET_SIZE is also for the screen, in pixels:**
+
+| Name | Value |
+| --- | --- |
+| `GET_FOREGROUND` | 1 |
+| `SET_FOREGROUND` | 2 |
+| `SET_RAW` | 3 |
+| `SET_ECHO` | 4 |
+| `INPUT_ENDED` | 5 |
+| `GET_SIZE` | 6 |
+
+**ioctl of what opening /dev/terminal gives: a descriptor of the new terminal for programs, and its size, rows * 65536 + columns:**
+
+| Name | Value |
+| --- | --- |
+| `TERMINAL_PROGRAM` | 7 |
+| `SET_SIZE` | 8 |
+
+**A drawing command for /dev/screen, DRAW_BYTES long: offsets of 8-byte fields, and what it can be. A picture at address 0 is the screen. Strength is 0-255:**
+
+| Name | Value |
+| --- | --- |
+| `DRAW_WHAT` | 0 |
+| `DRAW_TO` | 8 |
+| `DRAW_TO_WIDTH` | 16 |
+| `DRAW_TO_HEIGHT` | 24 |
+| `DRAW_X` | 32 |
+| `DRAW_Y` | 40 |
+| `DRAW_WIDTH` | 48 |
+| `DRAW_HEIGHT` | 56 |
+| `DRAW_FROM` | 64 |
+| `DRAW_FROM_WIDTH` | 72 |
+| `DRAW_FROM_HEIGHT` | 80 |
+| `DRAW_FROM_X` | 88 |
+| `DRAW_FROM_Y` | 96 |
+| `DRAW_COLOUR` | 104 |
+| `DRAW_STRENGTH` | 112 |
+| `DRAW_PART` | 120 |
+| `DRAW_BYTES` | 128 |
+| `DRAW_FILL` | 1 |
+| `DRAW_COPY` | 2 |
+| `DRAW_BLEND` | 3 |
+| `DRAW_SHAPE` | 4 |
+| `DRAW_STRETCH` | 5 |
+| `DRAW_STRETCH_BLEND` | 6 |
+| `DRAW_TRIANGLES` | 7 |
+
+**DRAW_TRIANGLES: DRAW_FROM_X is the address of the list, DRAW_FROM_Y how many follow, DRAW_PART the address of the depths or 0. A triangle has three corners of six reals each, x, y, near, u, v and light, and its colour:**
+
+| Name | Value |
+| --- | --- |
+| `TRIANGLES_MOST` | 0x1000 |
+| `TRIANGLE_BYTES` | 152 |
+| `TRIANGLE_COLOUR` | 144 |
+| `TRIANGLE_ONE_SIDED` | 0x100000000 |
+
+**What /dev/screen gives to read, 8 bytes for each thing the pointer did: the buttons that are down in the lowest byte, then from bit 16 on 2 bytes right, 2 bytes down and a byte of the wheel, all with a sign:**
+
+| Name | Value |
+| --- | --- |
+| `POINTER_BYTES` | 8 |
+| `POINTER_LEFT` | 1 |
+| `POINTER_RIGHT` | 2 |
+| `POINTER_MIDDLE` | 4 |
+| `POINTER_X_SHIFT` | 16 |
+| `POINTER_Y_SHIFT` | 32 |
+| `POINTER_WHEEL_SHIFT` | 48 |
+
+**ioctl of /dev/screen, with 1 or 0: whether it also gives which keys go down and up. Such a message has KEY_GIVEN in it, KEY_IS_DOWN if the key is down now, and from KEY_NUMBER_SHIFT on its number, a byte:**
+
+| Name | Value |
+| --- | --- |
+| `SET_KEYS` | 9 |
+| `KEY_GIVEN` | 512 |
+| `KEY_IS_DOWN` | 1 |
+| `KEY_NUMBER_SHIFT` | 16 |
+
+**Numbers of keys: the codes of a PC's keyboard, plus 128 for those that came later:**
+
+| Name | Value |
+| --- | --- |
+| `HOLD_ESCAPE` | 1 |
+| `HOLD_TAB` | 15 |
+| `HOLD_ENTER` | 28 |
+| `HOLD_CONTROL` | 29 |
+| `HOLD_W` | 17 |
+| `HOLD_A` | 30 |
+| `HOLD_S` | 31 |
+| `HOLD_D` | 32 |
+| `HOLD_Q` | 16 |
+| `HOLD_E` | 18 |
+| `HOLD_SHIFT_LEFT` | 42 |
+| `HOLD_SHIFT_RIGHT` | 54 |
+| `HOLD_ALT` | 56 |
+| `HOLD_SPACE` | 57 |
+| `HOLD_UP` | 200 |
+| `HOLD_LEFT` | 203 |
+| `HOLD_RIGHT` | 205 |
+| `HOLD_DOWN` | 208 |
+
+**/dev/sound: pairs of samples a second, and bytes of a pair. Its ioctls: the volume of this voice and of everything, 0 to VOLUME_FULL, and how many bytes of this voice still wait:**
+
+| Name | Value |
+| --- | --- |
+| `SOUND_RATE` | 0xbb80 |
+| `SOUND_PAIR` | 4 |
+| `VOLUME_FULL` | 256 |
+| `SET_VOLUME` | 1 |
+| `SET_LOUDNESS` | 2 |
+| `GET_LOUDNESS` | 3 |
+| `SOUND_WAITING` | 4 |
+
+**What list_processes stores for each process: offsets of 8-byte fields, then its name, which ends in 0. state is one of the next four, and time is in nanoseconds:**
+
+| Name | Value |
+| --- | --- |
+| `WRAITH_ID` | 0 |
+| `WRAITH_PARENT` | 8 |
+| `WRAITH_GROUP` | 16 |
+| `WRAITH_SESSION` | 24 |
+| `WRAITH_USER` | 32 |
+| `WRAITH_STATE` | 40 |
+| `WRAITH_NICE` | 48 |
+| `WRAITH_TIME` | 56 |
+| `WRAITH_MEMORY` | 64 |
+| `WRAITH_THREADS` | 72 |
+| `WRAITH_NAME` | 80 |
+| `WRAITH_NAME_ROOM` | 24 |
+| `WRAITH_ENTRY` | 104 |
+
+**What WRAITH_STATE says: running or waiting for its turn, asleep until something happens, ended and waiting to be waited for, or in the middle of a system call:**
+
+| Name | Value |
+| --- | --- |
+| `WRAITH_RUNNABLE` | 1 |
+| `WRAITH_SLEEPING` | 2 |
+| `WRAITH_ENDED` | 3 |
+| `WRAITH_WAITING` | 4 |
+
+**What statfs fills in: offsets of 8-byte fields. The blocks are of block_bytes each, and the files are inodes:**
+
+| Name | Value |
+| --- | --- |
+| `FS_BLOCKS` | 0 |
+| `FS_FREE` | 8 |
+| `FS_BLOCK_BYTES` | 16 |
+| `FS_FILES` | 24 |
+| `FS_FREE_FILES` | 32 |
+| `FS_NAME_MOST` | 40 |
+| `FS_BYTES` | 48 |
+
+**What a device of a module gets as its request when the last program has closed it:**
+
+| Name | Value |
+| --- | --- |
+| `DEVICE_LEFT` | 255 |
+
+**ioctl of /dev/vessel: a block of GUEST_BYTES about a guest, which docs/ISA.md describes; the bytes of its buffer; and what the block can ask for:**
+
+| Name | Value |
+| --- | --- |
+| `GUEST_ASK` | 1 |
+| `GUEST_BYTES` | 512 |
+| `GUEST_BUFFER` | 0x1000 |
+| `GUEST_MAKE` | 1 |
+| `GUEST_RUN` | 2 |
+| `GUEST_READ` | 3 |
+| `GUEST_WRITE` | 4 |
+| `GUEST_END` | 5 |
+| `GUEST_SHOW` | 6 |
+| `GUEST_KEYS` | 7 |
+| `GUEST_SAY` | 8 |
+| `GUEST_LETTERS` | 9 |
+
+**More ioctls of /dev/vessel, with such a block too: gives a guest a place in the network, with the value as its card's address, first byte lowest, or takes it away with 0; sends count bytes of the buffer as a frame from its card; and puts the frame that has waited longest for it in the buffer, or makes count 0:**
+
+| Name | Value |
+| --- | --- |
+| `GUEST_PLUG` | 2 |
+| `GUEST_SEND` | 3 |
+| `GUEST_TAKE` | 4 |
+
+**Why running a guest came back:**
+
+| Name | Value |
+| --- | --- |
+| `WHY_TICK` | 1 |
+| `WHY_READY` | 2 |
+| `WHY_IN` | 3 |
+| `WHY_OUT` | 4 |
+| `WHY_BIOS` | 5 |
+| `WHY_HALT` | 6 |
+| `WHY_MEMORY` | 7 |
+| `WHY_CRASH` | 8 |
+| `WHY_UNKNOWN` | 9 |
+
+**Sockets: the domain, and the types. A stream is TCP, datagrams are UDP, and an echo socket sends and gets pings:**
+
+| Name | Value |
+| --- | --- |
+| `NETWORK` | 2 |
+| `SOCKET_STREAM` | 1 |
+| `SOCKET_DATAGRAM` | 2 |
+| `SOCKET_ECHO` | 3 |
+
+**The address of a socket, ADDRESS_BYTES long: two 4-byte numbers. 10.0.0.1 is 0x0a000001:**
+
+| Name | Value |
+| --- | --- |
+| `ADDRESS_HOST` | 0 |
+| `ADDRESS_PORT` | 4 |
+| `ADDRESS_BYTES` | 8 |
+
+**Flags for sendto and recvfrom, and what shutdown closes:**
+
+| Name | Value |
+| --- | --- |
+| `DONT_WAIT` | 1 |
+| `SHUT_READ` | 0 |
+| `SHUT_WRITE` | 1 |
+| `SHUT_BOTH` | 2 |
+
+**Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), and how many machines may pass on its packets (1 to 255, not for a stream). Only the last two can be set. An echo socket that has set the last also receives what others say about its questions: ICMP messages of kind 3 and 11:**
+
+| Name | Value |
+| --- | --- |
+| `OPTION_ERROR` | 1 |
+| `OPTION_LOCAL` | 2 |
+| `OPTION_REMOTE` | 3 |
+| `OPTION_TIMEOUT` | 4 |
+| `OPTION_HOPS` | 5 |
+
+**ioctl of any socket: address, mask, gateway, the network card's address with its first byte lowest, which SET_NETWORK ignores, and the name server, 8 bytes each:**
+
+| Name | Value |
+| --- | --- |
+| `GET_NETWORK` | 16 |
+| `SET_NETWORK` | 17 |
+| `NETWORK_ADDRESS` | 0 |
+| `NETWORK_MASK` | 8 |
+| `NETWORK_GATEWAY` | 16 |
+| `NETWORK_CARD` | 24 |
+| `NETWORK_NAMES` | 32 |
+| `NETWORK_BYTES` | 40 |
+
+**How reboot stops the machine:**
+
+| Name | Value |
+| --- | --- |
+| `STOP_MACHINE` | 0 |
+| `RESTART_MACHINE` | 1 |

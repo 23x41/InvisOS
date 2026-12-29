@@ -1,0 +1,2 @@
+df [PATH...]: how much of each file system is used. Without a path it tells of the one the
+working directory is on. The sizes are in 1024-byte blocks, and SPARE is how many more files there can be.

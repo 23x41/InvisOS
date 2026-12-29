@@ -76,6 +76,12 @@ else
     fail "syscalls.yaml"
 fi
 
+if (cd scripts && python3 manpages.py --check); then
+    ok "the pages that man shows are current"
+else
+    fail "man pages"
+fi
+
 if python3 scripts/check_invisible.py; then
     ok "invisible characters are only in .i and .veil files"
 else
@@ -309,7 +315,7 @@ screen_test() {
             extra+=("/test/files/$(basename "$file")=$file")
         done
         rm -f "$own/screen-disk"
-        truncate -s 32M "$own/screen-disk"
+        truncate -s 64M "$own/screen-disk"
         ./scripts/install.sh "$own/screen-disk" "$tmp/kernel.i" "$tmp/root" "${extra[@]}" ||
             fail "$script has no disk"
         disk=(--disk "$own/screen-disk")
@@ -341,7 +347,7 @@ each screen_test tests/screen/*.script
 
 # The network: two machines joined by a cable that loses and damages frames. This one runs in
 # real time, so it isn't the same each time, and only says what went wrong.
-truncate -s 32M "$tmp/net-disk"
+truncate -s 64M "$tmp/net-disk"
 if ! ./scripts/install.sh "$tmp/net-disk" "$tmp/kernel.i" "$tmp/root"; then
     fail "the network test has no disk"
 else

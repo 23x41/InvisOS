@@ -22,6 +22,7 @@
 | Sound card | `scripts/sound_test.py` | In QEMU, without Linux below InvisOS, every sample of a tone reaches the AC'97 card, and two programs play together without a gap. Without KVM it is skipped, and says so |
 | Guests | `scripts/guest_test.py` | In QEMU, without Linux below InvisOS, two guests of a few instructions stop for exactly the expected reasons, and one uses its disk, screen, keyboard and serial port under `possess`. A third sends and gets frames, and fills the rings of its network card with nonsense. Without KVM or an AMD processor it is skipped, and says so |
 | Real systems | `scripts/systems_test.py` | CATG64 and PwnSlopSy reach their prompts as guests and answer, each alone and both together, also while CATG64 shows its desktop. They get addresses and ping each other, and InvisOS pings them. It needs a disk with both, `images/guests.img` or what `INVISOS_GUESTS` names, made as in [Guests](#guests). Without one it is skipped, and says so |
+| Pages of `man` | `userspace/man/` | They are what the sources and this manual say |
 | Generated files | `include/syscalls.inc`, `kernel/syscall_table.inc`, `calls.iasm`, `calls.veil`, `errors.veil`, `numbers.veil`, `opcodes.veil` and `invisfs.veil` in `userspace/lib/` | They match `syscalls.yaml`, `opcodes.yaml` and `include/invisfs.inc` |
 | Debugger sessions | `tests/debugger/` | Every line of output is exactly as expected |
 | Manual | `MANUAL/`, `docs/manual/` | The PDF was built from the current sources |
@@ -138,6 +139,8 @@ runs twice, and must leave two identical disks.
 | `users` | About 160 checks of what root and an ordinary user may do with files and processes |
 | `accounts` | Logging in and out, `su`, `passwd`, `adduser`, restarting, and what is refused |
 | `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
+| `sayings` | The shell: words, quotes, patterns, conditions, loops, jobs, scripts, and what it remembers after a restart |
+| `tools` | `grep`, `find`, `sort`, `diff`, `tar`, `gzip` and the others, with mistakes too. One archive was made by GNU `tar` and `gzip`, and one tries to put files outside the directory |
 | `rebuild` | InvisOS makes all its programs again, the same as the Rust tools; what `asm` and `ld` say about mistakes |
 | `signatures` | Long numbers, key exchanges and signatures, right and wrong: 697 cases that `scripts/signatures.py` made with OpenSSL |
 | `certificates` | 257 chains of certificates that `scripts/certificates.py` made or took from real web sites: the good ones pass, and the others are refused for the right reason. An update keeps the authorities that root added |

@@ -1,0 +1,4 @@
+module [load FILE... | unload NAME... | boot]: kernel modules. Alone, it lists them and the
+bytes each takes. A FILE without a / is looked for in /lib/modules. "module boot", which
+init runs, loads card if there is a network card, and then those that /etc/modules names, one
+on a line; # starts a comment.

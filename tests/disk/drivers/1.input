@@ -34,7 +34,7 @@ cmp /tmp/mine.i /lib/modules/zero
 module load /tmp/mine.i
 module
 module unload mine
-echo # loaded at boot > /etc/modules
+echo "# loaded at boot" > /etc/modules
 echo zero >> /etc/modules
 echo missing >> /etc/modules
 module load

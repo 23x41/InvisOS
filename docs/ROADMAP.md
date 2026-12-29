@@ -143,8 +143,9 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Two players over the network, in `serpent` and `regicide`: the screen tests `tied` and `rivals`, and `scripts/tether_test.py`
     - [x] Triangles with textures, depth, light and fog as a command of the display: the unit tests of `crates/invis-vm`
     - [x] Things in space: a race, `hearse`, and a viewer of models, `effigy`: the screen tests `race` and `statues`
-    - [ ] Two players, real 3D
-    - [ ] The shell and its tools; settings and desktop programs; the internet; packages; the kernel; hardware
+    - [x] The shell: quotes, variables, patterns, conditions, loops, jobs, scripts and history: the disk test `sayings`
+    - [x] Its tools, from `grep` to `gzip`, and `man` with the manual: the disk test `tools`, the screen test `leafing`
+    - [ ] Settings and desktop programs; the internet; packages; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

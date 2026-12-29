@@ -1,0 +1,7 @@
+ld [--base ADDRESS] MODULE.i... [--library MODULE.i...] -o IMAGE.i: the linker. It joins
+objects into a program, which is exactly the file that the one in Rust (crates/invis-ld)
+makes. Of the modules after --library it only takes those that are needed. docs/ISA.md
+describes objects and images.
+
+The lists in an object stay as they are in the file: the linker walks through them each
+time that it needs them.

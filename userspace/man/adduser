@@ -1,0 +1,4 @@
+adduser NAME: makes an account, after asking for its password, with the first free
+number from FIRST_USER on, a group of the same name and number, and /home/NAME.
+adduser NAME GROUP: adds the account to a group, which it makes if there is none.
+The account is in the group from its next login on. Only for root.

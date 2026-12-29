@@ -1,0 +1,3 @@
+nice [-n N] [COMMAND [ARGUMENT...]]: runs a command with a lower priority, its nice value
+N higher, or 10. Only root can give a number below 0. Without a command, shows the nice
+value that this program has.

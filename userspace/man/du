@@ -1,0 +1,3 @@
+du [-a] [-s] [PATH...]: how much of the disk each directory below the paths takes, in
+1024-byte blocks, the deepest first. With -a every file is counted on its own, with -s
+only the whole of each path. A symbolic link counts for nothing. Without a path it counts the working directory.

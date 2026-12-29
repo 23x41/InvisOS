@@ -1,0 +1,2 @@
+get [http[s]://]HOST[:PORT][/PATH] [FILE]: downloads a page or file from a web server, and writes it to FILE or to its
+output. If the server says that it is somewhere else, get goes there. Status 0 if the server had it.

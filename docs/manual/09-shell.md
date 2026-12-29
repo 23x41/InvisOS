@@ -49,38 +49,125 @@ from boot modules only:
 
 ## Typing
 
-The console driver edits a line until Enter, echoing as you type:
+The console driver edits a line until Enter, echoing as you type. The shell takes the keys
+itself while it reads a line (`ioctl SET_RAW`), so that it can offer more; every other
+program gets the driver's own editing.
 
-| Key | What it does |
-| --- | --- |
-| Enter | Passes the line on |
-| Backspace | Rubs out the last character |
-| Ctrl-U | Rubs out the line |
-| Ctrl-C | Throws the line away and sends `SIGINT` to the program in the foreground |
-| Ctrl-D | On an empty line, the end of input; otherwise passes on what is typed so far |
-| Arrow keys, F1 to F4 and other escape sequences | Dropped |
+| Key | The driver | The shell as well |
+| --- | --- | --- |
+| Enter | Passes the line on | |
+| Backspace | Rubs out the character before the cursor | Delete rubs out the one under it |
+| Ctrl-U | Rubs out the line | Ctrl-K to the end, Ctrl-W the word before |
+| Ctrl-C | Throws the line away and sends `SIGINT` to the program in the foreground | Throws the line away |
+| Ctrl-D | On an empty line, the end of input; otherwise passes on what is typed so far | On an empty line, the end of input |
+| Arrow keys and other escape sequences | Dropped | Left and right move, up and down fetch the lines typed before |
+| Ctrl-A, Ctrl-E, Home, End | Dropped | To the start, to the end |
+| Ctrl-B, Ctrl-F, Ctrl-P, Ctrl-N | Dropped | Left, right, back, forward |
+| Ctrl-R | Dropped | Looks back for a line with what you type in it; Enter runs it |
+| Tab | A tab character | Finishes a command or a file name, or shows what would fit |
+| Ctrl-L | Dropped | Clears the screen |
+
+The lines you type are kept in `$HOME/.history`, 64 of them, and are there again at the next
+login. What you type while a command runs is shown by the driver, and the shell shows it
+again when it reads it.
 
 ## The shell
 
 A line is words with blanks between them. `|` joins commands into a pipeline, where each
 one's output goes into the next one's input. A command without a `/` is looked for in
-`/bin` and then in `/sbin`.
+`/bin` and then in `/sbin`. `#` begins a comment, to the end of the line.
+
+### Words
+
+| Written | What it means |
+| --- | --- |
+| `'TEXT'` | The text as it is: nothing in it is expanded |
+| `"TEXT"` | Variables and `$(...)` are expanded in it, but patterns are not, and blanks don't cut it into words |
+| `\c` | The character c itself |
+| `$NAME`, `${NAME}` | A variable, or nothing if there is none |
+| `$?` | The status of the last pipeline, `$$` the shell's process, `$#` how many words it was given |
+| `$0`, `$1` ... `$9`, `$*`, `$@` | The name of the script and the words after it |
+| `$(COMMAND)` | What the command writes, without the newlines at its end |
+| `$((1 + 2 * X))` | What the numbers come to: `+ - * / %`, `< <= > >= == !=`, `&& \|\| !`, brackets, `0x` numbers and variables |
+| `*`, `?`, `[abc]`, `[a-z]`, `[!abc]` | A pattern: it becomes the names of the files it fits, in order, or stays as it is if it fits none |
+| `~` | At the start of a word, your home directory |
+| `NAME=VALUE` | Before a command, a variable of the shell. `export NAME` gives it to commands too |
+
+### What a line can say
+
+| Written | What it does |
+| --- | --- |
+| `A ; B`, two lines | One after the other |
+| `A & ` | A in the background: the shell says `[1] PID` and goes on |
+| `A && B`, `A \|\| B` | B only if A ended with status 0, or only if it didn't |
+| `A \| B` | A pipeline |
+| `(A; B)` | In a shell of its own, so that `cd` and variables in it change nothing outside |
+| `if LIST; then LIST; elif LIST; then LIST; else LIST; fi` | The first list whose status is 0 decides |
+| `while LIST; do LIST; done`, `until ...` | Repeats while the status is 0, or while it isn't |
+| `for NAME in WORD...; do LIST; done` | Once for each word; without `in`, once for each word the shell was given |
+
+A line that isn't finished is asked for again with `> `: a quote that isn't closed, a `\` at
+the end, a `|`, `&&` or `||` with nothing after it, or a condition or loop that hasn't ended.
+
+### Where a command reads and writes
 
 - `< FILE` makes a command read the file instead of the console.
 - `> FILE` puts its output in the file, which is made, or emptied first if it exists.
 - `>> FILE` adds its output to the end of the file.
-- `cd [DIRECTORY]` changes the working directory, to your home directory if it is left out.
-- `$?`, as a word of its own, becomes the status of the last pipeline: the exit status of its
-  last command, or 128 plus the signal that ended it. So 130 means Ctrl-C.
+- `N> FILE`, `N< FILE`, `N>> FILE` do the same for descriptor N, so `2> /tmp/said` keeps what a
+  command complains about.
+- `N>&M` sends descriptor N where M goes, so `2>&1` puts the complaints in the pipeline, and
+  `N>&-` closes it.
+
+### What the shell does itself
+
+| Command | What it does |
+| --- | --- |
+| `cd [DIRECTORY]` | Changes the working directory, to `$HOME` if it is left out, and sets `PWD` |
+| `exit [N]` | Ends the shell with status N, or `$?`. Ctrl-D does the same, and the shell prints `exit` |
+| `export [NAME[=VALUE]...]` | Gives variables to commands as well; without a name it lists them |
+| `unset NAME...` | Forgets variables |
+| `set [--] [WORD...]` | The words that `$1` and the others say; without words it lists the variables |
+| `shift [N]` | Drops the first of those words |
+| `read NAME...` | Reads a line and cuts it at blanks into the variables; the last takes the rest |
+| `. FILE`, `source FILE` | Reads a file as if it were typed |
+| `test ...`, `[ ... ]` | A condition: see below |
+| `jobs`, `fg [N]`, `wait` | The jobs in the background, one back into the foreground, and waiting for them all |
+| `help` | A short list of all this |
+| `:` | Does nothing, with status 0 |
+
+`test` and `[` give status 0 if what they say holds: `-e -f -d -b -c -L -s` about a file,
+`-r -w -x` about what this user may do with it, `-z -n` about a text, `=` `!=` between two
+texts, `-eq -ne -lt -le -gt -ge` between two numbers, `-nt -ot` between the times of two
+files, `!` for the opposite, and `-a` and `-o` between two of these.
+
+### Scripts
+
+`sh FILE [WORD...]` reads a file of commands, with the words as `$1` and so on and the file
+as `$0`; `sh -c 'COMMANDS' [NAME [WORD...]]` reads one line of them. A script ends with `exit
+N` or at its end, and its status is that of the last command. `. FILE` reads a file in the
+shell itself, so that what it changes stays. InvisOS has no `#!` line: a script is run by
+naming the shell, and a first line of `#...` is only a comment.
+
+### Jobs, and the status
+
+- `$?`, as a word, becomes the status of the last pipeline: the exit status of its last
+  command, or 128 plus the signal that ended it. So 130 means Ctrl-C.
 - A missing command gives 127, and one that isn't a program 126.
-- `exit [N]` ends the shell with status N, or `$?` if N is left out. Ctrl-D does the same, and
-  the shell prints `exit`.
+- Each pipeline gets a process group of its own, which the shell makes the console's
+  foreground group while it runs. So Ctrl-C ends the pipeline and not the shell, which
+  ignores it.
+- A pipeline with `&` at the end runs in the background, in a group of its own, and does not
+  get the console. The shell says `[N] PID`, `jobs` lists what is still running, `fg [N]`
+  waits for one in the foreground, and `wait` for all of them. Before each prompt the shell
+  says which have ended. The kernel has no signal that stops a process, so there is no Ctrl-Z
+  and no `bg`.
 
-Each pipeline gets a process group of its own, which the shell makes the console's
-foreground group while it runs. So Ctrl-C ends the pipeline and not the shell, which ignores
-it.
+This is the test `tests/disk/sayings/`, which shows most of it:
 
-There are no quotes, variables, patterns such as `*`, or background commands yet.
+```text
+{{file:tests/disk/sayings.expected}}
+```
 
 ## Users {#users}
 
@@ -133,6 +220,7 @@ A new disk has these directories. `install` makes them.
 | `/etc` | The accounts |
 | `/mnt` | Nothing: a place to mount a second disk |
 | `/lib/modules` | Kernel modules. There are three: `zero`, the driver of `/dev/zero`, `card`, that of the network card, and `vessel`, that of [guests](#guests) |
+| `/lib/songs`, `/lib/man` | Songs, and the pages that `man` shows |
 | `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
 | `/etc/trust` | The authorities whose certificates count, for `https` addresses. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
 | `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
@@ -327,6 +415,21 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `rebuild [-r ROOT] [NAME...]` | Makes programs again from `/src` |
 | `wc` | Counts lines, words and bytes |
 | `head [-n N]` | Copies the first N lines, 10 if N is left out |
+| `tail [-n N] [-c N] [FILE...]` | The last N lines, 10 if N is left out, or the last N bytes |
+| `less [FILE...]` | [Shows text](#searching) a screenful at a time |
+| `grep [-cilnqrv] PATTERN [FILE...]` | [The lines that fit a pattern](#searching) |
+| `find [PATH...] [WHAT...]` | [The files](#searching) below a directory that fit what is asked for; can remove them |
+| `sort [-nru] [FILE...]` | Puts lines in order; `-n` by number, `-r` backwards, `-u` each only once |
+| `uniq [-cdu] [FILE]` | Leaves out a line that is the same as the one before it; `-c` counts them |
+| `diff [-iq] OLD NEW` | Which lines differ between two files. Status 0: none |
+| `tar -c\|-t\|-x [-f FILE] [-v] [PATH...]` | [Keeps many files in one](#packing), lists them, or takes them out |
+| `gzip [-cdf] [FILE...]` | [Packs files smaller](#packing); `-d` unpacks them |
+| `man [NAME]`, `man -k WORD` | [The manual](#searching): a program's page or a chapter; pages about a word |
+| `date [+FORMAT]`, `date -s MOMENT` | The day and time, in UTC; root can set them |
+| `ps [-l]` | The processes, and with `-l` more about each |
+| `top` | The processes, how busy each is and how much memory it has, afresh every second. `q` leaves |
+| `df [PATH...]` | How much of a file system is used, in blocks of 1024 bytes |
+| `du [-as] [PATH...]` | How much each directory takes, in the same blocks |
 | `yes [WORD]` | Writes WORD, or `y`, until something stops it |
 | `true`, `false` | End with status 0 and 1 |
 | `sleep SECONDS` | Waits that long |
@@ -344,6 +447,38 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `ouija trace [-w SECONDS] HOST` | Says which machines pass packets on to another |
 | `get [http[s]://]HOST[:PORT][/PATH] [FILE]` | Downloads from a web server, to FILE or its output. Goes where the server sends it, up to five times, but never from `https` to `http`. Status 0: it has the whole page |
 | `uname` | Names the kernel |
+
+### Looking and searching {#searching}
+
+`man` has a page for each program, and all the chapters of this manual: `man grep`, `man shell`, or `man` alone for a list. A program's
+page is the comment at the top of its source, so the two can't disagree. The pages are files in `/lib/man`.
+
+`less` shows them, and any other text. Space and `b` go a screen forward and back, Enter and `k` a line, `g` and `G` to the start and the
+end, `/TEXT` looks for a text and `n` for the same again; `q` leaves. A line too wide for the terminal goes on below.
+
+```text
+$ grep -r -n 'gho?st' /src/include
+$ find /home -name '*.txt' -size +10
+$ sort names | uniq -c | sort -n -r | head -n 5
+$ ps | grep sleep
+```
+
+A pattern of `grep` knows `.`, `*`, `+`, `?`, `[a-z]`, `[^a-z]`, `^`, `$` and `\`. There are no brackets for groups and no `|`. The patterns of
+`find` are those of the shell; put them in quotes, or the shell expands them first. None of these programs follows a symbolic link
+on its way down, so a ring of them does no harm.
+
+### Packing files {#packing}
+
+`tar` and `gzip` use the usual forms, so archives can go to other systems and come from them:
+
+```text
+$ tar -c letters | gzip > letters.tar.gz
+$ gzip -d < letters.tar.gz | tar -t
+$ gzip -d < letters.tar.gz | tar -x
+```
+
+An archive has files, directories and symbolic links, with their permissions. What is taken out always lands below the working directory: a `/` at the start
+of a name is left out, and a name with `..` in it is refused. A file for `gzip` must be smaller than 4 MiB, and may have 8 MiB once it is unpacked.
 
 ## The desktop {#desktop}
 
@@ -611,6 +746,11 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `threads.iasm` | `thread_start`, `thread_wait`, `lock_take` and `lock_free`. See below |
 | `hosts.veil` | `resolve` and `find_host` (a name into an address), `dial` (a stream to it), `read_host`, `put_host`, and reading `/etc/network` |
 | `records.veil` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
+| `lines.veil` | `next_line`: a file one line at a time |
+| `delve.veil` | `delve`: everything below a directory. It calls the program's `met` for each file |
+| `semblance.veil` | `resembles`: whether a name fits a pattern such as `*.txt` |
+| `vigil.veil` | The calendar: seconds since 1970 become a date, and back |
+| `gaze.veil`, `quill.veil` | The size of the terminal and its keys, for programs that fill it; and the shell's line editing |
 | `accounts.veil` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
 | `password.veil` | `password_check` and `password_line`: hashing passwords, with `digest` |
 | `digest.veil` | `digest_start`, `digest_add` and `digest_end`: SHA-256, SHA-384 and SHA-512. `mac_start` and so on for HMAC, `key_extract` and `key_expand` for HKDF |

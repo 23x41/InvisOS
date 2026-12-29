@@ -1,0 +1,3 @@
+setup: makes the first accounts (Q27). init runs it when /etc/passwd has no root, so
+nobody can log in yet. It asks for everything first, and root's line in /etc/passwd is
+the last thing it writes: after a sudden stop, the next boot asks again.

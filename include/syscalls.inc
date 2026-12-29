@@ -90,6 +90,8 @@
 .equ SYS_GETSOCKOPT, 88         ; (fd, level, name, value, length) phase 4
 .equ SYS_SETSOCKOPT, 89         ; (fd, level, name, value, length) phase 4
 .equ SYS_LIST_MODULES, 90       ; (buffer, length) phase 4
+.equ SYS_LIST_PROCESSES, 91     ; (buffer, length) phase 4
+.equ SYS_STATFS, 92             ; (path, buffer) phase 4
 
 ; Errors: a failing call returns minus one of these.
 .equ EPERM, 1                   ; Not allowed
@@ -325,6 +327,36 @@
 .equ SET_LOUDNESS, 2
 .equ GET_LOUDNESS, 3
 .equ SOUND_WAITING, 4
+
+; What list_processes stores for each process: offsets of 8-byte fields, then its name, which ends in 0. state is one of the next four, and time is in nanoseconds
+.equ WRAITH_ID, 0
+.equ WRAITH_PARENT, 8
+.equ WRAITH_GROUP, 16
+.equ WRAITH_SESSION, 24
+.equ WRAITH_USER, 32
+.equ WRAITH_STATE, 40
+.equ WRAITH_NICE, 48
+.equ WRAITH_TIME, 56
+.equ WRAITH_MEMORY, 64
+.equ WRAITH_THREADS, 72
+.equ WRAITH_NAME, 80
+.equ WRAITH_NAME_ROOM, 24
+.equ WRAITH_ENTRY, 104
+
+; What WRAITH_STATE says: running or waiting for its turn, asleep until something happens, ended and waiting to be waited for, or in the middle of a system call
+.equ WRAITH_RUNNABLE, 1
+.equ WRAITH_SLEEPING, 2
+.equ WRAITH_ENDED, 3
+.equ WRAITH_WAITING, 4
+
+; What statfs fills in: offsets of 8-byte fields. The blocks are of block_bytes each, and the files are inodes
+.equ FS_BLOCKS, 0
+.equ FS_FREE, 8
+.equ FS_BLOCK_BYTES, 16
+.equ FS_FILES, 24
+.equ FS_FREE_FILES, 32
+.equ FS_NAME_MOST, 40
+.equ FS_BYTES, 48
 
 ; What a device of a module gets as its request when the last program has closed it
 .equ DEVICE_LEFT, 255

@@ -13,7 +13,7 @@
     .global getegid, setuid, setgid, getgroups, setgroups, kernel_info, load_module, unload_module
     .global reboot, send, receive, log, wait_word, wake_word, realtime, socket
     .global bind, listen, accept, connect, sendto, recvfrom, shutdown, getsockopt
-    .global setsockopt, list_modules
+    .global setsockopt, list_modules, list_processes, statfs
     .include "../../include/syscalls.inc"
 
 ; exit(status): End the calling process; its parent's wait gets the status
@@ -553,5 +553,17 @@ setsockopt:
 ; list_modules(buffer, length): The kernel modules, a MODULE_ENTRY each; returns the bytes stored
 list_modules:
     LIT r0, SYS_LIST_MODULES
+    SYSCALL
+    RET
+
+; list_processes(buffer, length): The processes, a WRAITH_ENTRY each; returns the bytes stored
+list_processes:
+    LIT r0, SYS_LIST_PROCESSES
+    SYSCALL
+    RET
+
+; statfs(path, buffer): FS_BYTES about the file system that holds the path
+statfs:
+    LIT r0, SYS_STATFS
     SYSCALL
     RET

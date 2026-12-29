@@ -1,0 +1,3 @@
+su [NAME]: runs the shell of another user, root if NAME is left out, after asking for
+that user's password. Root isn't asked. The working directory stays the same. The file
+belongs to root and has MODE_SET_USER, so it runs as root whoever starts it.

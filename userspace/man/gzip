@@ -1,0 +1,10 @@
+gzip [-c] [-d] [-f] [FILE...]: packs files smaller, in the gzip form (RFC 1952), which
+deflate (RFC 1951) does the packing of.
+
+  gzip FILE      makes FILE.gz and removes FILE
+  gzip -d FILE   unpacks FILE.gz into FILE and removes FILE.gz; the .gz may be left out
+  -c             writes to its output and removes nothing; without a file it does that anyway
+  -f             writes over a file that is there already
+
+The new file has the permissions of the old one. A file of less than four MiB can be packed,
+and one that has at most eight MiB unpacked.

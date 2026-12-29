@@ -1,0 +1,5 @@
+top: the processes, how busy each is, and what they take, afresh every second. It needs a
+terminal.
+
+  q leaves, Space looks again now, t puts the busiest first, m those with the most memory,
+  p the oldest.

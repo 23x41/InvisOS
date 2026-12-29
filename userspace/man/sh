@@ -1,0 +1,24 @@
+/bin/sh, the shell. It reads a line, cuts it into words, expands them, and runs what
+they say: a command, a pipeline, a condition, a loop, or a script of them.
+
+  WORD WORD...             a command, looked for in /bin and then /sbin if it has no /
+  A | B                    a pipeline: A's output is B's input
+  A ; B, A & B             one after the other; A in the background
+  A && B, A || B           B only if A ends with status 0, or only if it doesn't
+  < FILE, > FILE, >> FILE  where a command reads and writes; N> FILE for descriptor N,
+                           and N>&M to send N where M goes
+  'TEXT', "TEXT", \c       quoting: nothing is expanded in the first, variables are in
+                           the second, and \c is the sign itself
+  $NAME, ${NAME}           a variable, and $? $$ $# $0 $1 ... $* $@ what they say
+  $(COMMAND)               the output of a command, with the newlines at its end taken off
+  * ? [abc]                a pattern, which becomes the names of the files it fits
+  NAME=VALUE               a variable of the shell; export NAME gives it to commands too
+  # ...                    a comment, to the end of the line
+
+  if LIST; then LIST; [elif LIST; then LIST;] [else LIST;] fi
+  while LIST; do LIST; done        until LIST; do LIST; done
+  for NAME in WORD...; do LIST; done
+  (LIST)                           in a shell of its own
+
+Each pipeline gets its own process group, which is the console's foreground group while it
+runs, so Ctrl-C reaches it and not the shell.

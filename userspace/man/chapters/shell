@@ -1,0 +1,1309 @@
+# The shell and programs {#shell}
+
+InvisOS boots from a disk to a shell. Everything in this chapter is invisible code: the
+shell, init, the utilities and the library they share.
+
+## Booting
+
+```sh
+make run
+```
+
+This links the kernel, and each program in `userspace/bin` and `userspace/sbin` with the
+library, then boots from the disk image `images/invisos.img`. `userspace/bin/sh.veil` becomes
+`/bin/sh`, and so on. Ctrl-] stops the VM at any time, which is safe for the disk.
+
+The first time, there is no image. The script makes an empty one of 64 MiB, and InvisOS installs
+itself: it boots with the programs as boot modules and `/sbin/install` as its init, which runs
+`mkfs`, mounts the disk and copies the programs, and their source to `/src`. When either has
+changed, the next `make run` installs the new ones. **Your own files stay**, but changes that you
+made in `/src`, `/bin` or `/sbin` are then replaced. To start afresh, delete the image.
+
+`INVISOS_DISK=FILE make run` uses another image. `scripts/boot.sh` takes more: `--disk FILE` for a
+second disk, and `NAME=FILE` for a boot module, which appears as `/boot/NAME`.
+
+`/sbin/init` starts first, with the console as its input and output. It runs `fsck -r` on the
+root file system, which is silent if nothing is wrong. If there are no accounts yet, it runs
+`/sbin/setup`, which asks for them. Then it runs `/sbin/login`, and again each time someone logs
+out. On a machine with a screen it runs [the desktop's](#desktop) login instead. Before that it ends every program that user left running, so that none can read what the
+next one types.
+
+Root stops the machine with `halt`. In a scripted run, init ends at the end of the input; then no
+process is left and the kernel stops the machine.
+
+Without a disk there are no accounts, and init starts a root shell. A boot module named `single`
+asks for the same with a disk, for repairs, or if root's password is lost:
+
+```sh
+scripts/boot.sh single=/dev/null
+```
+
+This is no hole in the system: whoever can start the VM can also read the disk image.
+
+This session is the test `tests/session/tour.input`, typed line by line. It runs without a disk,
+from boot modules only:
+
+```text
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 9059 frames free
+$ echo hello from InvisOS
+hello from InvisOS
+$ uname
+InvisOS 0.3, Phase 3
+$ echo one two three | wc
+1 3 14
+$ yes again | head -n 2
+again
+again
+$ false
+$ echo $?
+1
+$ nosuch
+sh: nosuch: no such file
+$ echo $?
+127
+$ sleep 1
+$ exit
+[kernel] every process has ended; 9059 frames free
+```
+
+## Typing
+
+The console driver edits a line until Enter, echoing as you type. The shell takes the keys
+itself while it reads a line (`ioctl SET_RAW`), so that it can offer more; every other
+program gets the driver's own editing.
+
+| Key | The driver | The shell as well |
+| --- | --- | --- |
+| Enter | Passes the line on | |
+| Backspace | Rubs out the character before the cursor | Delete rubs out the one under it |
+| Ctrl-U | Rubs out the line | Ctrl-K to the end, Ctrl-W the word before |
+| Ctrl-C | Throws the line away and sends `SIGINT` to the program in the foreground | Throws the line away |
+| Ctrl-D | On an empty line, the end of input; otherwise passes on what is typed so far | On an empty line, the end of input |
+| Arrow keys and other escape sequences | Dropped | Left and right move, up and down fetch the lines typed before |
+| Ctrl-A, Ctrl-E, Home, End | Dropped | To the start, to the end |
+| Ctrl-B, Ctrl-F, Ctrl-P, Ctrl-N | Dropped | Left, right, back, forward |
+| Ctrl-R | Dropped | Looks back for a line with what you type in it; Enter runs it |
+| Tab | A tab character | Finishes a command or a file name, or shows what would fit |
+| Ctrl-L | Dropped | Clears the screen |
+
+The lines you type are kept in `$HOME/.history`, 64 of them, and are there again at the next
+login. What you type while a command runs is shown by the driver, and the shell shows it
+again when it reads it.
+
+## The shell
+
+A line is words with blanks between them. `|` joins commands into a pipeline, where each
+one's output goes into the next one's input. A command without a `/` is looked for in
+`/bin` and then in `/sbin`. `#` begins a comment, to the end of the line.
+
+### Words
+
+| Written | What it means |
+| --- | --- |
+| `'TEXT'` | The text as it is: nothing in it is expanded |
+| `"TEXT"` | Variables and `$(...)` are expanded in it, but patterns are not, and blanks don't cut it into words |
+| `\c` | The character c itself |
+| `$NAME`, `${NAME}` | A variable, or nothing if there is none |
+| `$?` | The status of the last pipeline, `$$` the shell's process, `$#` how many words it was given |
+| `$0`, `$1` ... `$9`, `$*`, `$@` | The name of the script and the words after it |
+| `$(COMMAND)` | What the command writes, without the newlines at its end |
+| `$((1 + 2 * X))` | What the numbers come to: `+ - * / %`, `< <= > >= == !=`, `&& \|\| !`, brackets, `0x` numbers and variables |
+| `*`, `?`, `[abc]`, `[a-z]`, `[!abc]` | A pattern: it becomes the names of the files it fits, in order, or stays as it is if it fits none |
+| `~` | At the start of a word, your home directory |
+| `NAME=VALUE` | Before a command, a variable of the shell. `export NAME` gives it to commands too |
+
+### What a line can say
+
+| Written | What it does |
+| --- | --- |
+| `A ; B`, two lines | One after the other |
+| `A & ` | A in the background: the shell says `[1] PID` and goes on |
+| `A && B`, `A \|\| B` | B only if A ended with status 0, or only if it didn't |
+| `A \| B` | A pipeline |
+| `(A; B)` | In a shell of its own, so that `cd` and variables in it change nothing outside |
+| `if LIST; then LIST; elif LIST; then LIST; else LIST; fi` | The first list whose status is 0 decides |
+| `while LIST; do LIST; done`, `until ...` | Repeats while the status is 0, or while it isn't |
+| `for NAME in WORD...; do LIST; done` | Once for each word; without `in`, once for each word the shell was given |
+
+A line that isn't finished is asked for again with `> `: a quote that isn't closed, a `\` at
+the end, a `|`, `&&` or `||` with nothing after it, or a condition or loop that hasn't ended.
+
+### Where a command reads and writes
+
+- `< FILE` makes a command read the file instead of the console.
+- `> FILE` puts its output in the file, which is made, or emptied first if it exists.
+- `>> FILE` adds its output to the end of the file.
+- `N> FILE`, `N< FILE`, `N>> FILE` do the same for descriptor N, so `2> /tmp/said` keeps what a
+  command complains about.
+- `N>&M` sends descriptor N where M goes, so `2>&1` puts the complaints in the pipeline, and
+  `N>&-` closes it.
+
+### What the shell does itself
+
+| Command | What it does |
+| --- | --- |
+| `cd [DIRECTORY]` | Changes the working directory, to `$HOME` if it is left out, and sets `PWD` |
+| `exit [N]` | Ends the shell with status N, or `$?`. Ctrl-D does the same, and the shell prints `exit` |
+| `export [NAME[=VALUE]...]` | Gives variables to commands as well; without a name it lists them |
+| `unset NAME...` | Forgets variables |
+| `set [--] [WORD...]` | The words that `$1` and the others say; without words it lists the variables |
+| `shift [N]` | Drops the first of those words |
+| `read NAME...` | Reads a line and cuts it at blanks into the variables; the last takes the rest |
+| `. FILE`, `source FILE` | Reads a file as if it were typed |
+| `test ...`, `[ ... ]` | A condition: see below |
+| `jobs`, `fg [N]`, `wait` | The jobs in the background, one back into the foreground, and waiting for them all |
+| `help` | A short list of all this |
+| `:` | Does nothing, with status 0 |
+
+`test` and `[` give status 0 if what they say holds: `-e -f -d -b -c -L -s` about a file,
+`-r -w -x` about what this user may do with it, `-z -n` about a text, `=` `!=` between two
+texts, `-eq -ne -lt -le -gt -ge` between two numbers, `-nt -ot` between the times of two
+files, `!` for the opposite, and `-a` and `-o` between two of these.
+
+### Scripts
+
+`sh FILE [WORD...]` reads a file of commands, with the words as `$1` and so on and the file
+as `$0`; `sh -c 'COMMANDS' [NAME [WORD...]]` reads one line of them. A script ends with `exit
+N` or at its end, and its status is that of the last command. `. FILE` reads a file in the
+shell itself, so that what it changes stays. InvisOS has no `#!` line: a script is run by
+naming the shell, and a first line of `#...` is only a comment.
+
+### Jobs, and the status
+
+- `$?`, as a word, becomes the status of the last pipeline: the exit status of its last
+  command, or 128 plus the signal that ended it. So 130 means Ctrl-C.
+- A missing command gives 127, and one that isn't a program 126.
+- Each pipeline gets a process group of its own, which the shell makes the console's
+  foreground group while it runs. So Ctrl-C ends the pipeline and not the shell, which
+  ignores it.
+- A pipeline with `&` at the end runs in the background, in a group of its own, and does not
+  get the console. The shell says `[N] PID`, `jobs` lists what is still running, `fg [N]`
+  waits for one in the foreground, and `wait` for all of them. Before each prompt the shell
+  says which have ended. The kernel has no signal that stops a process, so there is no Ctrl-Z
+  and no `bg`.
+
+This is the test `tests/disk/sayings/`, which shows most of it:
+
+```text
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ echo "two  spaces" and 'no $expansion'
+two  spaces and no $expansion
+$ name=world
+$ echo hello $name, "hi $name", 'raw $name'
+hello world, hi world, raw $name
+$ echo a"b"c\ d
+abc d
+$ export HOME=/root
+$ echo $HOME and ~
+/root and /root
+$ cd /tmp
+$ mkdir letters
+$ echo one > letters/a.txt
+$ echo two > letters/b.txt
+$ echo three > letters/c.dat
+$ echo letters/*
+letters/a.txt letters/b.txt letters/c.dat
+$ echo letters/*.txt
+letters/a.txt letters/b.txt
+$ echo letters/?.dat
+letters/c.dat
+$ echo letters/[ab].txt
+letters/a.txt letters/b.txt
+$ cat letters/*.txt
+one
+two
+$ echo no/such/*
+no/such/*
+$ for f in letters/*.txt
+> do
+>   echo found $f
+> done
+found letters/a.txt
+found letters/b.txt
+$ if test -d letters; then echo a directory; else echo not one; fi
+a directory
+$ if [ ! -f letters ]; then echo not a file; fi
+not a file
+$ for n in 1 2 3; do echo round $n; done
+round 1
+round 2
+round 3
+$ i=0
+$ while test $i -lt 3; do echo count $i; i=$((i + 1)); done
+count 0
+count 1
+count 2
+$ echo $((2 + 3 * 4)) $(((2 + 3) * 4)) $((7 / 2)) $((7 % 2)) $((2 - 5))
+14 20 3 1 -3
+$ echo $((i > 2)) $((i == 3 && 1 < 2)) $((0x20))
+1 1 32
+$ echo $((1 / 0))
+sh: a division by nothing
+0
+$ until [ -e /tmp/made ]; do echo making; echo x > /tmp/made; done
+making
+$ echo $(echo a command) in a word
+a command in a word
+$ (cd /; pwd)
+/
+$ pwd
+/tmp
+$ echo start > /tmp/log
+$ (echo in a group; echo and more) >> /tmp/log
+$ cat /tmp/log
+start
+in a group
+and more
+$ read first second < /tmp/log
+$ echo [$first] [$second]
+[start] []
+$ sleep 1 &
+[1] 45
+$ jobs
+[1] done   sleep 1
+$ wait
+$ echo 'echo a script, given $1 and $#' > /tmp/script
+$ echo 'exit 4' >> /tmp/script
+$ sh /tmp/script here; echo $?
+a script, given here and 1
+4
+$ echo 'echo sourced, and $name' > /tmp/more
+$ . /tmp/more
+sourced, and world
+$ true && echo and
+and
+$ false || echo or
+or
+$ false && echo never; echo $?
+1
+$ ls nosuch 2> /dev/null; echo $?
+1
+$ ls nosuch 2>&1 | wc -l
+1 5 25
+$ test 2 -gt 1 -a -d /bin; echo $?
+0
+$ test nothing = nothing -o 1 -eq 2; echo $?
+0
+$ set one two three; echo $# $1 $3 "$*"
+3 one three one two three
+$ shift 2; echo $# $1
+1 three
+$ cat /tmp/script 
+echo a script, given $1 and $#
+exit 4
+$ ls /root/
+$ ls /root/
+$ help
+sh: words, with quotes '...' and "...", $NAME, $(COMMAND) and patterns * ? [...]
+  A | B   A ; B   A & B   A && B   A || B   (A)
+  < FILE   > FILE   >> FILE   N> FILE   N>&M
+  if LIST; then LIST; elif LIST; then LIST; else LIST; fi
+  while LIST; do LIST; done     until LIST; do LIST; done
+  for NAME in WORD...; do LIST; done
+The shell itself does: cd, exit, export, unset, set, shift, read, ., source, test, [,
+jobs, fg, wait, help and :. man sh tells the whole of it.
+$ exit
+[kernel] every process has ended; 16008 frames free
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ cat /root/.history
+echo "two  spaces" and 'no $expansion'
+name=world
+echo hello $name, "hi $name", 'raw $name'
+echo a"b"c\ d
+export HOME=/root
+echo $HOME and ~
+cd /tmp
+mkdir letters
+echo one > letters/a.txt
+echo two > letters/b.txt
+echo three > letters/c.dat
+echo letters/*
+echo letters/*.txt
+echo letters/?.dat
+echo letters/[ab].txt
+cat letters/*.txt
+echo no/such/*
+for f in letters/*.txt
+do
+  echo found $f
+done
+if test -d letters; then echo a directory; else echo not one; fi
+if [ ! -f letters ]; then echo not a file; fi
+for n in 1 2 3; do echo round $n; done
+i=0
+while test $i -lt 3; do echo count $i; i=$((i + 1)); done
+echo $((2 + 3 * 4)) $(((2 + 3) * 4)) $((7 / 2)) $((7 % 2)) $((2 - 5))
+echo $((i > 2)) $((i == 3 && 1 < 2)) $((0x20))
+echo $((1 / 0))
+until [ -e /tmp/made ]; do echo making; echo x > /tmp/made; done
+echo $(echo a command) in a word
+(cd /; pwd)
+pwd
+echo start > /tmp/log
+(echo in a group; echo and more) >> /tmp/log
+cat /tmp/log
+read first second < /tmp/log
+echo [$first] [$second]
+sleep 1 &
+jobs
+wait
+echo 'echo a script, given $1 and $#' > /tmp/script
+echo 'exit 4' >> /tmp/script
+sh /tmp/script here; echo $?
+echo 'echo sourced, and $name' > /tmp/more
+. /tmp/more
+true && echo and
+false || echo or
+false && echo never; echo $?
+ls nosuch 2> /dev/null; echo $?
+ls nosuch 2>&1 | wc -l
+test 2 -gt 1 -a -d /bin; echo $?
+test nothing = nothing -o 1 -eq 2; echo $?
+set one two three; echo $# $1 $3 "$*"
+shift 2; echo $# $1
+cat /tmp/script 
+ls /root/
+help
+$ echo done
+done
+$ exit
+[kernel] every process has ended; 16008 frames free
+```
+
+## Users {#users}
+
+There is one console, so one person uses InvisOS at a time, but each has an account. These files
+hold them, a line for each, as on Unix:
+
+| File | A line | Who may read it |
+| --- | --- | --- |
+| `/etc/passwd` | `NAME:x:USER:GROUP:ABOUT:HOME:SHELL` | Everyone |
+| `/etc/group` | `NAME:x:GROUP:MEMBER,MEMBER...` | Everyone |
+| `/etc/shadow` | `NAME:COUNT$SALT$HASH` | Root |
+
+Passwords are never stored. `/etc/shadow` has what PBKDF2 with HMAC-SHA-512 makes of a password and
+16 random bytes, the *salt*. It is computed in invisible code (`password.veil` and `digest.veil` in `userspace/lib/`), and
+gives the same as any other implementation. It repeats the hash 1000 times, which takes up to a
+second on this VM. That is far fewer than is advised for real systems, so don't use a
+password here that you use anywhere else. The count is stored with each password, so that it can
+go up later.
+
+Programs change these files by writing a new one and renaming it, so a sudden stop leaves the old
+file or the new one. `NAME.new` also keeps two programs from doing it at once; init removes what is
+left of one.
+
+`su` and `passwd` belong to root and have the mode `MODE_SET_USER`, shown by `ls -l` as an `s`: they
+run as root, whoever starts them, and decide themselves what they do for whom.
+
+This is the test `tests/disk/accounts/`:
+
+```text
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16009 frames free
+[kernel] disk 0 is the root file system
+Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
+New password for root: 
+The same again: 
+Name of the first user: ann
+New password for ann: 
+The same again: 
+The accounts are ready.
+login: ann
+Password: 
+$ id
+user=1000(ann) group=1000(ann)
+$ id root
+user=0(root) group=0(root)
+$ pwd
+/home/ann
+$ cat /etc/shadow
+cat: /etc/shadow: permission denied
+$ echo mine > note
+$ chmod 600 note
+$ ls -l
+-rw------- 1 ann ann 5 note
+$ adduser bob
+adduser: not allowed
+$ chown root note
+chown: note: not allowed
+$ halt
+halt: not allowed
+$ cat /dev/disk0
+cat: /dev/disk0: permission denied
+$ passwd bob
+passwd: bob: not allowed
+$ passwd
+Old password: 
+passwd: permission denied
+$ passwd
+Old password: 
+New password for ann: 
+The same again: 
+$ su bob
+Password: 
+su: bob: permission denied
+$ su
+Password: 
+$ id
+user=0(root) group=0(root)
+$ adduser bob
+New password for bob: 
+The same again: 
+$ adduser bob
+adduser: bob: already exists
+$ adduser Bob
+adduser: Bob: invalid argument
+$ adduser bob team
+$ adduser ann team
+$ adduser ann team
+adduser: ann: already exists
+$ adduser nobody team
+adduser: nobody: no such file
+$ adduser ann bob
+$ id ann
+user=1000(ann) group=1000(ann) groups=1002(team),1001(bob)
+$ cat /etc/group
+ann:x:1000:
+root:x:0:
+team:x:1002:bob,ann
+bob:x:1001:ann
+$ su bob
+$ id
+user=1001(bob) group=1001(bob) groups=1002(team)
+$ cat /home/ann/note
+cat: /home/ann/note: permission denied
+$ cd /home/ann
+sh: /home/ann: permission denied
+$ cd
+$ pwd
+/home/bob
+$ echo hers > /tmp/bob
+$ exit
+$ rm /etc/trust
+$ ls -l /etc /home /tmp
+-rw-r--r-- 1 root root 57 group
+-rw-r--r-- 1 root root 106 passwd
+-rw------- 1 root root 514 shadow
+drwx------ 2 ann ann 4096 ann
+drwx------ 2 bob bob 4096 bob
+-rw-r--r-- 1 bob bob 5 bob
+$ chown bob:team /tmp/bob
+$ chown ann /home/ann/note
+$ chown who /tmp/bob
+chown: who: no such file
+$ chmod 4711 /tmp/bob
+$ chmod 9 /tmp/bob
+chmod: invalid argument
+$ ls -l /tmp
+-rws--x--x 1 bob team 5 bob
+$ exit
+$ id
+user=1000(ann) group=1000(ann)
+$ rm /tmp/bob
+rm: /tmp/bob: not allowed
+$ exit
+login: ann
+Password: 
+That name and password are not right.
+login: ann
+Password: 
+$ id
+user=1000(ann) group=1000(ann) groups=1002(team),1001(bob)
+$ cd /
+$ su -x
+Password: 
+su: -x: permission denied
+$ su
+Password: 
+su: root: permission denied
+$ exit
+[kernel] every process has ended; 16009 frames free
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16009 frames free
+[kernel] disk 0 is the root file system
+login: nobody
+Password: 
+That name and password are not right.
+login: 
+login: bob
+Password: 
+$ pwd
+/home/bob
+$ exit
+login: root
+Password: 
+$ passwd ann
+New password for ann: 
+The same again: 
+$ halt -r
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16009 frames free
+[kernel] disk 0 is the root file system
+login: ann
+Password: 
+$ id
+user=1000(ann) group=1000(ann) groups=1002(team),1001(bob)
+$ exit
+login: root
+Password: 
+$ halt
+```
+
+## Files
+
+Files written in one session are there in the next. This is the test `tests/disk/reboot/`, which
+boots three times from one disk:
+
+```text
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ echo written before the reboot > /home/note
+$ mkdir /home/d
+$ cp /bin/sh /home/shell
+$ ln /home/note /home/d/same
+$ ln -s ../note /home/d/link
+$ echo temporary > /tmp/gone
+$ rm /tmp/gone
+$ exit
+[kernel] every process has ended; 16008 frames free
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ cat /home/note
+written before the reboot
+$ ls -l /home/note /home/d /tmp
+-rw-r--r-- 2 0 0 26 /home/note
+lrwxrwxrwx 1 7 link -> ../note
+-rw-r--r-- 2 0 0 26 same
+$ cat /home/d/link
+written before the reboot
+$ echo and after it >> /home/d/same
+$ /home/shell
+$ echo in the copied shell
+in the copied shell
+$ exit 3
+$ echo $?
+3
+$ exit
+[kernel] every process has ended; 16008 frames free
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ cat < /home/note | wc
+2 7 39
+$ cd /home/d
+$ pwd
+/home/d
+$ cat ../note
+written before the reboot
+and after it
+$ nothing < /none
+sh: /none: no such file
+$ cat < /none
+sh: /none: no such file
+$ echo >
+sh: syntax error
+$ > x
+$ cd /none
+sh: /none: no such file
+$ ls /nowhere /home
+ls: /nowhere: no such file
+d
+note
+shell
+$ exit
+[kernel] every process has ended; 16008 frames free
+```
+
+A new disk has these directories. `install` makes them.
+
+| Directory | What is in it |
+| --- | --- |
+| `/bin`, `/sbin` | Programs for everyone, and for running the system |
+| `/dev` | Device nodes |
+| `/home`, `/root` | Home directories, which only their owners can open; root's is `/root` |
+| `/tmp` | Temporary files. Everyone can make them, and remove only their own |
+| `/etc` | The accounts |
+| `/mnt` | Nothing: a place to mount a second disk |
+| `/lib/modules` | Kernel modules. There are three: `zero`, the driver of `/dev/zero`, `card`, that of the network card, and `vessel`, that of [guests](#guests) |
+| `/lib/songs`, `/lib/man` | Songs, and the pages that `man` shows |
+| `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
+| `/etc/trust` | The authorities whose certificates count, for `https` addresses. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
+| `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
+| `/src` | The source of the programs, their library and the modules, laid out as in the repository |
+
+To use a second disk, give the VM one of whole 4096-byte blocks, then, as root, make a file
+system and attach it:
+
+```sh
+truncate -s 8M /tmp/second.img
+scripts/boot.sh --disk /tmp/second.img
+```
+
+```text
+$ mkfs /dev/disk1
+$ mount /dev/disk1 /mnt
+$ cp /bin/sh /mnt
+$ umount /mnt
+```
+
+## Networking {#networking}
+
+`make run` starts a machine that is online. At each boot init loads the driver if there is a network card, and
+asks the network for an address, a gateway and a name server, with DHCP. So this works at once:
+
+```text
+$ net
+network card, address 10.0.2.15/24, gateway 10.0.2.2, name server 10.0.2.3
+$ ping -n 1 1.1.1.1
+$ lookup example.com
+$ get http://example.com/
+```
+
+It needs `passt`, a program for Linux that passes on what the machine sends (question 29). Install it once; on
+Debian or Kali: `sudo apt install passt`. Without it, or with `scripts/boot.sh --offline`, the machine starts without a
+network card. Without a connection it starts normally too, but nothing answers.
+
+With `get https://example.com/` the page comes encrypted, and only if the server proves who it is: its certificate must be good
+today, for that name, and lead to an authority in `/etc/trust`. Otherwise `get` says what is wrong and downloads nothing. There is no way to switch this off. Servers
+need TLS 1.3, which nearly all sites have. This cryptography was written for InvisOS and no expert has examined it, so use it to
+read pages, not for secrets that matter. `ping`, `nc` and `http` addresses are never encrypted.
+
+InvisOS can open connections to other
+machines, but none can connect to it, and it can't reach services that listen only on your own computer.
+`10.0.2.2` doesn't answer pings. The name server is the one that your computer uses, so its address differs.
+
+If no DHCP server answers within two seconds, `net` says so and the boot goes on. `net auto` asks again. An address
+is kept until the machine stops: InvisOS doesn't renew it, which `passt` never asks for.
+
+### A cable between two machines
+
+Two machines can be joined by a cable, which is a socket file on the host. Each needs its own disk image:
+
+```sh
+scripts/boot.sh --net /tmp/cable
+INVISOS_DISK=images/two.img scripts/boot.sh --net /tmp/cable
+```
+
+Nobody gives out addresses there. On each, root chooses one, different on the two, and restarts. The 24 says
+that the first 24 bits, `10.0.0`, are the same on the whole network:
+
+```text
+$ echo 10.0.0.1/24 > /etc/network
+$ halt -r
+```
+
+Or, until the machine stops: `net 10.0.0.1/24`. A machine with `/etc/network` never asks for an address, so remove
+the file before you use that disk with `make run` again. Then, with `10.0.0.2` on the other:
+
+```text
+$ ping -n 1 10.0.0.2
+$ nc -l 2000 > /tmp/file
+```
+
+and there `nc 10.0.0.1 2000 < /bin/sh` sends a file. `/etc/network` can have two more words: the
+gateway, which passes on what goes to other networks, and the name server, as in
+`10.0.0.1/24 10.0.0.2 10.0.0.2`. Names are asked for there; only `localhost` is known without.
+
+### Talking to the other side: `ouija` {#ouija}
+
+`ouija` does most other work on the network. It has a command for each kind:
+
+```text
+$ ouija call -v 10.0.0.2 2000
+$ ouija listen -k 2000
+$ ouija knock 10.0.0.2 1-1024
+$ ouija relay 8000 10.0.0.2 80
+$ ouija serve 80 /home/ann/web
+$ ouija trace 10.0.0.2
+```
+
+`call` connects to a port and `listen` waits for someone; then each sends its input and writes what comes, as `nc`
+does. With `-k`, `listen` takes one client after another, and each gets the whole input if that is a file. `-u` uses
+datagrams (UDP): each piece of input is one, `listen` answers whoever spoke first, or last with `-k`, and since
+nobody says when it is over, end it with `-w` or Ctrl-C. `-x` shows the bytes that go both ways:
+
+```text
+$ echo hello | ouija call -x 10.0.0.2 2000
+> 00000000  68 65 6c 6c 6f 0a                                hello.
+< 00000000  68 69 20 74 68 65 72 65 0a                       hi there.
+```
+
+`knock` tries ports, sixteen at a time, and lists those that are open. *Closed* means that the machine refused, and
+*silent* that nothing came back within a second, or as long as `-w` says. Its status is 0 if any is open. Only knock
+on machines that are yours, or whose owner agrees.
+
+`relay` passes every connection to its port on to another machine. `serve` shows the files of a directory to web browsers, such as `medium` and
+`get`: a directory's `index.html`, or else a list of it. It only reads, and gives nothing above the directory, but
+it follows symbolic links, and it can read what its user can. Both take at most 16 clients at once.
+
+`trace` finds the machines that pass packets on to another: it asks with pings that only the first may pass on, then only the
+first two, and so on up to 30. Whoever gets one that may go no further usually says so:
+
+```text
+$ ouija trace 192.0.2.9
+ 1  10.0.0.9  412 us
+ 2  no answer
+ 3  198.51.100.7  655 us
+ 4  192.0.2.9  701 us
+```
+
+It asks three times at most for each line, and its status is 0 if it gets there. With `make run` it shows only the last
+line, for the machine itself, since `passt` sends pings on as its own and leaves out what is said on the way.
+
+Options for all but `serve`, which only has `-v`, and `trace`, which only has `-w`: `-v` says what happens, and `-w SECONDS` gives up when nothing has
+happened for so long. `relay` waits 10 seconds for the other machine without it.
+
+**Nothing here is encrypted or asks for a password.** Whoever can reach the port can use it. With `make run` that is only the machine itself,
+since nobody can connect to it from outside. Ports below 1024 are for root.
+
+## The programs
+
+| Program | What it does |
+| --- | --- |
+| `/sbin/init` | The first process: checks the disk and runs `login` |
+| `/sbin/setup` | Asks for the first accounts. init runs it on the first boot |
+| `seance [calm]` | [The desktop](#desktop) |
+| `crypt [DIRECTORY]` | Files, in a window of the desktop |
+| `hour` | A clock, in a window of the desktop |
+| `serpent [wait\|HOST]` | [A game](#games): a snake that grows, alone or against another player |
+| `crypts [LEVEL]` | [A game](#games): a maze seen from inside |
+| `sexton [FILE]` | [Digs levels](#games) for `crypts`, in a window |
+| `cairn` | [A game](#games): falling stones that must leave no gaps |
+| `omens [1-3]` | [A game](#games): find what is buried in a field |
+| `patience` | [A game](#games): the card game for one |
+| `regicide [1-3\|wait\|HOST]` | [A game](#games): chess against the machine or another player |
+| `hearse [1-3]` | [A game](#games): a race of hearses, in three dimensions; the number is the course |
+| `effigy [FILE.obj]` | Shows a [model](#models) in space, which can be turned |
+| `dirge [FILE or DIRECTORY]...` | [Plays songs and WAV files](#music), or a song from its input |
+| `elegy [FILE or DIRECTORY]...` | [The music player](#player), in a window of the desktop |
+| `requiem [FILE]` | [Writes songs](#music) |
+| `ivory [FILE]` | [A piano](#music), which records into a song |
+| `dirge -o NEW.wav FILE` | Makes a WAV file of a song or another WAV file |
+| `medium [ADDRESS or /PATH/FILE]` | [The browser](#browser), in a window of the desktop |
+| `/sbin/login` | Asks for a name and a password, and runs that user's shell |
+| `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
+| `/sbin/adduser NAME GROUP` | Puts an account in a group, and makes the group if needed |
+| `/sbin/module` | Lists the loaded kernel modules and the bytes each takes |
+| `/sbin/module load FILE...`, `/sbin/module unload NAME...` | Loads and unloads modules. A FILE without a `/` is looked for in `/lib/modules`. `module boot`, which init runs, loads `card` if there is a network card, and what `/etc/modules` names |
+| `/sbin/mknod PATH NUMBER` | Makes a device node for the driver with that number |
+| `/sbin/net` | Shows the network card, address, gateway and name server |
+| `/sbin/net ADDRESS/BITS [GATEWAY [NAMES]]` | Sets them, until the machine stops. Only for root |
+| `/sbin/net auto` | Asks the network for them. Only for root. `net boot`, which init runs, takes them from `/etc/network` if it exists, and otherwise does this |
+| `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
+| `possess [NAME...]` | [Runs other systems as guests](#guests). Only for root |
+| `/sbin/mkfs DEVICE` | Makes an empty file system. **Erases the disk** |
+| `/sbin/fsck [-r] DEVICE` | Checks a file system, and with `-r` repairs it. Status 0: no errors; 1: repaired; 4: errors left; 8: can't check it |
+| `/sbin/install` | Puts InvisOS on disk 0. Only for `scripts/install.sh`, which boots it as init |
+| `/bin/sh` | The shell |
+| `su [NAME]` | A shell as another user, root if NAME is left out. Asks for that user's password, except from root |
+| `passwd [NAME]` | Changes your password; root can change anyone's |
+| `id [NAME]` | Shows your user and groups, or those of an account |
+| `chmod MODE FILE...` | Sets permissions, as an octal number such as 644 |
+| `chown USER[:GROUP] FILE...` | Gives files to a user and a group. Only for root |
+| `echo [WORD...]` | Writes its words and a newline |
+| `cat [FILE...]` | Writes the files, or its input if none is named |
+| `ls [-l] [PATH...]` | Lists directories. `-l` adds type and permissions, links, owner, group, and size or device number |
+| `cp OLD NEW`, `cp OLD... DIRECTORY` | Copies files |
+| `mv OLD NEW`, `mv OLD... DIRECTORY` | Renames or moves files and directories |
+| `ln [-s] OLD NEW` | Gives a file another name; with `-s`, makes a symbolic link |
+| `rm FILE...` | Removes files |
+| `mkdir DIRECTORY...`, `rmdir DIRECTORY...` | Makes directories; removes empty ones |
+| `pwd` | Writes the working directory |
+| `mount DEVICE DIRECTORY`, `umount DIRECTORY...` | Attaches and detaches the file system of a disk |
+| `cmp FILE1 FILE2` | Says where two files start to differ. Status 0: they are the same |
+| `manifest PROGRAM.veil -o PROGRAM.iasm` | The compiler for [Veil](#veil) |
+| `conjure FILE` | An editor for Veil: shows a hidden file in readable form and saves it hidden. Other text, such as `.iasm`, it only shows |
+| `unveil FILE...` | Writes hidden files in readable form |
+| `veil FILE [NEW]` | Hides a readable file, in its place or in NEW |
+| `asm PROGRAM.iasm -o PROGRAM.i` | The assembler |
+| `ld [--base ADDRESS] MODULE.i... [--library MODULE.i...] -o IMAGE.i` | The linker |
+| `rebuild [-r ROOT] [NAME...]` | Makes programs again from `/src` |
+| `wc` | Counts lines, words and bytes |
+| `head [-n N]` | Copies the first N lines, 10 if N is left out |
+| `tail [-n N] [-c N] [FILE...]` | The last N lines, 10 if N is left out, or the last N bytes |
+| `less [FILE...]` | [Shows text](#searching) a screenful at a time |
+| `grep [-cilnqrv] PATTERN [FILE...]` | [The lines that fit a pattern](#searching) |
+| `find [PATH...] [WHAT...]` | [The files](#searching) below a directory that fit what is asked for; can remove them |
+| `sort [-nru] [FILE...]` | Puts lines in order; `-n` by number, `-r` backwards, `-u` each only once |
+| `uniq [-cdu] [FILE]` | Leaves out a line that is the same as the one before it; `-c` counts them |
+| `diff [-iq] OLD NEW` | Which lines differ between two files. Status 0: none |
+| `tar -c\|-t\|-x [-f FILE] [-v] [PATH...]` | [Keeps many files in one](#packing), lists them, or takes them out |
+| `gzip [-cdf] [FILE...]` | [Packs files smaller](#packing); `-d` unpacks them |
+| `man [NAME]`, `man -k WORD` | [The manual](#searching): a program's page or a chapter; pages about a word |
+| `date [+FORMAT]`, `date -s MOMENT` | The day and time, in UTC; root can set them |
+| `ps [-l]` | The processes, and with `-l` more about each |
+| `top` | The processes, how busy each is and how much memory it has, afresh every second. `q` leaves |
+| `df [PATH...]` | How much of a file system is used, in blocks of 1024 bytes |
+| `du [-as] [PATH...]` | How much each directory takes, in the same blocks |
+| `yes [WORD]` | Writes WORD, or `y`, until something stops it |
+| `true`, `false` | End with status 0 and 1 |
+| `sleep SECONDS` | Waits that long |
+| `kill [-SIGNAL] PID...` | Sends a signal, by number; `SIGTERM` if left out |
+| `nice [-n N] [COMMAND...]` | Runs a command with its nice value N higher, 10 if left out, so that others go first. Only root can give a negative N. Without a command, shows the nice value |
+| `time COMMAND...` | Runs a command, then says how long it took and how much of that it ran |
+| `ping [-n N] HOST` | Asks a machine to answer, N times, 4 if left out. Status 0: it did |
+| `lookup NAME` | Asks the name server for an address |
+| `nc HOST PORT`, `nc -l PORT` | Connects to a port, or waits for one connection; sends its input and writes what comes |
+| `ouija call [-uvx] [-w SECONDS] HOST PORT` | [Connects to a port](#ouija), over TCP, or UDP with `-u`; sends its input and writes what comes |
+| `ouija listen [-kuvx] [-w SECONDS] PORT` | The same, with who connects; with `-k` one after another |
+| `ouija knock [-v] [-w SECONDS] HOST PORTS` | Says which ports are open. PORTS is such as `22,80-99` |
+| `ouija relay [-v] [-w SECONDS] PORT HOST PORT` | Passes connections on to another machine |
+| `ouija serve [-v] PORT DIRECTORY` | Shows files to web browsers |
+| `ouija trace [-w SECONDS] HOST` | Says which machines pass packets on to another |
+| `get [http[s]://]HOST[:PORT][/PATH] [FILE]` | Downloads from a web server, to FILE or its output. Goes where the server sends it, up to five times, but never from `https` to `http`. Status 0: it has the whole page |
+| `uname` | Names the kernel |
+
+### Looking and searching {#searching}
+
+`man` has a page for each program, and all the chapters of this manual: `man grep`, `man shell`, or `man` alone for a list. A program's
+page is the comment at the top of its source, so the two can't disagree. The pages are files in `/lib/man`.
+
+`less` shows them, and any other text. Space and `b` go a screen forward and back, Enter and `k` a line, `g` and `G` to the start and the
+end, `/TEXT` looks for a text and `n` for the same again; `q` leaves. A line too wide for the terminal goes on below.
+
+```text
+$ grep -r -n 'gho?st' /src/include
+$ find /home -name '*.txt' -size +10
+$ sort names | uniq -c | sort -n -r | head -n 5
+$ ps | grep sleep
+```
+
+A pattern of `grep` knows `.`, `*`, `+`, `?`, `[a-z]`, `[^a-z]`, `^`, `$` and `\`. There are no brackets for groups and no `|`. The patterns of
+`find` are those of the shell; put them in quotes, or the shell expands them first. None of these programs follows a symbolic link
+on its way down, so a ring of them does no harm.
+
+### Packing files {#packing}
+
+`tar` and `gzip` use the usual forms, so archives can go to other systems and come from them:
+
+```text
+$ tar -c letters | gzip > letters.tar.gz
+$ gzip -d < letters.tar.gz | tar -t
+$ gzip -d < letters.tar.gz | tar -x
+```
+
+An archive has files, directories and symbolic links, with their permissions. What is taken out always lands below the working directory: a `/` at the start
+of a name is left out, and a name with `..` in it is refused. A file for `gzip` must be smaller than 4 MiB, and may have 8 MiB once it is unpacked.
+
+## The desktop {#desktop}
+
+`seance` is the desktop, written in Veil. On a machine with a screen, as in VirtualBox, init starts it, and it asks for a name and a
+password. When the machine has just started and has a sound card, a few bells sound then. F1 there, or *text login*, gives the login of the console instead. With a screen, `seance` also starts from a shell.
+
+Windows are apparitions in drifting fog. The one in use is nearly solid, with a green outline. The others fade until only an outline and a
+title are left, and come back when the pointer nears them. Drag a window by its title, and close it with the `x`.
+
+The strip at the bottom starts a `shell`, `files`, the `web` or the `hour`, hides the windows, switches to calm, leaves, and shows the time, in UTC. If there is a sound card, it also
+starts [the music player](#player) with `music`, and shows how loud all sound is: turn the wheel over it, or click on it for silence. The keys for that which some keyboards have work too.
+
+| Key | What it does |
+| --- | --- |
+| F1 | Hides every window, or brings them back |
+| F2 | Opens a shell |
+| F3 | Goes to the window farthest back |
+| F4 | Closes the window in use |
+
+Other keys go to the window in use. The wheel scrolls a terminal back, or moves through the file in `conjure`.
+
+In the file window, files that end in `.i` or `.veil` are empty outlines until the pointer reveals their name and what is in them. A click opens
+a directory, or a `.veil` file or text that can be seen, such as `.iasm`, in `conjure`. The wheel moves the list, or, when the pointer is on the
+right, what is in the file.
+
+Calm mode has no fog, no fading, no tails, no bells at the start, and no sounds when windows come and go. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`.
+
+A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
+`happening` waits for a key, the pointer or the end. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
+
+## Games {#games}
+
+Games run in windows of the desktop, so start them from a shell there. They have sound if the machine has a sound card.
+
+`serpent` is steered with the arrows. It ends at the walls and at the snake itself; Enter begins again.
+
+In `cairn` stones fall, and a full row crumbles. Left and right push a stone, up turns it and Z turns it the other way, down hurries it, and Space drops
+it. P waits. The more rows are gone, the faster they fall.
+
+`omens` hides things under a field of 9 × 9, 16 × 16 or 30 × 16 places; the number says which. The left button opens a place, and a number there says how many
+of the eight around it hold something. The right button marks a place. Once a number has as many marks around it, the left button on it opens the rest. The
+keys do the same: arrows, Space and M. Nothing is ever under the first place.
+
+`patience` is Klondike, one card at a time. Drag cards, or click on one and it goes where it can. A click on the pile at the upper left turns the next card,
+U takes a move back, as often as you like up to 256 moves, and N deals again.
+
+`regicide` knows all rules of chess, with castling, taking in passing, and the draws by repetition and by too few pieces, but not the one after fifty moves. Click on a
+piece, then on one of the places that light up. The machine thinks further ahead the higher the number is. S changes sides, U takes back your last move, and N begins again.
+
+`serpent` and `regicide` can be played by two, on two machines that reach each other over the network. One player types `serpent wait`, the other
+`serpent HOST` with the name or address of the first machine; the same goes for `regicide`. In `serpent` whoever hits a wall or a snake has lost, and the next round begins
+once both have pressed Enter. In `regicide` who waited has white, there is no undo, and when the game is over N begins another one with the sides changed,
+once both want it. The games use UDP port 2666. Nothing they send is encrypted.
+
+`crypts` is a maze seen from inside. Light every candle, then find the gate, which leads to the next of three levels. Ghosts come through walls and
+take your light. Some walls can't be seen, only felt.
+
+| Key in `crypts` | What it does |
+| --- | --- |
+| W, S, up, down | Walk; with Shift, run |
+| A, D | Step aside |
+| Left, right | Turn |
+| E | Opens a door |
+| Space | The lantern: drives off ghosts in front of you |
+| Q, held | Lifts the veil: shows the walls that can't be seen |
+| Tab, held | A map of what you have seen |
+
+`hearse` is a race over three laps through a graveyard at night, against three others. Up and down or W and S drive and brake, left and right or A and D steer.
+On the grass a hearse is slow and slides. P waits, and Enter begins again when the race is over. The best time of each course is kept.
+
+`crypts LEVEL` plays a level of your own, and `sexton LEVEL` is where you dig it. Choose a tool on the right, or type its sign, and draw with the left button; the right one fills
+the ground in again. The arrows and Space do the same. It says whether every candle and the gate can be reached. S saves, P saves and plays, and U takes back. Without a
+name the file is `crypt` in your home directory.
+
+A level is a text with up to 32 lines of 32 characters: `#`, `%` and `=` are walls, `+` a door, `i` a wall that can't be seen, `x` the
+gate, `k` a candle, `g` a ghost, `@` the start, and anything else floor.
+
+A game of your own begins with `revel.veil`, which has the frames, keys, pictures, chance and best scores; `serpent.veil` is a short example. `chant.veil` makes sounds,
+`tide.veil` has sines and roots, `crown.veil` the rules of chess and the search for a good move, and `tether.veil` ties two
+programs together over the network: every number that one says, the other hears once and in order, even if packets get lost.
+
+A game in space summons `aether.veil`: a *body* of corners and faces, with or without a texture, is shown where a *turn* says, as an eye sees it, with light and fog. The
+display draws the triangles. `carcass.veil` makes bodies from boxes and wheels, and `effigy.veil` is a short example.
+
+## Models {#models}
+
+`effigy statue.obj` shows a model from a file of the usual format `.obj`, which most programs for models can write. Drag it with the left button or use the arrows; W and S come nearer and
+go away, Space stops it and lets it turn, and L moves the light. It takes corners, faces and, from the file that `mtllib` names, plain colours; textures and
+smooth shading are left out. A model may have 8192 corners and 12,000 triangles. Without a file it shows the hearse of the game.
+
+## The music player {#player}
+
+*music* in the strip starts `elegy`, or `elegy FILE` or `elegy DIRECTORY` in a shell, which plays that at once. Without one it lists the songs in `/lib/songs` and
+what is in the directory `music` in your home, if there is one: songs and WAV files. Files that are neither don't show. Click on a title to hear it. The picture beside it is a different one for each
+title, and the ghost in it sings as loud as the music is. Below are the tones that are heard now, from low to high.
+
+Click on the line at the bottom, or drag its mark, to go to another place in the song. *shuffle* mixes the list, and *repeat* plays all of it again and again, or with another click only this song. The line on the right is the
+volume of this program alone; the wheel changes it too, when the pointer is in the lower part. A click on the heart before a title says that you love it, and *loved* shows only those. The hearts, the volume, *shuffle* and *repeat* are kept
+in the file `.elegy` in your home.
+
+| Key in `elegy` | What it does |
+| --- | --- |
+| Space | Waits, or goes on |
+| Up, down, Enter | Chooses a title in the list, and plays it |
+| Left, right | Five seconds back, or on |
+| `n`, `p` | The next one, the one before |
+| `f`, `l` | Loves the chosen title, or no longer; shows the loved ones, or all |
+| `s`, `r` | Shuffle; repeat |
+| `+`, `-` | Louder, softer |
+| `q` | Ends it |
+
+Fifteen songs come with InvisOS. *Overpass*, *Cellar*, *Fog*, *Catacombs*, *Waltz of the Uninvited*, *Lullaby for a Small Ghost* and *Vigil* are its own. The others are arrangements of old music:
+*For Elise* and *Moonlight* after Beethoven, *The Mountain King* after Grieg, *Funeral March* after Chopin, *Gymnopedie* after Satie, and *Greensleeves*, *The Pedlar* and *Day of Wrath*, whose authors nobody knows.
+
+## Music {#music}
+
+`dirge /lib/songs/vigil` plays a song without the mouse, and without the desktop too. It takes any number of songs, WAV files and directories with them, and plays one after another. From a shell in the
+desktop it has a window with the list and a picture of the sound. Space makes it wait, `n` and `p` go to the next one and the one before, and `q` ends it. Click on a name to hear it, or
+on the line to go there. WAV files may have 8 to 32 bits, whole numbers, any rate and up to eight ears, of which two are heard.
+
+A song is a text:
+
+```text
+tempo 100                       # beats in a minute, each of four steps
+echo 300 90                     # milliseconds late, up to 680, and how loud, 0 to 200
+voice lead square 90 10 60      # name, wave, loudness 0 to 256, milliseconds to rise and to fade
+lead c4 - e4 . | g#4 - - .      # a word for each step
+```
+
+A note has its octave behind it; `a4` is 440 Hz. `-` holds the note before, `.` is silence, and `|` is only for the eye. A voice that has several lines goes
+on where the one before ended. There are up to eight voices of 2048 steps, and the waves are `square`, `saw`, `triangle`, `noise` and `smooth`. If a line isn't right, `dirge` says
+which. `requiem FILE` writes such songs on the desktop, without the text; without a name the file is `song` in your home directory. Each voice has a column, with its name and its sound at the top and
+a line for each step below. The arrows go anywhere, and on the lines at the top `+` and `-`, or the wheel, change the sound. Type on the first line to rename the voice. What
+remarks a file had is lost when it is written.
+
+| Key in `requiem` | What it does |
+| --- | --- |
+| `zsxdcvgbhnjm`, `q2w3er5t6y7ui` | Notes, on two rows that are laid out like a piano's keys; `[` and `]` change the octave |
+| `-`, `.`, Backspace | Holds the note before; silence; clears the step before |
+| Space | Plays from here, or stops |
+| `I`, `D` | Puts a step in here, or takes it out, in this voice |
+| `C`, `V` | Copies 16 steps, and puts them here |
+| `N`, `X` | A new voice; removes this one |
+| `<` `>`, `(` `)`, `{` `}` | Tempo; how late the echo is, and how loud |
+| `W`, `E`, `Q` | Writes the song; makes a WAV file beside it; ends |
+
+`ivory FILE` is a piano. The same two rows of keys play it, by where they are on the keyboard, or click on it. Up and down change the octave, left and right the sound, and Enter plays the song. Space
+records: after four beats the song plays, and you play with it until the next Space. Enter then puts it into the song as new voices, each note at the nearest step, and Backspace throws it away.
+
+If the first line of a song is a remark such as `# Vigil: a slow round for an empty house`, `elegy` shows it as the title and what is said about it.
+
+Programs read and play songs with `hymn.veil`, and WAV files with `knell.veil`. `choir.veil` plays a song while the program does other things, and `procession.veil`
+is the list and the player that `dirge` and `elegy` share.
+
+## The browser {#browser}
+
+`medium` shows pages of the web. *web* in the strip starts it, or `medium ADDRESS` in a shell; `medium /PATH/FILE` shows a file. Click on the
+address, type another one and press Enter. Without `http://` in front it is an `https` address.
+
+| Key | What it does |
+| --- | --- |
+| Arrows, PageUp, PageDown, Space, Home, End, the wheel | Move the page |
+| Backspace, or `<` | Goes back |
+| Ctrl-R, or *again* | Loads the page again |
+| Ctrl-L | Goes to the address |
+| Tab | Goes to the next field of a form; Enter there sends it |
+| Escape, or *stop* | Leaves the field, or stops loading |
+
+The line at the bottom says where the link under the pointer leads, what is happening, or what the page is called. Text shows while the rest of the
+page is still coming.
+
+It is a browser for reading. It has no JavaScript, so most sites where one logs in don't work. It reads style sheets for colours, bold and
+leaning letters, sizes, centring and what is hidden, but not for where things go on the page, so a page looks plainer than elsewhere: menus come first,
+and the text further down. The window is dark, so the colours of a page made for white paper are turned round, light for dark, with the same
+hues; a page that is dark itself keeps them. Letters outside ASCII become similar ones, or a hollow box.
+
+Pictures come after the text, PNG and JPEG; the line at the bottom counts them. Others, such as GIF and SVG, show what they would show, in words.
+
+Its first page can search Wikipedia. Sites may leave cookies, but only until the window closes, and each site gets only its own. A form on an `https`
+page is never sent without encryption.
+
+> Our encryption was made for InvisOS and nobody else has examined it. Don't give `medium` secrets that matter.
+
+## Other systems as guests {#guests}
+
+InvisOS can run other operating systems beside itself, each on a virtual PC of its own: PWNY's PwnSlopSy, CATG64, or another InvisOS. That needs
+a PC with an AMD processor, and InvisOS on it without Linux below. On Linux, QEMU with KVM gives such a PC. `scripts/qemu.sh` boots the
+same disk as `make run` in it, with a second disk that has the guests:
+
+```sh
+python3 os/pack.py guests.img catg64:512=os.img,apps.img pwnslopsy:128=pwnslopsy.img
+scripts/qemu.sh guests.img
+```
+
+The first command is from the PWNY project. It packs copies of the systems' disks into one image, with the memory that each gets in MiB. A system boots from
+its first disk. In InvisOS, as root:
+
+```text
+$ possess catg64
+help shows the commands.
+possess> show catg64
+```
+
+| Command | What it does |
+| --- | --- |
+| `guests` | Lists them |
+| `start NAME` | Turns one on. Two can be on at once |
+| `show NAME` | Gives it the screen, the keyboard and the mouse. **Alt+F1 leads back.** From one guest, Alt+F2 and Alt+F3 go to the first and the second; at the prompt they do nothing |
+| `end NAME` | Turns it off, as if the power failed |
+| `count` | How often a second each was stopped since the last `count`, and why |
+| `run COMMAND` | Runs a program of InvisOS and waits for it, while the guests go on: `run ping -n 2 10.0.2.16` |
+| `leave` | Ends all of them, and `possess` |
+
+`possess NAME...` starts the named ones at once. What a guest writes to its serial port goes to that of the PC, with its name in front. Its
+disk is written for real, on the packed image, so shut a system down before you end it.
+
+**What a guest has.** A processor in 16-bit mode, as a BIOS leaves it; the memory it was packed with; up to four IDE disks; a PS/2 keyboard and
+mouse with a wheel; a timer, two interrupt controllers, a clock and a serial port that nobody can type at; and a graphics card like VirtualBox's, which offers pictures
+up to the size of your screen. A smaller one is in the middle, and of a larger one, which InvisOS as a guest may make, only the middle shows. Its network card is
+described below. It has no sound, one processor, and no virtual machines of its own. On a
+screen with text, signs that aren't ASCII are replaced by what looks most like them.
+
+**Network.** Each guest has an Intel 82540EM card with an address of its own, made from that of the PC's card. The guests, InvisOS and
+whatever the PC's cable leads to are one network. So each guest gets its own IP address by DHCP, and all of them reach each other and the
+outside. If the PC has no card, only the guests reach each other. The card never interrupts, and `possess` looks at its registers a
+thousand times a second. That is enough for the drivers of CATG64, PwnSlopSy and InvisOS, but not for Linux's. Up to 127 frames wait for a
+guest that is busy; more are lost.
+
+**How it works.** The host, `crates/invis-box`, only runs the guest's processor. Whenever the guest uses a port, calls the BIOS or sleeps,
+it stops, and `possess` does what the PC would have done: `organs.veil` is its devices, `rites.veil` its BIOS. Each guest runs for up to 4
+milliseconds, then the next one.
+
+**How fast it is.** On a Ryzen 7 3700X, with QEMU between, a stop with the smallest answer takes 7 to 8 microseconds. While it reads its disk,
+CATG64 is stopped 50,000 times a second, and shows its prompt 3 seconds after `start`, against 1.9 directly in QEMU. PwnSlopSy needs 0.2 seconds in both. Two
+guests that wait, one with 1000 and one with 100 timer interrupts a second, take about an eighth of one of the PC's processors. That is fast enough
+to leave even the timer and the interrupt controllers in Veil.
+
+## Writing a program {#writing}
+
+All programs are written in [Veil](#veil), and so is nearly all of their library. `main` gets the argument count, the
+arguments and the environment, and what it gives back is the exit status. This is `echo`, in readable form:
+
+```text
+vvv echo [WORD...]: writes its words with a blank between them, and a newline.
+
+summon lib
+
+ghost failed wrong
+    error carved "echo", 0, minus wrong
+    exit 1
+
+ghost main count, words as many many byte
+    drift i from 1 until count
+        glimpse i above 1
+            put_char STDOUT, ' '
+        wrong < put_cstr STDOUT, words v i
+        glimpse wrong under 0
+            failed wrong
+    wrong < put_char STDOUT, '\n'
+    glimpse wrong under 0
+        failed wrong
+    > 0
+```
+
+In assembly a program is a module that includes `userspace/lib/lib.inc` and has a global `main`, with those three in `r1`, `r2`
+and `r3`, and the status in `r0`. The programs of the tests are written like that.
+
+The library, in `userspace/lib/`, follows the kernel's calling convention:
+
+| File | What it has |
+| --- | --- |
+| `lib.veil` | Summon this: what nearly every program needs, which is `calls`, `string`, `io`, `files`, `command` and `groups` |
+| `lib.inc` | The same for assembly: the numbers, and the library's functions as `.extern` |
+| `sys.inc` | Only the numbers: calls, errors, signals, flags, descriptors, the file system's layout |
+| `calls.iasm`, `calls.veil` | A function for each system call built so far, and the same calls and their numbers for Veil. Generated from `syscalls.yaml` |
+| `errors.veil` | `error_text`, the words for each error. Also generated |
+| `start.iasm` | `start`, `signal`, which sets a handler, and `decode` (a `.string` into bytes) |
+| `string.veil` | `strlen`, `same`, `number_in`, `format_number`, and `append` to build strings |
+| `io.veil` | `write_all`, `put_cstr`, `put_string`, `put_char`, `put_number`, `whisper`, `error` |
+| `files.veil` | `read_file`, `copy_file`, `join_path`, `base_name`, `is_directory`, `run_program` |
+| `arguments.veil` | `each_argument` and `transfer`, the main loops of programs like `rm` and `cp` |
+| `command.veil` | `exec_command`, which finds a command in `/bin` or `/sbin` and becomes it |
+| `threads.iasm` | `thread_start`, `thread_wait`, `lock_take` and `lock_free`. See below |
+| `hosts.veil` | `resolve` and `find_host` (a name into an address), `dial` (a stream to it), `read_host`, `put_host`, and reading `/etc/network` |
+| `records.veil` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
+| `lines.veil` | `next_line`: a file one line at a time |
+| `delve.veil` | `delve`: everything below a directory. It calls the program's `met` for each file |
+| `semblance.veil` | `resembles`: whether a name fits a pattern such as `*.txt` |
+| `vigil.veil` | The calendar: seconds since 1970 become a date, and back |
+| `gaze.veil`, `quill.veil` | The size of the terminal and its keys, for programs that fill it; and the shell's line editing |
+| `accounts.veil` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
+| `password.veil` | `password_check` and `password_line`: hashing passwords, with `digest` |
+| `digest.veil` | `digest_start`, `digest_add` and `digest_end`: SHA-256, SHA-384 and SHA-512. `mac_start` and so on for HMAC, `key_extract` and `key_expand` for HKDF |
+| `mist.veil` | `mist_hide` and `mist_lift`: ChaCha20-Poly1305, which hides a text and notices any change to it. |
+| `pact.veil` | `pact_offer` and `pact_agree`: X25519, with which two sides agree on a secret |
+| `curves.veil`, `seals.veil` | `curve_check`, and `seal_check` and `seal_check_pss`: checking ECDSA and RSA signatures |
+| `witness.veil` | `witness_check`: is a server who it says it is? Reads its certificates and follows them up to `/etc/trust`. `witness_reason` says in words why not, and `witness_signed` whether the server signed something |
+| `shroud.veil` | `shroud_open`, `shroud_read`, `shroud_write` and `shroud_close`: TLS 1.3 over a stream that `dial` gave. They give a negative number if something is wrong, and `shroud_reason` says what |
+| `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption; `errand_send` also sends a form, and `errand_next` asks for another page over the same connection. `address_join` says where a link leads, and `errand_reason` what went wrong |
+| `bones.veil` | `bones_begin`, `bones_take` and `bones_end`: the tree of a web page, read piece by piece. `bone`, `bone_text` and `bone_says` look at it. No page is an error |
+| `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use` |
+| `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG and JPEG into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
+| `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |
+| `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
+| `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment and whether it is shown |
+| `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |
+| `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
+| `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |
+| `opcodes.veil` | The opcode table, for `asm`. Generated from `opcodes.yaml` |
+| `numbers.veil` | The numbers of errors, signals, flags and requests, for the kernel and programs. Generated from `syscalls.yaml` |
+| `invisfs.veil` | The layout of the disk, for `mkfs` and `fsck`. Generated from `include/invisfs.inc` |
+| `veil.iasm` | What every program in Veil needs while it runs, and `parse_number` for assembly |
+| `hidden.veil` | `reveal` and `conceal`: reading and writing Veil files |
+
+Those that begin with `grave` are modules of their own, as [the last appendix](#veil) explains; `arguments`, `opcodes`, `invisfs`,
+`hidden` and the files for drawing become part of the program that summons them.
+
+Text from `.string`, or `carved "text"`, is stored as groups, two for each byte, so a program turns it into bytes
+with `decode` before passing it to the kernel; `put_string` does that itself.
+
+A program starts a thread with `thread_start`: a function in `r1` and its argument in `r2`. It gets
+a stack of 256 KiB, and at most 48 can exist at once. Wait for each with
+`thread_wait`, which also gives the stack back. A lock is an 8-byte word that starts as 0, and is
+aligned: between `lock_take` and `lock_free`, with its address in `r1`, no other thread has it.
+Functions that keep data in the library's own memory, such as `stat`'s helpers and
+`run_program`, are not for two threads at once. [Threads](#threads) says how the kernel sees them.
+
+To draw, use `glass` from Veil (`userspace/lib/glass.veil`): `glass_open` takes the screen, ghosts such as `fill`, `paste` and `stamp`
+collect drawings on it or on a picture in memory, and `glass_flush` has them done. `pointer_next` waits for the mouse.
+`tests/screen/draw/` is an example. `terminal_start`, from `terminal.veil`, runs a program on a terminal of its own.
+
+To write a driver, see [Loadable modules](#modules). Put it in `modules/NAME.veil`, and it becomes
+`/lib/modules/NAME`; or make one inside InvisOS with
+`manifest /src/modules/zero.veil -o /tmp/zero.iasm` and then `asm /tmp/zero.iasm -o /lib/modules/zero`.
+
+To add a program, put `NAME.iasm` or `NAME.veil` in `userspace/bin`, run `make invis`, then `make run`.
+
+## Writing in Veil {#writing-veil}
+
+Veil is easier than assembly, and its source is invisible. [The last appendix](#veil) has the whole language. Inside InvisOS,
+`conjure` edits it:
+
+```text
+$ conjure /tmp/hello.veil
+```
+
+The arrows, Home, End, Page Up and Page Down move, and Enter keeps the indentation, so type the
+four spaces only on the first line of a block. Pasted text stays as it is. The wheel, or Ctrl with
+the up or down arrow, moves the view, and the cursor only to keep it on the screen. Ctrl-W writes the file and Ctrl-X leaves. Type this:
+
+```text
+summon lib
+
+ghost six n
+    > n times 6
+
+ghost main
+    whisper six 7
+    > 0
+```
+
+Then, once root has run `rebuild` so that the library's `.i` files are there:
+
+```text
+$ manifest /tmp/hello.veil -o /tmp/hello.iasm
+$ asm /tmp/hello.iasm -o /tmp/hello.i
+$ cd /src/userspace/lib
+$ ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i veil.i -o /tmp/hello
+$ /tmp/hello
+42
+```
+
+`cat` shows nothing of `/tmp/hello.veil`; `unveil` does. For a program in `/src/userspace/bin`, `rebuild NAME` does all the steps.
+On Linux, `scripts/veil.py show` and `hide` take the place of `conjure`, and `make invis` compiles.
+
+## Rebuilding InvisOS {#rebuild}
+
+InvisOS can make its own programs. As root:
+
+```text
+$ rebuild
+```
+
+This compiles and assembles everything in `/src/userspace`, links the programs, and puts them in
+`/bin` and `/sbin`, where they replace the ones in use. `rebuild cat ls` makes only those two, and
+`rebuild -r /tmp` puts them in `/tmp/bin` and `/tmp/sbin` instead. Everything together takes about
+20 seconds. It stops at the first mistake, and each program is replaced only when its new file is
+whole. If a program you need no longer works, `make run` can't tell, because the files on your
+Linux system have not changed: delete `images/invisos.img.programs` and the next `make run` installs
+them all again.
+
+Every program comes out byte for byte the same as on Linux, and the compiler is one of them. The test
+`tests/disk/rebuild/` checks that, and then rebuilds with the rebuilt tools. The kernel is not
+rebuilt, as it isn't on the disk: the VM loads it from `build/kernel.i`.
+
+For assembly there is no editor, but `cat > FILE`, ended by Ctrl-D, is enough for a small program:
+
+```text
+$ cat > /tmp/hello.iasm
+    .include "/src/userspace/lib/lib.inc"
+    .global main
+main:
+    LIT r1, STDOUT
+    LEA r2, text
+    CALL put_string
+    CLEAR r0
+    RET
+text: .string "Made inside InvisOS\n"
+$ asm /tmp/hello.iasm -o /tmp/hello.i
+$ cd /src/userspace/lib
+$ ld --base 0x1_0000 /tmp/hello.i --library start.i calls.i io.i errors.i string.i -o /tmp/hello
+$ /tmp/hello
+Made inside InvisOS
+```
+
+The library's `.i` files are there once root has run `rebuild`.

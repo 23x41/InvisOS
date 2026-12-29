@@ -1,0 +1,1 @@
+rm FILE...: removes files. Directories are for rmdir.

@@ -1,0 +1,2 @@
+mknod PATH NUMBER: makes a device node for the driver with that number, which everyone may
+read and write. Only for root.

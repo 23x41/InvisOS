@@ -1,0 +1,2 @@
+chown USER[:GROUP] FILE...: gives files to a user, and a group. Both can be names or
+numbers. Only root may. A program stops running as its owner.

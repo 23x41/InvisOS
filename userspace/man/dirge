@@ -1,0 +1,5 @@
+dirge [FILE or DIRECTORY]...: plays songs (userspace/lib/hymn.veil says how one is written) and WAV files, one after
+another. On the desktop it has a window with a list and a picture of the sound. Without a file, or as "-", it
+plays the song that it reads from its input, without a window.
+
+dirge -o NEW.wav FILE: makes a WAV file of it.

@@ -1,0 +1,1 @@
+echo [WORD...]: writes its words with a blank between them, and a newline.

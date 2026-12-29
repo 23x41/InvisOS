@@ -1,0 +1,5 @@
+rebuild [-r ROOT] [NAME...]: makes the programs of InvisOS again from their source in
+/src, with manifest, asm and ld: first the library, then each program of
+/src/userspace/bin and sbin, or only those named. They replace the ones in /bin and /sbin,
+or go in ROOT/bin and ROOT/sbin. It says which program it is at, and stops at the first
+mistake. Nothing is replaced by half a program: ld puts each in its place when it is whole.

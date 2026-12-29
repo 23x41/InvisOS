@@ -26,7 +26,7 @@ TYPES = {"path": "many byte", "old": "many byte", "target": "many byte", "buffer
          "argv": "many many byte", "envp": "many many byte", "fds": "many number",
          "rename new": "many byte", "link new": "many byte", "unload_module name": "many byte", "mount device": "many byte",
          "wait status": "many number", "getgroups buffer": "many number",
-         "setgroups buffer": "many number", "stat buffer": "Status", "fstat buffer": "Status",
+         "setgroups buffer": "many number", "stat buffer": "Status", "fstat buffer": "Status", "statfs buffer": "Floor",
          "read buffer": "veiled many byte", "receive buffer": "veiled many byte",
          "recvfrom buffer": "veiled many byte"}
 HEADER = "; Generated from syscalls.yaml by scripts/syscalls.py. Do not edit: run make invis.\n"
@@ -185,6 +185,14 @@ def veil_numbers(data):
     out.append("\nvvv What stat fills in\nshape Status\n")
     status = next(g["values"] for g in data["constants"] if "STAT_MODE" in g["values"])
     out += [f"    {name[5:].lower()}\n" for name in status if name != "STAT_BYTES"]
+    out.append("\nvvv What statfs fills in\nshape Floor\n")
+    floor = next(g["values"] for g in data["constants"] if "FS_BLOCKS" in g["values"])
+    out += [f"    {name[3:].lower()}\n" for name in floor if name != "FS_BYTES"]
+    out.append("\nvvv What list_processes fills in for each process\nshape Wraith\n")
+    wraith = next(g["values"] for g in data["constants"] if "WRAITH_ID" in g["values"])
+    names = list(wraith)[:list(wraith).index("WRAITH_NAME")]
+    out += [f"    {name[7:].lower()}\n" for name in names]
+    out.append("    hollow name WRAITH_NAME_ROOM\n")
     return veil.hide("".join(out))
 
 

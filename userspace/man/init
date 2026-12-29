@@ -1,0 +1,9 @@
+/sbin/init, the first program (PLAN.md section 11). With a root file system it repairs
+that, has setup make the first accounts if there are none, and then runs login again
+and again, until the input has ended for good; then the kernel stops the machine. On a machine with
+a screen it runs the desktop's login instead, seance, and this one if that fails or someone
+asks for it there.
+
+Without a root file system, or with a boot module named /boot/single, it starts a root
+shell instead, and ends when that does. Whoever can choose the boot modules can read
+the disk anyway, and it is the way back in after forgetting root's password.

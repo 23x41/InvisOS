@@ -1,0 +1,3 @@
+elegy [FILE or DIRECTORY]...: plays music in a window of the desktop. It shows the songs and WAV files of these, or
+of /lib/songs and the directory music in the user's home. What the user loves, the volume and the order are kept in
+.elegy there. dirge plays the same without a mouse.

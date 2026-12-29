@@ -1,0 +1,1 @@
+head [-n N]: copies the first N lines of its input (10 if not given), then ends.

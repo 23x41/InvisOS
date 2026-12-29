@@ -1,0 +1,12 @@
+manifest PROGRAM.veil -o PROGRAM.iasm: the compiler. It makes assembly from Veil, which
+docs/LANGUAGE.md describes, and is itself written in it. At the first mistake it says
+where that is, and ends with status 1.
+
+It goes through each ghost once and writes it at once: expressions become small trees,
+statements don't. What a ghost needs at its start is known only at its end, so its code
+waits in body_text until then.
+
+A file that begins with `grave ADDRESS` isn't a program but a module for the library: anyone can
+call its ghosts, and what it has outside ghosts is kept from that address on. Who summons
+it only needs its names, since the linker adds the module itself. Without an address, as in the
+kernel, what it has is kept in the module itself.

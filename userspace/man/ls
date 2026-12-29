@@ -1,0 +1,4 @@
+ls [-l] [PATH...]: lists directories, or the working directory, by name. With -l
+each line also has the type and permissions, the links, the owner, the group, and the
+size, or a device's number. A symbolic link has no owner or group there, and the line
+says where it points.

@@ -150,7 +150,7 @@ def main():
                 expect(words, one.run("ouija " + words), "usage: ouija")
 
             # Files for web browsers.
-            for line in ("mkdir /tmp/web", "mkdir /tmp/web/d", "cp /bin/asm /tmp/web/asm", "cp /tmp/hi /tmp/web/d/a%41&b.txt",
+            for line in ("mkdir /tmp/web", "mkdir /tmp/web/d", "cp /bin/asm /tmp/web/asm", "cp /tmp/hi '/tmp/web/d/a%41&b.txt'",
                          "mkdir /tmp/web/e", "cp /tmp/hi /tmp/web/e/index.html", "mknod /tmp/web/zero 4"):
                 two.run(line)
             two.start("ouija serve -v 80 /tmp/web", "listening on")

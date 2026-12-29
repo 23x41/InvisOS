@@ -1,0 +1,286 @@
+# Writing programs {#programming}
+
+## A complete program
+
+This is `tests/acceptance/hello.iasm`, the program from chapter 2:
+
+```iasm
+; Prints "Hello, World!" and exits with status 0.
+
+    LEA r1, message
+    CALL print
+    CLEAR r0
+    HALT r0
+
+; Prints the string at r1. Uses r2-r5.
+print:
+    CLEAR r2            ; length so far
+    LIT r5, 27          ; numbers and text count in base 27
+length:
+    LOAD8 r3, r1, 0
+    INC r1
+    CMPI r3, 80         ; >>>> ends the number
+    JZ next
+    MUL r2, r2, r5
+    ADD r2, r2, r3
+    JMP length
+next:
+    TEST r2, r2
+    JZ done
+    LOAD8 r3, r1, 0     ; each byte is two groups: high * 27 + low
+    LOAD8 r4, r1, 1
+    MUL r3, r3, r5
+    ADD r3, r3, r4
+    CLEAR r4            ; device register 0 is the console
+    OUT r4, r3
+    ADDI r1, r1, 2
+    DEC r2
+    JMP next
+done:
+    RET
+
+message:
+    .string "Hello, World!\n"
+```
+
+Step by step:
+
+1. `LEA r1, message` puts the address of the text in `r1`. `CALL print` runs the function and
+   comes back. Then the program halts with status 0, meaning success.
+2. `print` first reads the length, which is a base-27 number. For each group it does
+   `length = length * 27 + digit`, until it meets 80, the end marker.
+3. For each byte of text it reads two groups, combines them as `high * 27 + low`, and sends
+   the result to device register 0, the console.
+4. `TEST r2, r2` sets the zero flag if no bytes are left. `RET` returns to the caller.
+
+The data comes after `HALT`, where the program never runs into it.
+
+## Syntax
+
+```
+label:  LOAD8 r1, r2, 0     ; comment
+```
+
+Instructions are not case-sensitive; labels are. Operands follow the order in
+`opcodes.yaml`. Numbers are decimal, `0x` hex or a character such as `'A'`, and may be
+negative or contain `_`.
+
+| Directive | Output |
+| --- | --- |
+| `.string "text"` | A string. Escapes: `\n \t \r \0 \\ \" \' \xNN \u{NNNN}` |
+| `.num N` | A number |
+| `.group N, ...` | Raw groups, 0-80 |
+| `.zero N` | N groups of 0 |
+| `.equ NAME, N` | Nothing; NAME stands for N wherever a number or address may go, from here on. `-NAME` is minus N |
+| `.include "FILE"` | The lines of FILE, relative to this file. By convention FILE ends in `.inc` |
+
+```sh
+invis-asm program.iasm -o program.i
+invis-asm -d program.i          # disassemble; data may show up as instructions
+invis-vm program.i
+```
+
+Inside InvisOS, `asm program.iasm -o program.i` does the same, and `ld` is the linker
+(`userspace/bin/asm.veil` and `ld.veil`). Both pairs must write the same bytes.
+
+Programs can also be written in Veil (`docs/LANGUAGE.md`). `manifest program.veil -o program.iasm`, inside
+InvisOS, turns that into this assembly. `.veil` files hold the three characters too, but text instead
+of instructions; `LANGUAGE.md` has the encoding.
+
+Constants and included files leave no trace in the `.i` file, so the disassembler shows
+plain numbers.
+
+A few details worth knowing:
+
+- A label can stand on its own line or before an instruction. It may contain letters, digits,
+  `_` and `.`, and can't start with a digit.
+- `JMP r1` means "jump to the label named `r1`". To jump to an address held in a register use
+  `JMPR r1`; to call one, use `CALLR r1`.
+- Register names have no leading zeros: `r5`, not `r05`.
+- `ADDI` and `CMPI` take a number; `ADD` and `CMP` take registers. There is no `SUBI`: add a
+  negative number instead.
+- `.num` is compact but has to be decoded. To reserve working memory, use `.zero N`, which is
+  N bytes of zero.
+- Don't begin a plain program with a 0 group, for example with `.zero`. Files that begin that
+  way are taken for images or objects, so the VM reports `bad header`.
+- An `.equ` constant must be defined before it is used. Numbers that several files need go in
+  a shared file that each one includes, as `userspace/lib/lib.inc` is for programs. An included
+  file shouldn't be named `.iasm`, or it would be assembled on its own as well.
+
+## Common patterns
+
+Repeat something ten times:
+
+```iasm
+    LIT r1, 10
+again:
+    ; ... work that leaves r1 alone ...
+    LOOP r1, again
+```
+
+Echo the keyboard until the input ends. `IN` gives all ones (-1) at the end:
+
+```iasm
+    CLEAR r0                ; device register 0, the console
+next:
+    IN r1, r0
+    CMPI r1, -1
+    JZ end
+    OUT r0, r1
+    JMP next
+end:
+    HALT r0
+```
+
+Keep a register across a call:
+
+```iasm
+    PUSH r1
+    CALL print
+    POP r1
+```
+
+Keep a value in memory:
+
+```iasm
+    LEA r1, counter
+    LOAD64 r2, r1, 0
+    INC r2
+    STORE64 r1, 0, r2
+    CLEAR r0
+    HALT r0
+
+counter: .zero 8
+```
+
+## Programs in several files
+
+A file that shares labels with others is a *module*. `.global` offers a label and `.extern`
+asks for one. All other labels are private, so two modules can both have a `loop`.
+
+The test in `tests/acceptance/linked/` has three modules. `main.iasm` uses labels from the
+other two:
+
+```iasm
+; Prints two strings, one from this module and one from text.iasm, using print from
+; console.iasm. The image starts here although console.iasm is linked first.
+
+    .global start
+    .extern print, greeting
+
+start:
+    LEA r1, greeting
+    CALL print
+    LEA r1, own
+    CALL print
+    CLEAR r0
+    HALT r0
+
+own:
+    .string "Hello from main.\n"
+```
+
+`text.iasm` holds only data:
+
+```iasm
+; Data used by main.iasm.
+
+    .global greeting
+
+greeting:
+    .string "Hello from another module.\n"
+```
+
+`console.iasm` holds the `print` function shown above with `.global print` in front. To build
+and run them:
+
+```sh
+cd tests/acceptance/linked
+PATH=$PATH:$OLDPWD/target/debug
+for m in main text console; do invis-asm $m.iasm -o /tmp/$m.i; done
+invis-ld /tmp/console.i /tmp/main.i /tmp/text.i -o /tmp/linked.i
+invis-vm /tmp/linked.i
+```
+
+```text
+Hello from another module.
+Hello from main.
+```
+
+The order of the modules sets their place in memory, not where the program starts. It starts
+at the label `start`.
+
+A file without `.global` or `.extern` is a plain program: it runs directly and cannot be
+linked. A file with either one is a module, and assembles to an object file.
+
+| Directive | Meaning |
+| --- | --- |
+| `.global NAME, ...` | Other modules may use these labels, which are defined here |
+| `.extern NAME, ...` | These labels are defined in another module |
+
+```sh
+invis-ld main.i console.i -o program.i
+invis-vm program.i
+invis-ld --base 0x8000_0000_0000 kernel/*.i -o kernel.i   # the kernel
+invis-ld --base 0x1_0000 program.i -o user.i              # a user program
+invis-ld --base 0x1_0000 main.i --library lib/*.i -o main.i   # only what it needs of lib
+```
+
+The linker places modules in the order given from the base, which is 0 if not given,
+and writes one image. It starts at the
+label `start`, which exactly one module must make `.global`. Other labels stay private
+to their module. A label operand written as a number is never moved.
+
+## Programs for the kernel
+
+Programs that run under the kernel are linked with `--base 0x1_0000` and use system calls
+instead of `OUT` and `HALT`. A library takes care of the calls and of strings:
+[Writing a program](#writing) shows how, with an example.
+
+## Debugging a program
+
+```sh
+target/debug/invis-dbg program.i
+target/debug/invis-dbg --input keys.txt build/kernel.i /sbin/init=build/root/sbin/init.i \
+    /bin/sh=build/root/bin/sh.i                             # InvisOS, typing keys.txt
+```
+
+```sh
+invis-dbg [--input FILE] program.i [[NAME=]MODULE...]   # FILE is what the program reads
+invis-dbg --reveal file.i          # every group as a number, symbols and escapes
+```
+
+| Command | Action |
+| --- | --- |
+| `s [N]` | Step one instruction, or N |
+| `c` | Continue to a breakpoint, `BREAK`, trap or the end |
+| `b [ADDR]`, `d ADDR` | Set or list breakpoints, delete one |
+| `r` | Registers and flags |
+| `m ADDR [N]` | N bytes of memory |
+| `l [ADDR [N]]` | List N instructions, with their groups as symbols |
+| `restart`, `h`, `q` | Start again, help, quit |
+
+ADDR can be a number, `pc`, `sp` or a register. Memory is shown as the kernel sees it now,
+so kernel addresses work. The debugger always runs in deterministic mode, and all of the
+input file is waiting from the start. Breakpoints are
+kept outside the program, so they never change its memory. Labels are not stored in `.i` files, so
+the debugger shows addresses only. `--reveal` also works on damaged files and points
+out characters that do not belong.
+
+The fastest way to find a bug is usually to put `BREAK` in the assembly just before the
+problem, assemble, start the debugger and use `c`. It stops there, and `s` goes on from the
+next instruction. A `.i` file has no label names, so use `invis-asm -d` or the `l` command to
+find addresses.
+
+This is a real session, one of the project's tests. The commands were `c`, `s` and `c`:
+
+```text
+=>      0  LIT r1, 7                     <<<> <<<v <<>v >>>>
+BREAK at 4
+=>      6  INC r1                        vvv> <<<v
+=>      8  HALT r1                       >>>> v>v> <<<v
+finished with status 8
+```
+
+`=>` marks the next instruction to run and `*` marks a breakpoint. The commands themselves
+don't appear because the test types them from a file.

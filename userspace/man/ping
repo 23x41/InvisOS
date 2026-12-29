@@ -1,0 +1,2 @@
+ping [-n N] HOST: asks a machine to answer, N times or 4, a second apart, and says how long
+each answer took. Status 0 if there was any.

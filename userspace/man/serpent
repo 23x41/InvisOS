@@ -1,0 +1,4 @@
+serpent: it eats wisps and grows. Arrows or WASD steer it, P waits, and Enter begins again.
+
+serpent wait waits for a player on another machine, and serpent HOST plays with one who waits there. Who hits a wall
+or a serpent has lost.

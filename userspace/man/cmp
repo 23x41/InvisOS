@@ -1,0 +1,2 @@
+cmp FILE1 FILE2: compares two files. Ends with status 0 if they are the same; otherwise
+it says where they start to differ, counting bytes from 1, and ends with status 1.

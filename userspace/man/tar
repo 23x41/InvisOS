@@ -1,0 +1,11 @@
+tar: keeps many files in one, as Unix tar does, in the ustar form of 512-byte blocks.
+
+  tar -c [-f FILE] [-v] PATH...   makes an archive of the paths and all below them
+  tar -t [-f FILE] [-v]           says what is in one
+  tar -x [-f FILE] [-v] [PATH...] takes the files out, under the working directory
+
+Without -f, or with -f -, it writes to its output or reads its input, so that tar -c . | gzip > a.tar.gz
+works. With -v each file's name is said as it goes by. Plain files, directories and
+symbolic links are kept, with their permissions and the time they were last changed; what is
+taken out has the time of now. A / in front of a name is left out then, and a name with .. in
+it is refused, so that nothing lands outside the working directory.

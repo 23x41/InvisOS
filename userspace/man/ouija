@@ -1,0 +1,12 @@
+ouija: talks to the other side. One program for work on the network:
+
+  ouija call [-uvx] [-w SECONDS] HOST PORT      connects; sends its input and writes what comes
+  ouija listen [-kuvx] [-w SECONDS] PORT        the same, with whoever connects to the port
+  ouija knock [-v] [-w SECONDS] HOST PORTS      says which ports are open; PORTS is such as 22,80-99
+  ouija relay [-v] [-w SECONDS] PORT HOST PORT  passes connections to the port on to another machine
+  ouija serve [-v] PORT DIRECTORY               shows the files of a directory to web browsers
+  ouija trace [-w SECONDS] HOST                 says which machines pass packets on to another
+
+-u: datagrams (UDP), not a stream (TCP). -k: go on after the first. -v: say what happens.
+-x: show what goes both ways as numbers. -w: give up when nothing has happened for so long.
+Nothing here is encrypted, and serve and relay let in whoever can reach the port.

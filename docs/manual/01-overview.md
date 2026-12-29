@@ -48,7 +48,7 @@ coming back after a break, and an AI agent starting a fresh session.
 | Terminals | Work: line editing, echo, Ctrl-C, raw mode, for the console and for terminals that programs make |
 | Display and mouse | Work: programs draw through `/dev/screen`. See [The display and the pointer](#display) |
 | Desktop | Login, terminals, files and a clock. See [The desktop](#desktop) |
-| Shell and utilities | Work: pipelines, redirection, `cd`, `$?`, and programs such as `ls`, `cp`, `mv` and `cat`. See [The shell and programs](#shell) |
+| Shell and utilities | Work: quotes, variables, patterns, pipelines, redirection, conditions, loops, background jobs and scripts, with history and Tab completion, and programs such as `ls`, `grep`, `find`, `less`, `tar` and `man`. See [The shell and programs](#shell) |
 | Disk, file system | Work: files, directories, links, device nodes, mounting. A sudden stop does no harm. See [The file system](#filesystem) |
 | Users | Work: login, passwords, permissions, `su`. See [Users](#users) |
 | Assembler and linker inside InvisOS | Work: `rebuild` makes every program again from `/src`. See [Rebuilding InvisOS](#rebuild) |

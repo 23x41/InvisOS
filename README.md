@@ -39,7 +39,7 @@ A small Unix-like system, roughly comparable to early Minix, with:
 - virtual memory with separate kernel and user modes
 - a hierarchical file system (InvisFS)
 - device drivers and basic networking
-- a multi-user shell and the usual utilities, such as `ls`, `cat`, `cp` and `mkdir`
+- a multi-user shell and the usual utilities, such as `ls`, `grep`, `find`, `tar` and `man`
 
 In the end **all of its code will be invisible**, including the assembler, linker,
 debugger, compiler and the virtual machine itself. Rust is only used to get started.

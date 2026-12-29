@@ -1,0 +1,5 @@
+install: puts InvisOS on disk 0. It is booted as /sbin/init, with the files to
+install as boot modules under /new: /new/bin/sh becomes /bin/sh. Those under /src and /etc are
+text, the others programs. If the disk holds
+no file system it makes one. Other files on the disk stay as they are, and each
+file is replaced by renaming, so that stopping halfway leaves the old or the new one.

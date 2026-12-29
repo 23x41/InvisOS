@@ -1,0 +1,43 @@
+# screen 700x460
+# disk
+# Reading with less: lines too wide for the window, a screen and a line forward, a text looked for, the end, a line back,
+# and a text that isn't there. Then top, which looks again by itself: how busy the processes are is no two times the
+# same after a change of the kernel, so only what it leaves behind is looked at.
+wait 100
+type seance calm\n
+wait 4000
+type \x1bOQ
+wait 1500
+type less /test/files/leaves\n
+wait 2000
+picture first
+type  j
+wait 500
+picture forward
+type /a moth\n
+wait 1000
+picture found
+type Gk
+wait 1000
+picture end
+type g/a butterfly\n
+wait 1000
+picture missing
+type q
+wait 500
+type top\n
+wait 2500
+type m
+wait 500
+type q
+wait 500
+type echo $?\n
+wait 1000
+picture after
+type exit\n
+wait 1500
+move 148 203
+press 1
+release 1
+wait 1500
+type exit\n

@@ -1,0 +1,16 @@
+grep [-c] [-i] [-l] [-n] [-q] [-r] [-v] PATTERN [FILE...]: writes the lines that fit the
+pattern. Without a file it reads its input; with more than one, each line says which file
+it is from.
+
+  -c  how many lines fit, instead of the lines
+  -i  capitals and small letters count as the same
+  -l  only the names of the files with a line that fits
+  -n  each line says which line of the file it is
+  -q  says nothing; the status says whether anything fit
+  -r  a directory is looked through, and everything below it
+  -v  the lines that don't fit
+
+The pattern knows . for any byte, * for none or more of what came before, + for one or
+more, ? for none or one, [abc] [a-z] [^abc] for one of those bytes, ^ and $ for the start
+and the end of the line, and \c for the byte c itself. Status 0: something fit; 1: nothing
+did; 2: something went wrong. Of a line it looks at the first 8191 bytes.

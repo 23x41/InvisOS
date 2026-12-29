@@ -1,0 +1,2 @@
+requiem [FILE]: writes songs, on the desktop. A song is a table: a column for each voice, and below its name and sound
+a line for each step. FILE, or song in the home directory, is a text that dirge plays (userspace/lib/hymn.veil).

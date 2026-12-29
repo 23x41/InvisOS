@@ -90,6 +90,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `drivers/` | Drivers of terminals, the screen, sound and disks, linked into the kernel |
 | `modules/` | Drivers loaded at run time: object files, installed as `/lib/modules/NAME` |
 | `userspace/` | `sbin/` (init, login, setup, mkfs, fsck and more), `bin/` programs and `lib/`, the library each links with |
+| `userspace/man` | The pages that `man` shows, made by `scripts/manpages.py` from the first comment of each program and from the manual; never edit those. Installed in `/lib/man` |
 | `userspace/songs` | Songs for `elegy` and `dirge`, installed in `/lib/songs` |
 | `tests/debugger/` | Debugger sessions with their expected output |
 | `tests/golden/`, `tests/acceptance/` | Golden-file tests, per-phase acceptance programs |
@@ -130,7 +131,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 
 - `make check`: tools present, `opcodes.yaml` valid, workspace compiles
 - `make test`: unit tests, golden files and acceptance programs
-- `make invis`: regenerate every `.i` from its `.iasm` or `.veil`
+- `make invis`: regenerate every `.i` from its `.iasm` or `.veil`, and the pages of `man`; run it after changing the manual too
 - `make kernel`: link the kernel into `build/kernel.i`
 - `make userspace`: link each program with the library into `build/root`
 - `make run`: boot InvisOS from `images/invisos.img` to `login`, installing it there if

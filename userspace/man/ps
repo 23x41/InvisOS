@@ -1,0 +1,5 @@
+ps [-l]: the processes that there are. With -l each line says more: the process group, the
+session, how kind it is to the others, how much memory it has and how many threads it is.
+
+The state is R for a process that runs or waits for its turn, S for one asleep, W for one in
+the middle of a system call, and Z for one that has ended and waits to be let go.

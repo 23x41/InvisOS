@@ -1,0 +1,5 @@
+effigy [FILE.obj]: shows a model in space, which turns. Drag it with the left button or use the arrows, W and S or
+plus and minus come nearer and go away, Space stops it and lets it turn, and L moves the light. Without a file it shows a hearse.
+
+A file has lines v X Y Z for corners and f 1 2 3 for faces, with three corners or more; what stands behind a / is not
+used. mtllib FILE names another file with lines newmtl NAME and Kd RED GREEN BLUE for colours, and usemtl NAME takes one.

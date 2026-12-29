@@ -17,9 +17,10 @@
     .extern sys_reboot, sys_send, sys_receive, sys_log, sys_wait_word, sys_wake_word
     .extern sys_realtime, sys_socket, sys_bind, sys_listen, sys_accept, sys_connect
     .extern sys_sendto, sys_recvfrom, sys_shutdown, sys_getsockopt, sys_setsockopt, sys_list_modules
+    .extern sys_list_processes, sys_statfs
 
 syscall_dispatch:
-    CMPI r9, 90
+    CMPI r9, 92
     JA sys_none
     LEA r7, call_0              ; every jump takes as much room as the first
     LEA r8, call_1
@@ -120,3 +121,5 @@ call_1:
     JMP sys_getsockopt
     JMP sys_setsockopt
     JMP sys_list_modules
+    JMP sys_list_processes
+    JMP sys_statfs

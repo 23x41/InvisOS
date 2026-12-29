@@ -1,0 +1,187 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ echo "two  spaces" and 'no $expansion'
+two  spaces and no $expansion
+$ name=world
+$ echo hello $name, "hi $name", 'raw $name'
+hello world, hi world, raw $name
+$ echo a"b"c\ d
+abc d
+$ export HOME=/root
+$ echo $HOME and ~
+/root and /root
+$ cd /tmp
+$ mkdir letters
+$ echo one > letters/a.txt
+$ echo two > letters/b.txt
+$ echo three > letters/c.dat
+$ echo letters/*
+letters/a.txt letters/b.txt letters/c.dat
+$ echo letters/*.txt
+letters/a.txt letters/b.txt
+$ echo letters/?.dat
+letters/c.dat
+$ echo letters/[ab].txt
+letters/a.txt letters/b.txt
+$ cat letters/*.txt
+one
+two
+$ echo no/such/*
+no/such/*
+$ for f in letters/*.txt
+> do
+>   echo found $f
+> done
+found letters/a.txt
+found letters/b.txt
+$ if test -d letters; then echo a directory; else echo not one; fi
+a directory
+$ if [ ! -f letters ]; then echo not a file; fi
+not a file
+$ for n in 1 2 3; do echo round $n; done
+round 1
+round 2
+round 3
+$ i=0
+$ while test $i -lt 3; do echo count $i; i=$((i + 1)); done
+count 0
+count 1
+count 2
+$ echo $((2 + 3 * 4)) $(((2 + 3) * 4)) $((7 / 2)) $((7 % 2)) $((2 - 5))
+14 20 3 1 -3
+$ echo $((i > 2)) $((i == 3 && 1 < 2)) $((0x20))
+1 1 32
+$ echo $((1 / 0))
+sh: a division by nothing
+0
+$ until [ -e /tmp/made ]; do echo making; echo x > /tmp/made; done
+making
+$ echo $(echo a command) in a word
+a command in a word
+$ (cd /; pwd)
+/
+$ pwd
+/tmp
+$ echo start > /tmp/log
+$ (echo in a group; echo and more) >> /tmp/log
+$ cat /tmp/log
+start
+in a group
+and more
+$ read first second < /tmp/log
+$ echo [$first] [$second]
+[start] []
+$ sleep 1 &
+[1] 45
+$ jobs
+[1] done   sleep 1
+$ wait
+$ echo 'echo a script, given $1 and $#' > /tmp/script
+$ echo 'exit 4' >> /tmp/script
+$ sh /tmp/script here; echo $?
+a script, given here and 1
+4
+$ echo 'echo sourced, and $name' > /tmp/more
+$ . /tmp/more
+sourced, and world
+$ true && echo and
+and
+$ false || echo or
+or
+$ false && echo never; echo $?
+1
+$ ls nosuch 2> /dev/null; echo $?
+1
+$ ls nosuch 2>&1 | wc -l
+1 5 25
+$ test 2 -gt 1 -a -d /bin; echo $?
+0
+$ test nothing = nothing -o 1 -eq 2; echo $?
+0
+$ set one two three; echo $# $1 $3 "$*"
+3 one three one two three
+$ shift 2; echo $# $1
+1 three
+$ cat /tmp/script 
+echo a script, given $1 and $#
+exit 4
+$ ls /root/
+$ ls /root/
+$ help
+sh: words, with quotes '...' and "...", $NAME, $(COMMAND) and patterns * ? [...]
+  A | B   A ; B   A & B   A && B   A || B   (A)
+  < FILE   > FILE   >> FILE   N> FILE   N>&M
+  if LIST; then LIST; elif LIST; then LIST; else LIST; fi
+  while LIST; do LIST; done     until LIST; do LIST; done
+  for NAME in WORD...; do LIST; done
+The shell itself does: cd, exit, export, unset, set, shift, read, ., source, test, [,
+jobs, fg, wait, help and :. man sh tells the whole of it.
+$ exit
+[kernel] every process has ended; 16008 frames free
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ cat /root/.history
+echo "two  spaces" and 'no $expansion'
+name=world
+echo hello $name, "hi $name", 'raw $name'
+echo a"b"c\ d
+export HOME=/root
+echo $HOME and ~
+cd /tmp
+mkdir letters
+echo one > letters/a.txt
+echo two > letters/b.txt
+echo three > letters/c.dat
+echo letters/*
+echo letters/*.txt
+echo letters/?.dat
+echo letters/[ab].txt
+cat letters/*.txt
+echo no/such/*
+for f in letters/*.txt
+do
+  echo found $f
+done
+if test -d letters; then echo a directory; else echo not one; fi
+if [ ! -f letters ]; then echo not a file; fi
+for n in 1 2 3; do echo round $n; done
+i=0
+while test $i -lt 3; do echo count $i; i=$((i + 1)); done
+echo $((2 + 3 * 4)) $(((2 + 3) * 4)) $((7 / 2)) $((7 % 2)) $((2 - 5))
+echo $((i > 2)) $((i == 3 && 1 < 2)) $((0x20))
+echo $((1 / 0))
+until [ -e /tmp/made ]; do echo making; echo x > /tmp/made; done
+echo $(echo a command) in a word
+(cd /; pwd)
+pwd
+echo start > /tmp/log
+(echo in a group; echo and more) >> /tmp/log
+cat /tmp/log
+read first second < /tmp/log
+echo [$first] [$second]
+sleep 1 &
+jobs
+wait
+echo 'echo a script, given $1 and $#' > /tmp/script
+echo 'exit 4' >> /tmp/script
+sh /tmp/script here; echo $?
+echo 'echo sourced, and $name' > /tmp/more
+. /tmp/more
+true && echo and
+false || echo or
+false && echo never; echo $?
+ls nosuch 2> /dev/null; echo $?
+ls nosuch 2>&1 | wc -l
+test 2 -gt 1 -a -d /bin; echo $?
+test nothing = nothing -o 1 -eq 2; echo $?
+set one two three; echo $# $1 $3 "$*"
+shift 2; echo $# $1
+cat /tmp/script 
+ls /root/
+help
+$ echo done
+done
+$ exit
+[kernel] every process has ended; 16008 frames free

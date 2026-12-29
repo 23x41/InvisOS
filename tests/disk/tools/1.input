@@ -1,0 +1,112 @@
+cd /test/files
+grep -n 'e 1[02]$' verses
+grep -c verse verses verses.new
+grep -v '^verse' verses.new
+grep -i -l NINE verses verses.new
+grep -q nothing verses; echo $?
+grep 'ne*w? on+e' verses.new
+grep '[!v]' verses; echo $?
+grep -n '[^a-z0-9 ]' verses /none; echo $?
+diff verses verses.new; echo $?
+diff verses verses; echo $?
+diff -q verses verses.new
+echo Verse 1 > /tmp/one
+head -n 1 < verses > /tmp/two
+diff /tmp/one /tmp/two > /dev/null; echo $?
+diff -i /tmp/one /tmp/two; echo $?
+tail -n 2 verses
+tail -n 0 verses
+tail -c 5 verses
+tail -n 1 verses verses.new
+tail -n
+head -n 12 < verses | sort -r | tail -n 3
+cat verses verses.new | sort | uniq -c | head -n 4
+cat verses verses.new | sort | uniq -u
+cat verses verses.new | sort | uniq -d | wc -l
+(echo 10; echo 9; echo -3; echo 9) > /tmp/numbers
+sort /tmp/numbers
+sort -n /tmp/numbers
+sort -n -r -u /tmp/numbers
+sort /none; echo $?
+date -s '2024-02-29 23:59:59'
+date '+%A %d %B %Y, day %j, %F %D %R, %s%%'
+date -s @0
+date +%c%a%b%e%y
+date -s 2023-02-29; echo $?
+date -s '2026-12-31 12:00:00'
+date +%F; echo $?
+gzip -d < urn.tar.gz > /tmp/urn.tar
+cd /tmp
+tar -t -v -f urn.tar
+tar -x -v -f urn.tar
+ls -l urn urn/ashes
+cat urn/link
+tail -n 1 urn/candles
+find urn
+find urn -type l
+find urn -type f -name '*[on]*e*'
+find urn -maxdepth 1 -type d
+find urn -mindepth 4
+find urn -size +4
+find urn -type x; echo $?
+find /none; echo $?
+grep -r -l 'down|candles' urn; echo $?
+grep -r down urn
+du -a urn
+du -s urn urn/candles
+tar -c -f ours.tar urn
+rm urn/candles
+rmdir urn/ashes
+tar -x -f ours.tar urn/candles
+cp urn/candles kept
+chmod 640 kept
+gzip kept
+ls -l kept kept.gz
+cp urn/ashes/note kept
+gzip -d kept.gz
+cat kept
+gzip -d -f kept
+ls -l kept kept.gz
+cmp kept urn/candles; echo $?
+gzip -c kept | gzip -c -d | tail -n 1
+head -n 3 < urn/candles > broken.gz
+gzip -d broken; echo $?
+gzip urn nosuch; echo $?
+tar -x -f /test/files/sly.tar; echo $?
+find / -name outside
+cat tmp/absolute good
+tar -t -f kept; echo $?
+tar -t -f numbers; echo $?
+tar -c -f self.tar numbers self.tar
+tar -t -f self.tar
+tar -c numbers /tmp/good | gzip | gzip -d | tar -t
+tar -c -f - numbers | tar -t -f -
+tar -c /none | tar -t; echo $?
+mkdir heap heap/a heap/a/b heap/a/b/c heap/a/b/c/d
+for d in a a/b a/b/c a/b/c/d; do echo in $d > heap/$d/file; done
+ln -s /nowhere heap/lost
+ln -s /tmp/numbers heap/link
+grep -r in heap
+find heap -empty
+find heap -name file -delete
+find heap
+find heap -empty
+find heap -newer /bin/sh -type d -name a
+find heap -delete
+ls heap
+cat numbers | wc -l
+df | head -n 1
+df / /none | grep -c %
+sleep 20 &
+ps | grep -c sleep
+ps -l | grep -c '1 init$'
+ps -x
+top | cat
+less /lib/man/true
+q
+less numbers | sort
+man true | cat
+man -k 'real-time clock' | wc -l
+man overview | head -n 1
+man nosuch; echo $?
+man chapters; echo $?

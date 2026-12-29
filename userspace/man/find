@@ -1,0 +1,16 @@
+find [PATH...] [WHAT...]: writes the name of every file below the paths, the paths
+themselves first, that fits everything named. Without a path it looks below the working
+directory.
+
+  -name PATTERN   the name itself fits the pattern: * ? [abc] as the shell has them
+  -path PATTERN   the whole path fits it
+  -type f|d|l|c|b a plain file, a directory, a symbolic link, a device
+  -maxdepth N     no deeper than N below a path, which is 0
+  -mindepth N     nothing nearer than N
+  -newer FILE     changed later than that file was
+  -size [+-]N     so many 1024-byte blocks, more with + or fewer with -
+  -empty          nothing in it
+  -print          writes the name: what happens anyway
+  -delete         removes the file, after everything below it
+
+Symbolic links are never followed. Status 0 unless something couldn't be looked at.

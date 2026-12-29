@@ -1,0 +1,4 @@
+sort [-n] [-r] [-u] [FILE...]: writes the lines of the files, or of its input, in order.
+With -n they are put in the order of the numbers they begin with, with -r the other way
+about, and with -u a line that is the same as the one before it is left out. A line has at
+most 4095 bytes; what is longer is cut, which it says.

@@ -1,0 +1,2 @@
+yes [WORD]: writes WORD (y if not given) and a newline, again and again, many at a
+time, until writing fails. Piped into a command that stops reading, it ends with SIGPIPE.
