@@ -368,10 +368,18 @@ else
     guests=$!
     timeout 300 python3 scripts/systems_test.py >"$tmp/systems" 2>&1 &
     systems=$!
+    cp "$tmp/net-disk" "$tmp/enlarge-disk"
+    timeout 900 python3 scripts/enlarge_test.py "$vm" "$tmp/kernel.i" "$tmp/root" "$tmp/enlarge-disk" >"$tmp/enlarged" 2>&1 &
+    enlarged=$!
     if timeout 600 python3 scripts/net_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk"; then
         ok "two machines talk over a bad network"
     else
         fail "two machines don't talk over a bad network"
+    fi
+    if wait "$enlarged"; then
+        ok "a larger disk: $(tail -n 1 "$tmp/enlarged")"
+    else
+        fail "a larger disk: $(cat "$tmp/enlarged")"
     fi
     if wait "$ouija"; then
         ok "two machines use ouija"

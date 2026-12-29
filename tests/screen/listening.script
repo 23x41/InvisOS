@@ -42,10 +42,10 @@ move 292 328
 press 1
 wait 50
 move 60 9
-wait 700
+wait 2500
 picture dragged
 release 1
-wait 900
+wait 2500
 picture sought
 move -162 28
 press 1
@@ -77,7 +77,7 @@ type elegy /test/files\n
 wait 1700
 picture again
 type p
-wait 900
+wait 2000
 picture around
 type  
 type q

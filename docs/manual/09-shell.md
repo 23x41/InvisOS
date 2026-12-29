@@ -241,6 +241,31 @@ $ cp /bin/sh /mnt
 $ umount /mnt
 ```
 
+## A larger disk {#larger}
+
+`df` says how full the disk is. To make the one that InvisOS boots from larger, type `halt` and then, on Linux:
+
+```sh
+make enlarge
+make enlarge SIZE=1G
+```
+
+The size is that of the whole disk: 256 MiB if you give none, and at most 2 GiB. **Every file, account and
+setting stays.** `make run` and `make virtualbox` then use the larger disk. The script lets InvisOS enlarge a copy,
+compares every file, and only then puts the copy in the place of `images/invisos.img`. The old disk stays beside
+it as `invisos.img.before`, until you delete it or enlarge the disk again.
+
+The work is done by `/sbin/enlarge`, which you can also use yourself for a second disk. Stop the machine, make the image larger
+with `truncate -s 64M /tmp/second.img`, start again, and then, as root:
+
+```text
+$ fsck -r /dev/disk1
+$ enlarge /dev/disk1
+$ mount /dev/disk1 /mnt
+```
+
+If the machine stops halfway, run `enlarge` again. A disk can't be made smaller.
+
 ## Networking {#networking}
 
 `make run` starts a machine that is online. At each boot init loads the driver if there is a network card, and
@@ -398,6 +423,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `possess [NAME...]` | [Runs other systems as guests](#guests). Only for root |
 | `/sbin/mkfs DEVICE` | Makes an empty file system. **Erases the disk** |
 | `/sbin/fsck [-r] DEVICE` | Checks a file system, and with `-r` repairs it. Status 0: no errors; 1: repaired; 4: errors left; 8: can't check it |
+| `/sbin/enlarge DEVICE` | Makes a file system as large as its disk, which must not be mounted. Every file stays: [A larger disk](#larger) |
 | `/sbin/install` | Puts InvisOS on disk 0. Only for `scripts/install.sh`, which boots it as init |
 | `/bin/sh` | The shell |
 | `su [-c COMMAND] [NAME]` | A shell as another user, root if NAME is left out, or only a command. Asks for that user's password, except from root |

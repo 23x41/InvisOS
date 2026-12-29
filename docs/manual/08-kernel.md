@@ -171,7 +171,9 @@ as well. Every 50 ms all processes go back up, so that none waits for ever and o
 has stopped computing is quick again. A process that wakes on a higher level takes the processor
 from a lower one at once. The *nice* value, -20 to 19, limits the levels: above 0 a process
 can't go all the way up, and below 0 not all the way down. Only root can lower it, or
-give a process a real-time priority with `realtime`. A real-time process that never waits keeps
+give a process a real-time priority with `realtime`.
+Whoever writes to `/dev/sound` earns time on its highest level: half as long as what it wrote is heard, and at most
+20 ms saved up. So music doesn't stop while others draw or compute, and a program that writes little sound gains little. A real-time process that never waits keeps
 everything else from running.
 
 The timer interrupt, or `YIELD`, ends a slice. In deterministic mode 200 µs is 2000
@@ -432,7 +434,7 @@ because the program crashed, the console's text is back.
 With the request `SET_KEYS`, reading also tells [when keys go down and up](#keys), until the descriptor closes.
 
 **Sound.** `/dev/sound` is for up to eight programs at once, opened for writing. A program writes pairs of samples of 16 bits, 48,000 a second. Each
-open file is a *voice* with room for 16 KiB, 85 ms; who writes more waits. When the card asks for its next block, the interrupt adds up all voices, each with
+open file is a *voice* with room for 32 KiB, 170 ms; who writes more waits. When the card asks for its next block, the interrupt adds up all voices, each with
 its volume (`SET_VOLUME`, 0 to 256) and the one for everything (`SET_LOUDNESS`), and cuts off what is too loud. A lone voice at full volume is only copied.
 What a program has written is still heard after it ends. `SOUND_WAITING` says how much waits. Without a card, opening it gives `ENXIO`.
 

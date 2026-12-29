@@ -14,6 +14,9 @@
 .equ SB_TABLE, 32                      ; first block of the inode table
 .equ SB_DATA, 40                       ; first block for files
 .equ FS_MAGIC, 0x3153_4673_6976_6e49   ; "InvisFS1"
+; While enlarge puts a larger bitmap and inode table in their place, block 0 has this instead,
+; then the first block of the copy that they come from, and how many blocks that has
+.equ FS_MOVING, 0x6d53_4673_6976_6e49  ; "InvisFSm"
 
 ; An inode. Inode N is entry N - 1 of the table; MODE 0 means it is free.
 .equ D_MODE, 0

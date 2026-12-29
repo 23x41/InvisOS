@@ -1,4 +1,4 @@
-.PHONY: check build test invis kernel userspace run virtualbox ova manual trust hooks clean
+.PHONY: check build test invis kernel userspace run enlarge virtualbox ova manual trust hooks clean
 
 check:
 	./scripts/check.sh
@@ -24,6 +24,10 @@ userspace: build
 # Boots InvisOS to the shell. Ctrl-] stops the VM.
 run:
 	./scripts/boot.sh
+
+# Makes the disk of make run larger, and keeps every file: make enlarge SIZE=512M. 256M if not given.
+enlarge:
+	./scripts/enlarge.sh $(SIZE)
 
 # Boots InvisOS in VirtualBox, without Linux underneath, from the same disk.
 virtualbox:

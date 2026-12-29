@@ -10,14 +10,7 @@ if [ ! -e "$image" ]; then
     truncate -s 128M "$image"
     rm -f "$image.programs"
 fi
-# The VM locks its disk.
-flock --nonblock "$image" true || { echo "disk: InvisOS is running already" >&2; exit 1; }
-# VirtualBox has no such lock. Its machine says which one it is (see virtualbox.sh).
-if [ -e "$image.machine" ] && command -v VBoxManage >/dev/null &&
-    VBoxManage list runningvms | grep -qF "\"$(cat "$image.machine")\""; then
-    echo "disk: InvisOS is running in VirtualBox already" >&2
-    exit 1
-fi
+./scripts/unused.sh "$image"
 # What is on the image: the checksums of the programs, and of their source, which goes in
 # /src, the songs and the pages of man, when they were last installed.
 mapfile -t sources < <(./scripts/sources.sh)

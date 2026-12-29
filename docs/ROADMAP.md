@@ -57,6 +57,7 @@ These are the session tests `tour` and `shell`; `signals` covers signals and err
 - [x] File system calls
 - [x] `ls`, `cat`, `cp`, `mkdir`
 - [x] `mkfs` and `fsck`
+- [x] `enlarge`, for a disk that has become larger: `scripts/enlarge_test.py`
 
 **Done when:** files created in the shell survive a reboot with the same contents,
 a full disk returns `ENOSPC`, and a consistency check of the image finds no errors.
@@ -130,6 +131,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Real numbers in Veil: the session test `reals`
     - [x] Keys that go down and up, and a library for games: the screen test `revels`
     - [x] The sound card and the driver that mixes: the session test `chorus`, `scripts/sound_test.py`
+    - [x] Sound without gaps while other programs compute: the session test `crowded`
     - [x] A synthesizer, and songs with `dirge`: the session test `hymn`
     - [x] The first games, `serpent` and `crypts`: the screen test `revels`
     - [x] Volume in the desktop, and quiet sounds of its own: the screen test `volume`

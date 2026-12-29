@@ -89,7 +89,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `kernel/` | The kernel; `kernel.veil` holds the shapes and numbers its modules share. About 400 lines stay assembly: `entry.iasm`, `exports.iasm`, `veil.iasm` |
 | `drivers/` | Drivers of terminals, the screen, sound and disks, linked into the kernel |
 | `modules/` | Drivers loaded at run time: object files, installed as `/lib/modules/NAME` |
-| `userspace/` | `sbin/` (init, login, setup, mkfs, fsck and more), `bin/` programs and `lib/`, the library each links with |
+| `userspace/` | `sbin/` (init, login, setup, mkfs, fsck, enlarge and more), `bin/` programs and `lib/`, the library each links with |
 | `userspace/man` | The pages that `man` shows, made by `scripts/manpages.py` from the first comment of each program and from the manual; never edit those. Installed in `/lib/man` |
 | `userspace/songs` | Songs for `elegy` and `dirge`, installed in `/lib/songs` |
 | `tests/debugger/` | Debugger sessions with their expected output |
@@ -102,6 +102,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/ouija_test.py` | Every command of `ouija`, between two VMs with that cable; part of `make test` |
 | `scripts/tether_test.py` | `userspace/lib/tether.veil`, which games for two use, between two VMs with that cable; part of `make test` |
+| `scripts/enlarge_test.py` | `/sbin/enlarge`, stopped after every disk write; part of `make test` |
 | `scripts/guest_test.py` | Guests, in QEMU on `crates/invis-box`; part of `make test`, skipped without KVM on an AMD processor |
 | `scripts/sound_test.py` | The AC'97 card of `crates/invis-box`, in QEMU, sample by sample; part of `make test`, skipped without KVM |
 | `scripts/systems_test.py` | CATG64 and PwnSlopSy as guests; part of `make test`, skipped without `images/guests.img` or `INVISOS_GUESTS` |
@@ -138,6 +139,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make run`: boot InvisOS from `images/invisos.img` to `login`, installing it there if
   need be, with a network through `passt` if that is installed; Ctrl-] stops the VM. `scripts/boot.sh single=/dev/null` gives a root shell;
   `--offline` leaves the network out
+- `make enlarge SIZE=512M`: make that disk larger (256M if not given) and keep every file; the old one stays as `images/invisos.img.before`
 - `make virtualbox`: boot in VirtualBox from the same disk, in a machine called `InvisOS`, made if there is none
 - `make ova`: make `build/InvisOS.ova`, a VirtualBox machine with a new disk and no accounts, for GitHub's releases
 - `make trust`: renew `userspace/etc/trust`, when Debian's `ca-certificates` is newer

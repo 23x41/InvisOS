@@ -18,6 +18,7 @@
 | Screen tests | `tests/screen/` | What is typed and what the pointer does, at fixed times, gives the expected pictures, pixel for pixel |
 | Network test | `scripts/net_test.py` | Two machines, of which one gets its address from a DHCP server in the test, find each other, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
 | `ouija` | `scripts/ouija_test.py` | Two machines use every command of `ouija` with each other, some of them while the cable loses and damages frames |
+| A larger disk | `scripts/enlarge_test.py` | `enlarge` makes disks of several sizes larger and keeps every file, also if the machine stops after any disk write; what it must refuse stays as it was |
 | Two players | `scripts/tether_test.py` | Programs on two machines say thousands of numbers to each other with `tether.veil`, as games do, while the cable harms three frames in ten and strangers send packets too |
 | Sound card | `scripts/sound_test.py` | In QEMU, without Linux below InvisOS, every sample of a tone reaches the AC'97 card, and two programs play together without a gap. Without KVM it is skipped, and says so |
 | Guests | `scripts/guest_test.py` | In QEMU, without Linux below InvisOS, two guests of a few instructions stop for exactly the expected reasons, and one uses its disk, screen, keyboard and serial port under `possess`. A third sends and gets frames, and fills the rings of its network card with nonsense. Without KVM or an AMD processor it is skipped, and says so |
@@ -87,7 +88,7 @@ example session in [The shell and programs](#shell).
 `terminals/` has a program that runs shells on two terminals of its own.
 
 With a file `NAME.sound` the machine has a sound card, and what it played, a WAV file, must have the checksum in that file. Listen to it, or
-better measure it, before you renew the checksum. `chorus` plays tones, two of them at once, and `hymn` songs. `reals` calculates with real numbers. `crowns`
+better measure it, before you renew the checksum. `chorus` plays tones, two of them at once, and `hymn` songs. `crowded` makes a tone while twelve programs compute, and must never be late. `reals` calculates with real numbers. `crowns`
 counts how many ways a game of chess can go, which others have counted too, so it shows that the rules in `crown.veil` are right.
 
 `secrets/` checks the hashes and the cipher: `hashes` and `mists` print what they make of the examples in the standards, then of texts of every

@@ -1,0 +1,10 @@
+enlarge DEVICE: makes an InvisFS file system as large as its disk, after the disk itself has
+become larger. Every file stays. It must not be mounted, and must have no errors (fsck).
+`make enlarge`, on Linux, does all of it for the disk that InvisOS boots from.
+
+A larger disk needs a larger bitmap and inode table, at the start, where there are files. So
+those files are copied to the new part of the disk, as are all lists of extents, and then the
+new superblock, bitmap and table, all to blocks that the old file system doesn't have. Up to
+there it is as it was. Then one write of block 0 says where that copy is, and it is put in its
+place. If the machine stops before that write, nothing has happened; after it, running enlarge
+again finishes the work.

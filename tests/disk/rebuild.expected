@@ -87,6 +87,7 @@ bin/vision
 bin/wc
 bin/yes
 sbin/adduser
+sbin/enlarge
 sbin/fsck
 sbin/halt
 sbin/init
@@ -100,7 +101,7 @@ sbin/setup
 $ /test/same /tmp/bin /bin
 84 files are the same
 $ /test/same /tmp/sbin /sbin
-11 files are the same
+12 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
 /tmp/bin/cat /tmp/bin/cp differ: byte 42
 $ rebuild asm ld sh init

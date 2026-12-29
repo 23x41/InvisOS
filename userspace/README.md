@@ -2,7 +2,7 @@
 
 Programs that run under the kernel, all in the invisible language:
 
-- `sbin/`: `init`, the first process, and `mkfs`, `fsck` and `install`
+- `sbin/`: `init`, the first process, and `mkfs`, `fsck`, `enlarge` and `install`
 - `bin/`: the shell `sh` and the utilities. `bin/NAME.iasm` becomes `/bin/NAME`
 - `lib/`: the library every program is linked with. Programs include `lib/lib.inc` and
   define `main`. `lib/calls.iasm` and `lib/errors.iasm` are generated from `syscalls.yaml`

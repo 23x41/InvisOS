@@ -134,6 +134,7 @@ a reminder when tool code changes and no chapter does. That reminder never stops
 | `illegal instruction` just past the last one | The program ran off its end. Add `HALT` or `RET` |
 | `memory fault` in `RET` or `POP` | More was popped than pushed |
 | You want a fresh disk | Delete `images/invisos.img`; `make run` makes a new one |
+| `no space left`, or `df` says the disk is nearly full | Type `halt`, then `make enlarge`: [A larger disk](#larger) |
 | `InvisOS is running already` | `make run` or the VirtualBox machine is using the disk. Type `halt` there first |
 | `InvisOS is saved, not turned off` | Its window was closed with "Save the machine state". Do what the message says; next time type `halt`, or choose "Power off the machine" |
 | No sound in VirtualBox on Linux | In the machine's settings choose *PulseAudio* as the host audio driver: *Default* may take ALSA when the sound server is PipeWire |

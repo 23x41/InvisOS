@@ -151,6 +151,7 @@ in a window, from the same disk as `make run`. There is no Linux in it. [Virtual
 | `make userspace` | Links the programs into `build/root` |
 | `make run` | Boots InvisOS from its disk image to the shell, and makes the image if there is none |
 | `make virtualbox` | Boots InvisOS in VirtualBox from the same disk |
+| `make enlarge SIZE=512M` | Makes that disk larger, and keeps every file: [A larger disk](#larger) |
 | `make ova` | Makes `build/InvisOS.ova`, a machine for VirtualBox with a new, empty disk |
 | `make trust` | Renews the list of authorities for HTTPS, from Debian's package `ca-certificates` |
 | `make manual` | Rebuilds this PDF |

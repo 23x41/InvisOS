@@ -544,6 +544,12 @@ points to it. So a sudden stop can leave only: blocks marked used that aren't, i
 a name, link counts that are too high, and a directory that was being renamed with both its
 names. `fsck -r` puts all of these right.
 
+**A larger disk.** `enlarge` moves files to the new part of the disk, to make room for a larger
+bitmap and inode table, and first makes a copy of the new blocks 0 to the last of the table, in blocks that the old
+file system doesn't have. Then it writes a block 0 that holds, from offset 0: `InvisFSm`, the first block of that
+copy, and how many blocks it has. Only then does it put the copy in its place, block 0 last. A disk with
+`InvisFSm` can't be mounted; running `enlarge` again finishes it.
+
 ## Assembly (`.iasm`)
 
 ```

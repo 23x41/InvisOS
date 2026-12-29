@@ -13,6 +13,8 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `userspace.sh` | `make userspace`, `test.sh` | Links each program with the library |
 | `boot.sh` | `make run` | Links everything and boots InvisOS from its disk image, with `passt` unless there is `--offline`; passes other arguments to the VM |
 | `disk.sh` | `boot.sh`, `virtualbox.sh` | Makes or updates the disk image, unless a machine is using it |
+| `unused.sh` | `disk.sh`, `enlarge.sh` | Fails if a machine is using the disk image |
+| `enlarge.sh` | `make enlarge` | Makes the disk image larger, with InvisOS's own `enlarge`, on a copy that it checks first |
 | `virtualbox.sh` | `make virtualbox` | Makes the boot disk and the VirtualBox machine, and starts it |
 | `ova.sh` | `make ova` | Makes the file that VirtualBox imports, for a release. Uses neither your disk image nor your machines |
 | `box_disk.py` | `virtualbox.sh` | Puts the VM without Linux, and the kernel, on a disk that a PC can boot |
@@ -42,6 +44,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `sources.sh` | `disk.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
 | `check_disk.py` | `test.sh`, or by hand | Checks the file system in a disk image. `--list` shows its files |
 | `stop_test.py` | `test.sh` | Stops a session after every number of disk writes and sees that it recovers |
+| `enlarge_test.py` | `test.sh` | Enlarges disks, and stops that after every number of disk writes |
 | `test.sh` | `make test`, the hook | All tests, including linking and booting the kernel. With `--files`, only those about files |
 | `picture.py` | `test.sh`, `virtualbox_test.py`, or by hand | Compares a picture of the screen with the expected one |
 | `check_invisible.py` | `test.sh` | Looks for characters where they don't belong |
