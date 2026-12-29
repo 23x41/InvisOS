@@ -1,0 +1,11 @@
+almanac: a calendar with what is to happen, and alarms. The arrow keys go to a day, Page Up and Page Down to a month, Home
+to today. Enter or n writes something down, such as 14:30 dentist, or without a time if it is about the whole day. Tab
+chooses among what a day has: e changes it, b sets a bell, r has it come again, and Delete takes it away.
+
+  almanac             the window
+  almanac list [DAY]  what a day has, such as 2026-12-31, or today
+  almanac watch       rings the bells. The desktop starts this itself, if there is anything written down
+
+All of it is in .almanac in the home directory, a line for each: 2026-12-31 14:30 weekly 10 dentist. The time is --:-- for
+the whole day; once, daily, weekly, monthly and yearly say when it comes again; then come the minutes that the bell
+is before it, or -. Times are those of the zone in the settings.

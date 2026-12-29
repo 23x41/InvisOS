@@ -1,0 +1,90 @@
+# screen 800x540
+# disk
+# accounts
+# epitaph, almanac with an alarm, and pulse.
+wait 1500
+type rootpass\nrootpass\nann\nannpass\nannpass\n
+wait 9000
+type ann\n
+wait 300
+type annpass\n
+wait 14000
+type \x1bOQ
+wait 2500
+type guise calm yes; almanac\n
+wait 3000
+type \n
+wait 400
+type 00:01 feed the bats\n
+wait 900
+type \n
+wait 400
+type the year begins\n
+wait 900
+type r
+wait 500
+type \n9:30 dentist\n
+wait 900
+type bbe
+wait 500
+type !\n
+wait 900
+picture day
+type \x1b[C\x1b[B\x1b[6~
+wait 900
+picture month
+type \x1bOS
+wait 700
+type cat .almanac; almanac list 2027-01-01; epitaph\n
+wait 2500
+type Shopping\n\nbread and candles\n
+wait 700
+type and a long line about nothing at all so that
+wait 900
+type  it has to be broken somewhere
+wait 1800
+type \x0eSecond note\n
+wait 700
+type with the word candle in it, two candles
+wait 900
+type \x06CANDLE\n
+wait 900
+picture found
+type \x18
+wait 700
+picture cut
+type \x1a
+wait 700
+type \x0f\x01
+wait 900
+picture first
+type \x12
+wait 700
+type y
+wait 900
+picture removed
+type \x1bOS
+wait 900
+type su -c 'date -s "2026-01-01 00:01"'\n
+wait 900
+type rootpass\n
+wait 4500
+picture alarm
+type \n
+wait 900
+type cat notes/*; pulse\n
+wait 4000
+type a
+wait 500
+type \x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B\x1b[B
+wait 1500
+type e
+wait 1200
+type y
+wait 1500
+type echo pulse has ended itself: $?\n
+wait 1000
+picture end
+type su -c halt\n
+wait 700
+type rootpass\n

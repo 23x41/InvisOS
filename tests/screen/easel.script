@@ -1,0 +1,92 @@
+# screen 800x540
+# disk
+# shade draws and keeps a picture, vision shows it, and casket takes one out of an archive.
+wait 1200
+type seance calm\n
+wait 2500
+type \x1bOQ
+wait 2500
+type shade\n
+wait 3000
+move -100 0
+press 1
+move 40 40
+wait 100
+move 40 -60
+wait 100
+release 1
+type c...
+wait 300
+move 30 30
+press 1
+move 90 60
+wait 200
+move 20 20
+wait 300
+release 1
+wait 300
+type g..
+move -50 -40
+wait 200
+press 1
+release 1
+wait 600
+type f.]
+move 60 -60
+press 1
+move 40 30
+wait 100
+release 1
+wait 500
+picture drawn
+type l
+wait 200
+type \x1b[A\x1b[A \x1b[D\x1b[D\x1b[D\x1b[D\x1b[D\x1b[D
+wait 900
+type  \x1b[C++
+wait 900
+picture closer
+type --z
+wait 900
+type s
+wait 500
+type \x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08/tmp/one.png\n
+wait 2500
+picture kept
+type \x1bOS
+wait 700
+type vision /tmp; casket /test/files/all.zip\n
+wait 2500
+picture shown
+type 1+r
+wait 1500
+picture turned
+type \x1bOS
+wait 2500
+type \x1b[B
+wait 400
+type t
+wait 700
+type \x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08
+type /tmp/w\n
+wait 900
+picture one
+type a
+wait 700
+type \x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f/tmp/all\n
+wait 2000
+picture all
+type \x1bOS
+wait 700
+type ls /tmp /tmp/all; cmp /tmp/w /tmp/all/words.txt; crypt /tmp\n
+wait 2500
+picture files
+type \x1bOS
+wait 700
+type exit\n
+wait 700
+move -27 223
+press 1
+release 1
+wait 2500
+type exit\n

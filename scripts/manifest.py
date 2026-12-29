@@ -54,7 +54,7 @@ def main():
         run("scripts/userspace.sh", root)
         disk.touch()
         with disk.open("r+b") as image:
-            image.truncate(64 << 20)
+            image.truncate(128 << 20)
         sources = {*files, *(str(p.relative_to(ROOT)) for d in ("userspace/lib", "kernel", "drivers")
                              for p in (ROOT / d).glob("*.veil"))}
         run("scripts/install.sh", disk, kernel, root, *(f"/src/{f}={ROOT / f}" for f in sorted(sources)))

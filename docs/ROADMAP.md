@@ -149,7 +149,9 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
       `meridians` (when clocks change in each city, compared once with Python's time zones)
     - [x] The desktop: halves and sizes of windows, four places, copying and pasting, a menu, sayings, pictures of the screen, what is
       behind it, and a lock: the screen test `places`
-    - [ ] More programs for the desktop, and files with search and a bin; the internet; packages; the kernel; hardware
+    - [x] Tools for the desktop: a calculator, notes, a calendar with alarms, a sheet of numbers, drawing, pictures, archives and what
+      runs: the screen tests `figures`, `scribbles` and `easel`, the session test `reckonings` and the disk test `caskets`
+    - [ ] Files with search and a bin; the internet; packages; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

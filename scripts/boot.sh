@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Links the kernel and the programs in userspace/, then boots InvisOS from the disk
 # image images/invisos.img, or the one in INVISOS_DISK. If there is no such image it
-# makes one of 64 MiB; if the programs have changed it puts the new ones on it, and
+# makes one of 128 MiB; if the programs have changed it puts the new ones on it, and
 # leaves the other files alone. Other arguments go to the VM, such as --deterministic,
 # --trace FILE, --disk FILE for a second disk or --net SOCKET for a cable to another VM; a
 # NAME=FILE argument adds a boot module, which InvisOS shows as /boot/NAME. single=/dev/null

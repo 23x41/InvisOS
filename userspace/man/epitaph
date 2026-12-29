@@ -1,0 +1,9 @@
+epitaph: notes. They are plain texts in the directory notes of the home directory, and what is typed is kept by itself, a
+second later. A note's first line is its name in the list.
+
+  epitaph            all notes
+  epitaph FILE       writes in this file, in the same way
+
+Ctrl-N begins a note, Ctrl-R removes one, Ctrl-F finds a word in it, Ctrl-G finds it again, Ctrl-P and Ctrl-O go to the
+note before and after. Shift with the arrows, or the pointer, chooses text: Alt-C copies it, Ctrl-X takes it out, Alt-V
+puts it in. Ctrl-A chooses all, and Ctrl-Z undoes the last change, or does it again.

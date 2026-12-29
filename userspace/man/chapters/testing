@@ -101,7 +101,7 @@ takes 100 ns. A first line `# screen 1024x768` sets the size, which is 480 × 27
 `/test/FILE`, and the expected pictures are there too, as PNG files. `NAME.expected` is the console's output.
 
 With a line `# sound` the machine has a sound card. With a line `# disk` the machine boots from a disk to a root shell, with `# accounts` as well to the login, and what is in `NAME/files/` is
-`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, `looking` does in the file window, `reading` reads saved pages in the browser, `asking` fills in forms there, `portraits` shows pictures, `styles` pages with style sheets, and `revels` plays both games, `volume` turns the sound down and off, `player` uses `dirge`, `listening` uses `elegy`, `guises` changes the settings, `places` tries what the desktop does with windows, and `composer` writes a song with `requiem` and `ivory`. `stretch` draws pictures in other sizes. `pastimes` plays the quiet games and `digging` digs a level, `tied` and `rivals` play `serpent` and `regicide` for two, `race` drives a hearse, and `statues` turns models in `effigy`. They use `seance calm`, as fog would be in the pictures.
+`/test/files/FILE`. `closing` closes the desktop's windows in every way, `scrolling` turns the wheel in `conjure`, `looking` does in the file window, `reading` reads saved pages in the browser, `asking` fills in forms there, `portraits` shows pictures, `styles` pages with style sheets, and `revels` plays both games, `volume` turns the sound down and off, `player` uses `dirge`, `listening` uses `elegy`, `guises` changes the settings, `places` tries what the desktop does with windows, `figures`, `scribbles` and `easel` use its tools, and `composer` writes a song with `requiem` and `ivory`. `stretch` draws pictures in other sizes. `pastimes` plays the quiet games and `digging` digs a level, `tied` and `rivals` play `serpent` and `regicide` for two, `race` drives a hearse, and `statues` turns models in `effigy`. They use `seance calm`, as fog would be in the pictures.
 
 `scripts/picture.py --save TAKEN.ppm EXPECTED.png` makes a picture the expected one. Look at it first. `scripts/virtualbox_test.py` runs
 the test `draw` in VirtualBox too, and its screen must show the same pixels.
@@ -141,6 +141,7 @@ runs twice, and must leave two identical disks.
 | `setup` | The first boot's questions, stopped after any disk write: the next boot asks again or lets you log in |
 | `sayings` | The shell: words, quotes, patterns, conditions, loops, jobs, scripts, and what it remembers after a restart |
 | `tools` | `grep`, `find`, `sort`, `diff`, `tar`, `gzip` and the others, with mistakes too. One archive was made by GNU `tar` and `gzip`, and one tries to put files outside the directory |
+| `caskets` | Archives made by Python taken out with `casket`: names that lead outside, links, long names, and broken ones |
 | `guises` | Settings changed from a shell, for one user and for the whole machine, `su -c`, and dates in other zones |
 | `rebuild` | InvisOS makes all its programs again, the same as the Rust tools; what `asm` and `ld` say about mistakes |
 | `signatures` | Long numbers, key exchanges and signatures, right and wrong: 697 cases that `scripts/signatures.py` made with OpenSSL |

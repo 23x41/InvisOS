@@ -1,0 +1,9 @@
+reckon: a calculator. It works out a whole line, such as 2*(3+4)^2, while that is typed; Enter keeps it above, where a
+click or the arrow keys bring it back. ans is the last answer.
+
+  reckon                      the window
+  reckon '2^10 / 3'           works that out on a terminal
+
+It has + - * / ^ ( ) % and !, numbers such as 1e6 and 0xff, pi and e, and sqrt, abs, floor, ceil, round(x, places),
+mod(x, y), min, max, sum, avg, exp, ln, log, log2, sin, cos, tan, asin, acos, atan, deg and rad. Angles are in radians:
+sin(rad(30)). A comparison, such as 2 < 3, is 1 or 0, and if(a > b, x, y) chooses. Answers have 12 digits.

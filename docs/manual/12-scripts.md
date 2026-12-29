@@ -24,7 +24,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `sound_test.py` | `test.sh` | Plays tones on the sound card of a machine in QEMU, and checks each sample |
 | `guest_test.py` | `test.sh` | Lets InvisOS have small guests, made for the test |
 | `systems_test.py` | `test.sh`, or by hand with a packed disk | Lets InvisOS have CATG64 and PwnSlopSy as guests |
-| `install.sh` | `disk.sh`, `test.sh` | Boots InvisOS's own installer to put the programs and `/etc/trust` on a disk image |
+| `install.sh` | `disk.sh`, `test.sh` | Boots InvisOS's own installer, once for every 24 MiB, to put the programs and `/etc/trust` on a disk image |
 | `net_test.py` | `test.sh` | Joins two machines with a bad cable and checks that they can talk |
 | `passt.sh` | `boot.sh` | Starts `passt`, which joins a machine to the internet |
 | `ouija_test.py` | `test.sh` | Tries every command of `ouija` between two machines, with the cable of `net_test.py` |

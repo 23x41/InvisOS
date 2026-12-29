@@ -1,0 +1,10 @@
+casket: opens archives: .zip, .tar, .tar.gz (.tgz) and .gz. It shows what is in one, and takes out all of it or one file.
+
+  casket [FILE]                  the window
+  casket list FILE               says what is in it, on a terminal
+  casket take FILE DIRECTORY     takes all of it out, into a directory that is made
+
+In the window the arrows go through the list, a takes out all, Enter or t what is chosen, and o opens another archive.
+A name with .. in it is refused and a / in front is left out, so that nothing lands outside the directory. Links aren't
+taken out, nor what is locked with a password. An archive can have 16 MiB, and 32 MiB when it is unpacked. tar and gzip
+make archives.

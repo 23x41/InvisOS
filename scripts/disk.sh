@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# disk.sh IMAGE: makes the disk image IMAGE of 64 MiB with InvisOS on it, or if there is one, puts
+# disk.sh IMAGE: makes the disk image IMAGE of 128 MiB with InvisOS on it, or if there is one, puts
 # the new programs on it if they have changed. Run make kernel userspace first. It stops if a
 # machine is using the image.
 set -euo pipefail
@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 image=$1
 if [ ! -e "$image" ]; then
     mkdir -p "$(dirname "$image")"
-    truncate -s 64M "$image"
+    truncate -s 128M "$image"
     rm -f "$image.programs"
 fi
 # The VM locks its disk.

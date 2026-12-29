@@ -110,6 +110,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/certificates.py` | Makes the cases of `tests/disk/certificates`, with real chains and OpenSSL's opinion; run by hand, it needs a connection |
 | `scripts/conversations.py` | Makes the cases of `tests/disk/conversations`: TLS recorded with OpenSSL, and a server that breaks rules; run by hand, only to add some |
 | `scripts/crumbs.py` | Makes the cases of `tests/disk/crumbs`: which cookies Chromium sends on made-up visits; run by hand, only to add some |
+| `scripts/caskets.py` | Makes the archives of `tests/disk/caskets`, and damaged ones to look for crashes with; run by hand, only to change them |
 | `scripts/likeness.py` | Makes the cases of `tests/disk/likenesses`: PNG and JPEG pictures, with Pillow's pixels; run by hand, only to change them |
 | `scripts/palls.py` | Makes the cases of `tests/disk/palls`: random pages with style sheets, and how Chromium shows each element; run by hand, only to change them |
 | `scripts/knells.py` | Makes the cases of `tests/disk/knells`: WAV files, and what `dirge -o` must make of each; run by hand, only to change them |

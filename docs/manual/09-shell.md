@@ -13,7 +13,7 @@ This links the kernel, and each program in `userspace/bin` and `userspace/sbin` 
 library, then boots from the disk image `images/invisos.img`. `userspace/bin/sh.veil` becomes
 `/bin/sh`, and so on. Ctrl-] stops the VM at any time, which is safe for the disk.
 
-The first time, there is no image. The script makes an empty one of 64 MiB, and InvisOS installs
+The first time, there is no image. The script makes an empty one of 128 MiB, and InvisOS installs
 itself: it boots with the programs as boot modules and `/sbin/install` as its init, which runs
 `mkfs`, mounts the disk and copies the programs, and their source to `/src`. When either has
 changed, the next `make run` installs the new ones. **Your own files stay**, but changes that you
@@ -362,6 +362,14 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `guise [NAME CHOICE]`, `guise list` | [The settings](#settings), in a window of the desktop; or changing one, or showing them all, without it |
 | `murmur TEXT` | Tells the user something, in a corner of the desktop |
 | `hour` | A clock, in a window of the desktop |
+| `reckon [LINE]` | [A calculator](#desk), in a window; or it works out one line, such as `reckon '2^10 / 3'` |
+| `epitaph [FILE]` | [Notes](#desk), or one text file |
+| `almanac [list [DAY]]` | [A calendar with alarms](#desk), in a window; or what a day has |
+| `ledger [FILE]`, `ledger values FILE` | [A sheet of numbers](#desk), kept as CSV; or what its cells come to |
+| `shade [FILE]` | [Draws pictures](#desk) |
+| `vision [FILE or DIRECTORY]` | [Shows pictures](#desk) |
+| `casket [FILE]`, `casket list FILE`, `casket take FILE DIRECTORY` | [Opens archives](#desk): zip, tar, tar.gz and gz |
+| `pulse` | [What the machine does](#desk), and each process |
 | `serpent [wait\|HOST]` | [A game](#games): a snake that grows, alone or against another player |
 | `crypts [LEVEL]` | [A game](#games): a maze seen from inside |
 | `sexton [FILE]` | [Digs levels](#games) for `crypts`, in a window |
@@ -557,6 +565,38 @@ shell, and `guise list` shows all of them with their choices.
 A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
 `happening` waits for a key, the pointer or the end. A program that sets `least_size` before `appear` hears `RESIZED`, and answers with `resize_picture`; `copy_text` and
 `tell_user` are for copying and for the corner. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
+
+## Tools of the desktop {#desk}
+
+Eight programs share the same manners: buttons at the top, questions in the line at the bottom, where Enter agrees and Escape doesn't, and everything
+can be done from the keyboard. All but the calculator and the calendar can change size. They are in the menu, and `man` has the keys of each. `files` opens
+pictures in `vision`, archives in `casket` and `.csv` files in `ledger`.
+
+`reckon` works out a whole line while you type it. It knows `+ - * / ^ ( ) % !`, `pi`, `e`, comparisons, `if(a > b, x, y)`, and functions such as
+`sqrt`, `round`, `ln`, `log`, `sin` and `rad`: `sin(rad(30))` is 0.5. Angles are in radians. `ans` is the last answer. Answers have 12 digits, and `Alt-C` copies one.
+
+`epitaph` keeps notes as plain texts in `notes` in your home directory, a second after you stop typing. Ctrl-Z undoes the last change only, and a removed note is gone.
+
+`almanac` shows a month. Enter writes something on the chosen day: `14:30 dentist`, or a text without a time for the whole day. `b` sets a bell, at that
+time or up to a day before, and `r` has it come again every day, week, month or year. The desktop rings the bells, so they need you to be logged in; an alarm that
+was missed isn't rung later. All of it is in `.almanac`, a line for each.
+
+`ledger` has 26 columns and 500 rows. A cell that begins with `=` is a formula with everything that `reckon` has, and with cells: `=B2*C2`, or
+`=sum(D2:D9)`. Ctrl-D copies the cell above and Ctrl-R the one to the left, and the cells in a formula move along, except those written `$A$1`. A cell without a
+value shows `?`, and the bottom line says why. With many cells chosen it shows their sum and average. The CSV file has the formulas; `ledger values FILE`
+writes the numbers, for other programs. The widths of columns aren't kept.
+
+`shade` draws with a pen, lines, boxes, circles and a rubber, and fills areas, on pictures of up to 1024 × 768 pixels. It keeps them as PNG. With the arrows
+and the space bar it can be used without a pointer.
+
+`vision` shows PNG and JPEG pictures of up to two million pixels, turns them, makes them larger, and goes through a directory with the arrows. `w` puts one behind the windows.
+
+`casket` shows what is in an archive, and takes out all of it or one file. Nothing can land outside the directory you name: a name with `..` in it is refused,
+a `/` in front is left out, and links aren't made. It checks the sums in zip and gz files. It can't open archives with a password, and an archive may have 16 MiB, or 32 MiB
+unpacked. To make one, use [`tar` and `gzip`](#packing).
+
+`pulse` shows how busy the machine is, the memory of programs and the disk, second by second, and the processes. `e` asks the chosen one to end and `k` ends it at once, after
+a question.
 
 ## Games {#games}
 
@@ -799,6 +839,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `delve.veil` | `delve`: everything below a directory. It calls the program's `met` for each file |
 | `semblance.veil` | `resembles`: whether a name fits a pattern such as `*.txt` |
 | `vigil.veil`, `meridian.veil` | The calendar: seconds since 1970 become a date, and back; and the time in the user's zone |
+| `parlour.veil`, `reckoning.veil` | Only for `summon`, by the tools of the desktop: buttons, keys, a line to type in and files; and working out a formula |
 | `etching.veil`, `panorama.veil` | Only for `summon`, by the desktop: writing PNG files, and what is behind the windows |
 | `wont.veil`, `heritage.veil`, `keyboards.veil` | Only for `summon`: reading and writing the settings; a value from the environment; and what the keys of other keyboards mean |
 | `gaze.veil`, `quill.veil` | The size of the terminal and its keys, for programs that fill it; and the shell's line editing |

@@ -1,0 +1,68 @@
+# screen 800x540
+# disk
+# reckon and ledger: lines worked out while they are typed, and a sheet that is filled, undone, kept and copied from.
+wait 1200
+type seance calm\n
+wait 2500
+type \x1bOQ
+wait 2500
+type reckon; ledger\n
+wait 2500
+type 2*(3+4)^2\nsqrt(2)\n
+wait 700
+type +1\n
+wait 500
+type if(ans>2,10%,1/0)
+wait 700
+picture reckon
+type \n5+(1
+wait 500
+picture missing
+type \x1bOS
+wait 2500
+type what\x09price\x09count\x09sum\n
+wait 700
+type tallow\x091.5\x0912\x09=B2*C2\n
+wait 700
+type wicks\x090.25\x09100\x09\x04\n
+wait 700
+type coffins\x09349.9\x092\x09\x04\n
+wait 700
+type total\x09\x09\x09=sum(D2:D4)\n
+wait 700
+type \x09=B6+1\x09=A1*2\x09=if(D5>700,D5*10%,0)\n
+wait 700
+picture sheet
+type \x1b[A\x1b[C
+wait 500
+picture loop
+hold 42
+wait 100
+type \x1b[A\x1b[A\x1b[A\x1b[A\x1b[C\x1b[C
+wait 700
+let 42
+wait 700
+picture chosen
+type \x7f
+wait 700
+picture emptied
+type \x1a
+wait 700
+type \x13
+wait 300
+type \x08\x08\x08\x08\x08\x08\x08\x08\x08\x08\x08/tmp/a.csv\n
+wait 1500
+picture kept
+type \x1bOS
+wait 700
+type cat /tmp/a.csv; ledger values /tmp/a.csv\n
+wait 1500
+picture file
+type exit\n
+wait 700
+move -10 243
+move 160 0
+press 1
+release 1
+wait 2500
+type exit\n

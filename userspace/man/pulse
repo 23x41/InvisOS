@@ -1,0 +1,3 @@
+pulse: what the machine does, in a window: how busy it is, second by second, how much memory programs have, how full the
+disk is, and each process. The arrows or the pointer choose one; e asks it to end, and k ends it without asking it.
+b, m and a sort by how busy they are, by memory and by age. For a terminal there is top.

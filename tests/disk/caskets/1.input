@@ -1,0 +1,33 @@
+cd /tmp
+casket list /test/files/all.zip
+casket take /test/files/all.zip z
+echo $?
+cmp z/words.txt /test/files/words.txt && cmp z/inner/noise /test/files/noise && echo the same
+ls -l z z/inner z/etc
+cat z/etc/absolute z/caf__
+sh z/run.sh
+cat $(find z -name "*end.txt")
+ls outside ../outside
+casket list /test/files/gnu.tar.gz
+casket take /test/files/gnu.tar.gz g
+casket take /test/files/pax.tgz p
+casket take /test/files/plain.tar t
+for d in g p t; do cmp $d/words.txt /test/files/words.txt && cmp $d/inner/noise /test/files/noise && echo the same; done
+cat g/inner/link/through p/etc/absolute
+cd g; find . -type f | sort > /tmp/1; cd ../p; find . -type f | sort > /tmp/2; cd ..; cmp 1 2 && echo the same names
+ls outside
+casket list /test/files/words.gz
+casket take /test/files/words.gz w
+cmp w/words /test/files/words.txt && echo the same
+casket list /test/files/cut.zip
+casket list /test/files/cut.gz
+casket list /test/files/letter.zip
+casket take /test/files/broken.zip b
+echo $?
+ls b
+casket list /nowhere
+casket list /etc
+casket take /test/files/all.zip z/words.txt
+echo $?
+ls z g p t w | grep new
+exit

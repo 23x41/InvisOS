@@ -1,0 +1,12 @@
+ledger: a sheet of numbers, 26 columns and 500 rows. A cell has a text, a number or a formula, such as =A1*2+sum(B1:B9).
+
+  ledger [FILE]
+  ledger values FILE    writes what the cells come to, on a terminal
+
+Files are CSV, with the formulas in them. The arrows go to a cell, and with Shift, or the pointer, choose many. Typing
+puts something new there, Ctrl-E changes what is there, Enter goes down and Tab to the right. Delete empties cells,
+Ctrl-Z undoes. Ctrl-D copies the cell above, Ctrl-R the one to the left: A1 in it becomes A2 or B1, but $A$1 stays.
+Ctrl-S keeps the sheet, Ctrl-O opens another, Ctrl-N begins a new one. Alt-C copies cells, Alt-V puts them in.
+
+Formulas have what reckon has (man reckon). A span such as A1:B9 is for sum, avg, min, max and count, which leave out
+texts and empty cells.

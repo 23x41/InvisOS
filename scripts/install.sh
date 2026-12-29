@@ -28,11 +28,30 @@ done
 for extra in "$@"; do
     modules+=("/new$extra")
 done
-output=$("$vm" --deterministic --disk "$image" "$kernel" "${modules[@]}" </dev/null 2>&1) || {
-    echo "$output" >&2
-    exit 1
+# All of it doesn't fit in the machine's memory at once, so it boots for every 24 MiB. The first time it may need mkfs.
+round() {
+    local output
+    output=$("$vm" --deterministic --disk "$image" "$kernel" "${modules[0]}" "$@" </dev/null 2>&1) || {
+        echo "$output" >&2
+        exit 1
+    }
+    if ! grep -q '^install: .* are on disk 0$' <<<"$output" || grep -q 'too many named modules' <<<"$output"; then
+        echo "$output" >&2
+        exit 1
+    fi
 }
-if ! grep -q '^install: .* are on disk 0$' <<<"$output" || grep -q 'too many named modules' <<<"$output"; then
-    echo "$output" >&2
-    exit 1
-fi
+now=("/new/sbin/mkfs=$root/sbin/mkfs.i")
+room=$((24 << 20))
+mapfile -t sizes < <(stat -L -c %s -- "${modules[@]#*=}")
+[ "${#sizes[@]}" = "${#modules[@]}" ] || { echo "install.sh: a file is missing" >&2; exit 1; }
+for i in "${!modules[@]}"; do
+    [ "$i" = 0 ] || [ "${modules[i]}" = "${now[0]}" ] && continue
+    if ((${#now[@]} > 0 && sizes[i] > room)); then
+        round "${now[@]}"
+        now=()
+        room=$((24 << 20))
+    fi
+    now+=("${modules[i]}")
+    room=$((room - sizes[i]))
+done
+[ "${#now[@]}" = 0 ] || round "${now[@]}"

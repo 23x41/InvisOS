@@ -1,0 +1,8 @@
+shade: draws pictures, and keeps them as PNG. It opens PNG and JPEG.
+
+  shade [FILE]
+
+The keys: p pen, l line, b box, f full box, c circle, g fills an area, i takes a colour from the picture, e rubs out.
+[ and ] change how thick the pen is, comma and full stop the colour, and h asks for one in hexadecimal. + and - make
+the picture larger to look at. z or Ctrl-Z undoes and y does it again; n begins a new one, o opens and s keeps it. The
+arrows, faster with Shift, move a cross; the space bar puts the pen down there and lifts it again.

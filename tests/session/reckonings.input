@@ -1,0 +1,31 @@
+reckon '2*(3+4)^2'
+reckon '0.1 + 0.2'
+reckon 1/3
+reckon '2^0.5 * sqrt(2)'
+reckon '-2^2'
+reckon '2^3^2'
+reckon '200 * 15%'
+reckon '20! / 18!'
+reckon 1e-9/3
+reckon '7e200 * 7e100'
+reckon 0xff + 1
+reckon 'sin(rad(30)) + cos(pi)'
+reckon 'ln(e) + log(1000) + log2(8)'
+reckon 'atan(1) * 4 - pi'
+reckon 'round(2.71828, 2) + mod(-7, 3)'
+reckon 'max(1, 5, 3) - min(4, 2) + avg(1, 2) + sum(1, 2, 3)'
+reckon 'if(3 > 2, 10, 1/0)'
+reckon 'if(3 <= 2, 10, 1/0)'
+reckon '(-8)^(1/3)'
+reckon 'sqrt(-1)'
+reckon '1e300 * 1e300'
+reckon '1 +'
+reckon '(1 + 2'
+reckon '2 2'
+reckon 'bats + 1'
+reckon 'bats(1)'
+reckon '((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))'
+reckon 123456789012345 + 1
+reckon A1 + 1
+echo $?
+exit
