@@ -2,8 +2,10 @@
 [kernel] 16008 frames free
 [kernel] disk 0 is the root file system
 $ rebuild -r /tmp
+bin/almanac
 bin/asm
 bin/cairn
+bin/casket
 bin/cat
 bin/chmod
 bin/chown
@@ -20,6 +22,7 @@ bin/du
 bin/echo
 bin/effigy
 bin/elegy
+bin/epitaph
 bin/false
 bin/find
 bin/get
@@ -33,6 +36,7 @@ bin/id
 bin/ivory
 bin/kill
 bin/ld
+bin/ledger
 bin/less
 bin/ln
 bin/lookup
@@ -53,8 +57,10 @@ bin/patience
 bin/ping
 bin/possess
 bin/ps
+bin/pulse
 bin/pwd
 bin/rebuild
+bin/reckon
 bin/regicide
 bin/requiem
 bin/rm
@@ -63,6 +69,7 @@ bin/seance
 bin/serpent
 bin/sexton
 bin/sh
+bin/shade
 bin/sleep
 bin/sort
 bin/su
@@ -76,6 +83,7 @@ bin/uname
 bin/uniq
 bin/unveil
 bin/veil
+bin/vision
 bin/wc
 bin/yes
 sbin/adduser
@@ -90,7 +98,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-76 files are the same
+84 files are the same
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp

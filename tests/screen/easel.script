@@ -81,11 +81,17 @@ wait 700
 type ls /tmp /tmp/all; cmp /tmp/w /tmp/all/words.txt; crypt /tmp\n
 wait 2500
 picture files
+move -436 -145
+wait 300
+press 1
+release 1
+wait 2500
+picture opened
 type \x1bOS
 wait 700
 type exit\n
 wait 700
-move -27 223
+move 409 368
 press 1
 release 1
 wait 2500

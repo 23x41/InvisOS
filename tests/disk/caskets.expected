@@ -1,0 +1,113 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ cd /tmp
+$ casket list /test/files/all.zip
+inner  directory
+words.txt  4520
+inner/noise  3000
+inner/empty  0
+deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/a-long-name-a-long-name-a-long-name-end.txt  26
+run.sh  13
+etc/absolute  33
+../outside  leads outside
+inner/../../outside  leads outside
+link  link
+squeezed  unknown
+caf__  27
+$ casket take /test/files/all.zip z
+casket: ../outside leads outside
+casket: inner/../../outside leads outside
+casket: link is a link
+casket: squeezed is of a kind that can't be taken out
+$ echo $?
+1
+$ cmp z/words.txt /test/files/words.txt && cmp z/inner/noise /test/files/noise && echo the same
+the same
+$ ls -l z z/inner z/etc
+-rw-r--r-- 1 0 0 27 caf__
+drwxr-xr-x 3 0 0 4096 deep
+drwxr-xr-x 2 0 0 4096 etc
+drwxr-xr-x 2 0 0 4096 inner
+-rwxr-xr-x 1 0 0 13 run.sh
+-rw-r--r-- 1 0 0 4520 words.txt
+-rw-r--r-- 1 0 0 0 empty
+-rw-r--r-- 1 0 0 3000 noise
+-rw-r--r-- 1 0 0 33 absolute
+$ cat z/etc/absolute z/caf__
+under the directory, not in /etc
+a letter that is not ASCII
+$ sh z/run.sh
+it runs
+$ cat $(find z -name "*end.txt")
+at the end of a long name
+$ ls outside ../outside
+ls: outside: no such file
+ls: ../outside: no such file
+$ casket list /test/files/gnu.tar.gz
+inner  directory
+words.txt  4520
+inner/noise  3000
+inner/empty  0
+deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/deep/a-long-name-a-long-name-a-long-name-end.txt  26
+run.sh  13
+etc/absolute  33
+../outside  leads outside
+inner/link  link
+inner/link/through  33
+$ casket take /test/files/gnu.tar.gz g
+casket: ../outside leads outside
+casket: inner/link is a link
+$ casket take /test/files/pax.tgz p
+casket: ../outside leads outside
+casket: inner/link is a link
+$ casket take /test/files/plain.tar t
+casket: ../outside leads outside
+casket: inner/link is a link
+$ for d in g p t; do cmp $d/words.txt /test/files/words.txt && cmp $d/inner/noise /test/files/noise && echo the same; done
+the same
+the same
+the same
+$ cat g/inner/link/through p/etc/absolute
+through a link that was not made
+under the directory, not in /etc
+$ cd g; find . -type f | sort > /tmp/1; cd ../p; find . -type f | sort > /tmp/2; cd ..; cmp 1 2 && echo the same names
+the same names
+$ ls outside
+ls: outside: no such file
+$ casket list /test/files/words.gz
+words  4520
+$ casket take /test/files/words.gz w
+$ cmp w/words /test/files/words.txt && echo the same
+the same
+$ casket list /test/files/cut.zip
+casket: Its list of files is missing.
+$ casket list /test/files/cut.gz
+casket: It stops before its end.
+$ casket list /test/files/letter.zip
+casket: It isn't a zip, tar or gz archive.
+$ casket take /test/files/broken.zip b
+casket: words.txt is broken
+casket: ../outside leads outside
+casket: inner/../../outside leads outside
+casket: link is a link
+casket: squeezed is of a kind that can't be taken out
+$ echo $?
+1
+$ ls b
+caf__
+deep
+etc
+inner
+run.sh
+$ casket list /nowhere
+casket: /nowhere: no such file
+$ casket list /etc
+casket: /etc: is a directory
+$ casket take /test/files/all.zip z/words.txt
+casket: z/words.txt: already exists
+$ echo $?
+1
+$ ls z g p t w | grep new
+$ exit
+[kernel] every process has ended; 16008 frames free

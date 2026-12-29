@@ -72,6 +72,9 @@ wait 600
 type \x1b[B\x1b[B
 wait 600
 picture menu
+type \x1b[A\x1b[A\x1b[A
+wait 500
+picture last
 type \x1b
 wait 500
 hold 56

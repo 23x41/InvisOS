@@ -1,0 +1,64 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 7004 frames free
+$ reckon '2*(3+4)^2'
+98
+$ reckon '0.1 + 0.2'
+0.3
+$ reckon 1/3
+0.333333333333
+$ reckon '2^0.5 * sqrt(2)'
+2
+$ reckon '-2^2'
+-4
+$ reckon '2^3^2'
+512
+$ reckon '200 * 15%'
+30
+$ reckon '20! / 18!'
+380
+$ reckon 1e-9/3
+3.33333333333e-10
+$ reckon '7e200 * 7e100'
+4.9e301
+$ reckon 0xff + 1
+256
+$ reckon 'sin(rad(30)) + cos(pi)'
+-0.5
+$ reckon 'ln(e) + log(1000) + log2(8)'
+7
+$ reckon 'atan(1) * 4 - pi'
+4.4408920985e-16
+$ reckon 'round(2.71828, 2) + mod(-7, 3)'
+4.72
+$ reckon 'max(1, 5, 3) - min(4, 2) + avg(1, 2) + sum(1, 2, 3)'
+10.5
+$ reckon 'if(3 > 2, 10, 1/0)'
+10
+$ reckon 'if(3 <= 2, 10, 1/0)'
+reckon: nothing can be divided by 0
+$ reckon '(-8)^(1/3)'
+reckon: less than 0 has no such power
+$ reckon 'sqrt(-1)'
+reckon: less than 0 has no root
+$ reckon '1e300 * 1e300'
+reckon: that is too large
+$ reckon '1 +'
+reckon: something is missing at the end
+$ reckon '(1 + 2'
+reckon: a ) is missing
+$ reckon '2 2'
+reckon: something is left over
+$ reckon 'bats + 1'
+reckon: there is no such name
+$ reckon 'bats(1)'
+reckon: there is no such function
+$ reckon '((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))'
+reckon: it goes too deep
+$ reckon 123456789012345 + 1
+123456789012346
+$ reckon A1 + 1
+reckon: there is no such name
+$ echo $?
+1
+$ exit
+[kernel] every process has ended; 7004 frames free
