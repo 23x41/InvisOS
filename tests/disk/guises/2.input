@@ -1,0 +1,20 @@
+ann
+newpass
+guise list
+su
+rootpass
+date -s '2026-07-01 12:00:00'
+date; date +%z%Z
+guise zone Berlin
+date; date '+%s %z'
+date -s '2026-03-29 03:00:00'
+date
+date -s @1774745999
+date
+echo 'zone Tokyo' > /root/.guise
+date +%Z
+guise list
+guise network
+
+ls /etc/network
+halt

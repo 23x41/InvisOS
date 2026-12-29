@@ -145,7 +145,11 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Things in space: a race, `hearse`, and a viewer of models, `effigy`: the screen tests `race` and `statues`
     - [x] The shell: quotes, variables, patterns, conditions, loops, jobs, scripts and history: the disk test `sayings`
     - [x] Its tools, from `grep` to `gzip`, and `man` with the manual: the disk test `tools`, the screen test `leafing`
-    - [ ] Settings and desktop programs; the internet; packages; the kernel; hardware
+    - [x] Settings, with colours, sizes, keyboards and time zones: the screen test `guises`, the disk test `guises`, and the session test
+      `meridians` (when clocks change in each city, compared once with Python's time zones)
+    - [x] The desktop: halves and sizes of windows, four places, copying and pasting, a menu, sayings, pictures of the screen, what is
+      behind it, and a lock: the screen test `places`
+    - [ ] More programs for the desktop, and files with search and a bin; the internet; packages; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

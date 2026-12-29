@@ -347,7 +347,7 @@ $ less /lib/man/true
 $ man true | cat
 true: does nothing, successfully.
 $ man -k 'real-time clock' | wc -l
-1 17 98
+1 6 28
 $ man overview | head -n 1
 # Overview {#overview}
 $ man nosuch; echo $?

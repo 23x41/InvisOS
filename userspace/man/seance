@@ -1,1 +1,19 @@
-The desktop of InvisOS (docs/GHOST.md): windows are apparitions in the fog.
+seance [calm]: the desktop of InvisOS (docs/GHOST.md). Windows are apparitions in the fog.
+
+  F1                   hides every window, or brings them back
+  F2                   a shell
+  F3 or Alt-Tab        the window farthest back
+  F4 or Alt-Q          closes the window in use
+  Alt-Space            the menu; arrows or a letter choose, Enter starts, Escape closes it
+  Alt and an arrow     left or right half of the screen, all of it, or as it was before
+  Alt-Shift, an arrow  moves the window; with Ctrl instead of Shift it gets larger or smaller
+  Alt-1 to Alt-4       another of the four places for windows; with Shift the window goes there
+  Alt-C, Alt-V         copies what is chosen, and types it into the window in use
+  Alt-L                locks the desktop until your password is typed
+  Alt-P, Print Screen  keeps a picture of the screen as screen-1.png in your home
+
+With the pointer: a title moves a window, and a double click on it fills the screen; the right and lower edges change
+its size, and at an edge of the screen it fills that half. Text in a terminal is chosen by pulling over it, which
+copies it, and the middle button types it again.
+
+If there is a file /etc/calm, it begins calm. guise has more settings.

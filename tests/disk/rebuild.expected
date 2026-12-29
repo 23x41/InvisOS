@@ -24,6 +24,7 @@ bin/false
 bin/find
 bin/get
 bin/grep
+bin/guise
 bin/gzip
 bin/head
 bin/hearse
@@ -41,6 +42,7 @@ bin/manifest
 bin/medium
 bin/mkdir
 bin/mount
+bin/murmur
 bin/mv
 bin/nc
 bin/nice
@@ -88,7 +90,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-74 files are the same
+76 files are the same
 $ /test/same /tmp/sbin /sbin
 11 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
@@ -110,7 +112,7 @@ $ rebuild su cmp
 bin/cmp
 bin/su
 $ ls -l /bin/su
--r-sr-xr-x 1 0 0 340464 /bin/su
+-r-sr-xr-x 1 0 0 342960 /bin/su
 $ echo .include '"/src/userspace/lib/lib.inc"' > /tmp/hello.iasm
 $ cat /tmp/hello.iasm
 .include "/src/userspace/lib/lib.inc"

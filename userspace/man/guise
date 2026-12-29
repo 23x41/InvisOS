@@ -1,0 +1,10 @@
+guise: the settings of the desktop, in a window: colours, fog, size, the pointer, sound, the keyboard, the clock, and
+the ways to the network and the accounts. The arrow keys choose and change, and so do the pointer and its wheel. What is
+changed holds at once, and is kept in .guise in the home directory; /etc/guise has the same for the whole machine.
+
+  guise                       the window
+  guise NAME CHOICE           changes a setting without it, such as: guise colours ember
+  guise list                  all settings, and all choices for each
+  guise password | account | network | everyone
+                              what the last rows of the window do, on a terminal. everyone makes the user's
+                              settings those of the whole machine, for the login and for who has none

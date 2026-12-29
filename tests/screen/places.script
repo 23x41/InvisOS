@@ -1,0 +1,111 @@
+# screen 960x540
+# disk
+# accounts
+# What the desktop does with windows: halves of the screen, other sizes, places, copying and pasting, the menu, sayings,
+# pictures of the screen, what is behind it, and the lock.
+wait 1500
+type rootpass\nrootpass\nann\nannpass\nannpass\n
+wait 9000
+type ann\n
+wait 300
+type annpass\n
+wait 14000
+type \x1bOQ
+wait 2500
+type guise calm yes; ls /etc; echo a line that is long enough to be cut when the window is only half as wide\n
+wait 2500
+hold 56
+hold 203
+let 203
+let 56
+wait 1200
+picture left
+type stty; echo still here\n
+wait 800
+type \x1bOQ
+wait 2000
+hold 56
+hold 205
+let 205
+let 56
+wait 1200
+type echo on the right\n
+wait 800
+picture halves
+move -420 -178
+wait 200
+press 1
+move 90 16
+wait 200
+picture chosen
+release 1
+wait 200
+hold 56
+wait 60
+type v
+wait 300
+let 56
+wait 500
+picture pasted
+type \x03
+hold 56
+hold 42
+hold 3
+let 3
+let 42
+let 56
+wait 900
+picture sent
+hold 56
+hold 3
+let 3
+let 56
+wait 900
+picture second
+type murmur the soup is ready\n
+wait 900
+hold 56
+hold 57
+let 57
+let 56
+wait 600
+type \x1b[B\x1b[B
+wait 600
+picture menu
+type \x1b
+wait 500
+hold 56
+hold 208
+let 208
+let 56
+wait 900
+type guise behind graves\n
+wait 4000
+picture graves
+hold 56
+wait 60
+type p
+wait 300
+let 56
+wait 6000
+type ls -l; guise behind water\n
+wait 4000
+picture kept
+type cp screen-1.png .wallpaper; guise behind picture\n
+wait 8000
+picture itself
+hold 56
+wait 60
+type l
+wait 300
+let 56
+wait 1000
+type wrong\n
+wait 5000
+picture locked
+type annpass\n
+wait 5000
+picture open
+type su -c halt\n
+wait 700
+type rootpass\n

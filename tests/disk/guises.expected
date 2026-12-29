@@ -1,0 +1,175 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16009 frames free
+[kernel] disk 0 is the root file system
+Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
+New password for root: 
+The same again: 
+Name of the first user: ann
+New password for ann: 
+The same again: 
+The accounts are ready.
+login: ann
+Password: 
+$ guise list
+colours [veil] ember moss frost rose contrast
+fog none thin [full] thick
+calm [no] yes
+fade [yes] no
+size [normal] larger double
+pointer slowest slow [normal] fast fastest
+volume [as it was] 0 10 20 30 40 50 60 70 80 90 100
+sounds [yes] no
+keys [us] uk de fr es dvorak colemak
+clock [24 hours] 12 hours
+zone [UTC] Honolulu Anchorage Los Angeles Phoenix Denver Chicago Mexico City New York Bogota Halifax Santiago St. John's Sao Paulo Buenos Aires Azores Reykjavik London Lisbon Lagos Amsterdam Berlin Madrid Paris Rome Stockholm Vienna Warsaw Zurich Athens Helsinki Kyiv Johannesburg Istanbul Moscow Nairobi Tehran Dubai Karachi Delhi Kathmandu Dhaka Bangkok Jakarta Perth Shanghai Singapore Seoul Tokyo Adelaide Brisbane Sydney Auckland
+behind [night] water graves picture
+lock [never] after 5 minutes after 15 minutes after 60 minutes
+$ guise
+guise: there is no desktop. guise list shows the settings
+$ guise colours purple
+guise: there is no such choice. guise list shows them
+$ guise colour ember
+guise: there is no such setting. guise list shows them
+$ guise colours ember
+$ guise zone "St. John's"
+$ guise keys de
+$ cat .guise
+colours ember
+fog full
+calm no
+fade yes
+size normal
+pointer normal
+volume as it was
+sounds yes
+keys de
+clock 24 hours
+zone St. John's
+behind night
+lock never
+$ su -c id
+Password: 
+user=0(root) group=0(root)
+$ su -c 'echo $0 $#; exit 3' ann
+Password: 
+sh 0
+$ echo $?
+3
+$ su -c id
+Password: 
+su: root: permission denied
+$ guise everyone
+Now root's password.
+Password: 
+Done.
+$ ls -l /etc/guise
+-rw-r--r-- 1 root root 158 /etc/guise
+$ guise account
+The new name, in small letters: Bob;id
+A name has up to 31 small letters, digits, - and _, and starts with a letter.
+That didn't work.
+$ guise account
+The new name, in small letters: bob
+Now root's password, and then twice the new one.
+Password: 
+New password for bob: 
+The same again: 
+Done.
+$ guise network
+Address/bits, such as 10.0.0.2/24, or nothing to ask the network: 10.0.0.5/24
+Gateway, or nothing: 10.0.0.1;id
+That isn't an address.
+That didn't work.
+$ guise network
+Address/bits, such as 10.0.0.2/24, or nothing to ask the network: 10.0.0.5/24
+Gateway, or nothing: 10.0.0.1
+Name server, or nothing: 
+Now root's password.
+Password: 
+Done.
+$ cat /etc/network
+10.0.0.5/24 10.0.0.1
+$ guise password
+Old password: 
+New password for ann: 
+The same again: 
+Done.
+$ guise colours moss
+$ exit
+login: bob
+Password: 
+$ guise list
+colours veil [ember] moss frost rose contrast
+fog none thin [full] thick
+calm [no] yes
+fade [yes] no
+size [normal] larger double
+pointer slowest slow [normal] fast fastest
+volume [as it was] 0 10 20 30 40 50 60 70 80 90 100
+sounds [yes] no
+keys us uk [de] fr es dvorak colemak
+clock [24 hours] 12 hours
+zone UTC Honolulu Anchorage Los Angeles Phoenix Denver Chicago Mexico City New York Bogota Halifax Santiago [St. John's] Sao Paulo Buenos Aires Azores Reykjavik London Lisbon Lagos Amsterdam Berlin Madrid Paris Rome Stockholm Vienna Warsaw Zurich Athens Helsinki Kyiv Johannesburg Istanbul Moscow Nairobi Tehran Dubai Karachi Delhi Kathmandu Dhaka Bangkok Jakarta Perth Shanghai Singapore Seoul Tokyo Adelaide Brisbane Sydney Auckland
+behind [night] water graves picture
+lock [never] after 5 minutes after 15 minutes after 60 minutes
+$ su -c halt
+Password: 
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16009 frames free
+[kernel] disk 0 is the root file system
+login: ann
+Password: 
+$ guise list
+colours veil ember [moss] frost rose contrast
+fog none thin [full] thick
+calm [no] yes
+fade [yes] no
+size [normal] larger double
+pointer slowest slow [normal] fast fastest
+volume [as it was] 0 10 20 30 40 50 60 70 80 90 100
+sounds [yes] no
+keys us uk [de] fr es dvorak colemak
+clock [24 hours] 12 hours
+zone UTC Honolulu Anchorage Los Angeles Phoenix Denver Chicago Mexico City New York Bogota Halifax Santiago [St. John's] Sao Paulo Buenos Aires Azores Reykjavik London Lisbon Lagos Amsterdam Berlin Madrid Paris Rome Stockholm Vienna Warsaw Zurich Athens Helsinki Kyiv Johannesburg Istanbul Moscow Nairobi Tehran Dubai Karachi Delhi Kathmandu Dhaka Bangkok Jakarta Perth Shanghai Singapore Seoul Tokyo Adelaide Brisbane Sydney Auckland
+behind [night] water graves picture
+lock [never] after 5 minutes after 15 minutes after 60 minutes
+$ su
+Password: 
+$ date -s '2026-07-01 12:00:00'
+$ date; date +%z%Z
+Wed Jul  1 12:00:00 -0230 2026
+-0230-0230
+$ guise zone Berlin
+$ date; date '+%s %z'
+Wed Jul  1 16:30:00 +0200 2026
+1782916200 +0200
+$ date -s '2026-03-29 03:00:00'
+$ date
+Sun Mar 29 03:00:00 +0200 2026
+$ date -s @1774745999
+$ date
+Sun Mar 29 01:59:59 +0100 2026
+$ echo 'zone Tokyo' > /root/.guise
+$ date +%Z
++0900
+$ guise list
+colours veil [ember] moss frost rose contrast
+fog none thin [full] thick
+calm [no] yes
+fade [yes] no
+size [normal] larger double
+pointer slowest slow [normal] fast fastest
+volume [as it was] 0 10 20 30 40 50 60 70 80 90 100
+sounds [yes] no
+keys us uk [de] fr es dvorak colemak
+clock [24 hours] 12 hours
+zone UTC Honolulu Anchorage Los Angeles Phoenix Denver Chicago Mexico City New York Bogota Halifax Santiago St. John's Sao Paulo Buenos Aires Azores Reykjavik London Lisbon Lagos Amsterdam Berlin Madrid Paris Rome Stockholm Vienna Warsaw Zurich Athens Helsinki Kyiv Johannesburg Istanbul Moscow Nairobi Tehran Dubai Karachi Delhi Kathmandu Dhaka Bangkok Jakarta Perth Shanghai Singapore Seoul [Tokyo] Adelaide Brisbane Sydney Auckland
+behind [night] water graves picture
+lock [never] after 5 minutes after 15 minutes after 60 minutes
+$ guise network
+Address/bits, such as 10.0.0.2/24, or nothing to ask the network: 
+net: no such device
+That didn't work.
+$ ls /etc/network
+ls: /etc/network: no such file
+$ halt

@@ -1,0 +1,69 @@
+# screen 800x480
+# disk
+# accounts
+# The settings: what guise changes, the desktop does at once, and still after the next login.
+wait 1500
+type rootpass\nrootpass\nann\nannpass\nannpass\n
+wait 9000
+picture door
+type ann\n
+wait 300
+type annpass\n
+wait 14000
+picture desk
+type \x1bOQ
+wait 2500
+type guise calm yes; guise\n
+wait 3500
+picture guise
+type \x1b[C
+wait 1200
+picture ember
+type \x1b[D\x1b[D
+wait 1200
+picture contrast
+type \x1b[C\x1b[B\x1b[B\x1b[B\x1b[B\x1b[C
+wait 1500
+picture larger
+type \x1b[C
+wait 1500
+picture double
+type \x1b[C\x1b[B\x1b[B\x1b[B\x1b[B\x1b[C\x1b[C
+wait 1500
+type yz[]\x01Y@
+hold 184
+type q
+wait 300
+let 184
+hold 86
+let 86
+wait 700
+picture keys
+type \x1b[D\x1b[D\x1b[B\x1b[C\x1b[B
+wait 500
+type b
+wait 1500
+picture zone
+type \x1bOS
+wait 800
+type cat .guise; date; date ++%z\n
+wait 1500
+picture file
+type guise colours moss; guise size larger\n
+wait 1500
+type exit\n
+wait 1500
+picture larger-moss
+move 313 200
+wait 700
+press 1
+release 1
+wait 3000
+picture hour
+type \x1bOS
+wait 1000
+type \x1bOQ
+wait 1500
+type su -c halt\n
+wait 700
+type rootpass\n

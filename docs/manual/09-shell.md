@@ -359,6 +359,8 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `/sbin/setup` | Asks for the first accounts. init runs it on the first boot |
 | `seance [calm]` | [The desktop](#desktop) |
 | `crypt [DIRECTORY]` | Files, in a window of the desktop |
+| `guise [NAME CHOICE]`, `guise list` | [The settings](#settings), in a window of the desktop; or changing one, or showing them all, without it |
+| `murmur TEXT` | Tells the user something, in a corner of the desktop |
 | `hour` | A clock, in a window of the desktop |
 | `serpent [wait\|HOST]` | [A game](#games): a snake that grows, alone or against another player |
 | `crypts [LEVEL]` | [A game](#games): a maze seen from inside |
@@ -390,7 +392,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `/sbin/fsck [-r] DEVICE` | Checks a file system, and with `-r` repairs it. Status 0: no errors; 1: repaired; 4: errors left; 8: can't check it |
 | `/sbin/install` | Puts InvisOS on disk 0. Only for `scripts/install.sh`, which boots it as init |
 | `/bin/sh` | The shell |
-| `su [NAME]` | A shell as another user, root if NAME is left out. Asks for that user's password, except from root |
+| `su [-c COMMAND] [NAME]` | A shell as another user, root if NAME is left out, or only a command. Asks for that user's password, except from root |
 | `passwd [NAME]` | Changes your password; root can change anyone's |
 | `id [NAME]` | Shows your user and groups, or those of an account |
 | `chmod MODE FILE...` | Sets permissions, as an octal number such as 644 |
@@ -425,7 +427,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `tar -c\|-t\|-x [-f FILE] [-v] [PATH...]` | [Keeps many files in one](#packing), lists them, or takes them out |
 | `gzip [-cdf] [FILE...]` | [Packs files smaller](#packing); `-d` unpacks them |
 | `man [NAME]`, `man -k WORD` | [The manual](#searching): a program's page or a chapter; pages about a word |
-| `date [+FORMAT]`, `date -s MOMENT` | The day and time, in UTC; root can set them |
+| `date [+FORMAT]`, `date -s MOMENT` | The day and time, in the zone that [the settings](#settings) say, or else in UTC; root can set them |
 | `ps [-l]` | The processes, and with `-l` more about each |
 | `top` | The processes, how busy each is and how much memory it has, afresh every second. `q` leaves |
 | `df [PATH...]` | How much of a file system is used, in blocks of 1024 bytes |
@@ -488,26 +490,73 @@ password. When the machine has just started and has a sound card, a few bells so
 Windows are apparitions in drifting fog. The one in use is nearly solid, with a green outline. The others fade until only an outline and a
 title are left, and come back when the pointer nears them. Drag a window by its title, and close it with the `x`.
 
-The strip at the bottom starts a `shell`, `files`, the `web` or the `hour`, hides the windows, switches to calm, leaves, and shows the time, in UTC. If there is a sound card, it also
+The strip at the bottom starts a `shell`, `files` or the `web`, opens [the settings](#settings) with `setup`, has [a menu](#menu) of everything else under `more`, switches to calm, leaves, and shows the time. A click on the time opens a clock. If there is a sound card, it also
 starts [the music player](#player) with `music`, and shows how loud all sound is: turn the wheel over it, or click on it for silence. The keys for that which some keyboards have work too.
 
 | Key | What it does |
 | --- | --- |
 | F1 | Hides every window, or brings them back |
 | F2 | Opens a shell |
-| F3 | Goes to the window farthest back |
-| F4 | Closes the window in use |
+| F3, Alt-Tab | Goes to the window farthest back |
+| F4, Alt-Q | Closes the window in use |
+| Alt-Space | Opens the menu |
+| Alt and an arrow | Puts the window on the left or right half, on the whole screen (up), or back as it was (down) |
+| Alt-Shift and an arrow | Moves the window |
+| Alt-Ctrl and an arrow | Makes it larger or smaller |
+| Alt-1 to Alt-4 | Goes to another of the four places. With Shift, the window in use goes there |
+| Alt-C, Alt-V | Copies what is chosen; types it into the window in use |
+| Alt-L | Locks the desktop |
+| Alt-P, Print Screen | Keeps a picture of the screen, as `screen-1.png` and so on in your home directory |
 
-Other keys go to the window in use. The wheel scrolls a terminal back, or moves through the file in `conjure`.
+`man seance` shows the same list. Other keys go to the window in use. The wheel scrolls a terminal back, or moves through the file in `conjure`.
 
 In the file window, files that end in `.i` or `.veil` are empty outlines until the pointer reveals their name and what is in them. A click opens
 a directory, or a `.veil` file or text that can be seen, such as `.iasm`, in `conjure`. The wheel moves the list, or, when the pointer is on the
 right, what is in the file.
 
-Calm mode has no fog, no fading, no tails, no bells at the start, and no sounds when windows come and go. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`.
+Calm mode has no fog, no fading, no tails, no bells at the start, and no sounds when windows come and go. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`, or if the settings say so.
+
+### Windows, places and the menu {#menu}
+
+A double click on a title fills the screen, and another one brings the old size back. A window that is let go at the left or right edge of the screen
+fills that half, and at the top all of it. The right and lower edges of terminals can be pulled. Programs decide themselves whether their window can have
+other sizes; most have one, and go to the middle of a half instead.
+
+There are four places for windows, of which one is shown. Pull with the pointer over text in a terminal to choose it: that copies it. The middle button or
+Alt-V types it into any window, at most 64 KiB. Newlines in it count as Enter, so look at what you paste into a shell.
+
+The menu has the programs and what the desktop itself can do. The arrows or the first letter choose, Enter starts, and Escape closes it.
+
+`murmur TEXT` shows a text in a corner of the screen for six seconds, from a script for example. Alt-L asks for your password before anybody sees the
+windows again; the setting `lock` does so by itself after some minutes. Programs go on meanwhile. A root shell without accounts has nothing to lock with.
+
+### Settings {#settings}
+
+`setup` in the strip, or `guise` in a shell, opens them in a window. The up and down arrows choose, left and right change; so do a click on either
+side and the wheel. The desktop changes at once.
+
+| Setting | What it is |
+| --- | --- |
+| `colours` | Of the desktop: `veil`, `ember`, `moss`, `frost`, `rose`, or `contrast`, which is the easiest to read: solid windows on black that don't fade |
+| `fog` | None, thin, full or thick |
+| `calm`, `fade` | Calm mode, and whether windows fade while they aren't used |
+| `size` | Everything on the screen, half as large again or twice as large. `double` is sharp; `larger` is a little rough |
+| `pointer` | How far it goes when the mouse moves |
+| `volume`, `sounds` | How loud all sound is when the desktop starts, and whether the desktop has sounds of its own |
+| `keys` | What is printed on the keyboard: American, British, German, French, Spanish, Dvorak or Colemak. Alt Gr works. Letters with accents do nothing, since InvisOS has only ASCII. The console, without the desktop, stays American |
+| `behind` | What is behind the windows: only the night, a moon over water, a graveyard, or your own picture: `.wallpaper` in your home directory, a PNG or JPEG file of less than 4 MiB |
+| `lock` | After how many minutes without a key or the pointer the desktop locks itself |
+| `clock`, `zone` | 24 or 12 hours, and the city whose time it is, with summer time. `date`, `top` and `hour` use it too |
+
+Below are a new password, a new account, the network's address, and `everyone`, which makes your settings those of the whole machine: for the login
+and for who has none. They ask on a terminal, the last three for root's password.
+
+The settings are in `.guise` in the home directory, a line for each, and in `/etc/guise` for the whole machine. `guise zone Berlin` changes one from a
+shell, and `guise list` shows all of them with their choices.
 
 A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
-`happening` waits for a key, the pointer or the end. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
+`happening` waits for a key, the pointer or the end. A program that sets `least_size` before `appear` hears `RESIZED`, and answers with `resize_picture`; `copy_text` and
+`tell_user` are for copying and for the corner. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
 
 ## Games {#games}
 
@@ -749,7 +798,9 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `lines.veil` | `next_line`: a file one line at a time |
 | `delve.veil` | `delve`: everything below a directory. It calls the program's `met` for each file |
 | `semblance.veil` | `resembles`: whether a name fits a pattern such as `*.txt` |
-| `vigil.veil` | The calendar: seconds since 1970 become a date, and back |
+| `vigil.veil`, `meridian.veil` | The calendar: seconds since 1970 become a date, and back; and the time in the user's zone |
+| `etching.veil`, `panorama.veil` | Only for `summon`, by the desktop: writing PNG files, and what is behind the windows |
+| `wont.veil`, `heritage.veil`, `keyboards.veil` | Only for `summon`: reading and writing the settings; a value from the environment; and what the keys of other keyboards mean |
 | `gaze.veil`, `quill.veil` | The size of the terminal and its keys, for programs that fill it; and the shell's line editing |
 | `accounts.veil` | `account_find`, `account_make`, `start_shell`, and `ask`, which reads a line, hidden if need be |
 | `password.veil` | `password_check` and `password_line`: hashing passwords, with `digest` |

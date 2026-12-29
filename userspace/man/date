@@ -1,4 +1,4 @@
-date: the day and time of the real-time clock, in UTC, which is all InvisOS knows.
+date: the day and time, in the zone that the settings say (guise), or else in UTC.
 
   date                  Sun Dec 28 21:30:00 UTC 2026
   date +FORMAT          the parts that the format names
@@ -7,7 +7,8 @@ date: the day and time of the real-time clock, in UTC, which is all InvisOS know
 
 The format has text with these in it:
   %Y year, %y its last two digits, %m month, %d day, %e the day with a blank in front
-  %H hour, %M minute, %S second, %j the day of the year, %Z the zone, %s seconds since 1970
+  %H hour, %M minute, %S second, %j the day of the year, %Z the zone, UTC or +0100, %s seconds since 1970
+  %z how far the zone is from UTC, as +0100
   %a and %A the day's name, %b and %B the month's
   %F the date as 2026-12-28, %T the time as 21:30:00, %D as 12/28/26, %R as 21:30
   %n a newline, %t a tab, %% a percent sign

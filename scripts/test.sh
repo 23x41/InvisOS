@@ -212,7 +212,7 @@ session_test() {
 }
 each session_test tests/session/*.input
 
-# Disk tests: InvisOS is installed on a disk of 8192 blocks, or as many as the file
+# Disk tests: InvisOS is installed on a disk of 16384 blocks, or as many as the file
 # NAME/blocks says, with any programs in tests/disk/NAME/ as /test/FILE. It boots from
 # that disk once for each NAME/N.input, which is typed at its console, with an empty
 # second disk of 256 blocks. NAME.expected holds the output of all the boots. After
@@ -264,11 +264,16 @@ disk_test() {
     if [ -f "$dir/sources" ]; then
         mapfile -t -O "${#programs[@]}" programs < <(./scripts/sources.sh)
     fi
-    blocks=8192
+    blocks=16384
     [ ! -f "$dir/blocks" ] || blocks=$(cat "$dir/blocks")
-    if ! disk_session "$dir" "$own/out1" "$own/disk1" || ! cmp "$own/out1" "$name.expected"; then
+    # Both at the same time: neither uses anything of the other.
+    disk_session "$dir" "$own/out2" "$own/disk2" 2>"$own/err2" &
+    local second=$! first_ended=0 second_ended=0
+    disk_session "$dir" "$own/out1" "$own/disk1" || first_ended=1
+    wait "$second" || second_ended=1
+    if [ "$first_ended" -ne 0 ] || ! cmp "$own/out1" "$name.expected"; then
         fail "$dir: $(tail -n 3 "$own/out1")"
-    elif ! disk_session "$dir" "$own/out2" "$own/disk2" || ! cmp -s "$own/out1" "$own/out2" ||
+    elif [ "$second_ended" -ne 0 ] || ! cmp -s "$own/out1" "$own/out2" ||
         ! cmp -s "$own/disk1" "$own/disk2"; then
         fail "$dir: two deterministic runs differ"
     elif [ -f "$dir/everywhere" ] &&

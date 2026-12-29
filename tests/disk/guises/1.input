@@ -1,0 +1,52 @@
+rootpass
+rootpass
+ann
+annpass
+annpass
+ann
+annpass
+guise list
+guise
+guise colours purple
+guise colour ember
+guise colours ember
+guise zone "St. John's"
+guise keys de
+cat .guise
+su -c id
+rootpass
+su -c 'echo $0 $#; exit 3' ann
+annpass
+echo $?
+su -c id
+wrong
+guise everyone
+rootpass
+ls -l /etc/guise
+guise account
+Bob;id
+guise account
+bob
+rootpass
+bobpass
+bobpass
+guise network
+10.0.0.5/24
+10.0.0.1;id
+guise network
+10.0.0.5/24
+10.0.0.1
+
+rootpass
+cat /etc/network
+guise password
+annpass
+newpass
+newpass
+guise colours moss
+exit
+bob
+bobpass
+guise list
+su -c halt
+rootpass

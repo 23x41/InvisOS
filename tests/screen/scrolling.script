@@ -30,7 +30,7 @@ wait 1500
 picture back
 type exit\n
 wait 1500
-move 108 212
+move 140 212
 press 1
 release 1
 wait 1500

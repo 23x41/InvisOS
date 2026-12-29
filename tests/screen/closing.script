@@ -37,7 +37,7 @@ wait 1500
 move -190 420
 wait 200
 picture closed
-move 20 0
+move 50 0
 press 1
 release 1
 wait 1500
