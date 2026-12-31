@@ -1,6 +1,6 @@
 # screen 1024x768
 # disk
-# medium shows the pictures of a saved page: JPEG and PNG, smaller and larger than they are, one in a link, one that is seen
+# medium shows the pictures of a saved page: JPEG, PNG and GIF, smaller and larger than they are, one in a link, one that is seen
 # through, one in the address itself, and two that aren't there.
 wait 2000
 type seance calm\n

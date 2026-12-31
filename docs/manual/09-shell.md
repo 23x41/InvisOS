@@ -549,7 +549,7 @@ Calm mode has no fog, no fading, no tails, no bells at the start, and no sounds 
 ### Files {#files}
 
 `files` in the strip, or `crypt`, shows the files. Those that end in `.i` or `.veil` are empty outlines until the pointer reveals their name and what is
-in them. The right side shows what is in the one under the pointer: text, a PNG or JPEG picture of at most a million pixels, or the names in a
+in them. The right side shows what is in the one under the pointer: text, a PNG, JPEG or GIF picture of at most a million pixels, or the names in a
 directory. A click opens a directory, or a `.veil` file or text that can be seen, such as `.iasm`, in `conjure`; pictures, archives and `.csv` files
 open in [their tools](#desk). The wheel moves the list, or, when the pointer is on the right, what is in the file.
 
@@ -604,7 +604,7 @@ side and the wheel. The desktop changes at once.
 | `pointer` | How far it goes when the mouse moves |
 | `volume`, `sounds` | How loud all sound is when the desktop starts, and whether the desktop has sounds of its own |
 | `keys` | What is printed on the keyboard: American, British, German, French, Spanish, Dvorak or Colemak. Alt Gr works. Letters with accents do nothing, since InvisOS has only ASCII. The console, without the desktop, stays American |
-| `behind` | What is behind the windows: only the night, a moon over water, a graveyard, or your own picture: `.wallpaper` in your home directory, a PNG or JPEG file of less than 4 MiB |
+| `behind` | What is behind the windows: only the night, a moon over water, a graveyard, or your own picture: `.wallpaper` in your home directory, a PNG, JPEG or GIF file of less than 4 MiB |
 | `lock` | After how many minutes without a key or the pointer the desktop locks itself |
 | `clock`, `zone` | 24 or 12 hours, and the city whose time it is, with summer time. `date`, `top` and `hour` use it too |
 
@@ -642,7 +642,7 @@ writes the numbers, for other programs. The widths of columns aren't kept.
 `shade` draws with a pen, lines, boxes, circles and a rubber, and fills areas, on pictures of up to 1024 × 768 pixels. It keeps them as PNG. With the arrows
 and the space bar it can be used without a pointer.
 
-`vision` shows PNG and JPEG pictures of up to two million pixels, turns them, makes them larger, and goes through a directory with the arrows. `w` puts one behind the windows.
+`vision` shows PNG, JPEG and GIF pictures of up to two million pixels, turns them, makes them larger, and goes through a directory with the arrows. `w` puts one behind the windows.
 
 `casket` shows what is in an archive, and takes out all of it or one file. Nothing can land outside the directory you name: a name with `..` in it is refused,
 a `/` in front is left out, and links aren't made. It checks the sums in zip and gz files. It can't open archives with a password, and an archive may have 16 MiB, or 32 MiB
@@ -817,7 +817,7 @@ leaning letters, sizes, centring and what is hidden, but not for where things go
 and the text further down. The window is dark, so the colours of a page made for white paper are turned round, light for dark, with the same
 hues; a page that is dark itself keeps them. Letters outside ASCII become similar ones, or a hollow box.
 
-Pictures come after the text, PNG and JPEG; the line at the bottom counts them. Others, such as GIF and SVG, show what they would show, in words.
+Pictures come after the text, PNG, JPEG and GIF; the line at the bottom counts them. A GIF that moves shows its first picture. Others, such as SVG and WebP, show what they would show, in words.
 
 Its first page can search Wikipedia. Sites may leave cookies, but only until the window closes, and each site gets only its own. A form on an `https`
 page is never sent without encryption.
@@ -929,7 +929,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use`. Several processes can use a jar at the same time; who ends one of them calls `crumbs_hold` before and `crumbs_let` after |
 | `haunts.veil` | Only for `summon`: the history and the bookmarks of `medium`: `haunts_note`, `haunts_load`, `haunts_forget`, `is_marked`, `mark_drop` |
 | `limbo.veil` | Only for `summon`: the bin of `crypt`, with `limbo_take` and `limbo_give`; and `tree_copy`, `tree_move` and `tree_remove` for whole directories |
-| `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG and JPEG into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
+| `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG, JPEG and GIF into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
 | `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |
 | `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
 | `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment and whether it is shown |

@@ -151,7 +151,7 @@ runs twice, and must leave two identical disks.
 | `errands` | Fetching pages from a web server inside InvisOS, whose answers are right, odd or broken; forms and cookies; where links lead; and `get` |
 | `crumbs` | 901 visits to made-up sites: we send the same cookies as Chromium |
 | `knells` | WAV files of every kind become exactly the files that `scripts/knells.py` has worked out |
-| `likenesses` | 161 PNG and JPEG pictures of every kind give the same pixels as Pillow, and 640 damaged ones stop nothing |
+| `likenesses` | 218 PNG, JPEG and GIF pictures of every kind give the same pixels as Pillow or Chromium, and 800 damaged ones stop nothing |
 | `palls` | 120 random pages with style sheets: every element looks as Chromium says it should |
 | `skeletons` | Reading untidy web pages gives the same trees as `html5lib`, whole or byte by byte, and no damaged page stops it |
 | `veil` | What the compiler says about 38 mistakes; `veil` and `unveil`; a program typed in `conjure`, compiled and run |

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the cases of tests/disk/likenesses: pictures of every kind of PNG and JPEG, and the pixels that others read in
+"""Makes the cases of tests/disk/likenesses: pictures of every kind of PNG, JPEG and GIF, and the pixels that others read in
 them. Run it by hand, only to change them; it needs Pillow and cjpeg (libjpeg-turbo), which read and write them.
 
 Usage: likeness.py tests/disk/likenesses/files
@@ -12,7 +12,10 @@ Where the pixels come from: Pillow, which uses libjpeg-turbo with its usual sett
 made here the pixels are the samples they were made from, as libpng reads them: Pillow compares a grey that can be seen through
 with greys that it has already made 8 bits deep. Sixteen bits become 8 by taking the high byte, as libpng's strip_16 does. JPEG
 with arithmetic coding is refused, as Chromium refuses it. A smaller size is the mean of the pixels that fall on each, which is
-our own rule, worked out here from Pillow's pixels."""
+our own rule, worked out here from Pillow's pixels.
+
+Of a GIF it is the first picture on its screen, and what that leaves free is transparent, as in Chromium, which read all of them so when they were made; Pillow only checks the
+colours that can be seen, since it fills the rest with a colour of its own."""
 import io
 import os
 import random
@@ -227,6 +230,116 @@ for size in [(1, 1), (17, 9), (33, 31), (101, 67)]:
             cases.append('%s 0 0 -1 -4 0 0 0' % name)
             continue
         keep(name, d, argb_of(Image.open(io.BytesIO(d))), size)
+
+# GIF packed by our own LZW: every number of colours, a palette for all or for one, interlaced or not, a picture that covers only a
+# part of its screen, one that is larger than it, long pictures whose table fills up, and what comes before the picture
+q = random.Random(11)
+
+
+def lzw(indices, least, clears):
+    """clears: begin a new table when it is full; otherwise go on with the full one, as the format allows"""
+    clear, bits, count, out = 1 << least, 0, 0, bytearray()
+    table, width = {(i,): i for i in range(clear)}, least + 1
+    free = clear + 2
+
+    def put(code):
+        nonlocal bits, count
+        bits |= code << count
+        count += width
+        while count >= 8:
+            out.append(bits & 255)
+            bits >>= 8
+            count -= 8
+    put(clear)
+    run = ()
+    for c in indices:
+        if run + (c,) in table:
+            run += (c,)
+            continue
+        put(table[run])
+        if free < 4096:
+            table[run + (c,)] = free
+            free += 1
+            if free > 1 << width and width < 12:
+                width += 1
+        elif clears:
+            put(clear)
+            table, width, free = {(i,): i for i in range(clear)}, least + 1, clear + 2
+        run = (c,)
+    put(table[run])
+    # The reader has one code more in its table by now.
+    if free < 4096 and free + 1 > 1 << width and width < 12:
+        width += 1
+    put(clear + 1)
+    if count:
+        out.append(bits & 255)
+    return bytes(out)
+
+
+def blocks(data, most=255):
+    return b''.join(bytes([len(data[i:i + most])]) + data[i:i + most] for i in range(0, len(data), most)) + b'\0'
+
+
+def gif_own(screen, size, at, depth, local, interlace, clear, noisy, clears=True, more=False, most=255):
+    w, h = size
+    colours = [tuple(q.randrange(256) for _ in range(3)) for _ in range(1 << depth)]
+    others = [tuple(q.randrange(256) for _ in range(3)) for _ in range(1 << depth)]
+    pic = [[q.randrange(1 << depth) if noisy else (x // 3 + y // 2) % (1 << depth) for x in range(w)] for y in range(h)]
+    rows = list(range(h))
+    if interlace:
+        rows = [*range(0, h, 8), *range(4, h, 8), *range(2, h, 4), *range(1, h, 2)]
+    flat = b''.join(bytes(c) for c in colours)
+    d = b'GIF89a' + struct.pack('<HHBBB', *screen, 0 if local else 0x80 | depth - 1, 0, 0) + (b'' if local else flat)
+    d += b'!\xfe' + blocks(b'a comment, with , and ! in it') + b'!\xff\x0bNETSCAPE2.0\x03\x01\0\0\0'
+    if clear is not None:
+        d += b'!\xf9\x04' + bytes([1, 10, 0, clear]) + b'\0'
+    least = max(depth, 2)
+
+    def picture(rows_of, at, size, flags, own):
+        return b',' + struct.pack('<HHHHB', *at, *size, flags) + own + bytes([least]) + blocks(lzw(rows_of, least, clears), most)
+    d += picture([v for y in rows for v in pic[y]], at, size, (0x40 if interlace else 0) | (0x80 | depth - 1 if local else 0), flat if local else b'')
+    if more:
+        d += b'!\xf9\x04\x05\x0a\0\0\0' + picture([0] * (w * h), at, size, 0x80 | depth - 1, b''.join(bytes(c) for c in others))
+    d += b';'
+    # As in Chromium, the screen grows if the first picture doesn't fit.
+    W, H = max(screen[0], w + at[0]), max(screen[1], h + at[1])
+    pixels = [0] * (W * H)
+    for y in range(h):
+        for x in range(w):
+            if pic[y][x] != clear and 0 <= x + at[0] < W and 0 <= y + at[1] < H:
+                rr, g, b = colours[pic[y][x]]
+                pixels[(y + at[1]) * W + x + at[0]] = 0xff000000 | rr << 16 | g << 8 | b
+    im = Image.open(io.BytesIO(d))
+    assert im.size == (W, H)
+    for mine, theirs in zip(pixels, argb_of(im)):
+        assert mine >> 24 == 0 or mine == theirs, 'Pillow reads it otherwise'
+    return d, pixels, (W, H)
+
+
+n = 0
+gif_names = []
+for depth in range(1, 9):
+    for interlace in (0, 1):
+        for how in [dict(local=0, clear=None, noisy=1), dict(local=1, clear=1, noisy=0)]:
+            n += 1
+            d, pixels, size = gif_own((37, 23), (37, 23), (0, 0), depth, interlace=interlace, **how)
+            keep('g%03d_%d.gif' % (n, depth), d, pixels, size)
+for screen, size, at, more in [((40, 30), (17, 11), (5, 9), dict()), ((40, 30), (17, 11), (5, 9), dict(more=True)), ((10, 10), (17, 11), (0, 0), dict()),
+                               ((0, 0), (9, 5), (0, 0), dict()), ((20, 20), (15, 15), (12, 13), dict()), ((1, 1), (1, 1), (0, 0), dict()),
+                               ((150, 120), (150, 120), (0, 0), dict()), ((150, 120), (150, 120), (0, 0), dict(clears=False)),
+                               ((31, 1), (31, 1), (0, 0), dict()), ((3, 29), (3, 29), (0, 0), dict(most=1))]:
+    for interlace in (0, 1):
+        n += 1
+        d, pixels, whole = gif_own(screen, size, at, 7, 0, interlace, 3, 1, **more)
+        keep('g%03d_7.gif' % n, d, pixels, whole)
+for size in [(1, 1), (64, 33), (130, 90)]:
+    b = io.BytesIO()
+    scene(*size).quantize(200).save(b, 'GIF')
+    keep('gp_%dx%d.gif' % size, b.getvalue(), argb_of(Image.open(io.BytesIO(b.getvalue()))), size)
+# Shown as far as it goes; Chromium shows so many pixels of it
+d, pixels, size = gif_own((60, 40), (60, 40), (0, 0), 4, 0, 0, None, 0)
+keep('g_part.gif', d[:len(d) - 100], pixels[:1646] + [0] * (60 * 40 - 1646), size)
+keep('g007_2.gif', open(os.path.join(OUT, 'g007_2.gif'), 'rb').read(), pixels_of['g007_2.gif'], (37, 23), (18, 12), 0xf4f4f8)
 
 # Made smaller, and laid on a backdrop
 for name, wanted, backdrop in [(jpeg_names[(101, 67), ''], (50, 33), -1), (jpeg_names[(101, 67), '-sample 2x2'], (7, 60), -1),

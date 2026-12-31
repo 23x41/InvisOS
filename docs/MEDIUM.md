@@ -81,7 +81,9 @@ its kinds, and JPEG, baseline and progressive.
 
 - The pixels are the same as Pillow's, which reads JPEG with libjpeg-turbo and its usual settings, as Chromium does. A picture shown smaller is the mean of the pixels that fall on each,
   and what can be seen through is laid on a light grey. The disk test `likenesses` has 161 pictures of every kind that `scripts/likeness.py` made, and damages 640 more: none stops the program.
-- Not read: GIF, SVG, WebP and AVIF, which aren't even fetched, JPEG with arithmetic coding, which Chromium refuses too, and CMYK. A picture that can't be shown shows its words
+- GIF came later. Of one that moves only the first picture is shown: all of them would need their own pixels, and this is a browser for reading. The screen grows if that picture doesn't fit on it, and one that breaks off
+  is shown as far as it goes, both as in Chromium.
+- Not read: SVG, WebP and AVIF, which aren't even fetched, JPEG with arithmetic coding, which Chromium refuses too, and CMYK. A picture that can't be shown shows its words
   instead, unless it is small. `data:` addresses work too.
 - Limits: 400 pictures on a page, 4 MiB a file, 2,000,000 pixels read and 700,000 shown for one, 800 pixels wide, and 12 MiB of pixels for all.
 - The screen test `portraits` shows a saved page with pictures of every sort, in links, seen through, missing and in the address itself. Tried by hand: the article of Wikipedia
