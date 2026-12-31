@@ -1,0 +1,117 @@
+# screen 1024x768
+# disk
+# medium keeps things: files that it can't show are saved while the page stays, one breaks off, one has an odd name; pages are
+# marked, the past is shown and forgotten, and a page can't do that by itself.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type /test/wharf /test/files/wharf.html /bin/medium http://127.0.0.1:8080/\n
+wait 4000
+move -312 -45
+press 1
+release 1
+wait 300
+type still here
+wait 300
+move -100 -160
+press 1
+release 1
+wait 3000
+picture saving
+wait 5000
+picture saved
+move 0 32
+press 1
+release 1
+wait 3000
+picture torn
+move 0 32
+press 1
+release 1
+wait 2500
+picture odd
+press 2
+release 2
+wait 2500
+picture behind
+move 0 64
+press 1
+release 1
+wait 1000
+picture refused
+move 0 -32
+press 2
+release 2
+wait 2000
+type \x0e
+wait 2500
+type \x04
+wait 1500
+picture marked
+type \x19
+wait 1500
+picture past
+type \x02
+wait 2500
+picture marks
+move 198 -72
+press 1
+release 1
+wait 2500
+picture unmarked
+type \x0e
+wait 2500
+move -198 200
+press 1
+release 1
+wait 400
+type sesame\n
+wait 3500
+type \x04
+wait 1500
+type \x13
+wait 3000
+picture secret
+type \x19
+wait 2500
+picture secretless
+type \x0c
+wait 300
+type http://127.0.0.1:8080/rope.bin\n
+wait 2000
+type \x0c
+wait 300
+type about:downloads\n
+wait 2000
+picture list
+type \x0c
+wait 300
+type about:stop?6\n
+wait 2000
+picture stopped
+type \x0c
+wait 300
+type http://127.0.0.1:8080/rope.bin\n
+wait 2500
+move 819 -340
+press 1
+release 1
+wait 2500
+type ls -l /downloads /.marks /.haunts; cat /.haunts /.marks; ps | grep medium\n
+wait 2500
+picture kept
+type /bin/medium about:history\n
+wait 3000
+picture again
+type \x0c
+wait 300
+type about:forget-now\n
+wait 2500
+picture forgotten
+move -263 678
+press 1
+release 1
+wait 2500
+type exit\n

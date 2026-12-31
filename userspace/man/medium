@@ -1,2 +1,3 @@
 medium [ADDRESS or FILE]: a browser for reading (docs/MEDIUM.md). It fetches a page with errand.veil in a process of its
-own, reads it with bones.veil, and shows the pieces that limbs.veil makes of it.
+own, reads it with bones.veil, and shows the pieces that limbs.veil makes of it. What it can't show is saved in downloads,
+in the home directory. .haunts there is the history, and .marks has the bookmarks.

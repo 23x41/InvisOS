@@ -115,6 +115,15 @@ that has to be fetched once more may have changed: then a field only gets its te
 - What was typed is only in memory. It is wiped when it is back in its field, when the page is left and when the tab is closed.
 - The screen test `tabs` has a slow server with pages that come in halves, one that is too long to keep, and one that breaks off.
 
+## History, bookmarks and downloads
+
+- `haunts.veil` has both files, `.haunts` and `.marks`: a line for each page with the seconds, the address and the title, readable for their owner only (0600). A page is added at the end, which is safe with several windows; a file that gets shorter is written anew and takes the old one's place with `rename`.
+- Pages called `about:` are made by `medium`. Some do something (`about:forget-now`, `about:unmark?ADDRESS`, `about:stop?NUMBER`), so only a page called `about:`, or what the user types, can lead to one. A page from the web can't.
+- An address made by a form with a password goes into the files without what follows the `?`. `medium` recognizes it by a number made from that part, so also after a move to another address with the same part.
+- The process that asked for a page goes on with it when it is a file: `medium` makes the file, with `O_EXCLUSIVE`, and the process writes it and says in its tray how far it is. The tab gets another tray, so it is free at once. A tab that was opened for a file closes again.
+- A server's name for a file (`Content-Disposition`) isn't used, only the address.
+- The screen test `keepsakes` has a server for all of this: a slow file, one that breaks off, an address with `%2e%2e%2F` in its name, a title with signs of HTML, and a form with a password.
+
 ## Risks
 
 | Risk | What we do |

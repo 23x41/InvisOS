@@ -45,7 +45,7 @@ from boot modules only:
 
 ```text
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 6619 frames free
+[kernel] 6538 frames free
 $ echo hello from InvisOS
 hello from InvisOS
 $ uname
@@ -64,7 +64,7 @@ $ echo $?
 127
 $ sleep 1
 $ exit
-[kernel] every process has ended; 6619 frames free
+[kernel] every process has ended; 6538 frames free
 ```
 
 ## Typing
@@ -1204,6 +1204,9 @@ address, type another one and press Enter. Without `http://` in front it is an `
 | The right button on a link | Opens it in a tab that loads while you read on |
 | Ctrl-N, Ctrl-P, or a click on the tab | Shows the next tab, the one before, or that one |
 | Ctrl-W, the `x` of a tab, or the right button on it | Closes the tab |
+| Ctrl-D, or `*` | Marks the page, or takes the mark away; the star is bright on a marked page |
+| Ctrl-B, Ctrl-Y | Shows the bookmarks, or the history |
+| Ctrl-S | Saves the page |
 
 The line at the bottom says where the link under the pointer leads, what is happening, or what the page is called. Text shows while the rest of the
 page is still coming.
@@ -1212,6 +1215,14 @@ There can be eight tabs, and they are shown below the address when there are at 
 time, but pictures and style sheets only in the one that is shown, so they come again when you return to a tab. What you typed into a form is still
 there then, with the cursor; passwords too, which are only kept in memory until you leave the page or close the tab. *again* empties the form. A page of more than 1 MiB is fetched again when
 its tab is shown, since that much isn't kept. The middle button pastes, as everywhere on the desktop.
+
+`about:history` shows the last 500 pages you have been to, by day, and *Forget it all* there empties it. It stays when the window closes, unlike cookies. It is in `.haunts` in your
+home, and the bookmarks are in `.marks`; only you can read them. When `.haunts` has 192 KiB, the older half goes. If a form puts a password into an address, the part after the `?` is not written to either file.
+Downloads aren't in the history.
+
+What `medium` can't show, such as an archive or a program, is saved in `downloads` in your home. The page that you were reading stays, and the lower right corner says how much has come. `about:downloads` lists those
+of this window, and can stop them. A file that is there already is never replaced: the new one becomes `NAME-2`. Signs in a name other than letters, digits, `-`, `+` and dots become `_`, and
+no name begins with a dot. Eight can come at the same time. What breaks off or is stopped is removed, also when the window closes.
 
 It is a browser for reading. It has no JavaScript, so most sites where one logs in don't work. It reads style sheets for colours, bold and
 leaning letters, sizes, centring and what is hidden, but not for where things go on the page, so a page looks plainer than elsewhere: menus come first,
@@ -1346,6 +1357,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption; `errand_send` also sends a form, and `errand_next` asks for another page over the same connection. `address_join` says where a link leads, and `errand_reason` what went wrong |
 | `bones.veil` | `bones_begin`, `bones_take` and `bones_end`: the tree of a web page, read piece by piece. `bone`, `bone_text` and `bone_says` look at it. No page is an error |
 | `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use`. Several processes can use a jar at the same time; who ends one of them calls `crumbs_hold` before and `crumbs_let` after |
+| `haunts.veil` | Only for `summon`: the history and the bookmarks of `medium`: `haunts_note`, `haunts_load`, `haunts_forget`, `is_marked`, `mark_drop` |
 | `limbo.veil` | Only for `summon`: the bin of `crypt`, with `limbo_take` and `limbo_give`; and `tree_copy`, `tree_move` and `tree_remove` for whole directories |
 | `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG and JPEG into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
 | `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |
