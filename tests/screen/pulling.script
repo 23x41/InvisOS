@@ -1,0 +1,128 @@
+# screen 1280x768
+# disk
+# Files are pulled from one file window into another, onto a name that is there already, into a terminal and into vision.
+wait 1200
+type seance calm\n
+wait 2500
+type \x1bOQ
+wait 2500
+type mkdir /tmp/d /tmp/d/old; cp /test/files/* /tmp/d; cp /tmp/d/raven.txt "/tmp/d/it's a raven.txt"\n
+wait 1500
+type echo older > /tmp/d/old/raven.txt; crypt /tmp/d/old &\n
+wait 2500
+hold 56
+hold 205
+let 205
+let 56
+wait 1500
+type \x1bOQ
+wait 1500
+type crypt /tmp/d &\n
+wait 2500
+hold 56
+hold 203
+let 203
+let 56
+wait 1500
+move -540 -178
+wait 200
+press 1
+move 20 0
+wait 100
+move 800 200
+wait 300
+picture between
+move 0 100
+release 1
+wait 3500
+picture across
+move -840 -340
+press 2
+release 2
+wait 100
+move 0 20
+press 2
+release 2
+wait 100
+press 1
+move 20 0
+wait 100
+move 560 -20
+wait 200
+release 1
+wait 3000
+picture both
+type \x1bOS
+wait 900
+type \x1bOS
+wait 900
+type cat /.limbo/1/whence /.limbo/1/thing\n
+wait 1500
+picture limbo
+type \x1bOS
+wait 900
+move -20 218
+type mv /tmp/d/old/* /tmp/d\n
+wait 1500
+type crypt /tmp/d &\n
+wait 2500
+hold 56
+hold 205
+let 205
+let 56
+wait 1500
+move -340 -84
+press 1
+release 1
+wait 300
+type cat 
+wait 300
+move 440 -134
+press 2
+release 2
+wait 100
+move 0 40
+press 2
+release 2
+wait 200
+press 1
+move 0 20
+wait 200
+move -440 100
+wait 300
+picture over
+release 1
+wait 700
+type \n
+wait 1500
+picture typed
+type vision /tmp/d/old &\n
+wait 2500
+hold 56
+hold 203
+let 203
+let 56
+wait 1500
+move 500 0
+wait 100
+move -60 -140
+wait 200
+press 1
+move 0 20
+wait 200
+move -440 100
+wait 200
+release 1
+wait 9000
+picture seen
+type \x1bOS
+wait 900
+type \x1bOS
+wait 900
+type exit\n
+wait 1500
+move 484 435
+press 1
+release 1
+wait 2500
+type exit\n

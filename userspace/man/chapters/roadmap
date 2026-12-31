@@ -156,7 +156,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
       behind it, and a lock: the screen test `places`
     - ☑ Tools for the desktop: a calculator, notes, a calendar with alarms, a sheet of numbers, drawing, pictures, archives and what
       runs: the screen tests `figures`, `scribbles` and `easel`, the session test `reckonings` and the disk test `caskets`
-    - ☐ Files with search and a bin; the internet; packages; the kernel; hardware
+    - ☑ Files: search, also in what is invisible, a bin, pulling them into other windows, and what is in them: the screen tests `burying` and `pulling`
+    - ☐ The internet; packages; the kernel; hardware
 - ☐ Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

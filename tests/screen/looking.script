@@ -18,7 +18,7 @@ type \x1bOS
 wait 1500
 type crypt /test/files\n
 wait 4000
-move 0 -200
+move 0 -167
 wait 500
 move 200 0
 wait 500
@@ -43,7 +43,7 @@ picture shown
 type \x18
 wait 1500
 picture after
-move 366 557
+move 366 524
 press 1
 release 1
 wait 2500

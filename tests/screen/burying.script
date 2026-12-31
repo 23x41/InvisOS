@@ -1,0 +1,87 @@
+# screen 1024x768
+# disk
+# The file window: what is in pictures, directories and invisible files, new names, copies, the bin, and searching in texts that
+# can't be seen.
+wait 1200
+type seance calm\n
+wait 2500
+type \x1bOQ
+wait 2500
+type mkdir /tmp/d /tmp/d/old; cp /test/files/* /tmp/d; crypt /tmp/d &\n
+wait 4000
+move -362 -178
+wait 9000
+picture moon
+move 0 -20
+wait 500
+picture dark
+move 400 100
+type n
+wait 300
+type new one\n
+wait 1200
+type \x1b[F
+wait 300
+type c\x1b[H\x1b[B\x1b[B
+wait 300
+type v
+wait 1000
+picture copied
+type \x1b[A
+wait 200
+type c
+wait 200
+type v
+wait 1200
+type r
+wait 300
+type \x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7f\x7fgrave\n
+wait 1200
+picture named
+type  \x1b[F 
+wait 300
+type d
+wait 1500
+picture thrown
+type b
+wait 700
+picture bin
+type a\n
+wait 2000
+type \x7f
+wait 700
+picture back
+type /LANTERN\n
+wait 3000
+type \x1b[B
+wait 700
+picture lantern
+type d
+wait 1200
+picture gone
+type be
+wait 500
+picture asked
+type y
+wait 1000
+picture empty
+type \x7f
+wait 700
+hold 56
+hold 205
+let 205
+let 56
+wait 1500
+picture half
+type \x1bOS
+wait 1500
+type ls /tmp/d /tmp/d/grave /.limbo\n
+wait 1500
+picture end
+type exit\n
+wait 1500
+move 106 455
+press 1
+release 1
+wait 2500
+type exit\n

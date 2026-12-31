@@ -383,7 +383,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `/sbin/init` | The first process: checks the disk and runs `login` |
 | `/sbin/setup` | Asks for the first accounts. init runs it on the first boot |
 | `seance [calm]` | [The desktop](#desktop) |
-| `crypt [DIRECTORY]` | Files, in a window of the desktop |
+| `crypt [DIRECTORY]` | [Files](#files), in a window of the desktop |
 | `guise [NAME CHOICE]`, `guise list` | [The settings](#settings), in a window of the desktop; or changing one, or showing them all, without it |
 | `murmur TEXT` | Tells the user something, in a corner of the desktop |
 | `hour` | A clock, in a window of the desktop |
@@ -544,11 +544,37 @@ starts [the music player](#player) with `music`, and shows how loud all sound is
 
 `man seance` shows the same list. Other keys go to the window in use. The wheel scrolls a terminal back, or moves through the file in `conjure`.
 
-In the file window, files that end in `.i` or `.veil` are empty outlines until the pointer reveals their name and what is in them. A click opens
-a directory, or a `.veil` file or text that can be seen, such as `.iasm`, in `conjure`. The wheel moves the list, or, when the pointer is on the
-right, what is in the file.
-
 Calm mode has no fog, no fading, no tails, no bells at the start, and no sounds when windows come and go. `seance calm` begins with it, and so does every desktop if there is a file `/etc/calm`, or if the settings say so.
+
+### Files {#files}
+
+`files` in the strip, or `crypt`, shows the files. Those that end in `.i` or `.veil` are empty outlines until the pointer reveals their name and what is
+in them. The right side shows what is in the one under the pointer: text, a PNG or JPEG picture of at most a million pixels, or the names in a
+directory. A click opens a directory, or a `.veil` file or text that can be seen, such as `.iasm`, in `conjure`; pictures, archives and `.csv` files
+open in [their tools](#desk). The wheel moves the list, or, when the pointer is on the right, what is in the file.
+
+The right button marks files. The left one pulls all that are marked, or just the one it is on, and moves them where you let go: a directory in the
+list, `up`, `bin`, or another file window. A terminal gets their names instead, ready for a command, and `vision`, `casket` and `ledger` open the first
+one. The list follows by itself when something else changes the directory.
+
+| Key in `crypt` | What it does |
+| --- | --- |
+| Arrows, Enter | Go through the list, and open |
+| Backspace, left | The directory above |
+| Space, `a` | Marks one, or all |
+| `/` | Searches below this directory: names, and what is in files, `.veil` files too |
+| Delete, `d` | Throws away, into the bin |
+| `b` | Shows the bin. There Enter puts back, `d` deletes for ever and `e` empties it |
+| `r`, `n` | Another name; a new directory |
+| `c` or `x`, then `v` | Copies or moves to the directory that is shown when you type `v` |
+| Escape | Leaves the search or the bin, or takes the marks away |
+
+Keys work on what is marked, or else on the one that is lit; the buttons only on what is marked. If a file takes the place of another, the old one goes
+into the bin too, and a copy beside its original is called `NAME-2`.
+
+**The bin only holds what the file window throws away.** `rm` deletes at once. Things stay in it, and use the disk, until you empty it. It is the
+directory `.limbo` in your home: each thing has a numbered directory there, with where it was in `whence`. A search reads at most 2 MiB of each file, stops after
+2000 finds, and leaves out the bin, `/dev` and `.i` files, of which it only sees the names.
 
 ### Windows, places and the menu {#menu}
 
@@ -590,7 +616,8 @@ shell, and `guise list` shows all of them with their choices.
 
 A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
 `happening` waits for a key, the pointer or the end. A program that sets `least_size` before `appear` hears `RESIZED`, and answers with `resize_picture`; `copy_text` and
-`tell_user` are for copying and for the corner. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
+`tell_user` are for copying and for the corner. `carry_files` lets the user pull files out of the window, and a program where they are let go hears
+`DROPPED` and gets their paths with `dropped_files`. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
 
 ## Tools of the desktop {#desk}
 
@@ -880,6 +907,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption; `errand_send` also sends a form, and `errand_next` asks for another page over the same connection. `address_join` says where a link leads, and `errand_reason` what went wrong |
 | `bones.veil` | `bones_begin`, `bones_take` and `bones_end`: the tree of a web page, read piece by piece. `bone`, `bone_text` and `bone_says` look at it. No page is an error |
 | `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use` |
+| `limbo.veil` | Only for `summon`: the bin of `crypt`, with `limbo_take` and `limbo_give`; and `tree_copy`, `tree_move` and `tree_remove` for whole directories |
 | `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG and JPEG into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
 | `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |
 | `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |

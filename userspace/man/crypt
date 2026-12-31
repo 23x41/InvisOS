@@ -1,2 +1,20 @@
 crypt: the files, in a window. Invisible files are empty outlines, until the pointer comes near. A click opens a directory,
 a text in conjure, a picture in vision, an archive in casket and a .csv file in ledger.
+
+  crypt [DIRECTORY]
+
+What is on the right shows what is in a file, a picture or a directory. The right button marks files. Pull files with the
+left one: onto a directory, up or bin, or into another window. Another crypt moves them there, a terminal gets their
+names, and vision, casket and ledger open them. With the keyboard, for what is marked or else the one that is lit:
+
+  arrows, Enter        go through the list, and open
+  Backspace, left      the directory above
+  Space, a             mark it, or all
+  /                    searches names below here, and what is in texts, .veil files as well
+  Delete or d          throws it into the bin
+  b                    shows the bin; Enter puts something back, e empties it
+  r, n                 another name, a new directory
+  c or x, then v       copies or moves it to the directory that is shown when you type v
+  Escape               out of the bin or the search, or takes the marks away
+
+What another file takes the place of goes into the bin as well. The bin is the directory .limbo in your home.
