@@ -45,7 +45,7 @@ from boot modules only:
 
 ```text
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 6686 frames free
+[kernel] 6619 frames free
 $ echo hello from InvisOS
 hello from InvisOS
 $ uname
@@ -64,7 +64,7 @@ $ echo $?
 127
 $ sleep 1
 $ exit
-[kernel] every process has ended; 6686 frames free
+[kernel] every process has ended; 6619 frames free
 ```
 
 ## Typing
@@ -1200,9 +1200,18 @@ address, type another one and press Enter. Without `http://` in front it is an `
 | Ctrl-L | Goes to the address |
 | Tab | Goes to the next field of a form; Enter there sends it |
 | Escape, or *stop* | Leaves the field, or stops loading |
+| Ctrl-T, or `+` | Opens a tab |
+| The right button on a link | Opens it in a tab that loads while you read on |
+| Ctrl-N, Ctrl-P, or a click on the tab | Shows the next tab, the one before, or that one |
+| Ctrl-W, the `x` of a tab, or the right button on it | Closes the tab |
 
 The line at the bottom says where the link under the pointer leads, what is happening, or what the page is called. Text shows while the rest of the
 page is still coming.
+
+There can be eight tabs, and they are shown below the address when there are at least two. Each has its own way back. Pages load in all of them at the same
+time, but pictures and style sheets only in the one that is shown, so they come again when you return to a tab. What you typed into a form is still
+there then, with the cursor; passwords too, which are only kept in memory until you leave the page or close the tab. *again* empties the form. A page of more than 1 MiB is fetched again when
+its tab is shown, since that much isn't kept. The middle button pastes, as everywhere on the desktop.
 
 It is a browser for reading. It has no JavaScript, so most sites where one logs in don't work. It reads style sheets for colours, bold and
 leaning letters, sizes, centring and what is hidden, but not for where things go on the page, so a page looks plainer than elsewhere: menus come first,
@@ -1336,7 +1345,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `shroud.veil` | `shroud_open`, `shroud_read`, `shroud_write` and `shroud_close`: TLS 1.3 over a stream that `dial` gave. They give a negative number if something is wrong, and `shroud_reason` says what |
 | `errand.veil` | `errand_open`, `errand_read` and `errand_close`: pages from web servers, with or without encryption; `errand_send` also sends a form, and `errand_next` asks for another page over the same connection. `address_join` says where a link leads, and `errand_reason` what went wrong |
 | `bones.veil` | `bones_begin`, `bones_take` and `bones_end`: the tree of a web page, read piece by piece. `bone`, `bone_text` and `bone_says` look at it. No page is an error |
-| `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use` |
+| `crumbs.veil` | Cookies, for who gives it room for a jar with `crumbs_use`. Several processes can use a jar at the same time; who ends one of them calls `crumbs_hold` before and `crumbs_let` after |
 | `limbo.veil` | Only for `summon`: the bin of `crypt`, with `limbo_take` and `limbo_give`; and `tree_copy`, `tree_move` and `tree_remove` for whole directories |
 | `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG and JPEG into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
 | `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |

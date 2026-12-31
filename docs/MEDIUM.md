@@ -104,6 +104,17 @@ attribute, and the old attributes that say the same (`bgcolor`, `color` of `font
   Tried by hand: Wikipedia, whose sheets hide its menus and take the lines away from its links.
 - Not done: the layout of whole pages, `float`, `position`, margins, widths and borders, `@import` and `@font-face`.
 
+## Tabs
+
+`medium` has up to eight tabs. Memory is small, so only the page of the tab that is shown has a tree and pieces. Of the others `medium` keeps the bytes that the page was made of,
+up to 1 MiB each, what was typed into its fields, and where one has been. To show a tab is to read those bytes again, which gives the same tree with the same numbers, so each field finds its text again. A page
+that has to be fetched once more may have changed: then a field only gets its text if its number, kind and name are the same.
+
+- Each tab has a tray and a process of its own, so pages come at the same time. What comes for a tab that isn't shown is added to its bytes, and nothing is laid. Pictures and sheets are only fetched for the tab that is shown.
+- All those processes use one jar of cookies, so `crumbs` has a lock. `medium` takes it before it ends a process, so none is ended while it changes the jar.
+- What was typed is only in memory. It is wiped when it is back in its field, when the page is left and when the tab is closed.
+- The screen test `tabs` has a slow server with pages that come in halves, one that is too long to keep, and one that breaks off.
+
 ## Risks
 
 | Risk | What we do |

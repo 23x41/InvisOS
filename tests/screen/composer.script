@@ -34,7 +34,7 @@ type cat /tmp/tune\n
 wait 1000
 picture text
 type ivory /tmp/tune\n
-wait 1500
+wait 1460
 hold 205
 let 205
 hold 44

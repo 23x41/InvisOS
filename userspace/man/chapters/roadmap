@@ -157,7 +157,9 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - ☑ Tools for the desktop: a calculator, notes, a calendar with alarms, a sheet of numbers, drawing, pictures, archives and what
       runs: the screen tests `figures`, `scribbles` and `easel`, the session test `reckonings` and the disk test `caskets`
     - ☑ Files: search, also in what is invisible, a bin, pulling them into other windows, and what is in them: the screen tests `burying` and `pulling`
-    - ☐ The internet; packages; the kernel; hardware
+    - ☐ The browser: history, bookmarks and downloads
+    - ☑ Tabs in the browser, which load at the same time and keep what is typed into forms: the screen test `tabs`
+    - ☐ The rest of the internet; packages; the kernel; hardware
 - ☐ Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

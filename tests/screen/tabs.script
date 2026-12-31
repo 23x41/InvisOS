@@ -1,0 +1,128 @@
+# screen 1024x768
+# disk
+# medium has several tabs. What is typed in a form is there again after others were shown, the cursor too, and is what gets sent.
+# Two pages of a slow server come at the same time in tabs that aren't shown; one of them is looked at when only half is there.
+# Then a page that is too long to keep, one that breaks off, as many tabs as there can be, and a window that is closed while a page comes.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type /test/ferry /test/files/quay.html /bin/medium http://127.0.0.1:8080/\n
+wait 4000
+move -311 -138
+press 1
+release 1
+wait 300
+type aunt May\x09boo
+wait 300
+move -113 38
+press 1
+release 1
+wait 300
+move 100 0
+press 1
+release 1
+wait 400
+move 0 63
+press 1
+release 1
+wait 400
+move 13 -101
+press 1
+release 1
+wait 200
+type \x1b[D
+wait 300
+picture filled
+move -74 -67
+press 2
+release 2
+wait 600
+move 7 55
+press 2
+release 2
+wait 1500
+picture coming
+type \x0e
+wait 1200
+picture half
+wait 6000
+picture whole
+type \x0e
+wait 1200
+picture slower
+type \x0e
+wait 1200
+picture kept
+type x
+wait 300
+move 121 73
+press 1
+release 1
+wait 2500
+picture crossed
+type \x7f
+wait 2500
+type \x10
+wait 1200
+type \x17
+wait 1200
+picture closed
+move -155 -189
+press 1
+release 1
+wait 1500
+move 150 116
+press 2
+release 2
+wait 600
+move 95 0
+press 2
+release 2
+wait 6000
+picture more
+type \x0e
+wait 6000
+picture long
+type \x0e
+wait 3000
+picture wreck
+move 342 -116
+press 2
+release 2
+wait 1200
+picture three
+type \x14
+wait 900
+type \x14
+wait 900
+type \x14
+wait 900
+type \x14
+wait 900
+type \x14
+wait 900
+type \x14
+wait 900
+picture full
+type \x17
+wait 900
+type \x0e
+wait 1200
+move -560 85
+press 2
+release 2
+wait 900
+move 791 -140
+press 1
+release 1
+wait 1500
+type ps | grep medium\n
+wait 1500
+picture end
+move -263 678
+press 1
+release 1
+wait 2500
+type exit\n
