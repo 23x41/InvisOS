@@ -114,6 +114,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/caskets.py` | Makes the archives of `tests/disk/caskets`, and damaged ones to look for crashes with; run by hand, only to change them |
 | `scripts/likeness.py` | Makes the cases of `tests/disk/likenesses`: PNG and JPEG pictures, with Pillow's pixels; run by hand, only to change them |
 | `scripts/palls.py` | Makes the cases of `tests/disk/palls`: random pages with style sheets, and how Chromium shows each element; run by hand, only to change them |
+| `scripts/hems.py` | Makes the cases of `tests/disk/hems`: random pages of boxes, and where Chromium puts each picture; run by hand, only to change them |
 | `scripts/knells.py` | Makes the cases of `tests/disk/knells`: WAV files, and what `dirge -o` must make of each; run by hand, only to change them |
 | `scripts/pages.py` | Makes the trees of `tests/disk/skeletons` with `html5lib`, and the tables of `signs.veil`; run by hand |
 | `userspace/etc/trust` | The authorities for HTTPS, made by `make trust` from Debian's `ca-certificates`; installed as `/etc/trust` |

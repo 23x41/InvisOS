@@ -31,6 +31,7 @@ HTTPS works, with TLS 1.3 and certificate checks (questions 31 and 33).
 
 `medium` shows web pages in a window of the desktop (see [The browser](#browser)), without JavaScript (question 34).
 `docs/MEDIUM.md` has the design, in six steps, which are all done: fetching pages, reading HTML, the window, forms with cookies, pictures and some CSS.
+Page layout came after them.
 
 ## Everything invisible (Phase 5)
 

@@ -1,6 +1,6 @@
 # Medium, a browser
 
-> **Approved 2026-12-17** as it is below (Q34). Steps 1 to 5 of six are done.
+> **Approved 2026-12-17** as it is below (Q34). All six steps are done, and the layout of pages came after them.
 
 The aim: to read the web inside InvisOS. `medium` is a window of the desktop, written in Veil, that shows pages with text, links, pictures and
 simple forms. It is a browser for reading: it has no JavaScript. Wikipedia, Hacker News, documentation and most articles should
@@ -104,7 +104,23 @@ attribute, and the old attributes that say the same (`bgcolor`, `color` of `font
 - `scripts/palls.py` makes random pages with sheets, and asks Chromium how it shows every element: the disk test `palls` has 120 of them, and the test program `drape` says the same of all of them.
   280 more were also the same. The screen test `styles` shows a saved page with a sheet of its own, one that it links to, and one for printing that it leaves out, then a page that is dark itself.
   Tried by hand: Wikipedia, whose sheets hide its menus and take the lines away from its links.
-- Not done: the layout of whole pages, `float`, `position`, margins, widths and borders, `@import` and `@font-face`.
+- Not done: `@import` and `@font-face`. Margins, widths and `float` came later: the next section.
+
+## Page layout
+
+Pages are laid out as their style sheets say: `margin`, `padding`, `width`, `min-width`, `max-width`, `height`, `box-sizing`, `float`, `clear`, and `overflow` or `flow-root`, which keep floats inside.
+`pall` reads them, and `limbs` places the boxes.
+
+- Lengths are in pixels, points, `em`, `rem` and percent. Margins above and below each other become one, also through the top of a box, and `auto` puts a box in the middle.
+- A float stands at its side with the lines beside it. One that comes in the middle of a line goes beside that line if it still fits, and otherwise below it, with those after it.
+- A box without a width that floats is as wide as what is in it, so it is measured first.
+- `height` is a least height: what doesn't fit makes the box longer instead of running over what follows. Nothing is wider than the window, since the window doesn't go sideways.
+- `scripts/hems.py` makes random pages of boxes in boxes and asks Chromium where each picture in them is: the disk test `hems`. Of its 200 pages, 187 have every picture within two pixels. The other 13 are known
+  differences, and the expected output lists them: a change that makes one better or worse shows. The screen test `columns` shows a whole page with a menu, a side column and three columns.
+- Tried by hand with saved pages of python.org, gnu.org, debian.org and LWN, beside Chromium.
+- A style sheet is kept as it is written. Before, a curly quote in `content` became a straight one, which ended the text too early, and all the rules after it were lost.
+- Not done: `position`, so the side column of LWN is above the page instead of beside it; boxes that are `inline-block`; children of `flex` and `grid` side by side; negative margins; `calc()`; borders;
+  and lines with tall pictures between floats that end at different heights.
 
 ## Tabs
 

@@ -813,8 +813,8 @@ of this window, and can stop them. A file that is there already is never replace
 no name begins with a dot. Eight can come at the same time. What breaks off or is stopped is removed, also when the window closes.
 
 It is a browser for reading. It has no JavaScript, so most sites where one logs in don't work. It reads style sheets for colours, bold and
-leaning letters, sizes, centring and what is hidden, but not for where things go on the page, so a page looks plainer than elsewhere: menus come first,
-and the text further down. The window is dark, so the colours of a page made for white paper are turned round, light for dark, with the same
+leaning letters, sizes, centring, what is hidden, and where things go: margins, widths, columns, and boxes with text beside them. Newer ways of
+placing things (`position`, `flex` and `grid`) aren't there, so on some pages what should stand side by side comes one below the other. The window is dark, so the colours of a page made for white paper are turned round, light for dark, with the same
 hues; a page that is dark itself keeps them. Letters outside ASCII become similar ones, or a hollow box.
 
 Pictures come after the text, PNG, JPEG and GIF; the line at the bottom counts them. A GIF that moves shows its first picture. Others, such as SVG and WebP, show what they would show, in words.
@@ -931,8 +931,8 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `limbo.veil` | Only for `summon`: the bin of `crypt`, with `limbo_take` and `limbo_give`; and `tree_copy`, `tree_move` and `tree_remove` for whole directories |
 | `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG, JPEG and GIF into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
 | `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |
-| `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
-| `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment and whether it is shown |
+| `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word and box of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
+| `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment, margins and width, and whether it is shown |
 | `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |

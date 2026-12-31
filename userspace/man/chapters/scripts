@@ -39,6 +39,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `knells.py` | By hand | Makes the WAV files of the disk test `knells`, and works out what `dirge -o` must make of each; also the sounds of the screen test `player` |
 | `likeness.py` | By hand | Makes the pictures of the disk test `likenesses`, of every kind of PNG, JPEG and GIF, and the pixels that Pillow reads in them. Needs Pillow and `cjpeg` |
 | `palls.py` | By hand | Makes the random pages of the disk test `palls`, and asks Chromium how each element looks. Needs `chromium` and Pillow |
+| `hems.py` | By hand | Makes the random pages of the disk test `hems`, and asks Chromium where each picture in them is. Needs `chromium` |
 | `pages.py` | By hand | Makes the trees that the disk test `skeletons` expects, and the tables of `signs.veil`. Needs Python's `html5lib` |
 | `trust.py` | `make trust` | Makes `userspace/etc/trust`, the authorities for HTTPS, from Debian's package `ca-certificates` |
 | `sources.sh` | `disk.sh`, `test.sh` | Names the source files that go in `/src` on the disk |

@@ -114,6 +114,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Forms and cookies: the screen test `asking`, the disk tests `errands` and `crumbs`
     - [x] Pictures: the screen test `portraits`, the disk test `likenesses`
     - [x] Some CSS: the disk test `palls`, the screen test `styles`
+    - [x] Margins, widths and `float`: the disk test `hems`, the screen test `columns`
 - [x] Floating-point opcodes in the VM: `tests/acceptance/float`, and the unit tests of `crates/invis-vm/src/float.rs`
 - [x] The network tool `ouija` in Veil (Q35)
     - [x] `call`, `listen`, `knock`, `relay` and `serve`: `scripts/ouija_test.py`
