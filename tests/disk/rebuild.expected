@@ -75,6 +75,7 @@ bin/sort
 bin/su
 bin/tail
 bin/tar
+bin/tidings
 bin/time
 bin/top
 bin/true
@@ -87,6 +88,7 @@ bin/vision
 bin/wc
 bin/yes
 sbin/adduser
+sbin/curfew
 sbin/enlarge
 sbin/fsck
 sbin/halt
@@ -99,9 +101,9 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-84 files are the same
+85 files are the same
 $ /test/same /tmp/sbin /sbin
-12 files are the same
+13 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
 /tmp/bin/cat /tmp/bin/cp differ: byte 42
 $ rebuild asm ld sh init
@@ -111,7 +113,7 @@ bin/sh
 sbin/init
 $ ls -l /bin/sh /sbin/init
 -r-xr-xr-x 1 0 0 1021416 /bin/sh
--r-xr-xr-x 1 0 0 150120 /sbin/init
+-r-xr-xr-x 1 0 0 155964 /sbin/init
 $ exit
 [kernel] every process has ended; 16008 frames free
 [kernel] InvisOS, 65536 KiB of memory

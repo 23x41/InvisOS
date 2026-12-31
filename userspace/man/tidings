@@ -1,0 +1,13 @@
+tidings: news from the web. It keeps the addresses of feeds, RSS or Atom, fetches them, and shows what is new.
+
+  tidings               the window
+  tidings add ADDRESS   from now on, also the news of that feed, or of a page that names one, such as lwn.net
+  tidings drop ADDRESS  no longer
+  tidings gather        fetches all of them now, and says how many news aren't read
+  tidings list [all]    those that aren't read, or all, the newest first
+
+In the window the arrows go through the news and to another feed, and Enter opens one in medium. Space goes to the next that wasn't
+read, m says that one is read or isn't, and A that all are. u hides what was read, r fetches now, a adds a feed and Delete
+drops the chosen one. Page Up and Page Down move the text below. While the window is there the feeds are fetched every half hour.
+
+All of it is in the directory .tidings at home, so that it can be read without a network too.

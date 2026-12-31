@@ -1,0 +1,33 @@
+date
+curfew
+curfew set 127.0.0.1
+curfew never.to.be.found
+/test/bellman g /sbin/curfew 127.0.0.1
+/test/bellman g /sbin/curfew set 127.0.0.1
+date
+/test/bellman l /sbin/curfew 127.0.0.1
+/test/bellman n /sbin/curfew 127.0.0.1
+/test/bellman o /sbin/curfew 127.0.0.1
+/test/bellman r /sbin/curfew 127.0.0.1
+/test/bellman q /sbin/curfew 127.0.0.1
+/test/bellman k /sbin/curfew 127.0.0.1
+/test/bellman u /sbin/curfew 127.0.0.1
+/test/bellman s /sbin/curfew 127.0.0.1
+/test/bellman z /sbin/curfew 127.0.0.1
+/test/bellman - /sbin/curfew 127.0.0.1
+/test/bellman -g /sbin/curfew 127.0.0.1
+/test/bellman b /sbin/curfew 127.0.0.1
+mkdir /etc
+echo 127.0.0.1 127.0.0.1 127.0.0.1 >/etc/curfew
+/test/bellman gg /sbin/curfew
+/test/bellman wgl /sbin/curfew
+/test/bellman wng /sbin/curfew
+echo no.such.name 127.0.0.1 >/etc/curfew
+/test/bellman w /sbin/curfew set
+/test/bellman g /sbin/curfew set
+echo never >/etc/curfew
+curfew
+date
+curfew now then
+curfew -x
+exit

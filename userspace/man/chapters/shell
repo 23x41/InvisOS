@@ -45,7 +45,7 @@ from boot modules only:
 
 ```text
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 6348 frames free
+[kernel] 5606 frames free
 $ echo hello from InvisOS
 hello from InvisOS
 $ uname
@@ -64,7 +64,7 @@ $ echo $?
 127
 $ sleep 1
 $ exit
-[kernel] every process has ended; 6348 frames free
+[kernel] every process has ended; 5606 frames free
 ```
 
 ## Typing
@@ -636,6 +636,7 @@ A new disk has these directories. `install` makes them.
 | `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
 | `/etc/trust` | The authorities whose certificates count, for `https` addresses. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
 | `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
+| `/etc/curfew` | The time servers to ask, or `never`: see [The right time](#curfew). You make it yourself |
 | `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
 To use a second disk, give the VM one of whole 4096-byte blocks, then, as root, make a file
@@ -706,6 +707,26 @@ machines, but none can connect to it, and it can't reach services that listen on
 
 If no DHCP server answers within two seconds, `net` says so and the boot goes on. `net auto` asks again. An address
 is kept until the machine stops: InvisOS doesn't renew it, which `passt` never asks for.
+
+### The right time {#curfew}
+
+A machine with a network card sets its clock by itself: init starts `curfew`, which asks time servers (SNTP) when the machine has started and
+every six hours. Without an answer it tries again after half a minute, and then less and less often. `curfew` alone says how wrong the clock is:
+
+```text
+$ curfew
+Thu Dec 31 22:54:15 UTC 2026
+The clock is right.
+```
+
+It asks `time.cloudflare.com`, `time.google.com` and `time.nist.gov`, one after the other, until two agree, so a single wrong server does no
+harm. If only one answers, it is believed. To have others asked, write up to eight names into `/etc/curfew`, or `never` to leave the clock alone. The question that is
+sent says nothing about the machine, not even what time it thinks it is, but a server sees the address that it comes from.
+
+The clock goes by whole seconds and is right to about half of one. What is set lasts until the machine stops: the PC's own clock isn't changed.
+
+> The answers aren't signed. Who can change what your network brings can also change your clock, and with it which certificates count as
+> valid. A time before 2026-12-31 is never believed.
 
 ### A cable between two machines
 
@@ -822,6 +843,8 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `ivory [FILE]` | [A piano](#music), which records into a song |
 | `dirge -o NEW.wav FILE` | Makes a WAV file of a song or another WAV file |
 | `medium [ADDRESS or /PATH/FILE]` | [The browser](#browser), in a window of the desktop |
+| `tidings` | [News](#news) from the web, RSS and Atom, in a window of the desktop |
+| `tidings add ADDRESS`, `tidings drop ADDRESS`, `tidings gather`, `tidings list [all]` | The same from a shell: a new feed, one less, fetching all, and what isn't read |
 | `/sbin/login` | Asks for a name and a password, and runs that user's shell |
 | `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
 | `/sbin/adduser NAME GROUP` | Puts an account in a group, and makes the group if needed |
@@ -831,6 +854,8 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `/sbin/net` | Shows the network card, address, gateway and name server |
 | `/sbin/net ADDRESS/BITS [GATEWAY [NAMES]]` | Sets them, until the machine stops. Only for root |
 | `/sbin/net auto` | Asks the network for them. Only for root. `net boot`, which init runs, takes them from `/etc/network` if it exists, and otherwise does this |
+| `/sbin/curfew [HOST]` | [How wrong the clock is](#curfew), by time servers on the network or by one of your own |
+| `/sbin/curfew set [HOST]` | Sets the clock by them. Only for root. `curfew keep`, which init starts, does it again and again |
 | `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
 | `possess [NAME...]` | [Runs other systems as guests](#guests). Only for root |
 | `/sbin/mkfs DEVICE` | Makes an empty file system. **Erases the disk** |
@@ -1236,6 +1261,32 @@ page is never sent without encryption.
 
 > Our encryption was made for InvisOS and nobody else has examined it. Don't give `medium` secrets that matter.
 
+## News {#news}
+
+`tidings` gathers news from the web: many sites have a feed, a file with their newest articles, made for programs like this one. It is in the menu
+of the desktop. `a` adds a feed by the address of a page, such as `lwn.net`, if that page says where its feed is, or by the address of the feed itself. RSS and Atom work, up to
+40 feeds. The feeds are on the left, with how many of their news you haven't read, the news on the right, and below them the text of the
+chosen one. Many feeds only have its beginning; Enter opens the whole article in `medium`.
+
+| Key | What it does |
+| --- | --- |
+| Up, Down, or the pointer | Chooses one of the news, which is read then |
+| Left, Right | Goes to another feed; the first one is all of them together |
+| Enter, or a second click | Opens the article in `medium` |
+| Space | The next one that isn't read |
+| `m`, `A` | Says that the chosen one is read or isn't; that all in the list are |
+| `u` | Hides what is read, or shows it again |
+| `r` | Fetches now |
+| `a`, Delete | Adds a feed; drops the chosen one |
+| Page Up, Page Down | Moves the text below |
+| Alt-C | Copies the address of the article |
+
+While its window is there it fetches the feeds every half hour, four at the same time, and says in the corner how many news came. A feed that can't be fetched is red, and keeps
+what it had. The newest 60 of each stay, in the directory `.tidings` in your home, so they can be read without a network. It shows no pictures, letters outside ASCII become
+similar ones, and of a feed only the first 2 MiB count.
+
+From a shell, `tidings add`, `drop`, `gather` and `list` do the same without a window.
+
 ## Other systems as guests {#guests}
 
 InvisOS can run other operating systems beside itself, each on a virtual PC of its own: PWNY's PwnSlopSy, CATG64, or another InvisOS. That needs
@@ -1363,6 +1414,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |
 | `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word and box of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
 | `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment, margins and width, and whether it is shown |
+| `gazette.veil` | Only for `summon`, by `tidings`: `gather_all` has feeds fetched, `feed_read` finds the news in one, and `choose_items` puts all in one order |
 | `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |

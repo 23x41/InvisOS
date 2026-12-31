@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel rdf:about="http://127.0.0.1:8080/"><title>Old bones</title><link>http://127.0.0.1:8080/</link><items><rdf:Seq><rdf:li rdf:resource="http://127.0.0.1:8080/bone"/></rdf:Seq></items></channel>
+<item rdf:about="http://127.0.0.1:8080/bone"><title>A bone – found</title><link>http://127.0.0.1:8080/bone</link><dc:date>2026-05-04T03:02:01-07:00</dc:date><description>It is “old”…</description></item>
+</rdf:RDF>

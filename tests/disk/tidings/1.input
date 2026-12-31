@@ -1,0 +1,35 @@
+date -s '2026-12-01 12:00'
+tidings
+tidings list
+tidings gather
+/test/crier /bin/tidings add 127.0.0.1:1/one.xml
+/test/crier /bin/tidings add http://127.0.0.1:8080/one.xml
+tidings list
+cat .tidings/*
+/test/crier /bin/tidings add http://127.0.0.1:8080/page.html
+/test/crier /bin/tidings add http://127.0.0.1:8080/three.rdf
+/test/crier /bin/tidings add feed:http://127.0.0.1:8080/four.latin
+/test/crier /bin/tidings add feed://127.0.0.1:8080/five.xml
+/test/crier /bin/tidings add http://127.0.0.1:8080/empty.html
+/test/crier /bin/tidings add http://127.0.0.1:8080/loop.html
+/test/crier /bin/tidings add http://127.0.0.1:8080/none
+/test/crier /bin/tidings add http://127.0.0.1:8080/mute
+tidings add 'no address'
+tidings add http://127.0.0.1:1/x
+cat .tidings/feeds
+tidings drop http://127.0.0.1:8080/empty.html
+tidings drop http://127.0.0.1:8080/loop.html
+tidings drop http://127.0.0.1:8080/none
+tidings drop http://127.0.0.1:8080/mute
+tidings drop http://127.0.0.1:1/x
+tidings drop http://127.0.0.1:8080/never
+cp /test/files/newer.xml /test/files/one.xml
+date -s '2026-12-02 12:00'
+/test/crier /bin/tidings gather
+echo 7e5168d7511e09b8 >.tidings/read
+tidings list
+tidings list all
+tidings gather
+tidings list what
+cat .tidings/*
+exit

@@ -157,6 +157,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Files: search, also in what is invisible, a bin, pulling them into other windows, and what is in them: the screen tests `burying` and `pulling`
     - [x] The browser: history, bookmarks and downloads
     - [x] Tabs in the browser, which load at the same time and keep what is typed into forms: the screen test `tabs`
+    - [x] Time from the network, `curfew`: the disk test `hours`, and `scripts/net_test.py`
+    - [x] News, RSS and Atom, `tidings`: the disk test `tidings`, the screen test `gossip`
     - [ ] The rest of the internet; packages; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 

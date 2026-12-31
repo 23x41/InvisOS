@@ -1,0 +1,76 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ date
+Thu Jan  1 00:00:00 UTC 2026
+$ curfew
+curfew: there is no network
+$ curfew set 127.0.0.1
+curfew: connection refused
+$ curfew never.to.be.found
+curfew: there is no network
+$ /test/bellman g /sbin/curfew 127.0.0.1
+Thu Mar  4 05:06:07 UTC 2027
+The clock is 427 days behind.
+$ /test/bellman g /sbin/curfew set 127.0.0.1
+Thu Mar  4 05:06:07 UTC 2027
+The clock was 427 days behind, and is right now.
+$ date
+Thu Mar  4 05:06:07 UTC 2027
+$ /test/bellman l /sbin/curfew 127.0.0.1
+Thu Mar  4 05:06:08 UTC 2027
+The clock is 1 second behind.
+$ /test/bellman n /sbin/curfew 127.0.0.1
+Mon Jan  2 03:04:05 UTC 2040
+The clock is 4686 days behind.
+$ /test/bellman o /sbin/curfew 127.0.0.1
+curfew: that time can't be right
+$ /test/bellman r /sbin/curfew 127.0.0.1
+curfew: no time server answered
+$ /test/bellman q /sbin/curfew 127.0.0.1
+curfew: no time server answered
+$ /test/bellman k /sbin/curfew 127.0.0.1
+curfew: no time server answered
+$ /test/bellman u /sbin/curfew 127.0.0.1
+curfew: no time server answered
+$ /test/bellman s /sbin/curfew 127.0.0.1
+curfew: no time server answered
+$ /test/bellman z /sbin/curfew 127.0.0.1
+curfew: no time server answered
+$ /test/bellman - /sbin/curfew 127.0.0.1
+curfew: no time server answered
+$ /test/bellman -g /sbin/curfew 127.0.0.1
+Thu Mar  4 05:06:07 UTC 2027
+The clock is right.
+$ /test/bellman b /sbin/curfew 127.0.0.1
+Thu Mar  4 05:06:07 UTC 2027
+The clock is right.
+$ mkdir /etc
+mkdir: /etc: already exists
+$ echo 127.0.0.1 127.0.0.1 127.0.0.1 >/etc/curfew
+$ /test/bellman gg /sbin/curfew
+Thu Mar  4 05:06:07 UTC 2027
+The clock is right.
+$ /test/bellman wgl /sbin/curfew
+Thu Mar  4 05:06:08 UTC 2027
+The clock is 1 second behind.
+$ /test/bellman wng /sbin/curfew
+curfew: the time servers don't agree
+$ echo no.such.name 127.0.0.1 >/etc/curfew
+$ /test/bellman w /sbin/curfew set
+Fri Mar  3 05:06:07 UTC 2028
+The clock was 365 days behind, and is right now.
+$ /test/bellman g /sbin/curfew set
+Thu Mar  4 05:06:07 UTC 2027
+The clock was 365 days ahead, and is right now.
+$ echo never >/etc/curfew
+$ curfew
+curfew: /etc/curfew says never
+$ date
+Thu Mar  4 05:06:07 UTC 2027
+$ curfew now then
+usage: curfew [HOST] | set [HOST] | keep
+$ curfew -x
+usage: curfew [HOST] | set [HOST] | keep
+$ exit
+[kernel] every process has ended; 16008 frames free

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 6319 frames free
+[kernel] 5576 frames free
 $ /test/trial
 $ $ echo no       cat
 abc d
@@ -21,12 +21,13 @@ quiet
 secret
 $ /test/trial flood
 3000
+514
 exit
-$ exit
+exit
 [end 0]
 status 0
 22
 cat
 status 33024
 $ exit
-[kernel] every process has ended; 6319 frames free
+[kernel] every process has ended; 5576 frames free

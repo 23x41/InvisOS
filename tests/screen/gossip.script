@@ -1,0 +1,73 @@
+# screen 1024x768
+# disk
+# tidings: feeds are added in the window, one by the address of a page that names it; their news are read, one in medium.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type date -s 2026-12-01; /test/crier /bin/tidings\n
+wait 3000
+picture empty
+type a
+wait 300
+type http://127.0.0.1:8080/one.xml\n
+wait 2500
+picture one
+type ahttp://127.0.0.1:8080/page.html\n
+wait 2500
+type a127.0.0.1:1\n
+wait 2000
+picture wrong
+type \x1b[D\x1b[D\x1b[D
+wait 500
+type  \x1b[B\x1b[B\x1b[B\x1b[B
+wait 800
+picture read
+type u
+wait 500
+type j
+wait 500
+picture hidden
+type u\x1b[H
+wait 300
+type \x1b[B\x1b[B\x1b[B\x1b[B
+wait 500
+type \n
+wait 5000
+picture medium
+type \x1bOS
+wait 900
+move -392 -227
+press 1
+release 1
+wait 500
+move 280 -18
+press 1
+release 1
+wait 500
+type m
+wait 700
+picture chosen
+move -257 -45
+press 1
+release 1
+wait 400
+picture asking
+type y
+wait 600
+type \x1b[D\x1b[D
+wait 300
+type A
+wait 900
+picture dropped
+type \x1bOS
+wait 900
+type cat .tidings/feeds; tidings list all; tidings list; wc <.tidings/read\n
+wait 2500
+picture end
+move 512 647
+press 1
+release 1
+wait 1500
+type exit\n

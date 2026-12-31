@@ -1,0 +1,10 @@
+curfew [HOST] | set [HOST] | keep: asks time servers on the network what time it is (SNTP, RFC 4330). Alone, it says how
+far the machine's clock is from that. "curfew set" sets the clock, only for root.
+
+"curfew keep" goes on doing that: init starts it on a machine with a network card. It asks when the machine has started and
+every six hours, and earlier if nobody answered.
+
+/etc/curfew has the names of the servers to ask, at most eight. If its first word is never, the clock is left alone. Without that
+file they are time.cloudflare.com, time.google.com and time.nist.gov. If there are several, two must agree, so that a single wrong
+one does no harm; if only one answers, it is believed. The answers aren't encrypted or signed: who can change what
+comes over the network can also change the clock.

@@ -1,0 +1,195 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16008 frames free
+[kernel] disk 0 is the root file system
+$ date -s '2026-12-01 12:00'
+$ tidings
+tidings: there is no desktop. tidings list works without it
+$ tidings list
+$ tidings gather
+0 not read
+$ /test/crier /bin/tidings add 127.0.0.1:1/one.xml
+tidings: https://127.0.0.1:1/one.xml: 127.0.0.1: connection refused
+0 not read
+$ /test/crier /bin/tidings add http://127.0.0.1:8080/one.xml
+8 not read
+$ tidings list
+2026-12-01 12:00  From the future
+    The Evening & Morning Bell, http://127.0.0.1:8080/future
+2026-12-01 11:59  No date
+    The Evening & Morning Bell
+2026-12-01 11:59  No date, either
+    The Evening & Morning Bell
+2026-12-01 11:59  Impossible day
+    The Evening & Morning Bell, http://127.0.0.1:8080/day
+2026-07-01 12:30  Summer time in Berlin
+    The Evening & Morning Bell, http://127.0.0.1:8080/a?x=1&y=2#part
+2026-06-30 13:00  Quotes "and" tags & more
+    The Evening & Morning Bell, http://127.0.0.1:8080/relative/link
+2026-06-30 00:00  How the <dialog> element works, if 1 < 2
+    The Evening & Morning Bell, http://127.0.0.1:8080/guid
+2026-06-28 12:00  No title, only a text
+    The Evening & Morning Bell
+$ cat .tidings/*
+1796126400			127.0.0.1: connection refused
+1796126400	http://127.0.0.1:8080/one.xml	The Evening & Morning Bell	
+1796126400	b3473bed08c4adb0	http://127.0.0.1:8080/future	From the future	
+1796126397	c1c213fa392ce187		No date	
+1796126396	c1c214fa392ce33a		No date, either	
+1796126394	db752745bb1f7e03	http://127.0.0.1:8080/day	Impossible day	
+1782909000	1d47212ac973551b	http://127.0.0.1:8080/a?x=1&y=2#part	Summer time in Berlin	A line & bold letters.Then a second one.- first- second
+1782824400	7e5168d7511e09b8	http://127.0.0.1:8080/relative/link	Quotes "and" tags & more	Text after a pictureand a line
+1782777600	e366c4645d73b1a2	http://127.0.0.1:8080/guid	How the <dialog> element works, if 1 < 2	The whole text of it.
+1782648000	c48bccc02cc6f974		No title, only a text	No title, only a text
+https://127.0.0.1:1/one.xml
+http://127.0.0.1:8080/one.xml
+$ /test/crier /bin/tidings add http://127.0.0.1:8080/page.html
+11 not read
+$ /test/crier /bin/tidings add http://127.0.0.1:8080/three.rdf
+12 not read
+$ /test/crier /bin/tidings add feed:http://127.0.0.1:8080/four.latin
+13 not read
+$ /test/crier /bin/tidings add feed://127.0.0.1:8080/five.xml
+14 not read
+$ /test/crier /bin/tidings add http://127.0.0.1:8080/empty.html
+tidings: http://127.0.0.1:8080/empty.html: there is no RSS or Atom there
+14 not read
+$ /test/crier /bin/tidings add http://127.0.0.1:8080/loop.html
+tidings: http://127.0.0.1:8080/loop.html: there is no RSS or Atom there
+14 not read
+$ /test/crier /bin/tidings add http://127.0.0.1:8080/none
+tidings: http://127.0.0.1:8080/none: the server says: 404 Not Found
+14 not read
+$ /test/crier /bin/tidings add http://127.0.0.1:8080/mute
+tidings: http://127.0.0.1:8080/mute: it took too long
+14 not read
+$ tidings add 'no address'
+tidings: That can't be an address.
+$ tidings add http://127.0.0.1:1/x
+tidings: http://127.0.0.1:1/x: 127.0.0.1: connection refused
+14 not read
+$ cat .tidings/feeds
+https://127.0.0.1:1/one.xml
+http://127.0.0.1:8080/one.xml
+http://127.0.0.1:8080/page.html
+http://127.0.0.1:8080/three.rdf
+http://127.0.0.1:8080/four.latin
+http://127.0.0.1:8080/five.xml
+http://127.0.0.1:8080/empty.html
+http://127.0.0.1:8080/loop.html
+http://127.0.0.1:8080/none
+http://127.0.0.1:8080/mute
+http://127.0.0.1:1/x
+$ tidings drop http://127.0.0.1:8080/empty.html
+$ tidings drop http://127.0.0.1:8080/loop.html
+$ tidings drop http://127.0.0.1:8080/none
+$ tidings drop http://127.0.0.1:8080/mute
+$ tidings drop http://127.0.0.1:1/x
+$ tidings drop http://127.0.0.1:8080/never
+tidings: there is no such feed
+$ cp /test/files/newer.xml /test/files/one.xml
+$ date -s '2026-12-02 12:00'
+$ /test/crier /bin/tidings gather
+tidings: https://127.0.0.1:1/one.xml: 127.0.0.1: connection refused
+15 not read
+$ echo 7e5168d7511e09b8 >.tidings/read
+$ tidings list
+2026-12-01 12:00  From the future
+    The Evening & Morning Bell, http://127.0.0.1:8080/future
+2026-12-01 11:59  No date, but another title
+    The Evening & Morning Bell
+2026-12-01 11:59  No date, either
+    The Evening & Morning Bell
+2026-12-01 11:59  Impossible day
+    The Evening & Morning Bell, http://127.0.0.1:8080/day
+2026-10-01 10:00  Later news
+    The Evening & Morning Bell, http://127.0.0.1:8080/later
+2026-07-01 12:30  Summer time in Berlin
+    The Evening & Morning Bell, http://127.0.0.1:8080/a?x=1&y=2#part
+2026-07-01 08:00  An HTML title
+    Atoms -- small ones, http://127.0.0.1:8080/html?a=1&b=2
+2026-07-01 03:15  Plain text with <b> in it
+    Atoms -- small ones, http://127.0.0.1:8080/rel/ative
+2026-06-30 00:00  How the <dialog> element works, if 1 < 2
+    The Evening & Morning Bell, http://127.0.0.1:8080/guid
+2026-06-29 00:00  In a div
+    Atoms -- small ones, http://127.0.0.1:8080/three
+2026-06-28 12:00  No title, only a text
+    The Evening & Morning Bell
+2026-05-04 10:02  A bone - found
+    Old bones, http://127.0.0.1:8080/bone
+2026-04-02 13:07  Kase und "Brotchen"
+    Grusse, http://127.0.0.1:8080/k%C3%A4se
+2026-04-02 06:07  A bientot
+    Cafe, http://127.0.0.1:8080/cafe
+$ tidings list all
+2026-12-01 12:00  From the future
+    The Evening & Morning Bell, http://127.0.0.1:8080/future
+2026-12-01 11:59  No date, but another title
+    The Evening & Morning Bell
+2026-12-01 11:59  No date, either
+    The Evening & Morning Bell
+2026-12-01 11:59  Impossible day
+    The Evening & Morning Bell, http://127.0.0.1:8080/day
+2026-10-01 10:00  Later news
+    The Evening & Morning Bell, http://127.0.0.1:8080/later
+2026-07-01 12:30  Summer time in Berlin
+    The Evening & Morning Bell, http://127.0.0.1:8080/a?x=1&y=2#part
+2026-07-01 08:00  An HTML title
+    Atoms -- small ones, http://127.0.0.1:8080/html?a=1&b=2
+2026-07-01 03:15  Plain text with <b> in it
+    Atoms -- small ones, http://127.0.0.1:8080/rel/ative
+2026-06-30 13:00  Quotes "and" tags & more
+    The Evening & Morning Bell, http://127.0.0.1:8080/relative/link
+2026-06-30 00:00  How the <dialog> element works, if 1 < 2
+    The Evening & Morning Bell, http://127.0.0.1:8080/guid
+2026-06-29 00:00  In a div
+    Atoms -- small ones, http://127.0.0.1:8080/three
+2026-06-28 12:00  No title, only a text
+    The Evening & Morning Bell
+2026-05-04 10:02  A bone - found
+    Old bones, http://127.0.0.1:8080/bone
+2026-04-02 13:07  Kase und "Brotchen"
+    Grusse, http://127.0.0.1:8080/k%C3%A4se
+2026-04-02 06:07  A bientot
+    Cafe, http://127.0.0.1:8080/cafe
+$ tidings gather
+tidings: http://127.0.0.1:8080/one.xml: 127.0.0.1: connection refused
+tidings: https://127.0.0.1:1/one.xml: 127.0.0.1: connection refused
+tidings: http://127.0.0.1:8080/four.latin: 127.0.0.1: connection refused
+tidings: http://127.0.0.1:8080/five.xml: 127.0.0.1: connection refused
+tidings: http://127.0.0.1:8080/page.html: 127.0.0.1: connection refused
+tidings: http://127.0.0.1:8080/three.rdf: 127.0.0.1: connection refused
+14 not read
+$ tidings list what
+usage: tidings [add ADDRESS | drop ADDRESS | gather | list [all]]
+$ cat .tidings/*
+1796212800			127.0.0.1: connection refused
+1796212800		The Evening & Morning Bell	127.0.0.1: connection refused
+1796126400	b3473bed08c4adb0	http://127.0.0.1:8080/future	From the future	
+1796126397	c1c213fa392ce187		No date, but another title	
+1796126396	c1c214fa392ce33a		No date, either	
+1796126394	db752745bb1f7e03	http://127.0.0.1:8080/day	Impossible day	
+1790848800	0bf44394d5b42adb	http://127.0.0.1:8080/later	Later news	
+1782909000	1d47212ac973551b	http://127.0.0.1:8080/a?x=1&y=2#part	Summer time in Berlin	A line & bold letters.Then a second one.- first- second
+1782824400	7e5168d7511e09b8	http://127.0.0.1:8080/relative/link	Quotes "and" tags & more	Text after a pictureand a line
+1782777600	e366c4645d73b1a2	http://127.0.0.1:8080/guid	How the <dialog> element works, if 1 < 2	The whole text of it.
+1782648000	c48bccc02cc6f974		No title, only a text	No title, only a text
+1796212800		Grusse	127.0.0.1: connection refused
+1775135228	5cd363918b9f0589	http://127.0.0.1:8080/k%C3%A4se	Kase und "Brotchen"	
+1796212800		Cafe	127.0.0.1: connection refused
+1775110028	63ed4982e25edc52	http://127.0.0.1:8080/cafe	A bientot	
+1796212800		Old bones	127.0.0.1: connection refused
+1777888921	f6fcff8e96db030d	http://127.0.0.1:8080/bone	A bone - found	It is "old"...
+1796212800		Atoms -- small ones	127.0.0.1: connection refused
+1782892800	db779c29a352ef0e	http://127.0.0.1:8080/html?a=1&b=2	An HTML title	Longtext
+1782875700	db779b29a352ed5b	http://127.0.0.1:8080/rel/ative	Plain text with <b> in it	One & twoThree four
+1782691200	db779a29a352eba8	http://127.0.0.1:8080/three	In a div	
+https://127.0.0.1:1/one.xml
+http://127.0.0.1:8080/one.xml
+http://127.0.0.1:8080/page.html
+http://127.0.0.1:8080/three.rdf
+http://127.0.0.1:8080/four.latin
+http://127.0.0.1:8080/five.xml
+7e5168d7511e09b8
+$ exit
+[kernel] every process has ended; 16008 frames free

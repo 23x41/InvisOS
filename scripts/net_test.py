@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Boots two InvisOS machines and joins their network cards with a cable that checks every
-frame, answers as a name server at 10.0.0.9, and loses, repeats and swaps frames. There is a
+frame, answers as a name server and time server at 10.0.0.9, and loses, repeats and swaps frames. There is a
 DHCP server too, which gives the second machine its address; the first has files that say it.
 
 Usage: net_test.py VM KERNEL DISK
@@ -24,7 +24,8 @@ import time
 
 NAME_SERVER = bytes([10, 0, 0, 9])
 NAME_SERVER_CARD = bytes([2, 0, 0, 0, 0, 9])
-NAMES = {b"two.test": bytes([10, 0, 0, 2])}
+NAMES = {b"two.test": bytes([10, 0, 0, 2]), b"time.google.com": NAME_SERVER, b"time.nist.gov": NAME_SERVER}
+TIME = 1_830_000_000  # 2027-12-28, what the time server says
 
 
 def checksum(data):
@@ -79,6 +80,10 @@ def name_server(frame):
     if frame[12:14] != b"\x08\x00" or frame[30:34] != NAME_SERVER or frame[23] != 17:
         return None
     question = frame[42:]
+    if frame[36:38] == b"\0\x7b":  # port 123: what time is it?
+        answer = b"\x24\2" + bytes(22) + question[40:48] + struct.pack(">II", TIME + 2_208_988_800, 0) * 2
+        return packet(card, NAME_SERVER, frame[26:30], 17,
+                      struct.pack(">HHHH", 123, struct.unpack(">H", frame[34:36])[0], 8 + len(answer), 0) + answer)
     name, at = [], 12
     while question[at]:
         name.append(question[at + 1:at + 1 + question[at]])
@@ -301,6 +306,9 @@ def main():
             expect("net", one.run("net"), r"network card, address 10\.0\.0\.1/24, gateway 10\.0\.0\.2, name server 10\.0\.0\.9\n")
             expect("net", two.run("net"),
                    r"network card, address 10\.0\.0\.2/24, gateway 10\.0\.0\.1, name server 10\.0\.0\.9\n")
+            for machine in machines:  # init has started curfew, which asks both servers whose names there are
+                machine.run("sleep 2")
+                expect("time from the network", machine.run("date"), "Tue Dec 28 .* 2027\n")
             expect("nobody gives an address", one.run("net auto"), "net: no DHCP server answered\n")
             expect("the old address", one.run("net"), r"address 10\.0\.0\.1/24, gateway 10\.0\.0\.2, name server")
             two.run("net 10.0.0.77/8")
