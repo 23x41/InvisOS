@@ -1,5 +1,5 @@
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16000 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63296 frames free
 child: I am process 2, child sees 23
 parent: child is process 2, parent sees 11
-[kernel] every process has ended; 16000 frames free
+[kernel] every process has ended; 63296 frames free

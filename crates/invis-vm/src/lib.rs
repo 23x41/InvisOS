@@ -18,7 +18,7 @@ use core::fmt;
 use invis_isa::{DecodeError, Instruction, KERNEL_BASE, LoadError, PAGE_SIZE, decode, op, opcode};
 
 /// Bytes of memory the host tools give a program.
-pub const MEMORY_SIZE: usize = 64 * 1024 * 1024;
+pub const MEMORY_SIZE: usize = 256 * 1024 * 1024;
 
 pub const ZERO: u64 = 1;
 pub const CARRY: u64 = 2;

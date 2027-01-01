@@ -94,8 +94,8 @@ runs again from its start.
    with that table's address in `r1`. This loader is the boot loader of the plan (question 19).
 2. The kernel moves its stack to the top of memory, seen through its window. This is only for
    starting, and for when no process runs; each process gets a kernel stack of its own.
-3. After what the loader placed it puts the frame bitmap, a count of users for each frame, a
-   1 MiB pool for the buddy allocator and 256 KiB for the block cache. It marks all of that,
+3. After what the loader placed it puts the frame bitmap, a count of users for each frame, an
+   8 MiB pool for the buddy allocator (1 MiB on a machine with less than 128 MiB of memory) and 256 KiB for the block cache. It marks all of that,
    and its stack, as in use.
 4. It sets up the slab caches and the trap and interrupt handlers.
 5. It goes through the modules. It remembers one with a name as a file in `/boot` (question
@@ -111,7 +111,7 @@ runs again from its start.
 {{figure:memory|Physical memory, and the address space each user program has.}}
 
 **Frames.** One bit per frame, kept by the kernel and changed by `ALLOC_PHYS` and `FREE_PHYS`.
-Beside it is a one-byte count of how many address spaces use each frame. A frame is freed
+Beside it is a four-byte count of how many places in address spaces use each frame. A frame is freed
 when its count reaches 0, which is what lets copy-on-write pages be shared.
 
 **The buddy allocator** hands out blocks of 2^n pages from its pool. A block splits in halves
@@ -120,7 +120,7 @@ free too, they join again. The loader uses it for the decoded program, pipes for
 buffers, and the slab allocator for its pages.
 
 **The slab allocator** cuts a page into objects of one size and keeps the free ones on a list.
-There is one for processes (1096 bytes), messages (1056), open files (40) and pipes (40).
+There is one for processes (1144 bytes), messages (1056), open files (40) and pipes (40).
 
 **A user program's memory** has four kinds of place:
 
@@ -129,13 +129,14 @@ There is one for processes (1096 bytes), messages (1056), open files (40) and pi
 | From `0x1_0000` | The program, readable, writable and executable |
 | Up to `0x100_0000` | Nothing: any access ends the program |
 | `0x100_0000` to `0x1000_0000` | Cleared pages, each made when first read or written. The stack starts at the top |
-| From `0x1000_0000` | Nothing below the kernel, and the kernel's half is out of reach |
+| `0x1100_0000` to `0x5000_0000` | Only what `mmap` and `shmat` put there, once their place below is full |
+| The rest | Nothing below the kernel, and the kernel's half is out of reach |
 
 So a program's stack and working memory cost nothing until they are used: this is the plan's
 *demand paging*. Nothing is ever paged out to the disk.
 
 The calls about memory work in the same area. `brk` moves the end of the heap, which starts at
-`0x100_0000`, and takes back the pages above it. `mmap` finds room from `0x800_0000` on, for
+`0x100_0000`, and takes back the pages above it. `mmap` finds room from `0x800_0000` on, and above the stack when that is full, for
 cleared pages or a copy of part of a file; what the program changes there never reaches the
 file. After `munmap`, touching the pages is a fault. `mprotect` changes what is allowed.
 
@@ -148,7 +149,7 @@ address makes the call fail with `EFAULT`.
 ## Processes
 
 A process is a context block, which the VM fills in on a trap, followed by the kernel's own
-fields: its state, parent, process group, signal state and open files. The table has 64
+fields: its state, parent, process group, signal state and open files. The table has 256
 slots. Each process has an id from 1 up, in the order they start.
 
 | State | Meaning |
@@ -210,7 +211,7 @@ when a lock is taken, so a free lock costs no system call.
 
 ## Shared memory and mailboxes {#sharing}
 
-**Shared memory** is a *segment* of up to 2 MiB, named by a key that programs agree on. `shmget` finds
+**Shared memory** is a *segment* of up to 64 MiB, enough for the largest picture that the display draws, named by a key that programs agree on. `shmget` finds
 or makes it, `shmat` puts it in the caller's memory, and `shmdt` takes it out. After `fork` parent
 and child share it. Only the user that made it, and root, can use it. A segment goes away when
 the last process that had it attached has let go, and one that was never attached goes when its
@@ -492,8 +493,8 @@ It also uses the shapes and numbers in `kernel.veil`: compile it again when thos
 
 ## Limits for now
 
-- At most 64 processes and threads exist at once, with 16 segments of shared memory. 96 inodes are in use at once, and 4 file systems are mounted.
-- There are at most 64 sockets, and one network card. There is no encryption in the kernel. Of IPv6, one router and one network at a time are used, DHCPv6 isn't, and neither are groups (MLD), so a switch that watches those may keep notes from the machine.
+- At most 256 processes and threads exist at once, with 128 segments of shared memory. A process has at most 16 open files. 96 inodes are in use at once, and 4 file systems are mounted.
+- There are at most 256 sockets, and one network card. On a machine with less than 128 MiB of memory, such as one from an `InvisOS.ova` of before 2027, both limits are 64. There is no encryption in the kernel. Of IPv6, one router and one network at a time are used, DHCPv6 isn't, and neither are groups (MLD), so a switch that watches those may keep notes from the machine.
 - The kernel runs with interrupts held back, and a fault in the kernel stops the machine
   (question 18).
 - A file has only one time, when its contents last changed, and `ls` doesn't show it.

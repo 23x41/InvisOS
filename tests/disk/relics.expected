@@ -1,5 +1,5 @@
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16002 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63298 frames free
 [kernel] disk 0 is the root file system
 $ relic
 relic: there is no list yet; root gets it with relic gather

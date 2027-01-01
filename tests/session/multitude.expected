@@ -1,0 +1,23 @@
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 50488 frames free
+$ /test/multitude
+then fork fails with 12
+at least 240 children: 1
+all ended as they should: 1
+nothing of it here: 7
+too much fails with 22
+the same memory at both places: 33
+one of them above the stack: 1
+still there: 22
+once it is gone, shmat fails with 22
+one place left: 33
+nobody else has it: 0
+sockets: 256
+afterwards: 1
+$ ps
+  PID  PPID USER     S     TIME COMMAND
+    1     0 0        S  0:00.01 init
+    2     1 0        R  0:00.07 sh
+  290     2 0        R  0:00.01 ps
+$ exit
+[kernel] every process has ended; 50488 frames free

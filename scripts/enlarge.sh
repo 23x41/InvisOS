@@ -17,7 +17,7 @@ size=$(numfmt --from=iec -- "${1:-256M}" 2>/dev/null) || stop "$1 is not a size 
 old=$(stat -c %s "$image")
 ((size % 4096 == 0)) || stop "a disk is a whole number of blocks of 4096 bytes"
 # At each boot fsck has the whole inode table in memory, a 128th of the disk.
-((size <= 2 << 30)) || stop "2G is the most: the machine checks the disk in 64 MiB of memory"
+((size <= 2 << 30)) || stop "2G is the most: older machines check the disk in 64 MiB of memory"
 ((size > old)) || stop "the disk has $((old >> 20)) MiB already; give a larger SIZE, up to 2G"
 ./scripts/unused.sh "$image"
 # A saved machine remembers the disk as it was.

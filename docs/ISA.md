@@ -28,7 +28,7 @@ How invisible programs are encoded and run today. Opcode numbers and operands ar
   The VM locks it, so that no second one can use it at the same time.
 - `--stop-after-writes N` is for tests: the VM stops dead once N blocks have been written,
   as if the power failed, with exit status 75.
-- Memory is 64 MiB. The stack starts at the top and grows down, 8 bytes per push.
+- Memory is 256 MiB. Machines older than 2027 have 64, and the kernel must start there too: it asks how much there is. The stack starts at the top and grows down, 8 bytes per push.
 - Loads and stores are little-endian and need no alignment. In memory, program text is
   still groups, so read a string byte as `high * 27 + low`.
 - `HALT` ends the VM with the register's value as its exit status (255 if larger).
@@ -413,8 +413,8 @@ Lines with another first word are skipped.
 | `0x20_0000` | The stack, down from `0x30_0000` |
 | `0x30_0000` | What the screen shows, then its lines |
 | `0x40_0000` | The text of the kernel |
-| `0x100_0000` | The machine's 64 MiB |
-| `0x500_0000` | What the virtual machine remembers to be fast: translations and decoded instructions |
+| `0x100_0000` | The machine's 256 MiB |
+| `0x1100_0000` | What the virtual machine remembers to be fast: translations and decoded instructions |
 | After it, from the next multiple of 2 MiB | The memory of guests, up to where the PC's ends below 4 GiB |
 
 | Part | Hardware |

@@ -15,7 +15,7 @@ be readable; mail, maps, videos and most sites where one logs in won't work.
 | `www.debian.org` | 16 KB | 0 | 17 |
 | `www.bbc.co.uk` | 877 KB | 64 | 130 |
 
-TLS brings 0.5 to 0.8 MB a second (`docs/HTTPS.md`), so the long article takes one to two seconds after connecting. The machine has 64 MiB of memory in all.
+TLS brings 0.5 to 0.8 MB a second (`docs/HTTPS.md`), so the long article takes one to two seconds after connecting. The machine had 64 MiB of memory in all then.
 
 ## Decisions
 
@@ -62,7 +62,7 @@ other browsers, and it takes the page in pieces as they come. A page of 800 KB t
 - Tables came with this step, since measuring and placing words belong together: `colspan`, `rowspan`, widths, and tables inside tables.
 - Tried by hand with Wikipedia: from the article on ghosts to the one on souls by a click, and back to the same place. The screen test `reading` does the same with pages of our own.
 - Links to files (`file:`) only work from pages that are files, so no page of the web can open what is on the disk.
-- The window is at most 860 × 600 pixels, since one piece of shared memory is at most 2 MB.
+- The window is at most 860 × 600 pixels, or on a larger screen 5/8 of its width and 3/4 of its height. Until 2027 one piece of shared memory was at most 2 MB.
 
 **Step 4 is done.** Forms can be filled in and sent, with GET and POST: texts, passwords, ticks, choices, several lines, and hidden fields. `errand_send` carries what they hold, and only 307 and 308
 send it on to another address. Going back to a page that a form led to asks for it without the form.

@@ -166,7 +166,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] More programs, signed, from the repository, `relic`: the disk tests `relics` and `reburial`, the screen test `unearthed`
     - [x] A course in Veil, `apprentice`: the disk test `lessons`
     - [x] System updates that can be undone, `rebirth`: `scripts/rebirth_test.py` and `scripts/rebirth_box_test.py`
-    - [ ] The rest of the internet; the kernel; hardware
+    - [x] More processes, sockets, shared memory and memory: the session test `multitude`
+    - [ ] The rest of the internet; the rest of the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

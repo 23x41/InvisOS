@@ -44,8 +44,8 @@ This session is the test `tests/session/tour.input`, typed line by line. It runs
 from boot modules only:
 
 ```text
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 3220 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 50517 frames free
 $ echo hello from InvisOS
 hello from InvisOS
 $ uname
@@ -64,7 +64,7 @@ $ echo $?
 127
 $ sleep 1
 $ exit
-[kernel] every process has ended; 3220 frames free
+[kernel] every process has ended; 50517 frames free
 ```
 
 ## Typing
@@ -186,8 +186,8 @@ naming the shell, and a first line of `#...` is only a comment.
 This is the test `tests/disk/sayings/`, which shows most of it:
 
 ```text
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16002 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63298 frames free
 [kernel] disk 0 is the root file system
 $ echo "two  spaces" and 'no $expansion'
 two  spaces and no $expansion
@@ -306,9 +306,9 @@ sh: words, with quotes '...' and "...", $NAME, $(COMMAND) and patterns * ? [...]
 The shell itself does: cd, exit, export, unset, set, shift, read, ., source, test, [,
 jobs, fg, wait, help and :. man sh tells the whole of it.
 $ exit
-[kernel] every process has ended; 16002 frames free
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16002 frames free
+[kernel] every process has ended; 63298 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63298 frames free
 [kernel] disk 0 is the root file system
 $ cat /root/.history
 echo "two  spaces" and 'no $expansion'
@@ -372,7 +372,7 @@ help
 $ echo done
 done
 $ exit
-[kernel] every process has ended; 16002 frames free
+[kernel] every process has ended; 63298 frames free
 ```
 
 ## Users {#users}
@@ -403,8 +403,8 @@ run as root, whoever starts them, and decide themselves what they do for whom.
 This is the test `tests/disk/accounts/`:
 
 ```text
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16003 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63299 frames free
 [kernel] disk 0 is the root file system
 Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
 New password for root: 
@@ -522,9 +522,9 @@ $ su
 Password: 
 su: root: permission denied
 $ exit
-[kernel] every process has ended; 16003 frames free
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16003 frames free
+[kernel] every process has ended; 63299 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63299 frames free
 [kernel] disk 0 is the root file system
 login: nobody
 Password: 
@@ -541,8 +541,8 @@ $ passwd ann
 New password for ann: 
 The same again: 
 $ halt -r
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16003 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63299 frames free
 [kernel] disk 0 is the root file system
 login: ann
 Password: 
@@ -560,8 +560,8 @@ Files written in one session are there in the next. This is the test `tests/disk
 boots three times from one disk:
 
 ```text
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16002 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63298 frames free
 [kernel] disk 0 is the root file system
 $ echo written before the reboot > /home/note
 $ mkdir /home/d
@@ -571,9 +571,9 @@ $ ln -s ../note /home/d/link
 $ echo temporary > /tmp/gone
 $ rm /tmp/gone
 $ exit
-[kernel] every process has ended; 16002 frames free
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16002 frames free
+[kernel] every process has ended; 63298 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63298 frames free
 [kernel] disk 0 is the root file system
 $ cat /home/note
 written before the reboot
@@ -591,9 +591,9 @@ $ exit 3
 $ echo $?
 3
 $ exit
-[kernel] every process has ended; 16002 frames free
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16002 frames free
+[kernel] every process has ended; 63298 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63298 frames free
 [kernel] disk 0 is the root file system
 $ cat < /home/note | wc
 2 7 39
@@ -618,7 +618,7 @@ d
 note
 shell
 $ exit
-[kernel] every process has ended; 16002 frames free
+[kernel] every process has ended; 63298 frames free
 ```
 
 A new disk has these directories. `install` makes them.

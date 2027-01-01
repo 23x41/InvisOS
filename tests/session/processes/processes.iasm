@@ -490,7 +490,7 @@ shared:
     LIT r1, -EINVAL
     CALL check
     LIT r1, KEY
-    LIT r2, 0x20_0001
+    LIT r2, 0x400_0001
     CALL shmget
     LIT r1, -EINVAL
     CALL check

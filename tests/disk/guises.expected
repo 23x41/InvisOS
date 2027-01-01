@@ -1,5 +1,5 @@
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16003 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63299 frames free
 [kernel] disk 0 is the root file system
 Welcome to InvisOS. It needs a password for root, who may do anything, and a user.
 New password for root: 
@@ -114,8 +114,8 @@ behind [night] water graves picture
 lock [never] after 5 minutes after 15 minutes after 60 minutes
 $ su -c halt
 Password: 
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 16003 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 63299 frames free
 [kernel] disk 0 is the root file system
 login: ann
 Password: 

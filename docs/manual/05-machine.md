@@ -8,7 +8,7 @@ is listed in [the first appendix](#opcodes).
 | Register | Size | Starts as |
 | --- | --- | --- |
 | `r0`-`r31`, general purpose | 64 bits | 0 |
-| Stack pointer, `sp` | 64 bits | 67108864, just past the end of memory |
+| Stack pointer, `sp` | 64 bits | 268435456, just past the end of memory |
 | Program counter, `pc` | 64 bits | 0, or the image's start address |
 | Flags | 4 bits | All clear |
 | Mode | kernel or user | Kernel |
@@ -21,7 +21,7 @@ no calling convention. The kernel's is in [its chapter](#kernel).
 
 ## Memory
 
-Memory is 64 MiB of bytes, cleared to zero. A program that runs without a kernel, such as
+Memory is 256 MiB of bytes, cleared to zero. A program that runs without a kernel, such as
 Hello World, has all of it in kernel mode and can overwrite its own instructions. Under the
 kernel, each user program sees only its own pages; see [Modes and memory](#modes). Loads and
 stores are little-endian and may be unaligned. The address is always a register plus a

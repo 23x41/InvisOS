@@ -10,6 +10,7 @@
 
 start:
     LIT r1, POOL
+    LIT r2, POOL_ORDER
     CALL buddy_init
     LIT r20, POOL
 

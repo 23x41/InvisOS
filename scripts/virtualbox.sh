@@ -2,7 +2,8 @@
 # virtualbox.sh [--headless]: boots InvisOS in VirtualBox, without Linux underneath, from the same
 # disk image as boot.sh: images/invisos.img, or the one in INVISOS_DISK. The machine is called
 # InvisOS, or as INVISOS_MACHINE says, and is made if there is none; its settings are then left
-# alone, but for a sound card if it was made without one. --headless opens no window.
+# alone, but for a sound card if it was made without one, and more memory if it has too little.
+# --headless opens no window.
 #
 # INVISOS_SCREEN is the size of the screen, 1600x900 if not given. 1920x1080x2 has letters twice as
 # large.
@@ -13,6 +14,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 command -v VBoxManage >/dev/null || { echo "virtualbox: VirtualBox is needed" >&2; exit 1; }
 machine=${INVISOS_MACHINE:-InvisOS}
+# MiB: 256 for InvisOS, and room for the virtual machine and its caches
+memory=384
 image=$(realpath -m "${INVISOS_DISK:-images/invisos.img}")
 start=gui
 [ "${1-}" != --headless ] || start=headless
@@ -36,7 +39,7 @@ if ! VBoxManage showvminfo "$machine" >/dev/null 2>&1; then
     echo "virtualbox: making the machine $machine" >&2
     VBoxManage createvm --name "$machine" --ostype Other_64 --register \
         ${INVISOS_FOLDER:+--basefolder "$INVISOS_FOLDER"} >/dev/null
-    VBoxManage modifyvm "$machine" --memory 128 --vram 16 --cpus 1 --firmware bios --acpi on \
+    VBoxManage modifyvm "$machine" --memory "$memory" --vram 16 --cpus 1 --firmware bios --acpi on \
         --ioapic on --rtc-use-utc on --graphicscontroller vboxvga --mouse ps2 --keyboard ps2 \
         --boot1 disk --boot2 none --boot3 none --boot4 none \
         --nic1 nat --nic-type1 82540EM --cableconnected1 on
@@ -52,6 +55,11 @@ if ! VBoxManage showvminfo "$machine" >/dev/null 2>&1; then
             "VBoxInternal/Devices/piix3ide/0/LUN#$place/Config/IgnoreFlush" 0
         place=$((place + 1))
     done
+fi
+has=$(VBoxManage showvminfo "$machine" --machinereadable | sed -n 's/^memory=//p')
+if [ "$has" -lt "$memory" ]; then
+    echo "virtualbox: giving $machine $memory MiB of memory instead of $has" >&2
+    VBoxManage modifyvm "$machine" --memory "$memory"
 fi
 # The sound card is added once, also to machines made before InvisOS had sound: whoever then changes it in
 # VirtualBox keeps what they chose. VirtualBox's own choice of a driver doesn't know PipeWire, and takes

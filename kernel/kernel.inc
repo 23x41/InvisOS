@@ -6,7 +6,7 @@
 .equ KERNEL_BASE, 0x8000_0000_0000     ; kernel address of physical address 0
 .equ PAGE_SIZE, 4096
 .equ PAGE_OFFSET, 0xfff
-.equ POOL_ORDER, 8                     ; the buddy pool is 2^8 pages
+.equ POOL_ORDER, 8                     ; for the test of the allocators: a pool of 2^8 pages
 .equ BOOT_MEMORY_SIZE, 0               ; in the boot information
 
 ; Control registers, causes of traps and interrupts

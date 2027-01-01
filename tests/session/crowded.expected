@@ -1,6 +1,6 @@
-[kernel] InvisOS, 65536 KiB of memory
-[kernel] 3198 frames free
+[kernel] InvisOS, 262144 KiB of memory
+[kernel] 50495 frames free
 $ /test/toil
 late: 0
 $ exit
-[kernel] every process has ended; 3198 frames free
+[kernel] every process has ended; 50495 frames free
