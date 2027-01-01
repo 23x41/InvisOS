@@ -24,3 +24,7 @@ tests/disk/skeletons/files/* -text
 
 # The plan is kept exactly as written, trailing spaces included.
 docs/PLAN.md whitespace=-trailing-space
+# Letters and servers' answers, whose line ends count
+tests/disk/missives/files/* -text
+tests/screen/raven/files/* -text
+tests/screen/coven/files/* -text
