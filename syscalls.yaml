@@ -272,12 +272,16 @@ constants:
     values: { NETWORK: 2, SOCKET_STREAM: 1, SOCKET_DATAGRAM: 2, SOCKET_ECHO: 3 }
   - title: "The address of a socket, ADDRESS_BYTES long: two 4-byte numbers. 10.0.0.1 is 0x0a000001"
     values: { ADDRESS_HOST: 0, ADDRESS_PORT: 4, ADDRESS_BYTES: 8 }
+  - title: "The domain of sockets for IPv6, and their addresses, ADDRESS6_BYTES long: the upper half, the lower half and the port, 8 bytes each. They can talk to IPv4 too: 10.0.0.1 is 0 and 0xffff0a000001"
+    values: { NETWORK6: 10, ADDRESS6_HIGH: 0, ADDRESS6_LOW: 8, ADDRESS6_PORT: 16, ADDRESS6_BYTES: 24 }
   - title: "Flags for sendto and recvfrom, and what shutdown closes"
     values: { DONT_WAIT: 1, SHUT_READ: 0, SHUT_WRITE: 1, SHUT_BOTH: 2 }
   - title: "Socket options, at level 0, 8 bytes each: an error that waits, the two addresses, and the nanoseconds that receiving may take (0: for ever), and how many machines may pass on its packets (1 to 255, not for a stream). Only the last two can be set. An echo socket that has set the last also receives what others say about its questions: ICMP messages of kind 3 and 11"
     values: { OPTION_ERROR: 1, OPTION_LOCAL: 2, OPTION_REMOTE: 3, OPTION_TIMEOUT: 4, OPTION_HOPS: 5 }
   - title: "ioctl of any socket: address, mask, gateway, the network card's address with its first byte lowest, which SET_NETWORK ignores, and the name server, 8 bytes each"
     values: { GET_NETWORK: 16, SET_NETWORK: 17, NETWORK_ADDRESS: 0, NETWORK_MASK: 8, NETWORK_GATEWAY: 16, NETWORK_CARD: 24, NETWORK_NAMES: 32, NETWORK_BYTES: 40 }
+  - title: "ioctl of any socket: what IPv6 has found. Two numbers each for the address that is good on the cable and the one that is good everywhere (0 and 0: none yet), then how many bits of the latter are the network's, two numbers each for the router and the name server, and the largest packet"
+    values: { GET_NETWORK6: 20, NETWORK6_LINK: 0, NETWORK6_ADDRESS: 16, NETWORK6_PREFIX: 32, NETWORK6_ROUTER: 40, NETWORK6_NAMES: 56, NETWORK6_MOST: 72, NETWORK6_BYTES: 80 }
   - title: "ioctl of any socket: the rules of the firewall. First 1 if it is on, how many rules follow, and how many packets it has turned away; then the rules. Only root can set them"
     values: { GET_RULES: 18, SET_RULES: 19, WARD_ON: 0, WARD_COUNT: 8, WARD_REFUSED: 16, WARD_LIST: 24, WARD_RULES: 32, WARD_BYTES: 2072 }
   - title: "A rule: bits, a protocol (0: each), the first port and the last, an address of 16 bytes as two numbers, the upper half first, how many of its bits count, and how often the rule was used. 10.0.0.1 is 0 and 0xffff0a000001. The first rule that fits counts"

@@ -43,6 +43,8 @@ def frame_error(frame):
     kind = frame[12:14]
     if kind == b"\x08\x06":
         return None if len(frame) >= 42 else "short ARP"
+    if kind == b"\x86\xdd":
+        return error_of_6(frame)
     if kind != b"\x08\x00":
         return f"type {kind.hex()}"
     packet = frame[14:]
@@ -62,6 +64,31 @@ def frame_error(frame):
             return "UDP length"
         if body[6:8] != b"\0\0" and checksum(pseudo + body):
             return "UDP checksum"
+    return None
+
+
+def error_of_6(frame):
+    """The same for a frame of IPv6."""
+    packet, target = frame[14:], frame[38:54]
+    if len(packet) < 40 or packet[0] >> 4 != 6:
+        return "IPv6 header"
+    length, protocol, hops = struct.unpack(">HBB", packet[4:8])
+    body = packet[40:40 + length]
+    if len(body) != length:
+        return "IPv6 length"
+    if target[0] == 255 and frame[:6] != b"\x33\x33" + target[12:]:
+        return "card for several"
+    if protocol not in (6, 17, 58):
+        return f"IPv6 protocol {protocol}"
+    if checksum(packet[8:40] + struct.pack(">II", length, protocol) + body):
+        return "IPv6 checksum"
+    if protocol == 17 and (struct.unpack(">H", body[4:6])[0] != length or body[6:8] == b"\0\0"):
+        return "IPv6 datagram"
+    if protocol == 58 and body[0] in (133, 135, 136):
+        if hops != 255 or body[1] or (length - (8 if body[0] == 133 else 24)) not in (0, 8):
+            return "note"
+        if packet[8:24] == bytes(16) and (body[0] != 135 or length != 24):
+            return "note from nobody"
     return None
 
 

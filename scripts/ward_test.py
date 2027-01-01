@@ -27,7 +27,7 @@ def remember(frame):
         cards[frame[28:32]] = frame[6:12]
         if frame[20:22] == b"\0\1" and frame[38:42] == STRANGER:
             return frame[6:12] + NAME_SERVER_CARD + frame[12:20] + b"\0\2" + NAME_SERVER_CARD + STRANGER + frame[22:32]
-    elif frame[30:34] == STRANGER:
+    elif frame[12:14] == b"\x08\x00" and frame[30:34] == STRANGER:
         seen.append(frame[14:])
         return None
     return answer_name(frame)

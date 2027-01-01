@@ -47,7 +47,7 @@ let 46
 let 48
 hold 57
 let 57
-wait 2300
+wait 2310
 hold 16
 wait 230
 let 16

@@ -1,0 +1,4 @@
+/test/abodes > /abodes
+wc < /abodes
+cmp /abodes /test/files/want && echo the same
+exit

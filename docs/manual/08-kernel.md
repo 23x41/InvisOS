@@ -54,6 +54,7 @@ leaked.
 | `shared.veil` | Shared memory |
 | `mail.veil` | Mailboxes |
 | `net.veil` | Frames, ARP, IP and ping, and what drivers of network cards call |
+| `six.veil` | IPv6: the machine's addresses, its router, and notes between neighbours |
 | `ward.veil` | The firewall: whether something new may come in or go out |
 | `tcp.veil` | TCP: connections, and sending again what was lost |
 | `socket.veil` | Sockets, their calls, and UDP |
@@ -373,12 +374,13 @@ loses `MODE_SET_USER`. New files belong to their maker, without the permissions 
 Two machines can be joined with a virtual cable, as [the shell chapter](#networking) shows. A program uses
 a **socket**, which is an open file of one of three types: a *stream* (TCP), which carries bytes in order
 and without loss, *datagrams* (UDP), and *echo*, which sends and gets pings. The calls are those of Unix,
-but an address is only two 4-byte numbers: the host and the port.
+but an address of IPv4 is only two 4-byte numbers, the host and the port. A socket of the domain `NETWORK6` has
+addresses of three 8-byte numbers: the two halves of the host, and the port. It reaches IPv4 too, as `::ffff:10.0.0.1`, and one that waits for connections hears both, so new programs only need this kind.
 
 | Layer | What it does |
 | --- | --- |
 | Driver | The module `card` gives the kernel every frame that comes, and sends those it gets |
-| ARP | Finds the card that belongs to an address. 16 are remembered, and one packet waits for each answer |
+| ARP, and notes for IPv6 | Find the card that belongs to an address. 32 are remembered, and one packet waits for each answer |
 | IP | Sends to the own network, or else to the gateway. Packets with options, or in fragments, are dropped |
 | ICMP | Answers pings, and says when nobody has a UDP port. An echo socket with `OPTION_HOPS` also gets what others say about its questions |
 | UDP | Up to 8 datagrams of 1472 bytes wait in a socket; more are lost |
@@ -395,6 +397,12 @@ too: the ICMP message as it came, with the start of the question in it, and the 
 
 A socket whose program is done stays until the other side has everything. Only root can take a
 port below 1024, or set the machine's address.
+
+**IPv6** needs no settings. As soon as there is a card, the kernel takes an address that is only good on the cable, `fe80::` and 64 random bits, and asks a
+router for more. The router says how the addresses there begin, and the kernel adds another 64 random bits, so the address is new at each start and doesn't tell which card the machine has. Before
+it uses either, it asks whether somebody has that address already. What the router promises for a time is given up when that is over. `GET_NETWORK6` tells programs what was found.
+Inside the kernel every address has 128 bits, and the body of a packet is at the same place for both kinds, so TCP, UDP, ping and the firewall are written once. Only the headers, and the notes that neighbours send each other instead of ARP, are in `six.veil`.
+The notes count only if nobody can have passed them on, and the firewall always lets them in. Routers don't cut packets of IPv6 into pieces: if one says that a packet was too big, the connection goes on with smaller ones.
 
 **The firewall** is asked in six places: before a TCP segment that belongs to no connection is handled, before a datagram for a socket that isn't connected, before a ping is answered, and
 before a program opens a connection, sends a datagram or sends a ping. So it needs no list of connections of its own, because the sockets are one. Only for datagrams from sockets that aren't
@@ -485,7 +493,7 @@ It also uses the shapes and numbers in `kernel.veil`: compile it again when thos
 ## Limits for now
 
 - At most 64 processes and threads exist at once, with 16 segments of shared memory. 96 inodes are in use at once, and 4 file systems are mounted.
-- There are at most 64 sockets, and one network card. There is no IPv6, and no encryption in the kernel.
+- There are at most 64 sockets, and one network card. There is no encryption in the kernel. Of IPv6, one router and one network at a time are used, DHCPv6 isn't, and neither are groups (MLD), so a switch that watches those may keep notes from the machine.
 - The kernel runs with interrupts held back, and a fault in the kernel stops the machine
   (question 18).
 - A file has only one time, when its contents last changed, and `ls` doesn't show it.

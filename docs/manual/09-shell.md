@@ -297,6 +297,24 @@ machines, but none can connect to it, and it can't reach services that listen on
 If no DHCP server answers within two seconds, `net` says so and the boot goes on. `net auto` asks again. An address
 is kept until the machine stops: InvisOS doesn't renew it, which `passt` never asks for.
 
+### IPv6 {#six}
+
+If there is a router for IPv6, as there is when your computer has it, `net` shows a second address after a moment:
+
+```text
+$ net
+network card, address 10.0.2.15/24, gateway 10.0.2.2, name server 10.0.2.3
+IPv6 address 2001:db8:1:2:cc43:415b:5c3d:6f85/64, router fe80::9, name server 2001:db8:1:2::53
+```
+
+There is nothing to set. Half of the address is random and new at each start, so sites can't recognise the machine by it; the other half is that of your network, as it is for every device there.
+`get`, `medium`, `raven`, `coven`, `tidings`, `nc` and `curfew` use IPv6 where a site has it, and if it doesn't answer within three seconds, IPv4. `ping`, `lookup`, `ouija` and `ward` take
+addresses of both kinds. In the address of a page one of IPv6 is in brackets: `http://[2001:db8::7]/`. Without a router there is still an address for the cable, which
+begins with `fe80::`. Games for two use IPv4 only.
+
+With IPv6 a machine often has an address that all of the internet can reach, if nothing in between says no. Behind `passt` nobody can connect to it, but elsewhere, such as in
+VirtualBox with a bridge to your network, think of [the firewall](#ward).
+
 ### The firewall {#ward}
 
 A machine in a network can be reached by the others there. That matters once a program waits for connections, such as `nc -l`, `ouija` or a game for
@@ -324,7 +342,7 @@ All of it is kept in `/etc/ward`, a line for each rule, and init puts it in forc
 let in until it does.
 
 Rules are only asked about what is new: a connection that is already open goes on. Up to 32 fit. The firewall doesn't look at guests, which have their own addresses, nor at what
-the machine sends to itself.
+the machine sends to itself. For IPv6 it is the same, as in `ward allow in tcp 80 from 2001:db8:1::/48`, and without an address a rule is for both. `::/0` is everybody, also those with IPv4.
 
 ### The right time {#curfew}
 
@@ -533,7 +551,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `nice [-n N] [COMMAND...]` | Runs a command with its nice value N higher, 10 if left out, so that others go first. Only root can give a negative N. Without a command, shows the nice value |
 | `time COMMAND...` | Runs a command, then says how long it took and how much of that it ran |
 | `ping [-n N] HOST` | Asks a machine to answer, N times, 4 if left out. Status 0: it did |
-| `lookup NAME` | Asks the name server for an address |
+| `lookup NAME` | Asks the name server for the addresses of both kinds |
 | `nc HOST PORT`, `nc -l PORT` | Connects to a port, or waits for one connection; sends its input and writes what comes |
 | `ouija call [-uvx] [-w SECONDS] HOST PORT` | [Connects to a port](#ouija), over TCP, or UDP with `-u`; sends its input and writes what comes |
 | `ouija listen [-kuvx] [-w SECONDS] PORT` | The same, with who connects; with `-k` one after another |
@@ -1041,7 +1059,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `arguments.veil` | `each_argument` and `transfer`, the main loops of programs like `rm` and `cp` |
 | `command.veil` | `exec_command`, which finds a command in `/bin` or `/sbin` and becomes it |
 | `threads.iasm` | `thread_start`, `thread_wait`, `lock_take` and `lock_free`. See below |
-| `hosts.veil` | `resolve` and `find_host` (a name into an address), `dial` (a stream to it), `read_host`, `put_host`, and reading `/etc/network` |
+| `hosts.veil` | `dial_name` (a stream to a machine by its name, with IPv6 or IPv4), `resolve_all` and `find_abodes` (a name into addresses of both kinds), `read_abode` and `put_abode` (an address as text), and the same for IPv4 alone: `dial`, `resolve`, `find_host`, `read_host`, `put_host` |
 | `records.veil` | `record_find` and `record_replace`, for files of lines with colons such as `/etc/passwd` |
 | `lines.veil` | `next_line`: a file one line at a time |
 | `delve.veil` | `delve`: everything below a directory. It calls the program's `met` for each file |

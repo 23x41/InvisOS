@@ -13,6 +13,7 @@ beginning of one:
   ward allow in tcp 7000
   ward allow in ping from 192.168.1.0/24
   ward deny out udp 6000-6100
+  ward allow in tcp 80 from 2001:db8:1::/48
 
 The first rule that fits counts. Only root can change anything. What was changed is also written into /etc/ward, a line for each
 rule, where you can put them into another order; then ward boot.

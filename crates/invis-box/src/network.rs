@@ -25,8 +25,8 @@ const TAIL: usize = 0x18;
 /// In STATUS: the cable is in.
 const LINK: u32 = 1 << 1;
 
-/// On, broadcasts too, no checksums at the end.
-const RECEIVE_ON: u32 = 1 << 1 | 1 << 15 | 1 << 26;
+/// On, frames for several machines too, as IPv6 needs them, and broadcasts; no checksums at the end.
+const RECEIVE_ON: u32 = 1 << 1 | 1 << 4 | 1 << 15 | 1 << 26;
 /// On, short frames made longer, and the usual limits for collisions.
 const SEND_ON: u32 = 1 << 1 | 1 << 3 | 0x10 << 4 | 0x40 << 12;
 

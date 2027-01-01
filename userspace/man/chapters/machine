@@ -583,7 +583,7 @@ times larger its letters are. The other three IDE disks are InvisOS's disks 0, 1
 | Clock | The processor's cycle counter, measured against the PC's timer at the start |
 | Device register 2 | The battery clock, which must hold UTC |
 | Device register 3 | The processor's `RDRAND`. Without that, reading the register traps |
-| Network card | Intel 82540EM. Turning it on waits up to 6 seconds for the cable, as VirtualBox puts it in late |
+| Network card | Intel 82540EM. It takes every frame for several machines, as IPv6 needs them. Turning it on waits up to 6 seconds for the cable, as VirtualBox puts it in late |
 | Guests | The virtual machines of AMD's processors (SVM), with nested page tables. Two at a time, if there is memory for them; each needs 20 MiB more than it is given. Without all that, device register 9 is 0 |
 
 `HALT` with status 0 turns the PC off, and `REBOOT` restarts it. Any other end stays on the screen with its message. The

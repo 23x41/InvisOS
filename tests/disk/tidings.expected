@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16006 frames free
+[kernel] 16002 frames free
 [kernel] disk 0 is the root file system
 $ date -s '2026-12-01 12:00'
 $ tidings
@@ -192,4 +192,4 @@ http://127.0.0.1:8080/four.latin
 http://127.0.0.1:8080/five.xml
 7e5168d7511e09b8
 $ exit
-[kernel] every process has ended; 16006 frames free
+[kernel] every process has ended; 16002 frames free

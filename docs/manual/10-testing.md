@@ -18,6 +18,7 @@
 | Screen tests | `tests/screen/` | What is typed and what the pointer does, at fixed times, gives the expected pictures, pixel for pixel |
 | Network test | `scripts/net_test.py` | Two machines, of which one gets its address from a DHCP server in the test, find each other, take the time from a server in the test, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
 | The firewall | `scripts/ward_test.py` | A stranger on the cable knocks at a machine with packets made by hand, and with the firewall gets no answer, also if they pretend to come from the machine itself; rules let some in and keep some from going out |
+| IPv6 | `scripts/six_test.py` | Two machines find each other without settings, get addresses from a router in the test, and reach a host behind it that takes only small packets; they don't believe a router who lies, take another address if somebody has theirs, go back to IPv4 when IPv6 leads nowhere, and survive 1500 packets of nonsense |
 | `ouija` | `scripts/ouija_test.py` | Two machines use every command of `ouija` with each other, some of them while the cable loses and damages frames |
 | A larger disk | `scripts/enlarge_test.py` | `enlarge` makes disks of several sizes larger and keeps every file, also if the machine stops after any disk write; what it must refuse stays as it was |
 | Two players | `scripts/tether_test.py` | Programs on two machines say thousands of numbers to each other with `tether.veil`, as games do, while the cable harms three frames in ten and strangers send packets too |
@@ -150,6 +151,7 @@ runs twice, and must leave two identical disks.
 | `certificates` | 257 chains of certificates that `scripts/certificates.py` made or took from real web sites: the good ones pass, and the others are refused for the right reason. An update keeps the authorities that root added |
 | `conversations` | 210 TLS conversations, recorded with OpenSSL or made by `scripts/conversations.py`: the good ones work, those that break a rule are refused for the right reason, and InvisOS sends exactly the bytes it should |
 | `errands` | Fetching pages from a web server inside InvisOS, whose answers are right, odd or broken; forms and cookies; where links lead; and `get` |
+| `abodes` | 730 addresses, right and wrong ones, are read and written as Python's `ipaddress` does |
 | `crumbs` | 901 visits to made-up sites: we send the same cookies as Chromium |
 | `knells` | WAV files of every kind become exactly the files that `scripts/knells.py` has worked out |
 | `likenesses` | 218 PNG, JPEG and GIF pictures of every kind give the same pixels as Pillow or Chromium, and 800 damaged ones stop nothing |

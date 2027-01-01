@@ -361,6 +361,8 @@ else
     ouija=$!
     timeout 200 python3 scripts/ward_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk" >"$tmp/warded" 2>&1 &
     warded=$!
+    timeout 300 python3 scripts/six_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk" >"$tmp/six" 2>&1 &
+    six=$!
     timeout 200 python3 scripts/sound_test.py >"$tmp/played" 2>&1 &
     played=$!
     ( "$ld" --base "$user_base" tests/tether/knots.i --library userspace/lib/*.i -o "$tmp/knots" &&
@@ -392,6 +394,11 @@ else
         ok "the firewall turns away what nobody asked for"
     else
         fail "the firewall: $(cat "$tmp/warded")"
+    fi
+    if wait "$six"; then
+        ok "IPv6, with a router and without"
+    else
+        fail "IPv6: $(cat "$tmp/six")"
     fi
     if wait "$tied"; then
         ok "programs on two machines are tied together over a bad network"

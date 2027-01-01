@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16006 frames free
+[kernel] 16002 frames free
 [kernel] disk 0 is the root file system
 $ echo "two  spaces" and 'no $expansion'
 two  spaces and no $expansion
@@ -118,9 +118,9 @@ sh: words, with quotes '...' and "...", $NAME, $(COMMAND) and patterns * ? [...]
 The shell itself does: cd, exit, export, unset, set, shift, read, ., source, test, [,
 jobs, fg, wait, help and :. man sh tells the whole of it.
 $ exit
-[kernel] every process has ended; 16006 frames free
+[kernel] every process has ended; 16002 frames free
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16006 frames free
+[kernel] 16002 frames free
 [kernel] disk 0 is the root file system
 $ cat /root/.history
 echo "two  spaces" and 'no $expansion'
@@ -184,4 +184,4 @@ help
 $ echo done
 done
 $ exit
-[kernel] every process has ended; 16006 frames free
+[kernel] every process has ended; 16002 frames free

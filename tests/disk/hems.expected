@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16006 frames free
+[kernel] 16002 frames free
 [kernel] disk 0 is the root file system
 $ /test/tack 840 /test/files/g00
 page 6 picture 50: 482 1225 89 27, not 482 1131 89 27
@@ -302,4 +302,4 @@ page 220 picture 30: 254 796 21 31, not 254 801 21 31
 page 220 picture 31: 280 806 44 21, not 280 811 44 21
 390 pictures, in another place: 32
 $ exit
-[kernel] every process has ended; 16006 frames free
+[kernel] every process has ended; 16002 frames free

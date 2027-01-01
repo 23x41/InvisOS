@@ -402,6 +402,13 @@
 .equ ADDRESS_PORT, 4
 .equ ADDRESS_BYTES, 8
 
+; The domain of sockets for IPv6, and their addresses, ADDRESS6_BYTES long: the upper half, the lower half and the port, 8 bytes each. They can talk to IPv4 too: 10.0.0.1 is 0 and 0xffff0a000001
+.equ NETWORK6, 10
+.equ ADDRESS6_HIGH, 0
+.equ ADDRESS6_LOW, 8
+.equ ADDRESS6_PORT, 16
+.equ ADDRESS6_BYTES, 24
+
 ; Flags for sendto and recvfrom, and what shutdown closes
 .equ DONT_WAIT, 1
 .equ SHUT_READ, 0
@@ -424,6 +431,16 @@
 .equ NETWORK_CARD, 24
 .equ NETWORK_NAMES, 32
 .equ NETWORK_BYTES, 40
+
+; ioctl of any socket: what IPv6 has found. Two numbers each for the address that is good on the cable and the one that is good everywhere (0 and 0: none yet), then how many bits of the latter are the network's, two numbers each for the router and the name server, and the largest packet
+.equ GET_NETWORK6, 20
+.equ NETWORK6_LINK, 0
+.equ NETWORK6_ADDRESS, 16
+.equ NETWORK6_PREFIX, 32
+.equ NETWORK6_ROUTER, 40
+.equ NETWORK6_NAMES, 56
+.equ NETWORK6_MOST, 72
+.equ NETWORK6_BYTES, 80
 
 ; ioctl of any socket: the rules of the firewall. First 1 if it is on, how many rules follow, and how many packets it has turned away; then the rules. Only root can set them
 .equ GET_RULES, 18

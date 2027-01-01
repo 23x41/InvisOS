@@ -101,6 +101,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `tests/tether/` | The test program of `scripts/tether_test.py` |
 | `scripts/net_test.py` | Two VMs joined by a cable that damages frames, with a DHCP server; part of `make test` |
 | `scripts/ward_test.py` | The firewall, with packets made by hand, between two VMs with that cable; part of `make test` |
+| `scripts/six_test.py` | IPv6 between two VMs with that cable, with a router and a far server of its own; part of `make test` |
 | `scripts/ouija_test.py` | Every command of `ouija`, between two VMs with that cable; part of `make test` |
 | `scripts/tether_test.py` | `userspace/lib/tether.veil`, which games for two use, between two VMs with that cable; part of `make test` |
 | `scripts/enlarge_test.py` | `/sbin/enlarge`, stopped after every disk write; part of `make test` |

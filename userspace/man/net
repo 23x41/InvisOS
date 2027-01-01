@@ -1,5 +1,5 @@
 net [ADDRESS/BITS [GATEWAY [NAMES]] | auto | boot]: the network. Alone, it shows this machine's
-address. With one it sets it, only for root: BITS is how many bits of the address belong to
+addresses. Those of IPv6 come by themselves, if there is a router for it, and can't be set. With one it sets it, only for root: BITS is how many bits of the address belong to
 the network, GATEWAY passes on what goes to others, and NAMES is the name server.
 
 "net auto" asks the network for all of them, with DHCP (RFC 2131). "net boot", which init
