@@ -1,0 +1,223 @@
+[kernel] InvisOS, 65536 KiB of memory
+[kernel] 16002 frames free
+[kernel] disk 0 is the root file system
+$ relic
+relic: there is no list yet; root gets it with relic gather
+$ relic add bell
+relic: https://raw.githubusercontent.com/23x41/InvisOS/main/reliquary/list: no such host: raw.githubusercontent.com
+$ ouija serve 80 /test/files >/dev/null 2>&1 &
+[1] 6
+$ echo nonsense >/etc/reliquary
+$ relic list
+relic: /etc/reliquary: there should be an address in it, then a public key
+$ cp /test/files/source /etc/reliquary
+$ relic gather
+relic: http://127.0.0.1/list: the server says: 404 Not Found
+$ cp /test/files/one /test/files/list
+$ relic gather
+bell          1                rings
+tomb          3                is quiet
+thief         1                wants what belongs to others
+greedy        1                wants the bell
+gone          1                isn't what it seems
+changed       1                isn't what it seems
+short         1                isn't what it seems
+long          1                isn't what it seems
+other         1                isn't what it seems
+larger        1                isn't what it seems
+unpacked      1                isn't what it seems
+bursting      1                isn't what it seems
+$ relic show bell
+bell 1: rings
+  10       /bin/bell
+  6        /lib/bell/tune
+  5        /lib/bell/deep/well
+$ relic add bell tomb nobody
+bell 1 is here now
+tomb 3 is here now
+relic: nobody: there is no such relic
+$ sh /bin/bell
+ding
+$ ls -l /bin/bell /lib/bell
+-r-xr-xr-x 1 0 0 10 /bin/bell
+drwxr-xr-x 2 0 0 4096 deep
+-rw-r--r-- 1 0 0 6 tune
+$ cat /lib/relics/here/tomb
+relic tomb 3 is quiet
+file /lib/tomb 5 d105d8c66fc049a96c58d2cc18ea171e98c7ba89a9afa6425f003e42b4d90991 13 68b0e0b64750ad7daf866c8a7222c9350a85f279e4836227fbd63133fe1894b8
+$ relic add bell
+bell 1 is here already
+$ relic
+bell          1    here        rings
+tomb          3    here        is quiet
+thief         1                wants what belongs to others
+greedy        1                wants the bell
+gone          1                isn't what it seems
+changed       1                isn't what it seems
+short         1                isn't what it seems
+long          1                isn't what it seems
+other         1                isn't what it seems
+larger        1                isn't what it seems
+unpacked      1                isn't what it seems
+bursting      1                isn't what it seems
+$ relic check
+All is as it was: 2 here.
+$ echo d >>/lib/bell/tune
+$ rm /lib/bell/deep/well
+$ relic check
+bell: /lib/bell/tune has changed
+bell: /lib/bell/deep/well is gone
+$ relic add bell
+bell 1 is here now
+$ relic check
+All is as it was: 2 here.
+$ relic add thief
+relic: /bin/ls: this is there already, and doesn't belong to the relic
+$ relic add greedy
+relic: /bin/bell: this is there already, and doesn't belong to the relic
+$ ls /lib/new
+ls: /lib/new: no such file
+$ sh /bin/bell
+ding
+$ for i in gone changed short long other larger unpacked bursting; do relic add $i; ls /lib/$i; done
+relic: http://127.0.0.1/20aeff0494e828d188c704e1f488a589b15ae01d11f6cb129f62129caa6cc543: the server says: 404 Not Found
+ls: /lib/gone: no such file
+relic: /lib/changed-too: what came is not what the list says
+ls: /lib/changed: no such file
+relic: /lib/short-too: what came is not what the list says
+ls: /lib/short: no such file
+relic: http://127.0.0.1/fc66f021c67d064c1490a12b5a4d4d2f5167ca692a16ca12f1f3a4cda29a6fa9: it is longer than it should be
+ls: /lib/long: no such file
+relic: /lib/other-too: what came is not what the list says
+ls: /lib/other: no such file
+relic: /lib/larger-too: what came is not what the list says
+ls: /lib/larger: no such file
+relic: /lib/unpacked-too: what came is not what the list says
+ls: /lib/unpacked: no such file
+relic: /lib/bursting-too: what came is not what the list says
+ls: /lib/bursting: no such file
+$ relic check
+All is as it was: 2 here.
+$ ls /lib/relics/new
+$ cp /test/files/old /test/files/list
+$ relic gather
+relic: http://127.0.0.1: the list is older than the one that we have
+$ cp /test/files/two /test/files/list
+$ relic gather
+bell          2    1 is here   rings another way
+thief         1                wants what belongs to others
+tomb          3    only here   is quiet
+$ relic renew
+bell 2 is here now
+relic: tomb: the list doesn't have it any more, so it stays as it is
+$ sh /bin/bell
+dong
+$ ls /lib/bell
+rope
+tune
+$ cat /lib/relics/here/bell
+relic bell 2 rings another way
+file /bin/bell 10 0dac5dc330b408cfa5056c39e0be3d83e957326c11fdc58a40dfe07917df498d 18 48289d2bcb2ec578978991e5443e71a5c316417b92c1d1ea29c549cbccf0f1a7
+file /lib/bell/tune 6 1a25953465ab671d54b30108a9951b5500fa40994098ef9463853004da7933e1 14 028519117299bd19ee8be24ce78eaafcdd2b1d23d540e10df454dfbb41008ca0
+file /lib/bell/rope 5 3a3fcbcd07a8b97de46e88e04c63397146ee3a1c7d8ce90c52dbcad2198672f0 13 d3f76130a8d3cf5ef2c1370c84106bf50dd97a1019f03ef0863dee739cbca9fe
+$ relic renew bell nobody
+relic: nobody: this relic isn't here
+$ relic drop tomb nobody
+tomb is gone
+relic: nobody: this relic isn't here
+$ ls /lib/tomb
+ls: /lib/tomb: no such file
+$ cp /test/files/one /test/files/list
+$ relic renew
+relic: http://127.0.0.1: the list is older than the one that we have
+$ cd /test/files
+$ for i in bad-*; do echo $i; cp $i list; relic gather; done
+bad-bare
+relic: http://127.0.0.1: that is not a list of relics
+bad-empty
+relic: http://127.0.0.1: that is not a list of relics
+bad-first
+relic: http://127.0.0.1: that is not a list of relics
+bad-key
+relic: http://127.0.0.1: the list isn't signed with the key that we trust
+bad-later
+relic: http://127.0.0.1: the list is for a newer InvisOS than this one
+bad-seal
+relic: http://127.0.0.1: the list isn't signed with the key that we trust
+bad-spoilt
+relic: http://127.0.0.1: the list isn't signed with the key that we trust
+bad-zero
+relic: http://127.0.0.1: the list isn't signed with the key that we trust
+$ for i in wrong-*; do echo $i; cp $i list; relic gather; done
+wrong-cut
+relic: http://127.0.0.1: that is not a list of relics
+wrong-deep
+relic: http://127.0.0.1: that is not a list of relics
+wrong-dot
+relic: http://127.0.0.1: that is not a list of relics
+wrong-double
+relic: http://127.0.0.1: that is not a list of relics
+wrong-end
+relic: http://127.0.0.1: that is not a list of relics
+wrong-etc
+relic: http://127.0.0.1: that is not a list of relics
+wrong-first
+relic: http://127.0.0.1: that is not a list of relics
+wrong-hash
+relic: http://127.0.0.1: that is not a list of relics
+wrong-long
+relic: http://127.0.0.1: that is not a list of relics
+wrong-module
+relic: http://127.0.0.1: that is not a list of relics
+wrong-name
+relic: http://127.0.0.1: that is not a list of relics
+wrong-number
+relic: http://127.0.0.1: that is not a list of relics
+wrong-own
+relic: http://127.0.0.1: that is not a list of relics
+wrong-packed
+relic: http://127.0.0.1: that is not a list of relics
+wrong-path
+relic: http://127.0.0.1: that is not a list of relics
+wrong-sign
+relic: http://127.0.0.1: that is not a list of relics
+wrong-size
+relic: http://127.0.0.1: that is not a list of relics
+wrong-slash
+relic: http://127.0.0.1: that is not a list of relics
+wrong-up
+relic: http://127.0.0.1: that is not a list of relics
+wrong-version
+relic: http://127.0.0.1: that is not a list of relics
+$ cp fine list
+$ relic gather
+bell          1    2 is here   rings
+$ cd /
+$ relic drop bell
+bell is gone
+$ find /lib/relics
+/lib/relics
+/lib/relics/here
+/lib/relics/new
+/lib/relics/list
+$ ls /lib/bell /bin/bell
+ls: /lib/bell: no such file
+ls: /bin/bell: no such file
+$ relic check
+All is as it was: 0 here.
+$ relic drop
+usage: relic [list | show NAME | gather | add NAME... | renew [NAME...] | drop NAME... | check]
+$ relic what
+usage: relic [list | show NAME | gather | add NAME... | renew [NAME...] | drop NAME... | check]
+$ relic add
+usage: relic [list | show NAME | gather | add NAME... | renew [NAME...] | drop NAME... | check]
+$ adduser ann
+New password for ann: 
+The same again: 
+$ su -c 'relic add bell' ann
+relic: only root may do that
+$ su -c relic ann
+bell          1                rings
+$ su -c 'relic check' ann
+All is as it was: 0 here.
+$ halt

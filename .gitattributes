@@ -28,3 +28,8 @@ docs/PLAN.md whitespace=-trailing-space
 tests/disk/missives/files/* -text
 tests/screen/raven/files/* -text
 tests/screen/coven/files/* -text
+
+# Packages: packed files under their checksums, and a list whose every byte is signed
+reliquary/* binary
+tests/disk/relics/files/* binary
+tests/disk/reburial/files/* binary

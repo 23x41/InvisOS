@@ -1,0 +1,44 @@
+Drift
+
+A text is a row of bytes, one for each sign, with a 0 after the last one.
+drift goes through it, and c is each byte in turn:
+
+    drift c through text
+        put_char STDOUT, c
+
+'a' is the number that stands for the sign a. drift also counts, and the
+number after until is the first that doesn't come any more:
+
+    drift i from 0 until 10
+        whisper i
+
+Whisper how many times the sign o is in the word that is typed.
+--- hint
+Inside the drift, glimpse whether c is 'o', and if so make found larger by 1.
+--- begin
+summon lib
+
+ghost main count, words as many many byte
+    word < words v 1
+    found < 0
+    drift c through word
+        put_char STDOUT, c
+    whisper found
+    > 0
+--- answer
+summon lib
+
+ghost main count, words as many many byte
+    word < words v 1
+    found < 0
+    drift c through word
+        glimpse c is 'o'
+            found < found plus 1
+    whisper found
+    > 0
+--- try ./it voodoo
+4
+--- try ./it ghost
+1
+--- try ./it veil
+0

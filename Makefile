@@ -1,4 +1,4 @@
-.PHONY: check build test invis kernel userspace run enlarge virtualbox ova manual trust hooks clean
+.PHONY: check build test invis kernel userspace run enlarge virtualbox ova manual trust reliquary hooks clean
 
 check:
 	./scripts/check.sh
@@ -39,6 +39,10 @@ ova:
 
 manual:
 	python3 scripts/build_manual.py
+
+# Packs and signs what is in packages/, for relic. Only with the owner's key.
+reliquary: build
+	python3 scripts/reliquary.py
 
 # Renews the list of authorities for HTTPS, from Debian's package ca-certificates.
 trust:

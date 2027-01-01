@@ -225,6 +225,8 @@ A new disk has these directories. `install` makes them.
 | `/etc/trust` | The authorities whose certificates count, for `https` addresses. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
 | `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
 | `/etc/ward` | The rules of [the firewall](#ward), which `ward` writes |
+| `/etc/reliquary` | Where `relic` gets programs, if not from the repository: see [Relics](#relics). You make it yourself |
+| `/lib/relics`, `/lib/menu` | What `relic` put in, and the lines that programs add to the desktop's menu |
 | `/etc/curfew` | The time servers to ask, or `never`: see [The right time](#curfew). You make it yourself |
 | `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
@@ -364,6 +366,42 @@ The clock goes by whole seconds and is right to about half of one. What is set l
 > The answers aren't signed. Who can change what your network brings can also change your clock, and with it which certificates count as
 > valid. A time before 2026-12-31 is never believed.
 
+### More programs: `relic` {#relics}
+
+Not every program comes with InvisOS. `relic` shows what else there is, and puts it in or takes it out:
+
+```text
+# relic gather
+afterlife     1                cells that live, die and leave ghosts
+epigraph      1                words on a stone, other ones each time
+exhume        1                shows what is really in a file, also what is invisible
+# relic add exhume afterlife
+exhume 1 is here now
+afterlife 1 is here now
+```
+
+| Command | What it does |
+| --- | --- |
+| `relic` | What there is in the last list, and which versions are here |
+| `relic show NAME` | Its files |
+| `relic gather` | Fetches the list |
+| `relic add NAME...` | Puts relics in |
+| `relic renew [NAME...]` | Puts newer versions in the place of those that are here, or of all |
+| `relic drop NAME...` | Takes them out, with every file |
+| `relic check` | Compares each file with what it was when it was put in |
+
+Only root may change what is here; a user can type `su -c 'relic add afterlife'`. A relic is its program in `/bin`, its page for `man`, its source in `/src/packages`,
+and perhaps more files below `/lib`. One with a window adds itself to the desktop's menu.
+
+**Why they can be trusted.** The list is signed (ECDSA on P-256), and `relic` has the public key in it. The list has the SHA-256 of every file, so
+neither the server nor anybody on the way can change one. A list that is older than the last one is refused, so nobody can offer an old version again. Whoever has the private key decides what
+you install, as with every such list.
+
+Nothing is changed until all files of a relic are there and right. A file that belongs to InvisOS or to another relic is never replaced. If the machine stops in the middle, `relic check`
+says what is missing, and `relic add` with the same name makes it whole. Relics don't need each other: every program has the library in it.
+
+`/etc/reliquary` can name another place: an address, without a `/` at its end, and the public key there in hexadecimal. [Packages](#packages) says how to make one.
+
 ### A cable between two machines
 
 Two machines can be joined by a cable, which is a socket file on the host. Each needs its own disk image:
@@ -495,6 +533,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `/sbin/ward` | [The firewall](#ward): is it on, its rules, and how often each was used |
 | `/sbin/ward on`, `off`, `allow RULE`, `deny RULE`, `drop NUMBER` | Changes it. Only for root. `ward boot`, which init runs, reads `/etc/ward` |
 | `/sbin/net auto` | Asks the network for them. Only for root. `net boot`, which init runs, takes them from `/etc/network` if it exists, and otherwise does this |
+| `relic`, `relic add NAME...`, `relic renew`, `relic drop NAME...` | [More programs](#relics) than come with InvisOS |
 | `/sbin/curfew [HOST]` | [How wrong the clock is](#curfew), by time servers on the network or by one of your own |
 | `/sbin/curfew set [HOST]` | Sets the clock by them. Only for root. `curfew keep`, which init starts, does it again and again |
 | `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
@@ -1123,6 +1162,17 @@ To write a driver, see [Loadable modules](#modules). Put it in `modules/NAME.vei
 To add a program, put `NAME.iasm` or `NAME.veil` in `userspace/bin`, run `make invis`, then `make run`.
 
 ## Writing in Veil {#writing-veil}
+
+To learn it step by step there is a course of twelve lessons. It is a [relic](#relics):
+
+```text
+$ su -c 'relic add apprentice'
+$ apprentice
+```
+
+Each lesson explains something, opens a small program in the editor to be changed, compiles it and says whether it does what it should, or what it did
+instead. There are hints and answers. `apprentice` goes on where you stopped, `apprentice 5` is the fifth lesson, and the programs stay in `~/apprentice`.
+`apprentice make hello.veil` also compiles any other program of your own, and then the three commands below aren't needed: it brings the library along.
 
 Veil is easier than assembly, and its source is invisible. [The last appendix](#veil) has the whole language. Inside InvisOS,
 `conjure` edits it:

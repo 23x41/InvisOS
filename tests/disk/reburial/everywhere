@@ -1,0 +1,5 @@
+ouija serve 80 /test/files >/dev/null 2>&1 &
+cp /test/files/source /etc/reliquary
+cp /test/files/two /test/files/list
+relic add bell && relic check && sh /bin/bell | grep dong && ls /lib/bell | wc && relic drop bell && test ! -e /lib/bell && test ! -e /bin/bell && echo al''ive
+halt

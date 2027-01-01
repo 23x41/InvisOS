@@ -1,0 +1,8 @@
+ouija serve 80 /test/files >/dev/null 2>&1 &
+cp /test/files/source /etc/reliquary
+cp /test/files/one /test/files/list
+relic add bell
+cp /test/files/two /test/files/list
+relic renew bell
+relic drop bell
+halt

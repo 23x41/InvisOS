@@ -1,0 +1,39 @@
+Ghosts
+
+    ghost area wide, high
+        > wide times high
+
+    whisper area 3, 4
+
+A ghost can take values, which have names after its own, and > gives one back.
+There are no brackets in a call. Inside something longer, group the call, and
+any value that is longer than one word:
+
+    both < <area 3, 4> plus <area 5, <n plus 1>>
+
+Write the ghost cube, which gives n times n times n.
+--- hint
+Only the line with > has to change. main is right as it is.
+--- begin
+summon lib
+
+ghost cube n
+    > n
+
+ghost main
+    whisper cube 2
+    whisper <cube 3> plus <cube 4>
+    > 0
+--- answer
+summon lib
+
+ghost cube n
+    > n times n times n
+
+ghost main
+    whisper cube 2
+    whisper <cube 3> plus <cube 4>
+    > 0
+--- try ./it
+8
+91

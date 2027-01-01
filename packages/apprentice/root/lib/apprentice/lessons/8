@@ -1,0 +1,33 @@
+The largest
+
+Nothing is new here. Any number of numbers is typed, at least one, and the
+largest should be whispered.
+
+count says how many words there are, with the program's own name, which is
+words v 0. So the numbers are words v 1 up to words v <count minus 1>.
+--- hint
+drift i from 1 until count, and inside it make a number of words v i.
+--- begin
+summon lib
+
+ghost main count, words as many many byte
+    largest < 0
+    whisper largest
+    > 0
+--- answer
+summon lib
+
+ghost main count, words as many many byte
+    largest < 0
+    drift i from 1 until count
+        n < number_in words v i
+        glimpse n above largest
+            largest < n
+    whisper largest
+    > 0
+--- try ./it 4
+4
+--- try ./it 3 12 7
+12
+--- try ./it 99 98
+99

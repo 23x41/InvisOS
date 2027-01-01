@@ -1,0 +1,52 @@
+Hollow
+
+    hollow buffer 4096                  4096 bytes, all 0
+    hollow years 10 as number           ten numbers
+    years v 0 < 1971                    the first one; the last is years v 9
+
+If you go past the end, the program stops and says in which line.
+
+    got < read STDIN, buffer
+
+read takes what comes in and puts it into the buffer. got is how many bytes
+came: 0 at the end, and less than 0 if something is wrong. It may take several
+reads.
+
+Whisper how many lines come in. Each ends with the sign '\n'.
+--- hint
+Use drift c through buffer until got. It goes through the bytes that came, and
+no further.
+--- begin
+summon lib
+
+ghost main
+    hollow buffer 4096
+    lines < 0
+    haunt
+        got < read STDIN, buffer
+        glimpse got under 1
+            flee
+        vvv Here are got bytes in the buffer.
+    whisper lines
+    > 0
+--- answer
+summon lib
+
+ghost main
+    hollow buffer 4096
+    lines < 0
+    haunt
+        got < read STDIN, buffer
+        glimpse got under 1
+            flee
+        drift c through buffer until got
+            glimpse c is '\n'
+                lines < lines plus 1
+    whisper lines
+    > 0
+--- try (echo one; echo two; echo three) | ./it
+3
+--- try cat /bin/echo | ./it
+0
+--- try ./it </lib/apprentice/lessons/lines
+500

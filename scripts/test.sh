@@ -68,7 +68,7 @@ while read -r source; do
     else
         fail "$invis changes when disassembled and reassembled"
     fi
-done < <(find kernel drivers modules userspace tests "$tmp/veil" -name '*.iasm' | sort)
+done < <(find kernel drivers modules userspace packages tests "$tmp/veil" -name '*.iasm' | sort)
 
 if python3 scripts/syscalls.py --check; then
     ok "the files made from syscalls.yaml are current"
@@ -92,6 +92,12 @@ if python3 scripts/build_manual.py --check; then
     ok "the manual is built from its current sources"
 else
     fail "manual"
+fi
+
+if python3 scripts/reliquary.py --check; then
+    ok "the packages are published as they are here"
+else
+    fail "reliquary"
 fi
 
 finish() {
@@ -225,6 +231,20 @@ each session_test tests/session/*.input
 # NAME/files/ as /test/files/FILE.
 # With a file NAME/again InvisOS is installed again before every boot but the first, as an update is.
 # With a file NAME/sources the source of the programs is on the disk too, in /src.
+# With a file NAME/packages the programs of packages/ are on it, with their files.
+packages() { # says what install.sh needs for them
+    local program folder file module
+    for program in packages/*/*.i; do
+        folder=$(dirname "$program")
+        "$ld" --base "$user_base" "$program" --library userspace/lib/*.i -o "$own/package-$(basename "$program")" ||
+            return
+        echo "/bin/$(basename "$folder")=$own/package-$(basename "$program")"
+        find "$folder" -path '*/root/*' -type f | sort | while read -r file; do echo "${file#"$folder/root"}=$file"; done
+        [ ! -f "$folder/library" ] || for module in $(cat "$folder/library"); do
+            echo "/lib/$(basename "$folder")/library/$module.i=userspace/lib/$module.i"
+        done
+    done
+}
 disk_session() { # directory, output, image
     rm -f "$3" "$3.second"
     truncate -s "$((blocks * 4096))" "$3"
@@ -264,6 +284,7 @@ disk_test() {
     if [ -f "$dir/sources" ]; then
         mapfile -t -O "${#programs[@]}" programs < <(./scripts/sources.sh)
     fi
+    [ ! -f "$dir/packages" ] || mapfile -t -O "${#programs[@]}" programs < <(packages)
     blocks=16384
     [ ! -f "$dir/blocks" ] || blocks=$(cat "$dir/blocks")
     # Both at the same time: neither uses anything of the other.
@@ -291,7 +312,7 @@ each disk_test tests/disk/*/
 # pictures that the script takes must be those in NAME/, pixel for pixel (scripts/picture.py).
 # A script can begin with "# screen WIDTHxHEIGHT"; otherwise it has 480 x 270 pixels. With a line
 # "# disk" it boots from a disk, to a root shell, or with "# accounts" as well to the login; files in
-# NAME/files/ are then /test/files/FILE. With a line "# sound" it has a sound card.
+# NAME/files/ are then /test/files/FILE, and with "# packages" those of packages/ are installed. With a line "# sound" it has a sound card.
 screen_test() {
     local script=$1
     name=${script%.script}
@@ -319,6 +340,7 @@ screen_test() {
             [ -f "$file" ] || continue
             extra+=("/test/files/$(basename "$file")=$file")
         done
+        ! grep -q '^# packages$' "$script" || mapfile -t -O "${#extra[@]}" extra < <(packages)
         rm -f "$own/screen-disk"
         truncate -s 64M "$own/screen-disk"
         ./scripts/install.sh "$own/screen-disk" "$tmp/kernel.i" "$tmp/root" "${extra[@]}" ||

@@ -1,0 +1,55 @@
+Files
+
+    file < open path, O_READ, 0
+    got < read file, buffer
+    close file
+
+open gives a number that stands for the file, as STDIN stands for what comes
+in. Less than 0 says that it went wrong, and which mistake it was. Good
+programs then say so, and give back something other than 0:
+
+    glimpse file under 0
+        error carved "it", path, minus file
+        > 1
+
+carved "it" is a text in another form, which error wants for the program's
+name.
+
+Write the file's first line, and complain as above if it can't be opened. To
+write size bytes of a buffer: write_all STDOUT, buffer, size
+--- hint
+Drift over i from 0 until got, write buffer v i with put_char, and flee after
+a '\n'.
+--- begin
+summon lib
+
+ghost main count, words as many many byte
+    path < words v 1
+    hollow buffer 4096
+    file < open path, O_READ, 0
+    got < read file, buffer
+    close file
+    write_all STDOUT, buffer, got
+    > 0
+--- answer
+summon lib
+
+ghost main count, words as many many byte
+    path < words v 1
+    hollow buffer 4096
+    file < open path, O_READ, 0
+    glimpse file under 0
+        error carved "it", path, minus file
+        > 1
+    got < read file, buffer
+    close file
+    drift i from 0 until got
+        put_char STDOUT, buffer v i
+        glimpse buffer v i is '\n'
+            flee
+    > 0
+--- try (echo one; echo two) >lines; ./it lines; rm lines
+one
+--- try ./it nowhere; echo $?
+it: nowhere: no such file
+1

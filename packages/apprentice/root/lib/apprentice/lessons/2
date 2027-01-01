@@ -1,0 +1,33 @@
+Values
+
+    days < 7                        puts 7 into days; the first time makes it
+    hours < days times 24
+    whisper hours                   writes a number on a line of its own
+
+There are no signs for calculating, only words: plus, minus, times, split
+(which divides) and rest (what remains). times and split come before plus and
+minus. For another order, < and > stand around what comes first: <2 plus 3>
+times 4.
+
+After vvv comes a remark, which the compiler passes over.
+
+Whisper how many minutes a week has.
+--- hint
+A day has 24 hours, and each of them 60 minutes.
+--- begin
+summon lib
+
+ghost main
+    days < 7
+    vvv How many minutes are that?
+    whisper days
+    > 0
+--- answer
+summon lib
+
+ghost main
+    days < 7
+    whisper days times 24 times 60
+    > 0
+--- try ./it
+10080

@@ -1,0 +1,40 @@
+Haunt
+
+    haunt while n above 0
+        n < n minus 1
+
+haunt does the same again and again, as long as what stands after while holds.
+Without while it goes on for ever, until flee leaves it. again goes to the
+next round at once.
+
+If your program never ends, Ctrl-C stops it.
+
+Count down from the number that is typed to 1, and then say Boo!
+--- hint
+Two lines belong to the haunt: one that whispers n, and one that makes it
+smaller.
+--- begin
+summon lib
+
+ghost main count, words as many many byte
+    n < number_in words v 1
+    whisper n
+    put_cstr STDOUT, "Boo!\n"
+    > 0
+--- answer
+summon lib
+
+ghost main count, words as many many byte
+    n < number_in words v 1
+    haunt while n above 0
+        whisper n
+        n < n minus 1
+    put_cstr STDOUT, "Boo!\n"
+    > 0
+--- try ./it 3
+3
+2
+1
+Boo!
+--- try ./it 0
+Boo!

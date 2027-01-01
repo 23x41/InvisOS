@@ -4,7 +4,7 @@
 The compiler is itself written in Veil (userspace/bin/manifest.veil), so this boots InvisOS,
 with the manifest.i that is here, and lets it do the work. FILE.veil becomes
 DIRECTORY/FILE.iasm, with the directories it is in. Without files it takes every program of
-userspace/ and tests/. Build the tools first.
+userspace/, packages/ and tests/. Build the tools first.
 
 No file needs what another one makes, so several machines share the work, each with a disk of its own.
 """
@@ -31,7 +31,7 @@ def is_module(path):
 
 def programs():
     """Every .veil with a program or a module; files/ are mistakes."""
-    found = [p for d in ("kernel", "drivers", "modules", "userspace", "tests") for p in (ROOT / d).rglob("*.veil")]
+    found = [p for d in ("kernel", "drivers", "modules", "userspace", "packages", "tests") for p in (ROOT / d).rglob("*.veil")]
     return sorted(str(p.relative_to(ROOT)) for p in found
                   if p.parent.name != "files" and (p.parent.name not in ("lib", "kernel") or is_module(p)))
 

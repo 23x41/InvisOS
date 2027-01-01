@@ -1,0 +1,43 @@
+Glimpse
+
+    glimpse n under 10
+        put_cstr STDOUT, "small\n"
+    unseen n is 10
+        put_cstr STDOUT, "ten\n"
+    unseen
+        put_cstr STDOUT, "large\n"
+
+glimpse looks whether something holds. unseen is for when it didn't; it can
+have another question. They compare with is, isnt, under and above, and and,
+or and not join them.
+
+main can take the words that were typed: how many there are, the program's own
+name included, and the words. words v 1 goes down into them and takes the
+first after the name. number_in makes a number of a text.
+
+Say even or odd for the number that is typed after the program's name.
+--- hint
+What remains when an even number is split by 2? See rest in lesson 2.
+--- begin
+summon lib
+
+ghost main count, words as many many byte
+    n < number_in words v 1
+    whisper n
+    > 0
+--- answer
+summon lib
+
+ghost main count, words as many many byte
+    n < number_in words v 1
+    glimpse n rest 2 is 0
+        put_cstr STDOUT, "even\n"
+    unseen
+        put_cstr STDOUT, "odd\n"
+    > 0
+--- try ./it 7
+odd
+--- try ./it 1313000
+even
+--- try ./it 0
+even

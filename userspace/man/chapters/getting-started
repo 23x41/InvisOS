@@ -153,6 +153,7 @@ in a window, from the same disk as `make run`. There is no Linux in it. [Virtual
 | `make virtualbox` | Boots InvisOS in VirtualBox from the same disk |
 | `make enlarge SIZE=512M` | Makes that disk larger, and keeps every file: [A larger disk](#larger) |
 | `make ova` | Makes `build/InvisOS.ova`, a machine for VirtualBox with a new, empty disk |
+| `make reliquary` | Publishes what is in `packages/`: packs it and signs the list, with the owner's key |
 | `make trust` | Renews the list of authorities for HTTPS, from Debian's package `ca-certificates` |
 | `make manual` | Rebuilds this PDF |
 | `make hooks` | Turns on the pre-commit hook |

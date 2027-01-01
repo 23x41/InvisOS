@@ -1,0 +1,54 @@
+Shapes
+
+    shape Grave
+        born
+        died
+
+    g < empty Grave                     a new one, all 0
+    g v born < 1815                     goes down into its field born
+
+A shape holds several values under one name. A ghost that takes one says so,
+and can change it, since it gets the thing itself and not a copy:
+
+    ghost bury g as Grave, year
+        g v died < year
+
+Write the ghost age, which gives how old someone became.
+--- hint
+g v died is one of the two numbers that you need.
+--- begin
+summon lib
+
+shape Grave
+    born
+    died
+
+ghost age g as Grave
+    > 0
+
+ghost main count, words as many many byte
+    g < empty Grave
+    g v born < number_in words v 1
+    g v died < number_in words v 2
+    whisper age g
+    > 0
+--- answer
+summon lib
+
+shape Grave
+    born
+    died
+
+ghost age g as Grave
+    > g v died minus g v born
+
+ghost main count, words as many many byte
+    g < empty Grave
+    g v born < number_in words v 1
+    g v died < number_in words v 2
+    whisper age g
+    > 0
+--- try ./it 1815 1852
+37
+--- try ./it 1912 1954
+42

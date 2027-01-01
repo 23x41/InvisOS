@@ -1,0 +1,19 @@
+relic [list]: programs that don't come with InvisOS, and putting them in and taking them out.
+
+  relic               what there is, and what is here
+  relic show NAME     its files
+  relic gather        fetches the list of what there is
+  relic add NAME...   fetches them and puts them in
+  relic renew [NAME...]  puts newer ones in the place of those that are here
+  relic drop NAME...  takes them out again
+  relic check         compares every file with what it was when it was put in
+
+Only root may change what is here: su -c 'relic add afterlife'. The list comes from the repository of InvisOS, and is
+signed: relic knows the public key. The list has a hash of every file, so nobody on the way or at the server can change
+one. A list that is older than the last one is refused too.
+
+A relic's files are only put in their places when all of them have come and are right, and what isn't its own is never
+replaced. If the machine stops halfway, relic check says so, and adding it again makes it whole.
+
+/lib/relics has the last list, and in here/ what belongs to each relic. Who wants relics from somewhere else writes
+/etc/reliquary, with an address and the public key there, in hexadecimal.

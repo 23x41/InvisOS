@@ -1,0 +1,64 @@
+# screen 1024x768
+# disk
+# packages
+# Programs that came as relics: the menu has those with a window. Then afterlife, and the others on a terminal.
+wait 1200
+type seance calm\n
+wait 6000
+hold 56
+hold 57
+let 57
+let 56
+wait 800
+type a
+wait 300
+type a
+wait 500
+picture menu
+type \n
+wait 4000
+hold 57
+let 57
+wait 200
+type c
+wait 800
+picture empty
+move -60 -60
+press 1
+wait 200
+move 8 0
+wait 100
+move 8 0
+wait 100
+move 8 0
+wait 100
+move 0 8
+wait 100
+move -8 8
+wait 100
+release 1
+wait 200
+type g
+wait 200
+type g
+wait 800
+picture painted
+type n
+wait 600
+type n
+wait 600
+picture ghosts
+type  
+wait 1500
+type \x1bOQ
+wait 2500
+type epigraph; exhume -n 40 /lib/epigraphs; exhume -v -n 200 /bin/epigraph\n
+wait 3000
+picture words
+type exit\n
+wait 800
+move 188 402
+press 1
+release 1
+wait 2500
+type exit\n

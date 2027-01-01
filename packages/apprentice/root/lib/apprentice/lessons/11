@@ -1,0 +1,38 @@
+Secrets
+
+    veiled key 32                       32 secret bytes
+
+What is calculated from a veiled value is veiled too. The compiler refuses to
+print it, to compare it or to choose by it, since even the time that takes
+could tell something. When the ghost ends, it is wiped from memory.
+
+unveil makes a value ordinary. It is easy to find when reading a program, and
+every one of them should have a reason.
+
+The program below doesn't compile. Look at what the compiler says, and change
+the one line so that the sum may be seen, but nothing else.
+--- hint
+unveil goes in front of the value, in the line that the compiler complains
+about.
+--- begin
+summon lib
+
+ghost main
+    veiled secret 4
+    drift i from 0 until 4
+        secret v i < i times 3
+    sum < secret v 0 plus secret v 1 plus secret v 2 plus secret v 3
+    whisper sum
+    > 0
+--- answer
+summon lib
+
+ghost main
+    veiled secret 4
+    drift i from 0 until 4
+        secret v i < i times 3
+    sum < secret v 0 plus secret v 1 plus secret v 2 plus secret v 3
+    whisper unveil sum
+    > 0
+--- try ./it
+18

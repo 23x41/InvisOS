@@ -1,0 +1,54 @@
+A program of your own
+
+The last one is a real program, as small ones go: rev, which turns each line
+that comes in around, so that the last sign is the first.
+
+Keep the signs of a line in a buffer, and how many there are. When '\n' comes,
+write them from the last to the first, then a '\n', and begin a new line. A
+line has at most 1000 signs here.
+
+    size < size minus 1                 then line v size is the last one
+
+After this, apprentice make hello.veil compiles any program, in any directory.
+--- hint
+If c isn't '\n': line v size < c, and then size grows by 1. If it is, a haunt
+while size above 0 writes the line.
+--- begin
+summon lib
+
+ghost main
+    hollow buffer 4096
+    hollow line 1000
+    size < 0
+    haunt
+        got < read STDIN, buffer
+        glimpse got under 1
+            > 0
+        drift c through buffer until got
+            put_char STDOUT, c
+--- answer
+summon lib
+
+ghost main
+    hollow buffer 4096
+    hollow line 1000
+    size < 0
+    haunt
+        got < read STDIN, buffer
+        glimpse got under 1
+            > 0
+        drift c through buffer until got
+            glimpse c is '\n'
+                haunt while size above 0
+                    size < size minus 1
+                    put_char STDOUT, line v size
+                put_char STDOUT, '\n'
+            unseen
+                line v size < c
+                size < size plus 1
+--- try echo live | ./it
+evil
+--- try (echo star; echo; echo lived) | ./it
+rats
+
+devil

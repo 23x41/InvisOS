@@ -286,6 +286,12 @@ that no program has to run in time for it.
 
 **Decided (2026-12-22):** as recommended, parts 1 to 10 of that plan. The last part, a translator to machine code, is Phase 5 and waits.
 
+### Q38. Where do more programs come from? (Phase 4)
+Part 8 of the plan in Q37 says: a package manager with signed packages and a list hosted on GitHub.
+**Built so (2027-01-01):** `relic` fetches from `reliquary/` in the repository, branch `main`, so publishing is a commit. One list names every file with its
+SHA-256 and is signed by one key (ECDSA on P-256, which InvisOS can check already). The private key is only on the owner's computer. Packages
+don't depend on each other, because programs have the library in them, and there is no expiry date: a list that is withheld isn't noticed.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

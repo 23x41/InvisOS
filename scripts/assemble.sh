@@ -7,7 +7,7 @@ cargo build --quiet --workspace --locked --offline
 python3 scripts/syscalls.py
 (cd scripts && python3 manpages.py)
 # No file needs what another one becomes, so they are done several at a time.
-find kernel drivers modules userspace tests -name '*.iasm' | sort |
+find kernel drivers modules userspace packages tests -name '*.iasm' | sort |
     xargs -P 6 -I{} sh -c 'target/debug/invis-asm "$1" -o "${1%.iasm}.i" && echo "assembled: $1"' sh {}
 
 # The Veil compiler is one of those programs. If it changes, the new one has to make them

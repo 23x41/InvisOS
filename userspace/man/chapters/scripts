@@ -43,6 +43,7 @@ The `make` commands are thin. The work happens in `scripts/`:
 | `palls.py` | By hand | Makes the random pages of the disk test `palls`, and asks Chromium how each element looks. Needs `chromium` and Pillow |
 | `hems.py` | By hand | Makes the random pages of the disk test `hems`, and asks Chromium where each picture in them is. Needs `chromium` |
 | `pages.py` | By hand | Makes the trees that the disk test `skeletons` expects, and the tables of `signs.veil`. Needs Python's `html5lib` |
+| `reliquary.py` | `make reliquary`, `test.sh --files` | Makes the packages for `relic` and signs their list; `--check` says whether `reliquary/` fits `packages/`, `--tests` makes the cases of `relics` and `reburial` with `reliquary_tests.py` |
 | `trust.py` | `make trust` | Makes `userspace/etc/trust`, the authorities for HTTPS, from Debian's package `ca-certificates` |
 | `sources.sh` | `disk.sh`, `test.sh` | Names the source files that go in `/src` on the disk |
 | `check_disk.py` | `test.sh`, or by hand | Checks the file system in a disk image. `--list` shows its files |

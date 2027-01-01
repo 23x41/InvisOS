@@ -61,6 +61,22 @@ After `make hooks`, `git diff` shows `.veil` files in readable form. A change of
 the compiler the new thing without using it in `manifest.veil`, and run `make invis`; only then may the compiler use it.
 Add a case to `tests/session/veil/words.veil`, and each new mistake to `tests/disk/veil/`.
 
+## Publishing a package {#packages}
+
+A package is a program that people add with [`relic`](#relics). To make one:
+
+1. Make a directory `packages/NAME/` with `NAME.veil`, and `about` with two lines: the version, a whole number, and at most 60 characters about it.
+   A file `library` names modules of `userspace/lib` that the package brings along as `/lib/NAME/library/MODULE.i`. Other files go below `root/` under the paths they get, such as `root/lib/menu/NAME` with the line `gNAME|what it is` for the desktop's menu (`t` instead
+   of `g` if it needs a terminal).
+2. Run `make invis`, then `make reliquary`, which links it, packs every file into `reliquary/` and signs the list. Commit both directories.
+3. Once that is on GitHub's branch `main`, everybody gets it.
+
+To change one, raise its version first; `make test` notices if you forget. A published program stays as it is when the library changes, until its version is raised.
+
+Signing needs the private key, which is only on the owner's computer, in `~/.config/invisos/reliquary.pem`. **If it is lost, `relic` needs a new public key, and every InvisOS an
+update; if it is stolen, somebody else decides what people install.** Keep a copy somewhere safe, never in the repository. For a reliquary of your own, set `INVISOS_RELIQUARY_KEY`,
+run `reliquary.py --key`, put the public key it shows into `relic.veil`, and change the address there.
+
 ## Adding a system call
 
 1. In `syscalls.yaml`, find the call, or add it with a free number in its group. Set its

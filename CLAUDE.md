@@ -120,6 +120,8 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/missives.py` | Makes the letters of `tests/disk/missives`, with what Python's `email` package reads in them; run by hand, only to change them |
 | `scripts/knells.py` | Makes the cases of `tests/disk/knells`: WAV files, and what `dirge -o` must make of each; run by hand, only to change them |
 | `scripts/pages.py` | Makes the trees of `tests/disk/skeletons` with `html5lib`, and the tables of `signs.veil`; run by hand |
+| `packages/` | Programs that aren't part of InvisOS: `NAME/` has `NAME.veil`, `NAME.i`, `about` (version, then one line), `root/`, other files by their paths, and maybe `library`, modules of `userspace/lib` to bring along |
+| `reliquary/` | What `relic` downloads from GitHub's `main`: packed files and the signed list, made by `make reliquary`; never edit those |
 | `userspace/etc/trust` | The authorities for HTTPS, made by `make trust` from Debian's `ca-certificates`; installed as `/etc/trust` |
 | `scripts/virtualbox_test.py` | Boots a temporary VirtualBox machine and types at it; run by hand, it needs a connection |
 | `scripts/virtualbox_sound_test.py` | Records what the sound card of a temporary VirtualBox machine plays, and looks for gaps; run by hand |
@@ -146,6 +148,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make enlarge SIZE=512M`: make that disk larger (256M if not given) and keep every file; the old one stays as `images/invisos.img.before`
 - `make virtualbox`: boot in VirtualBox from the same disk, in a machine called `InvisOS`, made if there is none
 - `make ova`: make `build/InvisOS.ova`, a VirtualBox machine with a new disk and no accounts, for GitHub's releases
+- `make reliquary`: publish `packages/`; raise the version in `about` first. It needs the owner's key, `~/.config/invisos/reliquary.pem`, which never goes into the repository
 - `make trust`: renew `userspace/etc/trust`, when Debian's `ca-certificates` is newer
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone
@@ -161,11 +164,11 @@ A session test `tests/session/NAME.input` is typed at the shell, a line whenever
 machine is idle; `NAME.expected` is the screen, and programs in `NAME/` become `/test/FILE`. With `NAME.sound` it has a sound card, and what it played must have that checksum.
 A screen test `tests/screen/NAME.script` types, points and takes pictures at fixed times; `NAME/` has its programs and the
 expected pictures (`scripts/picture.py --save` makes one; look at it first), and `NAME.expected` is the console's output. Lines `# disk` and `# accounts` in the script
-boot it from a disk and to the login, and `# sound` gives it a sound card. Use `seance calm`: without it the fog is in the picture.
+boot it from a disk and to the login, `# packages` installs those of `packages/`, and `# sound` gives it a sound card. Use `seance calm`: without it the fog is in the picture.
 A disk test `tests/disk/NAME/` has `1.input`, `2.input`...: a boot each, from one disk.
 Optional: programs (installed as `/test/FILE`), `files/` (as they are, as `/test/files/FILE`), `modules/` (kernel modules, as `/test/modules/FILE`), `blocks` (disk size), `accounts` (boot to
 `login`; otherwise the boot module `single` gives a root shell), `sources` (the programs'
-source is in `/src`), `again` (installed again before each later boot) and `everywhere` (also stop
+source is in `/src`), `packages` (those of `packages/` are installed), `again` (installed again before each later boot) and `everywhere` (also stop
 the first boot after every disk write, then type this file). `NAME.expected` is all the output.
 Shared assembly goes in `.inc` files, never `.iasm`, so it isn't assembled on its own.
 

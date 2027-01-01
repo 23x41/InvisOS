@@ -1,0 +1,34 @@
+apprentice prove
+apprentice list
+apprentice
+h
+t
+n
+q
+cd /tmp/apprentice
+ls -l
+unveil 1.veil
+unveil 1.veil >seen; grep -v put_cstr seen | head -n 3 >new; echo '    put_cstr STDOUT, "Boo!\n"' >>new; echo '    > 0' >>new
+veil new 1.veil
+rm new seen
+apprentice
+t
+q
+apprentice list
+cat .next
+echo
+apprentice 2
+a
+q
+apprentice 13
+apprentice nine
+cp 1.veil /tmp/boo.veil
+cd /tmp
+apprentice make boo.veil
+./boo
+apprentice make boo.veil hoo
+./hoo
+apprentice make boo
+apprentice make none.veil
+ls /tmp
+exit

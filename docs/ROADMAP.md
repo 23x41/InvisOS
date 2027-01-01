@@ -163,7 +163,10 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Reading mail (IMAP), `raven`: the disk test `missives`, the screen test `raven`
     - [x] A firewall in the kernel, `ward`: `scripts/ward_test.py`
     - [x] IPv6: `scripts/six_test.py`, and the disk test `abodes`
-    - [ ] The rest of the internet; packages; the kernel; hardware
+    - [x] More programs, signed, from the repository, `relic`: the disk tests `relics` and `reburial`, the screen test `unearthed`
+    - [x] A course in Veil, `apprentice`: the disk test `lessons`
+    - [ ] System updates that can be undone
+    - [ ] The rest of the internet; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 
 **Done when:** the success criteria in `PLAN.md` section 14 are met.

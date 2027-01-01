@@ -1,0 +1,62 @@
+relic
+relic add bell
+ouija serve 80 /test/files >/dev/null 2>&1 &
+echo nonsense >/etc/reliquary
+relic list
+cp /test/files/source /etc/reliquary
+relic gather
+cp /test/files/one /test/files/list
+relic gather
+relic show bell
+relic add bell tomb nobody
+sh /bin/bell
+ls -l /bin/bell /lib/bell
+cat /lib/relics/here/tomb
+relic add bell
+relic
+relic check
+echo d >>/lib/bell/tune
+rm /lib/bell/deep/well
+relic check
+relic add bell
+relic check
+relic add thief
+relic add greedy
+ls /lib/new
+sh /bin/bell
+for i in gone changed short long other larger unpacked bursting; do relic add $i; ls /lib/$i; done
+relic check
+ls /lib/relics/new
+cp /test/files/old /test/files/list
+relic gather
+cp /test/files/two /test/files/list
+relic gather
+relic renew
+sh /bin/bell
+ls /lib/bell
+cat /lib/relics/here/bell
+relic renew bell nobody
+relic drop tomb nobody
+ls /lib/tomb
+cp /test/files/one /test/files/list
+relic renew
+cd /test/files
+for i in bad-*; do echo $i; cp $i list; relic gather; done
+for i in wrong-*; do echo $i; cp $i list; relic gather; done
+cp fine list
+relic gather
+cd /
+relic drop bell
+find /lib/relics
+ls /lib/bell /bin/bell
+relic check
+relic drop
+relic what
+relic add
+adduser ann
+boo
+boo
+su -c 'relic add bell' ann
+su -c relic ann
+su -c 'relic check' ann
+halt

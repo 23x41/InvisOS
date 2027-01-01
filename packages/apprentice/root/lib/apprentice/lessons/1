@@ -1,0 +1,33 @@
+A first word
+
+A program in Veil is made of ghosts. A ghost does nothing until it is called
+by its name; the one called main is called when the program starts.
+
+    summon lib                          everything most programs need
+
+    ghost main                          what is indented belongs to main
+        put_cstr STDOUT, "Hello\n"      writes a text; \n ends the line
+        > 0                             gives back 0: all went well
+
+What you see in the editor is never in the file. On the disk your program is
+made of three characters that nobody can see. Try cat on it later, and unveil.
+
+Ctrl-W writes the file, and Ctrl-X leaves the editor.
+
+Make the program say Boo! and not Hello.
+--- hint
+Only what is between the two quotes changes. Leave the \n in.
+--- begin
+summon lib
+
+ghost main
+    put_cstr STDOUT, "Hello\n"
+    > 0
+--- answer
+summon lib
+
+ghost main
+    put_cstr STDOUT, "Boo!\n"
+    > 0
+--- try ./it
+Boo!

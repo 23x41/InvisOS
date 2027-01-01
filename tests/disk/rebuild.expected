@@ -64,6 +64,7 @@ bin/raven
 bin/rebuild
 bin/reckon
 bin/regicide
+bin/relic
 bin/requiem
 bin/rm
 bin/rmdir
@@ -104,7 +105,7 @@ sbin/net
 sbin/setup
 sbin/ward
 $ /test/same /tmp/bin /bin
-87 files are the same
+88 files are the same
 $ /test/same /tmp/sbin /sbin
 14 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
