@@ -17,6 +17,7 @@
 | Disk tests | `tests/disk/` | The same for systems that boot several times from a disk; after each boot an independent checker finds no error on it |
 | Screen tests | `tests/screen/` | What is typed and what the pointer does, at fixed times, gives the expected pictures, pixel for pixel |
 | Network test | `scripts/net_test.py` | Two machines, of which one gets its address from a DHCP server in the test, find each other, take the time from a server in the test, look up names and send files both ways, while a cable between them checks every frame and loses or damages one in ten |
+| The firewall | `scripts/ward_test.py` | A stranger on the cable knocks at a machine with packets made by hand, and with the firewall gets no answer, also if they pretend to come from the machine itself; rules let some in and keep some from going out |
 | `ouija` | `scripts/ouija_test.py` | Two machines use every command of `ouija` with each other, some of them while the cable loses and damages frames |
 | A larger disk | `scripts/enlarge_test.py` | `enlarge` makes disks of several sizes larger and keeps every file, also if the machine stops after any disk write; what it must refuse stays as it was |
 | Two players | `scripts/tether_test.py` | Programs on two machines say thousands of numbers to each other with `tether.veil`, as games do, while the cable harms three frames in ten and strangers send packets too |

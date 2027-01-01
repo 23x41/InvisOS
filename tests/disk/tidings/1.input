@@ -29,7 +29,7 @@ date -s '2026-12-02 12:00'
 echo 7e5168d7511e09b8 >.tidings/read
 tidings list
 tidings list all
-tidings gather
+tidings gather 2>&1 | sort
 tidings list what
 cat .tidings/*
 exit

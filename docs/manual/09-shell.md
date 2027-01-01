@@ -224,6 +224,7 @@ A new disk has these directories. `install` makes them.
 | `/etc/modules` | The modules to load at each boot, one name on a line. You make it yourself; lines that start with `#` are skipped |
 | `/etc/trust` | The authorities whose certificates count, for `https` addresses. To add one, as root: `cat mine.pem >> /etc/trust`. An update keeps what is at the end |
 | `/etc/network` | The machine's address, its gateway and its name server, if it shouldn't ask the network for them: see [Networking](#networking). You make it yourself |
+| `/etc/ward` | The rules of [the firewall](#ward), which `ward` writes |
 | `/etc/curfew` | The time servers to ask, or `never`: see [The right time](#curfew). You make it yourself |
 | `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
@@ -295,6 +296,35 @@ machines, but none can connect to it, and it can't reach services that listen on
 
 If no DHCP server answers within two seconds, `net` says so and the boot goes on. `net auto` asks again. An address
 is kept until the machine stops: InvisOS doesn't renew it, which `passt` never asks for.
+
+### The firewall {#ward}
+
+A machine in a network can be reached by the others there. That matters once a program waits for connections, such as `nc -l`, `ouija` or a game for
+two. `ward on`, as root, turns away whatever this machine hasn't asked for, without a word, so that a stranger can't even tell that it is there. What you do yourself goes on as before, because answers
+are always let in. It is off until you turn it on.
+
+Rules make exceptions. In both directions the first one that fits counts:
+
+```text
+# ward on
+# ward allow in tcp 7000 from 192.168.1.0/24
+# ward allow in ping
+# ward deny out udp 6000-6100
+# ward
+on, 12 turned away
+1  allow in tcp 7000 from 192.168.1.0/24, used 1
+2  allow in ping, used 0
+3  deny out udp 6000-6100, used 0
+```
+
+`tcp`, `udp` or `ping`, the port and the address can each be left out. The port is this machine's for `in`, and the other side's for `out`. A program that isn't allowed out is told `permission denied`.
+`ward drop 2` takes the second rule away.
+
+All of it is kept in `/etc/ward`, a line for each rule, and init puts it in force before the machine has an address. To change the order, edit that file and run `ward boot`. If a line of it makes no sense, nobody is
+let in until it does.
+
+Rules are only asked about what is new: a connection that is already open goes on. Up to 32 fit. The firewall doesn't look at guests, which have their own addresses, nor at what
+the machine sends to itself.
 
 ### The right time {#curfew}
 
@@ -444,6 +474,8 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `/sbin/mknod PATH NUMBER` | Makes a device node for the driver with that number |
 | `/sbin/net` | Shows the network card, address, gateway and name server |
 | `/sbin/net ADDRESS/BITS [GATEWAY [NAMES]]` | Sets them, until the machine stops. Only for root |
+| `/sbin/ward` | [The firewall](#ward): is it on, its rules, and how often each was used |
+| `/sbin/ward on`, `off`, `allow RULE`, `deny RULE`, `drop NUMBER` | Changes it. Only for root. `ward boot`, which init runs, reads `/etc/ward` |
 | `/sbin/net auto` | Asks the network for them. Only for root. `net boot`, which init runs, takes them from `/etc/network` if it exists, and otherwise does this |
 | `/sbin/curfew [HOST]` | [How wrong the clock is](#curfew), by time servers on the network or by one of your own |
 | `/sbin/curfew set [HOST]` | Sets the clock by them. Only for root. `curfew keep`, which init starts, does it again and again |
@@ -645,7 +677,8 @@ shell, and `guise list` shows all of them with their choices.
 A program makes a window of its own with `apparition.veil`: `appear` gives it a picture in shared memory to draw on, `changed` has it shown, and
 `happening` waits for a key, the pointer or the end. A program that sets `least_size` before `appear` hears `RESIZED`, and answers with `resize_picture`; `copy_text` and
 `tell_user` are for copying and for the corner. `carry_files` lets the user pull files out of the window, and a program where they are let go hears
-`DROPPED` and gets their paths with `dropped_files`. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example.
+`DROPPED` and gets their paths with `dropped_files`. Both sides talk through their mailboxes, as `messages.veil` says. `hour.veil` is a short example. When its window is
+closed it is told so, and has a second to end what it has started; after that `seance` ends it.
 
 ## Tools of the desktop {#desk}
 

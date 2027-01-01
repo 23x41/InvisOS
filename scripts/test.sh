@@ -359,6 +359,8 @@ else
     # At the same time, since they mostly wait
     timeout 600 python3 scripts/ouija_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk" >"$tmp/ouija" 2>&1 &
     ouija=$!
+    timeout 200 python3 scripts/ward_test.py "$vm" "$tmp/kernel.i" "$tmp/net-disk" >"$tmp/warded" 2>&1 &
+    warded=$!
     timeout 200 python3 scripts/sound_test.py >"$tmp/played" 2>&1 &
     played=$!
     ( "$ld" --base "$user_base" tests/tether/knots.i --library userspace/lib/*.i -o "$tmp/knots" &&
@@ -385,6 +387,11 @@ else
         ok "two machines use ouija"
     else
         fail "ouija between two machines: $(cat "$tmp/ouija")"
+    fi
+    if wait "$warded"; then
+        ok "the firewall turns away what nobody asked for"
+    else
+        fail "the firewall: $(cat "$tmp/warded")"
     fi
     if wait "$tied"; then
         ok "programs on two machines are tied together over a bad network"

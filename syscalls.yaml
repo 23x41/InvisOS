@@ -278,5 +278,9 @@ constants:
     values: { OPTION_ERROR: 1, OPTION_LOCAL: 2, OPTION_REMOTE: 3, OPTION_TIMEOUT: 4, OPTION_HOPS: 5 }
   - title: "ioctl of any socket: address, mask, gateway, the network card's address with its first byte lowest, which SET_NETWORK ignores, and the name server, 8 bytes each"
     values: { GET_NETWORK: 16, SET_NETWORK: 17, NETWORK_ADDRESS: 0, NETWORK_MASK: 8, NETWORK_GATEWAY: 16, NETWORK_CARD: 24, NETWORK_NAMES: 32, NETWORK_BYTES: 40 }
+  - title: "ioctl of any socket: the rules of the firewall. First 1 if it is on, how many rules follow, and how many packets it has turned away; then the rules. Only root can set them"
+    values: { GET_RULES: 18, SET_RULES: 19, WARD_ON: 0, WARD_COUNT: 8, WARD_REFUSED: 16, WARD_LIST: 24, WARD_RULES: 32, WARD_BYTES: 2072 }
+  - title: "A rule: bits, a protocol (0: each), the first port and the last, an address of 16 bytes as two numbers, the upper half first, how many of its bits count, and how often the rule was used. 10.0.0.1 is 0 and 0xffff0a000001. The first rule that fits counts"
+    values: { RULE_BITS: 0, RULE_PROTOCOL: 8, RULE_PORT: 16, RULE_PORT_LAST: 24, RULE_HIGH: 32, RULE_LOW: 40, RULE_PREFIX: 48, RULE_USED: 56, RULE_BYTES: 64, RULE_ALLOW: 1, RULE_OUT: 2, RULE_PING: 1, RULE_TCP: 6, RULE_UDP: 17 }
   - title: "How reboot stops the machine"
     values: { STOP_MACHINE: 0, RESTART_MACHINE: 1 }

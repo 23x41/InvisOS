@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16008 frames free
+[kernel] 16006 frames free
 [kernel] disk 0 is the root file system
 $ rebuild -r /tmp
 bin/almanac
@@ -102,10 +102,11 @@ sbin/mknod
 sbin/module
 sbin/net
 sbin/setup
+sbin/ward
 $ /test/same /tmp/bin /bin
 87 files are the same
 $ /test/same /tmp/sbin /sbin
-13 files are the same
+14 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
 /tmp/bin/cat /tmp/bin/cp differ: byte 42
 $ rebuild asm ld sh init
@@ -115,11 +116,11 @@ bin/sh
 sbin/init
 $ ls -l /bin/sh /sbin/init
 -r-xr-xr-x 1 0 0 1021416 /bin/sh
--r-xr-xr-x 1 0 0 155964 /sbin/init
+-r-xr-xr-x 1 0 0 156720 /sbin/init
 $ exit
-[kernel] every process has ended; 16008 frames free
+[kernel] every process has ended; 16006 frames free
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16008 frames free
+[kernel] 16006 frames free
 [kernel] disk 0 is the root file system
 $ rebuild su cmp
 bin/cmp
@@ -184,4 +185,4 @@ hello.i
 hello.iasm
 sbin
 $ exit
-[kernel] every process has ended; 16008 frames free
+[kernel] every process has ended; 16006 frames free

@@ -579,6 +579,38 @@ signal that ended the process, as on Unix.
 | `NETWORK_NAMES` | 32 |
 | `NETWORK_BYTES` | 40 |
 
+**ioctl of any socket: the rules of the firewall. First 1 if it is on, how many rules follow, and how many packets it has turned away; then the rules. Only root can set them:**
+
+| Name | Value |
+| --- | --- |
+| `GET_RULES` | 18 |
+| `SET_RULES` | 19 |
+| `WARD_ON` | 0 |
+| `WARD_COUNT` | 8 |
+| `WARD_REFUSED` | 16 |
+| `WARD_LIST` | 24 |
+| `WARD_RULES` | 32 |
+| `WARD_BYTES` | 0x818 |
+
+**A rule: bits, a protocol (0: each), the first port and the last, an address of 16 bytes as two numbers, the upper half first, how many of its bits count, and how often the rule was used. 10.0.0.1 is 0 and 0xffff0a000001. The first rule that fits counts:**
+
+| Name | Value |
+| --- | --- |
+| `RULE_BITS` | 0 |
+| `RULE_PROTOCOL` | 8 |
+| `RULE_PORT` | 16 |
+| `RULE_PORT_LAST` | 24 |
+| `RULE_HIGH` | 32 |
+| `RULE_LOW` | 40 |
+| `RULE_PREFIX` | 48 |
+| `RULE_USED` | 56 |
+| `RULE_BYTES` | 64 |
+| `RULE_ALLOW` | 1 |
+| `RULE_OUT` | 2 |
+| `RULE_PING` | 1 |
+| `RULE_TCP` | 6 |
+| `RULE_UDP` | 17 |
+
 **How reboot stops the machine:**
 
 | Name | Value |

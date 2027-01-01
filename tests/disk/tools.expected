@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16008 frames free
+[kernel] 16006 frames free
 [kernel] disk 0 is the root file system
 $ cd /test/files
 $ grep -n 'e 1[02]$' verses
@@ -357,4 +357,4 @@ $ man chapters; echo $?
 man: chapters: no such file
 1
 $ exit
-[kernel] every process has ended; 16008 frames free
+[kernel] every process has ended; 16006 frames free

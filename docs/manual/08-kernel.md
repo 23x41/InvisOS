@@ -54,6 +54,7 @@ leaked.
 | `shared.veil` | Shared memory |
 | `mail.veil` | Mailboxes |
 | `net.veil` | Frames, ARP, IP and ping, and what drivers of network cards call |
+| `ward.veil` | The firewall: whether something new may come in or go out |
 | `tcp.veil` | TCP: connections, and sending again what was lost |
 | `socket.veil` | Sockets, their calls, and UDP |
 | `packets.veil` | The shapes of frames, packets and sockets |
@@ -395,6 +396,11 @@ too: the ICMP message as it came, with the start of the question in it, and the 
 A socket whose program is done stays until the other side has everything. Only root can take a
 port below 1024, or set the machine's address.
 
+**The firewall** is asked in six places: before a TCP segment that belongs to no connection is handled, before a datagram for a socket that isn't connected, before a ping is answered, and
+before a program opens a connection, sends a datagram or sends a ping. So it needs no list of connections of its own, because the sockets are one. Only for datagrams from sockets that aren't
+connected it remembers the last 32 that were sent, for two minutes, so that the answers can come in; that is what DHCP needs. Packets to the machine itself are not asked about, and one from the cable that
+claims to be from the machine itself is dropped, also without a firewall. Any program can read the rules with `GET_RULES`, and root sets all of them at once with `SET_RULES`.
+
 The address comes from a program, `net`, which asks for it with DHCP: datagrams to everyone, at
 `255.255.255.255`. While the machine has no address the kernel lets those go out, from address 0, and takes every
 datagram that comes in, because the answer may go to the address that is being given. The kernel
@@ -479,8 +485,7 @@ It also uses the shapes and numbers in `kernel.veil`: compile it again when thos
 ## Limits for now
 
 - At most 64 processes and threads exist at once, with 16 segments of shared memory. 96 inodes are in use at once, and 4 file systems are mounted.
-- There are at most 64 sockets, and one network card. There is no IPv6, no encryption in the kernel, and no
-  firewall.
+- There are at most 64 sockets, and one network card. There is no IPv6, and no encryption in the kernel.
 - The kernel runs with interrupts held back, and a fault in the kernel stops the machine
   (question 18).
 - A file has only one time, when its contents last changed, and `ls` doesn't show it.

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16008 frames free
+[kernel] 16006 frames free
 [kernel] disk 0 is the root file system
 cp /test/files/passwd /etc/passwd
 su
@@ -8,4 +8,4 @@ $ su
 $ seance calm
 $ exit
 $ exit
-[kernel] every process has ended; 16008 frames free
+[kernel] every process has ended; 16006 frames free

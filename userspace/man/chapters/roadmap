@@ -164,6 +164,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - ☑ News, RSS and Atom, `tidings`: the disk test `tidings`, the screen test `gossip`
     - ☑ A chat (IRC), `coven`: the screen test `coven`
     - ☑ Reading mail (IMAP), `raven`: the disk test `missives`, the screen test `raven`
+    - ☑ A firewall in the kernel, `ward`: `scripts/ward_test.py`
     - ☐ The rest of the internet; packages; the kernel; hardware
 - ☐ Optional: file system journaling, VM JIT, capability-based security
 

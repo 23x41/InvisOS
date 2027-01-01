@@ -425,6 +425,32 @@
 .equ NETWORK_NAMES, 32
 .equ NETWORK_BYTES, 40
 
+; ioctl of any socket: the rules of the firewall. First 1 if it is on, how many rules follow, and how many packets it has turned away; then the rules. Only root can set them
+.equ GET_RULES, 18
+.equ SET_RULES, 19
+.equ WARD_ON, 0
+.equ WARD_COUNT, 8
+.equ WARD_REFUSED, 16
+.equ WARD_LIST, 24
+.equ WARD_RULES, 32
+.equ WARD_BYTES, 0x818
+
+; A rule: bits, a protocol (0: each), the first port and the last, an address of 16 bytes as two numbers, the upper half first, how many of its bits count, and how often the rule was used. 10.0.0.1 is 0 and 0xffff0a000001. The first rule that fits counts
+.equ RULE_BITS, 0
+.equ RULE_PROTOCOL, 8
+.equ RULE_PORT, 16
+.equ RULE_PORT_LAST, 24
+.equ RULE_HIGH, 32
+.equ RULE_LOW, 40
+.equ RULE_PREFIX, 48
+.equ RULE_USED, 56
+.equ RULE_BYTES, 64
+.equ RULE_ALLOW, 1
+.equ RULE_OUT, 2
+.equ RULE_PING, 1
+.equ RULE_TCP, 6
+.equ RULE_UDP, 17
+
 ; How reboot stops the machine
 .equ STOP_MACHINE, 0
 .equ RESTART_MACHINE, 1

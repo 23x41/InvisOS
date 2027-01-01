@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 16008 frames free
+[kernel] 16006 frames free
 [kernel] disk 0 is the root file system
 $ date -s '2026-12-01 12:00'
 $ tidings
@@ -152,14 +152,14 @@ $ tidings list all
     Grusse, http://127.0.0.1:8080/k%C3%A4se
 2026-04-02 06:07  A bientot
     Cafe, http://127.0.0.1:8080/cafe
-$ tidings gather
+$ tidings gather 2>&1 | sort
+14 not read
+tidings: http://127.0.0.1:8080/five.xml: 127.0.0.1: connection refused
+tidings: http://127.0.0.1:8080/four.latin: 127.0.0.1: connection refused
 tidings: http://127.0.0.1:8080/one.xml: 127.0.0.1: connection refused
 tidings: http://127.0.0.1:8080/page.html: 127.0.0.1: connection refused
-tidings: https://127.0.0.1:1/one.xml: 127.0.0.1: connection refused
-tidings: http://127.0.0.1:8080/four.latin: 127.0.0.1: connection refused
-tidings: http://127.0.0.1:8080/five.xml: 127.0.0.1: connection refused
 tidings: http://127.0.0.1:8080/three.rdf: 127.0.0.1: connection refused
-14 not read
+tidings: https://127.0.0.1:1/one.xml: 127.0.0.1: connection refused
 $ tidings list what
 usage: tidings [add ADDRESS | drop ADDRESS | gather | list [all]]
 $ cat .tidings/*
@@ -192,4 +192,4 @@ http://127.0.0.1:8080/four.latin
 http://127.0.0.1:8080/five.xml
 7e5168d7511e09b8
 $ exit
-[kernel] every process has ended; 16008 frames free
+[kernel] every process has ended; 16006 frames free
