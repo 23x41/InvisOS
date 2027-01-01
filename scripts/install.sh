@@ -10,25 +10,13 @@ root=$3
 shift 3
 vm=$(dirname "$0")/../target/debug/invis-vm
 modules=("/sbin/init=$root/sbin/install.i")
-while read -r program; do
-    path=${program#"$root"}
-    modules+=("/new${path%.i}=$program")
-done < <(find "$root" -name '*.i' | sort)
-modules+=("/new/etc/trust=$(dirname "$0")/../userspace/etc/trust")
-for song in "$(dirname "$0")"/../userspace/songs/*; do
-    modules+=("/new/lib/songs/$(basename "$song")=$song")
-done
-for page in "$(dirname "$0")"/../userspace/man/* "$(dirname "$0")"/../userspace/man/chapters/*; do
-    [ -f "$page" ] || continue
-    case $page in
-        */chapters/*) modules+=("/new/lib/man/chapters/$(basename "$page")=$page") ;;
-        *) modules+=("/new/lib/man/$(basename "$page")=$page") ;;
-    esac
-done
+while read -r file; do
+    modules+=("/new$file")
+done < <("$(dirname "$0")/system.sh" "$root")
 for extra in "$@"; do
     modules+=("/new$extra")
 done
-# All of it doesn't fit in the machine's memory at once, so it boots for every 24 MiB. The first time it may need mkfs.
+# All of it doesn't fit in the machine's memory at once, so it boots for every 24 MiB, or 200 files, as the kernel has no room for more names. The first time it may need mkfs.
 round() {
     local output
     output=$("$vm" --deterministic --disk "$image" "$kernel" "${modules[0]}" "$@" </dev/null 2>&1) || {
@@ -46,7 +34,7 @@ mapfile -t sizes < <(stat -L -c %s -- "${modules[@]#*=}")
 [ "${#sizes[@]}" = "${#modules[@]}" ] || { echo "install.sh: a file is missing" >&2; exit 1; }
 for i in "${!modules[@]}"; do
     [ "$i" = 0 ] || [ "${modules[i]}" = "${now[0]}" ] && continue
-    if ((${#now[@]} > 0 && sizes[i] > room)); then
+    if ((${#now[@]} > 0 && (sizes[i] > room || ${#now[@]} == 200))); then
         round "${now[@]}"
         now=()
         room=$((24 << 20))

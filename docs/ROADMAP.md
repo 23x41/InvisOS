@@ -165,7 +165,7 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] IPv6: `scripts/six_test.py`, and the disk test `abodes`
     - [x] More programs, signed, from the repository, `relic`: the disk tests `relics` and `reburial`, the screen test `unearthed`
     - [x] A course in Veil, `apprentice`: the disk test `lessons`
-    - [ ] System updates that can be undone
+    - [x] System updates that can be undone, `rebirth`: `scripts/rebirth_test.py` and `scripts/rebirth_box_test.py`
     - [ ] The rest of the internet; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 

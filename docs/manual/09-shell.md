@@ -227,6 +227,8 @@ A new disk has these directories. `install` makes them.
 | `/etc/ward` | The rules of [the firewall](#ward), which `ward` writes |
 | `/etc/reliquary` | Where `relic` gets programs, if not from the repository: see [Relics](#relics). You make it yourself |
 | `/lib/relics`, `/lib/menu` | What `relic` put in, and the lines that programs add to the desktop's menu |
+| `/etc/rebirth` | The same for `rebirth` and [new versions of InvisOS](#rebirth). You make it yourself |
+| `/lib/rebirth` | Which version this is, and the old files while they can come back |
 | `/etc/curfew` | The time servers to ask, or `never`: see [The right time](#curfew). You make it yourself |
 | `/src` | The source of the programs, their library and the modules, laid out as in the repository |
 
@@ -400,7 +402,42 @@ you install, as with every such list.
 Nothing is changed until all files of a relic are there and right. A file that belongs to InvisOS or to another relic is never replaced. If the machine stops in the middle, `relic check`
 says what is missing, and `relic add` with the same name makes it whole. Relics don't need each other: every program has the library in it.
 
-`/etc/reliquary` can name another place: an address, without a `/` at its end, and the public key there in hexadecimal. [Packages](#packages) says how to make one.
+`/etc/reliquary` can name another place: an address, without a `/` at its end, and the public key there in hexadecimal. A directory of this machine, such as `/root/relics`, works too. [Packages](#packages) says how to make one.
+
+### A new InvisOS, and the old one back: `rebirth` {#rebirth}
+
+In VirtualBox, InvisOS can renew itself. As root:
+
+```text
+# rebirth gather
+This is InvisOS 1, with rebirth
+InvisOS 2, a better kernel
+is newer: rebirth begin gets it ready.
+# rebirth begin
+Getting InvisOS 2 ready. This takes a minute or two.
+...........................
+InvisOS 2, a better kernel
+is ready: 112 files and the kernel. halt -r puts it in, and rebirth undo calls it off.
+# halt -r
+```
+
+| Command | What it does |
+| --- | --- |
+| `rebirth` | Which version this is, and the newest that it knows of |
+| `rebirth gather` | Asks for the newest one |
+| `rebirth begin` | Fetches what differs and gets it ready. Nothing changes yet |
+| `rebirth undo` | Brings the version before this back at the next `halt -r`, or calls off one that is ready |
+
+**If the new one is no good,** the old one comes back by itself, with all its files: when the new one stops, when it isn't up within five minutes, or when you turn the machine off before it is.
+If it does start, but is too broken to log in, restart the machine and press `u` when it asks. That is possible until the next `rebirth begin`.
+
+The power may fail at any moment: the machine carries on at its next start. Accounts, settings, relics and your files stay as they are. What you changed in `/src` is replaced, and comes back with `rebirth undo`; what you added to
+`/etc/trust` stays. The disk needs room for the old files, at most 8 MiB, and the difference in size.
+
+The list is signed with the same key as that of [`relic`](#relics), and a version older than one you have seen is refused. The program that starts InvisOS in VirtualBox, with the VM in it, isn't renewed. If a version
+needs a newer one, `rebirth` says so; then get the whole `InvisOS.ova`.
+
+With `make run`, the kernel comes from Linux: `git pull` and `make run` renew it there, and `rebirth` only says so. Starting with `make virtualbox` puts the version of your repository on the disk again.
 
 ### A cable between two machines
 
@@ -534,6 +571,7 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `/sbin/ward on`, `off`, `allow RULE`, `deny RULE`, `drop NUMBER` | Changes it. Only for root. `ward boot`, which init runs, reads `/etc/ward` |
 | `/sbin/net auto` | Asks the network for them. Only for root. `net boot`, which init runs, takes them from `/etc/network` if it exists, and otherwise does this |
 | `relic`, `relic add NAME...`, `relic renew`, `relic drop NAME...` | [More programs](#relics) than come with InvisOS |
+| `/sbin/rebirth`, `rebirth gather`, `rebirth begin`, `rebirth undo` | [A new InvisOS](#rebirth), and the old one back. `rebirth boot`, which init runs on a machine with a boot disk, says that the new one works |
 | `/sbin/curfew [HOST]` | [How wrong the clock is](#curfew), by time servers on the network or by one of your own |
 | `/sbin/curfew set [HOST]` | Sets the clock by them. Only for root. `curfew keep`, which init starts, does it again and again |
 | `/sbin/halt [-r]` | Stops the machine, or with `-r` restarts it |
@@ -1122,6 +1160,7 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `haunts.veil` | Only for `summon`: the history and the bookmarks of `medium`: `haunts_note`, `haunts_load`, `haunts_forget`, `is_marked`, `mark_drop` |
 | `limbo.veil` | Only for `summon`: the bin of `crypt`, with `limbo_take` and `limbo_give`; and `tree_copy`, `tree_move` and `tree_remove` for whole directories |
 | `likeness.veil`, `unfurl.veil` | Only for `summon`: `likeness_read` and `likeness_make` turn PNG, JPEG and GIF into pixels of a size one chooses; `unfurl_all` undoes zlib's packing |
+| `bequest.veil` | Only for `summon`: what `relic` and `rebirth` share: the address and the key, the signature of a list, and fetching and checking files |
 | `vessels.veil`, `organs.veil`, `rites.veil` | Only for `summon`, by `possess`: the blocks for `/dev/vessel`; the devices of a guest's PC; and its BIOS |
 | `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word and box of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
 | `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment, margins and width, and whether it is shown |

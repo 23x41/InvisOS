@@ -75,7 +75,16 @@ To change one, raise its version first; `make test` notices if you forget. A pub
 
 Signing needs the private key, which is only on the owner's computer, in `~/.config/invisos/reliquary.pem`. **If it is lost, `relic` needs a new public key, and every InvisOS an
 update; if it is stolen, somebody else decides what people install.** Keep a copy somewhere safe, never in the repository. For a reliquary of your own, set `INVISOS_RELIQUARY_KEY`,
-run `reliquary.py --key`, put the public key it shows into `relic.veil`, and change the address there.
+run `reliquary.py --key`, put the public key it shows into `userspace/lib/bequest.veil`, and change the addresses in `relic.veil` and `rebirth.veil`.
+
+## Publishing a new InvisOS {#publishing}
+
+`make rebirth ABOUT="a better kernel"` makes a release of what the repository has now, for [`rebirth`](#rebirth): it builds everything, packs the kernel, the programs, their source, the songs and the pages of `man` into `rebirth/`,
+and signs the list. Run `make test` before, and commit the directory. Once it is on GitHub's branch `main`, everybody gets it. Files that stay the same aren't stored again; a change of the library changes every program, about 2 MB.
+
+- If the kernel needs something of the machine that older ones don't have, raise `MACHINE` in `crates/invis-vm/src/starter.rs`, and publish a new `InvisOS.ova` too.
+- A release can't change accounts or what is in `/etc`, except `/etc/trust`.
+- `make ova` writes the number of the release on the disk if the repository is exactly that release, so make the release first.
 
 ## Adding a system call
 

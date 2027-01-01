@@ -1,6 +1,6 @@
 //! Runs a .i program or linked image on Linux, with the terminal as the console.
 //! Further files are boot modules: their text is placed in memory for the kernel,
-//! under the name before `=` if there is one.
+//! under the name before `=` if there is one. --boot starts what a PC's boot disk says, as invis-box does.
 
 mod script;
 mod sound;
@@ -8,6 +8,7 @@ mod sound;
 use invis_vm::{
     BLOCK_SIZE, CONSOLE_IRQ, Cache, Devices, Event, FRAME_SIZE, MEMORY_SIZE, Module, NETWORK_IRQ,
     POINTER_IRQ, SOUND_BLOCK, SOUND_IRQ, Screen, Trap, Vm, cause, device, key, pointer,
+    starter::{self, State},
 };
 use script::{Action, Script};
 use sound::Sound;
@@ -30,7 +31,7 @@ const USAGE: &str = "usage: invis-vm [--deterministic] [--trace FILE] [--disk IM
                 [--net SOCKET] [--stop-after-writes N]
                 [--screen WIDTHxHEIGHT] [--script FILE] [--pictures DIRECTORY]
                 [--sound FILE.wav]
-                PROGRAM.i [[NAME=]MODULE...]";
+                [--boot IMAGE | PROGRAM.i] [[NAME=]MODULE...]";
 
 /// Typing this (Ctrl-]) at a terminal stops the VM, since Ctrl-C goes to InvisOS.
 const STOP_KEY: u8 = 0x1d;
@@ -296,6 +297,46 @@ impl Disk {
     }
 }
 
+/// The disk that a PC boots from, and what it said at the last start.
+struct Boot {
+    disk: Disk,
+    state: State,
+}
+
+impl Boot {
+    fn open(path: &str) -> Result<Self, String> {
+        let state = State { machine: 0, place: 0, job: 0, kernels: [0; 2], rescue: 0, undo: 0 };
+        let mut boot = Boot { disk: Disk::open(path)?, state };
+        boot.choose().map_err(|e| format!("{path}: {e}"))?;
+        Ok(boot)
+    }
+
+    /// Decides which kernel to start, and writes that down.
+    fn choose(&mut self) -> Result<(), String> {
+        let (mut block, at) = ([0; BLOCK_SIZE], starter::STATE * BLOCK_SIZE as u64);
+        self.disk.file.read_exact_at(&mut block, at).map_err(|e| e.to_string())?;
+        self.state = State::read(&block).ok_or("it doesn't say which kernel to start")?;
+        self.state.begin();
+        self.state.write(&mut block);
+        self.disk.file.write_all_at(&block, at).map_err(|e| e.to_string())
+    }
+
+    /// Puts the kernel in the machine's memory, and the rescue program if it is its turn.
+    fn start(&self, vm: &mut Vm) -> Result<(), String> {
+        let read = |block: u64, len: usize| {
+            let mut bytes = vec![0; len];
+            self.disk.file.read_exact_at(&mut bytes, block * BLOCK_SIZE as u64).map_err(|e| e.to_string())?;
+            Ok::<_, String>(bytes)
+        };
+        let (place, len) = self.state.kernel();
+        let text = String::from_utf8(read(place, len)?).map_err(|_| "the kernel is damaged")?;
+        let rescue = self.state.rescue().map(|len| read(starter::RESCUE, len)).transpose()?;
+        let modules: Vec<Module> =
+            rescue.iter().map(|text| Module { name: starter::RESCUE_NAME, text }).collect();
+        vm.boot(&text, &modules).map_err(|e| format!("the kernel: {e}"))
+    }
+}
+
 /// What the real-time clock says in deterministic mode: 2026-01-01, 00:00 UTC.
 const FIXED_TIME: u64 = 1_767_225_600;
 
@@ -367,8 +408,11 @@ impl Display {
 }
 
 struct Host {
+    boot: Option<Boot>,
     display: Option<Display>,
     sound: Option<Sound>,
+    /// Until when a new kernel must have said that it works
+    trial: Option<u64>,
     /// The time when the VM last asked for interrupts.
     time: u64,
     disks: Vec<Disk>,
@@ -438,7 +482,8 @@ impl Host {
     }
 
     fn disk(&self, disk: u64, block: u64) -> Option<&Disk> {
-        self.disks.get(disk as usize).filter(|d| block < d.blocks)
+        let boot = self.boot.as_ref().filter(|_| disk == starter::DISK).map(|boot| &boot.disk);
+        boot.or(self.disks.get(disk as usize)).filter(|d| block < d.blocks)
     }
 }
 
@@ -449,7 +494,16 @@ impl Devices for Host {
     }
 
     fn write_block(&mut self, disk: u64, block: u64, data: &[u8; BLOCK_SIZE]) -> Option<bool> {
-        let written = self.disk(disk, block)?.file.write_all_at(data, block * BLOCK_SIZE as u64);
+        let to = self.disk(disk, block)?;
+        if let Some(boot) = self.boot.as_ref().filter(|_| disk == starter::DISK) {
+            if !boot.state.may_write(block) {
+                return Some(false);
+            }
+        }
+        let written = to.file.write_all_at(data, block * BLOCK_SIZE as u64);
+        if disk == starter::DISK && starter::ends_trial(block, data) {
+            self.trial = None;
+        }
         if let Some(left) = &mut self.writes_left {
             *left = left.saturating_sub(1);
             if *left == 0 {
@@ -491,7 +545,7 @@ impl Devices for Host {
             }
             _ => {
                 let disk = register.checked_sub(device::DISK_SIZE).filter(|&n| n < device::DISKS)?;
-                Some(self.disks.get(disk as usize).map_or(0, |d| d.blocks))
+                Some(self.disk(disk, 0).map_or(0, |d| d.blocks))
             }
         }
     }
@@ -615,12 +669,25 @@ fn panic_message(vm: &Vm, at: u64, len: u64) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// Runs until the end, or until a new kernel's time is up: then it gives None.
+fn run_on_trial(vm: &mut Vm, host: &mut Host) -> Option<Result<u64, Trap>> {
+    while let Some(end) = host.trial {
+        match vm.step(host) {
+            Ok(None) if host.time > end => return None,
+            Ok(None) => {}
+            Ok(Some(status)) => return Some(Ok(status)),
+            Err(trap) => return Some(Err(trap)),
+        }
+    }
+    Some(vm.run(host))
+}
+
 fn run(args: &[String]) -> Result<u8, String> {
     let mut args = args.iter().map(String::as_str);
     let (mut deterministic, mut trace, mut files) = (false, None, Vec::new());
     let (mut disks, mut writes_left, mut net) = (Vec::new(), None, None);
     let (mut display, mut script, mut pictures) = (None, None, None);
-    let mut sound = None;
+    let (mut sound, mut boot) = (None, None);
     while let Some(arg) = args.next() {
         match arg {
             "--deterministic" => deterministic = true,
@@ -632,6 +699,7 @@ fn run(args: &[String]) -> Result<u8, String> {
             "--disk" if disks.len() < device::DISKS as usize => {
                 disks.push(Disk::open(args.next().ok_or(USAGE)?)?);
             }
+            "--boot" => boot = Some(Boot::open(args.next().ok_or(USAGE)?)?),
             "--net" => net = Some(args.next().ok_or(USAGE)?),
             "--screen" => display = Some(args.next().and_then(Display::new).ok_or(USAGE)?),
             "--sound" => {
@@ -660,10 +728,19 @@ fn run(args: &[String]) -> Result<u8, String> {
         }
         display.pictures = pictures.unwrap_or(".").into();
     }
+    if boot.is_some() {
+        if !files.is_empty() || disks.len() > starter::DISK as usize {
+            return Err(USAGE.into());
+        }
+        files.push("");
+    }
     let [path, module_paths @ ..] = files.as_slice() else {
         return Err(USAGE.into());
     };
-    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut text = String::new();
+    if boot.is_none() {
+        text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    }
     let mut texts = Vec::new();
     for module in module_paths {
         let (name, file) = module.split_once('=').unwrap_or(("", module));
@@ -676,13 +753,17 @@ fn run(args: &[String]) -> Result<u8, String> {
     // SAFETY: all zero bytes is a valid cache. It is too large for the stack.
     let mut cache = unsafe { Box::<Cache>::new_zeroed().assume_init() };
     let mut vm = Vm::new(&mut memory, &mut cache);
-    vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}"))?;
+    if boot.is_none() {
+        vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}"))?;
+    }
     vm.deterministic = deterministic;
     if io::stdin().is_terminal() {
         terminal_raw();
     }
     let (console, frames) = Console::new(deterministic);
     let mut host = Host {
+        boot,
+        trial: None,
         display,
         sound,
         time: 0,
@@ -701,20 +782,45 @@ fn run(args: &[String]) -> Result<u8, String> {
         let address = random & 0xfcff_ffff_ffff | 0x0200_0000_0000;
         host.cable = Some(Cable::connect(socket, address, frames)?);
     }
-    let mut result = vm.run(&mut host);
-    while let Err(Trap::Reboot) = result {
-        vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}"))?;
-        host.started = Instant::now();
-        host.time = 0;
-        if let Some(sound) = &mut host.sound {
-            sound.restart();
+    let mut first = true;
+    let result = loop {
+        // --boot with a new kernel: the old one comes back unless this one says that it works.
+        let started = match &mut host.boot {
+            Some(boot) => {
+                if !first {
+                    boot.choose().map_err(|e| format!("the boot disk: {e}"))?;
+                }
+                host.trial = boot.state.on_trial().then_some(starter::PATIENCE);
+                boot.start(&mut vm)
+            }
+            None if first => Ok(()),
+            None => vm.boot(&text, &modules).map_err(|e| format!("{path}: {e}")),
+        };
+        if !first {
+            host.started = Instant::now();
+            host.time = 0;
+            if let Some(sound) = &mut host.sound {
+                sound.restart();
+            }
+            if let Some(cable) = &mut host.cable {
+                cable.on = false; // until the driver is there again
+            }
+            host.console.frames.clear();
         }
-        if let Some(cable) = &mut host.cable {
-            cable.on = false; // until the driver is there again
-        }
-        host.console.frames.clear();
-        result = vm.run(&mut host);
-    }
+        first = false;
+        let failed = match started {
+            Err(why) if host.trial.is_none() => return Err(why),
+            Err(why) => why,
+            Ok(()) => match run_on_trial(&mut vm, &mut host) {
+                Some(Err(Trap::Reboot)) => continue,
+                Some(result) if host.trial.is_none() => break result,
+                Some(result) => format!("it stopped: {result:?}"),
+                None => "it took too long".into(),
+            },
+        };
+        let _ = host.output.flush();
+        eprintln!("invis-vm: the new InvisOS doesn't work, so the old one comes back: {failed}");
+    };
     terminal_restore();
     host.output.flush().map_err(|e| format!("console: {e}"))?;
     if let Some(sound) = host.sound {

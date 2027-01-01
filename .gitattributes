@@ -31,5 +31,6 @@ tests/screen/coven/files/* -text
 
 # Packages: packed files under their checksums, and a list whose every byte is signed
 reliquary/* binary
+rebirth/* binary
 tests/disk/relics/files/* binary
 tests/disk/reburial/files/* binary

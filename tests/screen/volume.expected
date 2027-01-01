@@ -1,7 +1,7 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 3663 frames free
+[kernel] 3200 frames free
 seance calm
 $ seance calm
 $ seance calm
 $ exit
-[kernel] every process has ended; 3663 frames free
+[kernel] every process has ended; 3200 frames free

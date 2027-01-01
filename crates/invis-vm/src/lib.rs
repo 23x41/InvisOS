@@ -9,6 +9,7 @@ mod cache;
 mod draw;
 mod float;
 pub mod guest;
+pub mod starter;
 mod triangles;
 pub use cache::Cache;
 pub use draw::Screen;

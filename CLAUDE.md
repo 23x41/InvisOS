@@ -18,7 +18,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 1. `docs/PLAN.md`: the owner's plan and the source of truth. Sections 1-14 are the
    original, word for word; sections 15 and 16 were added at the owner's request and
    win where they differ. Do not edit it unless the owner asks.
-2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q37 are decided. Other
+2. `docs/OPEN_QUESTIONS.md`: gaps in the plan. Q1-Q13, Q16-Q37 and Q39 are decided. Other
    recommendations are not approved; settle them before the phase that needs them.
 3. `docs/ROADMAP.md`: phases and acceptance tests. Work in order and tick a box
    only when its test passes.
@@ -105,6 +105,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/ouija_test.py` | Every command of `ouija`, between two VMs with that cable; part of `make test` |
 | `scripts/tether_test.py` | `userspace/lib/tether.veil`, which games for two use, between two VMs with that cable; part of `make test` |
 | `scripts/enlarge_test.py` | `/sbin/enlarge`, stopped after every disk write; part of `make test` |
+| `scripts/rebirth_test.py`, `scripts/rebirth_box_test.py` | `/sbin/rebirth` with good and bad releases, stopped after disk writes, and once in QEMU on `crates/invis-box`; part of `make test` |
 | `scripts/guest_test.py` | Guests, in QEMU on `crates/invis-box`; part of `make test`, skipped without KVM on an AMD processor |
 | `scripts/sound_test.py` | The AC'97 card of `crates/invis-box`, in QEMU, sample by sample; part of `make test`, skipped without KVM |
 | `scripts/systems_test.py` | CATG64 and PwnSlopSy as guests; part of `make test`, skipped without `images/guests.img` or `INVISOS_GUESTS` |
@@ -122,6 +123,7 @@ for Veil (Q30), written in Veil, are done, and so are booting in VirtualBox with
 | `scripts/pages.py` | Makes the trees of `tests/disk/skeletons` with `html5lib`, and the tables of `signs.veil`; run by hand |
 | `packages/` | Programs that aren't part of InvisOS: `NAME/` has `NAME.veil`, `NAME.i`, `about` (version, then one line), `root/`, other files by their paths, and maybe `library`, modules of `userspace/lib` to bring along |
 | `reliquary/` | What `relic` downloads from GitHub's `main`: packed files and the signed list, made by `make reliquary`; never edit those |
+| `rebirth/` | The last release of InvisOS, which `/sbin/rebirth` downloads the same way, made by `make rebirth`; never edit it. It is a release, so it may be older than the source |
 | `userspace/etc/trust` | The authorities for HTTPS, made by `make trust` from Debian's `ca-certificates`; installed as `/etc/trust` |
 | `scripts/virtualbox_test.py` | Boots a temporary VirtualBox machine and types at it; run by hand, it needs a connection |
 | `scripts/virtualbox_sound_test.py` | Records what the sound card of a temporary VirtualBox machine plays, and looks for gaps; run by hand |
@@ -149,6 +151,7 @@ If you change them, update `.gitattributes` and `.editorconfig` too.
 - `make virtualbox`: boot in VirtualBox from the same disk, in a machine called `InvisOS`, made if there is none
 - `make ova`: make `build/InvisOS.ova`, a VirtualBox machine with a new disk and no accounts, for GitHub's releases
 - `make reliquary`: publish `packages/`; raise the version in `about` first. It needs the owner's key, `~/.config/invisos/reliquary.pem`, which never goes into the repository
+- `make rebirth ABOUT="what is new"`: publish the kernel, programs and source as they are, for `/sbin/rebirth`; only after `make test`. It needs the same key. If the kernel needs more of the VM than the last `.ova` has, raise `MACHINE` in `starter.rs`
 - `make trust`: renew `userspace/etc/trust`, when Debian's `ca-certificates` is newer
 - `make manual`: rebuild `MANUAL/InvisOS_Manual.pdf`; needs Python-Markdown and WeasyPrint
 - `make hooks`: turn on the pre-commit hook, once per clone

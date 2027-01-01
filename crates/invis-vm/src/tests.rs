@@ -911,3 +911,42 @@ fn bytes_that_belong_to_a_block_go_there_and_back() {
     assert!(vm.guest(0x5000, BLOCK as u64, &mut Mirror));
     assert_eq!(vm.load(0x5000 + 0x800 - 0x400 - 8, 8), Ok(0x0102_0304_0506_0708));
 }
+
+#[test]
+fn starter_goes_back_unless_told_that_it_works() {
+    use starter::{PLACE_BLOCKS, PLACES, RESCUE, RESCUE_BLOCKS, STATE, State, ends_trial, job};
+    let mut block = [0; BLOCK_SIZE];
+    assert_eq!(State::read(&block), None);
+    let mut state = State { machine: 0, place: 0, job: job::CHANGE, kernels: [5, 6], rescue: 7, undo: 0 };
+    state.write(&mut block);
+    assert_eq!(State::read(&block), Some(state));
+    state.begin();
+    assert_eq!((state.kernel(), state.rescue(), state.machine), ((PLACES[0], 5), Some(7), starter::MACHINE));
+    // What the rescue program writes after its work
+    (state.place, state.job) = (1, job::TRIAL);
+    state.begin();
+    assert_eq!((state.kernel(), state.rescue(), state.on_trial()), ((PLACES[1], 6), None, true));
+    state.write(&mut block);
+    assert!(!ends_trial(STATE, &block));
+    let works = State { job: job::NONE, undo: 1, ..state };
+    works.write(&mut block);
+    assert!(ends_trial(STATE, &block) && !ends_trial(STATE + 1, &block));
+    let mut later = works;
+    later.begin();
+    assert_eq!(later, works);
+    // Nobody said so: the old one, until its files are back
+    for _ in 0..2 {
+        state.begin();
+        assert_eq!((state.kernel(), state.rescue(), state.on_trial()), ((PLACES[0], 5), Some(7), false));
+    }
+    for (at, may) in [(0, false), (STATE - 1, false), (STATE, true), (PLACES[0], false), (PLACES[1] - 1, false),
+                      (PLACES[1], true), (PLACES[1] + PLACE_BLOCKS - 1, true), (RESCUE, true)] {
+        assert_eq!(state.may_write(at), may, "block {at}");
+    }
+    assert!(PLACES[1] == PLACES[0] + PLACE_BLOCKS && RESCUE == PLACES[1] + PLACE_BLOCKS && RESCUE + RESCUE_BLOCKS <= 4096);
+    for wrong in [State { place: 2, ..works }, State { job: 5, ..works }, State { rescue: 1 << 40, ..works },
+                  State { kernels: [1 << 40, 0], ..works }] {
+        wrong.write(&mut block);
+        assert_eq!(State::read(&block), None);
+    }
+}

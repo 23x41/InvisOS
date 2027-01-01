@@ -102,12 +102,13 @@ sbin/mkfs
 sbin/mknod
 sbin/module
 sbin/net
+sbin/rebirth
 sbin/setup
 sbin/ward
 $ /test/same /tmp/bin /bin
 88 files are the same
 $ /test/same /tmp/sbin /sbin
-14 files are the same
+15 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp
 /tmp/bin/cat /tmp/bin/cp differ: byte 42
 $ rebuild asm ld sh init
@@ -117,7 +118,7 @@ bin/sh
 sbin/init
 $ ls -l /bin/sh /sbin/init
 -r-xr-xr-x 1 0 0 1021416 /bin/sh
--r-xr-xr-x 1 0 0 156720 /sbin/init
+-r-xr-xr-x 1 0 0 158664 /sbin/init
 $ exit
 [kernel] every process has ended; 16002 frames free
 [kernel] InvisOS, 65536 KiB of memory

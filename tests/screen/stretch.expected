@@ -1,9 +1,9 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 3652 frames free
+[kernel] 3189 frames free
 /test/stretch
 $ /test/stretch
 an empty part: 22
 one too large: 22
 
 $ exit
-[kernel] every process has ended; 3652 frames free
+[kernel] every process has ended; 3189 frames free

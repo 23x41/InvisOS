@@ -1,6 +1,6 @@
 //! InvisOS without Linux: the virtual machine's core with drivers for the PC that
 //! VirtualBox imitates. The first IDE disk holds this program and the kernel, as
-//! scripts/box_disk.py puts them there; the others are InvisOS's disks 0, 1 and 2.
+//! scripts/box_disk.py puts them there, and is InvisOS's disk 3; the others are its disks 0, 1 and 2.
 //!
 //! One thing happens at a time. Interrupts only wake the processor from `cpu::sleep`; the
 //! drivers look at their hardware every millisecond, and whenever the machine is idle.
@@ -20,8 +20,9 @@ use core::fmt::Write;
 use cpu::Clock;
 use disk::{Disk, SECTOR};
 use invis_vm::{
-    BLOCK_SIZE, CONSOLE_IRQ, Cache, Devices, FRAME_SIZE, MEMORY_SIZE, NETWORK_IRQ,
+    BLOCK_SIZE, CONSOLE_IRQ, Cache, Devices, FRAME_SIZE, MEMORY_SIZE, Module, NETWORK_IRQ,
     POINTER_IRQ, SOUND_BLOCK, SOUND_IRQ, Trap, Vm, device,
+    starter::{self, State, job},
 };
 use guest::Guests;
 use invis_vm::guest::{DATA, Fields, field, what};
@@ -32,7 +33,9 @@ use sound::Sound;
 
 /// The text of kernel.i.
 const KERNEL: usize = 0x40_0000;
-const KERNEL_ROOM: usize = 0xc0_0000;
+/// The text of the rescue program, behind the longest kernel.
+const RESCUE: usize = KERNEL + starter::PLACE_BLOCKS as usize * BLOCK_SIZE;
+const _: () = assert!(RESCUE + starter::RESCUE_BLOCKS as usize * BLOCK_SIZE <= MEMORY);
 /// The machine's memory, and behind it the cache of the virtual machine.
 const MEMORY: usize = 0x100_0000;
 const CACHE: usize = MEMORY + MEMORY_SIZE;
@@ -47,6 +50,9 @@ const FLUSH: u32 = 16;
 const WHEEL: isize = 3;
 /// Nanoseconds to let go of a key before a restart.
 const LET_GO: u64 = 300_000_000;
+/// Nanoseconds to ask whether the old InvisOS should come back, and to read why a new one failed.
+const ASK: u64 = 1_500_000_000;
+const READ: u64 = 10_000_000_000;
 /// Nanoseconds to wait for a network cable.
 const CABLE: u64 = 6_000_000_000;
 
@@ -56,7 +62,11 @@ struct Host {
     keyboard: Keyboard,
     card: Option<Card>,
     sound: Option<Sound>,
-    disks: [Option<Disk>; 3],
+    /// The last one is the disk we came from.
+    disks: [Option<Disk>; 4],
+    starter: State,
+    /// Until when a new kernel must have said that it works
+    trial: Option<u64>,
     guests: Guests,
     /// The card is on and has room: asking it takes long, so it is asked now and then.
     sound_room: bool,
@@ -73,6 +83,9 @@ impl Host {
 
     /// Looks at the keyboard and the mouse.
     fn look(&mut self) {
+        if self.trial.is_some_and(|end| self.clock.now() > end) {
+            trial_failed(&mut self.screen, &self.clock, format_args!("it took too long"));
+        }
         self.look_at_sound();
         let typed = self.keyboard.waiting();
         self.keyboard.poll();
@@ -244,7 +257,15 @@ impl Devices for Host {
     }
 
     fn write_block(&mut self, disk: u64, block: u64, data: &[u8; BLOCK_SIZE]) -> Option<bool> {
-        Some(self.disk(disk, block)?.write(block * BLOCK_SECTORS, data))
+        let to = *self.disk(disk, block)?;
+        if disk == starter::DISK && !self.starter.may_write(block) {
+            return Some(false);
+        }
+        let written = to.write(block * BLOCK_SECTORS, data);
+        if written && disk == starter::DISK && starter::ends_trial(block, data) {
+            self.trial = None;
+        }
+        Some(written)
     }
 
     fn play(&mut self, samples: &[u8; SOUND_BLOCK]) -> bool {
@@ -326,24 +347,63 @@ fn give_up(screen: &mut Screen, why: core::fmt::Arguments) -> ! {
     cpu::stop()
 }
 
-unsafe extern "C" {
-    static kernel_sector: u32;
-    static kernel_bytes: u32;
-}
-
-/// Reads the kernel from the disk we came from.
-fn load_kernel(disk: &Disk) -> Result<&'static str, &'static str> {
-    let (sector, len) = unsafe { (u64::from(kernel_sector), kernel_bytes as usize) };
-    if len > KERNEL_ROOM {
-        return Err("the kernel is too large");
-    }
-    let room = unsafe { core::slice::from_raw_parts_mut(KERNEL as *mut u8, len.next_multiple_of(SECTOR)) };
+/// Reads a file of `len` bytes from the disk we came from to `address`.
+fn load(disk: &Disk, block: u64, len: usize, address: usize) -> Result<&'static [u8], &'static str> {
+    // SAFETY: the two places that this is called with have room for the longest that a state can have.
+    let room = unsafe { core::slice::from_raw_parts_mut(address as *mut u8, len.next_multiple_of(SECTOR)) };
     for (i, part) in room.chunks_mut(BLOCK_SIZE).enumerate() {
-        if !disk.read(sector + BLOCK_SECTORS * i as u64, part) {
+        if !disk.read((block + i as u64) * BLOCK_SECTORS, part) {
             return Err("the kernel can't be read from the disk");
         }
     }
-    core::str::from_utf8(&room[..len]).map_err(|_| "the kernel is damaged")
+    Ok(&room[..len])
+}
+
+/// Decides which kernel to start, and writes that down.
+fn choose(disk: &Disk, clock: &Clock, keyboard: &mut Keyboard, screen: &mut Screen) -> Result<State, &'static str> {
+    let mut block = [0; BLOCK_SIZE];
+    if !disk.read(starter::STATE * BLOCK_SECTORS, &mut block) {
+        return Err("the disk can't be read");
+    }
+    let found = State::read(&block).ok_or("the disk doesn't say which kernel to start")?;
+    let mut state = found;
+    state.begin();
+    if state.undo == 1 && state.job == job::NONE {
+        let _ = writeln!(screen, "Press u now to go back to the InvisOS before the last update.");
+        screen.flush();
+        let end = clock.now() + ASK;
+        while clock.now() < end {
+            keyboard.poll();
+            while let Some(byte) = keyboard.take() {
+                if byte == b'u' && state.job == job::NONE {
+                    state.go_back();
+                }
+            }
+            cpu::sleep();
+        }
+    }
+    if state.on_trial() {
+        let _ = writeln!(screen, "Trying the new InvisOS. If it doesn't work, the old one comes back.");
+    }
+    state.write(&mut block);
+    if state != found && !disk.write(starter::STATE * BLOCK_SECTORS, &block) {
+        return Err("the disk can't be written");
+    }
+    Ok(state)
+}
+
+/// The new InvisOS failed its trial: the next start takes the old one.
+fn trial_failed(screen: &mut Screen, clock: &Clock, why: core::fmt::Arguments) -> ! {
+    if screen.drawing {
+        screen.draw(false);
+    }
+    let _ = writeln!(screen, "\ninvis-box: {why}\ninvis-box: the new InvisOS doesn't work, so the old one comes back.");
+    screen.flush();
+    let end = clock.now() + READ;
+    while clock.now() < end {
+        cpu::sleep();
+    }
+    cpu::reset()
 }
 
 #[unsafe(no_mangle)]
@@ -357,10 +417,15 @@ extern "C" fn box_main() -> ! {
     let Some(first) = Disk::find(0) else {
         give_up(&mut screen, format_args!("there is no first IDE disk"));
     };
-    let text = match load_kernel(&first) {
-        Ok(text) => text,
+    let (clock, mut keyboard) = (Clock::new(), Keyboard::new());
+    let starter = match choose(&first, &clock, &mut keyboard, &mut screen) {
+        Ok(state) => state,
         Err(why) => give_up(&mut screen, format_args!("{why}")),
     };
+    let trial = starter.on_trial().then(|| clock.now() + starter::PATIENCE);
+    let (place, len) = starter.kernel();
+    let text = load(&first, place, len, KERNEL);
+    let rescue = starter.rescue().map_or(Ok(&[][..]), |len| load(&first, starter::RESCUE, len, RESCUE));
     let memory = unsafe { core::slice::from_raw_parts_mut(MEMORY as *mut u8, MEMORY_SIZE) };
     // SAFETY: all zero bytes is a valid cache, and nothing else is there.
     let cache = unsafe {
@@ -368,17 +433,28 @@ extern "C" fn box_main() -> ! {
         &mut *(CACHE as *mut Cache)
     };
     let mut vm = Vm::new(memory, cache);
-    if let Err(why) = vm.boot(text, &[]) {
-        give_up(&mut screen, format_args!("the kernel: {why}"));
+    let started = text.and_then(|text| {
+        let module = [Module { name: starter::RESCUE_NAME, text: rescue? }];
+        let modules = if starter.rescue().is_some() { &module[..] } else { &[] };
+        let text = core::str::from_utf8(text).map_err(|_| "the kernel is damaged")?;
+        vm.boot(text, modules).map_err(|_| "the kernel isn't a program")
+    });
+    if let Err(why) = started {
+        if trial.is_some() {
+            trial_failed(&mut screen, &clock, format_args!("{why}"));
+        }
+        give_up(&mut screen, format_args!("{why}"));
     }
     vm.deterministic = false; // real time, not a count of instructions
     let mut host = Host {
-        clock: Clock::new(),
+        clock,
         screen,
-        keyboard: Keyboard::new(),
+        keyboard,
         card: Card::find(),
         sound: Sound::find(),
-        disks: [1, 2, 3].map(Disk::find),
+        disks: [1, 2, 3, 0].map(Disk::find),
+        starter,
+        trial,
         guests: Guests::new((CACHE + size_of::<Cache>()) as u64, cpu::memory_size()),
         sound_room: false,
         steps: 0,
@@ -387,6 +463,9 @@ extern "C" fn box_main() -> ! {
     };
     let result = vm.run(&mut host);
     host.screen.flush();
+    if host.trial.is_some() && !matches!(result, Err(Trap::Reboot)) {
+        trial_failed(&mut host.screen, &host.clock, format_args!("it stopped: {result:?}"));
+    }
     match result {
         Ok(0) => cpu::power_off(),
         Ok(status) => give_up(&mut host.screen, format_args!("stopped with status {status}")),

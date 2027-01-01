@@ -131,10 +131,8 @@ gdt_pointer: .word gdt_pointer - gdt - 1
 
     # Filled in by scripts/box_disk.py.
     .org boot_start + 432
-    .global kernel_sector, kernel_bytes, screen_size
+    .global screen_size
 vm_sectors:     .long 0
-kernel_sector:  .long 0
-kernel_bytes:   .long 0
 screen_size:    .word 0, 0, 0
     .org boot_start + 510
     .word 0xaa55

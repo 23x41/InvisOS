@@ -558,9 +558,51 @@ sockets. `crates/invis-box` is the other host: it gives it the hardware of a PC,
 
 `crates/invis-box` runs the same core on a PC as VirtualBox imitates it, started by its BIOS. The first IDE
 disk is for that only, and `scripts/box_disk.py` makes it: the boot sector, the rest of the program, then
-`kernel.i`. The boot sector has three 4-byte numbers at offset 432: how many more sectors the program has, the
-kernel's first sector, and its length in bytes. Then, in 2 bytes each, come the screen's width and height, and how many
-times larger its letters are. The other three IDE disks are InvisOS's disks 0, 1 and 2.
+which kernel to start, and `kernel.i`. The boot sector has numbers at offset 432: in 4 bytes how many more sectors the program
+has, then, in 2 bytes each, the screen's width and height, and how many times larger its letters are. The other three IDE disks are
+InvisOS's disks 0, 1 and 2, and this one is disk 3.
+
+#### Updates
+
+The boot disk has 16 MiB. `crates/invis-vm/src/starter.rs` decides what to start, for `invis-box` and for `invis-vm --boot IMAGE`,
+which starts from such a disk on Linux, for tests. `/sbin/rebirth` is the other side.
+
+| Block | Contents |
+| --- | --- |
+| 0 | The boot sector and its program, up to 508 KiB |
+| 127 | The state: 8-byte fields, all in the first sector, so that a write changes all of them or none |
+| 128, 1664 | Two places for kernels, 1536 blocks each |
+| 3200 | The rescue program, up to 768 blocks: the `/sbin/rebirth` that got the update ready |
+
+| Offset in block 127 | Field |
+| --- | --- |
+| 0 | `InvisBt1` |
+| 8 | What the machine can do, 1 so far. `invis-box` writes it at each start. A release says what it needs |
+| 16 | Which kernel to start: 0 or 1 |
+| 24 | The job, see below |
+| 32, 40 | The bytes of each kernel, 0 if there is none |
+| 48 | The bytes of the rescue program |
+| 56 | 1 if the other kernel and its files can come back |
+
+| Job | At the start | Next |
+| --- | --- | --- |
+| 0 none | Starts the kernel. If the other one can come back, the key `u` within 1.5 seconds changes to it with job 4 | |
+| 1 change | Starts the kernel with the rescue program as the boot module `/sbin/init`, which puts the new files in | 2 with the other kernel; 4 if a file can't be written |
+| 2 trial | Writes job 3, then starts the kernel | |
+| 3 trying | The trial began and never ended: takes the other kernel, with job 4 | `rebirth boot`, which init runs, writes 0 during the trial |
+| 4 undo | Starts the kernel with the rescue program, which puts the old files back | 0 |
+
+A trial also ends if the kernel traps, panics or halts, or after 5 minutes; then the machine restarts. Jobs 1 and 4 can be stopped
+anywhere and begin again. InvisOS can read all of this disk, but writing fails for what lies before block 127 and for the place of the kernel that runs.
+
+`rebirth begin` gets everything ready before it writes job 1. In `/lib/rebirth`, `list` is the last list, `here` the number of this release and what it is,
+`plan` a line for each file that changes: its path, then for the new and the old one its mode plus 1 in decimal and its form. `new/N` and `old/N` are
+those of line N, from 0. Forms: `b` its bytes, `g` its groups, a byte each, `z` and `y` those packed by zlib, and `-` no file.
+
+The list of a release is text. Its first line is `seal` and the signature of the rest, as in `reliquary/list` (ECDSA on P-256 with SHA-256, 128 digits). Then come `InvisOS rebirth 1`,
+`number N`, `machine N`, `about TEXT`, `kernel SUMS`, and for each file `file KIND FORM PATH SUMS`, where KIND is `program`, `plain` or `master` (runs as its owner) and FORM
+is `groups` or `bytes`. `gone PATH` names a file that older releases had. SUMS are the size and SHA-256 in that form, then those of the packed file, whose name that hash is.
+Lines with another first word are skipped.
 
 | Physical address | Contents |
 | --- | --- |

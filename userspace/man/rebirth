@@ -1,0 +1,19 @@
+rebirth [list]: a newer InvisOS in the place of this one, and the old one back if the new one is no good.
+
+  rebirth           which InvisOS this is, and which is the newest that we know of
+  rebirth gather    asks for the newest one
+  rebirth begin     fetches what is new in it and gets everything ready; halt -r then puts it in
+  rebirth undo      brings the old one back, at the next halt -r; or calls off one that hasn't begun
+
+Only root may do the last three. It works where InvisOS starts from a disk of its own, as in VirtualBox. On Linux, git
+pull and make run do the same.
+
+The new kernel gets a place of its own beside the old one, and of every file that changes the old one is kept. Files are
+only changed while the old kernel runs and nothing else does. Then the new InvisOS is on trial: if it doesn't come up
+within five minutes, or stops, the next start is the old one again, with its files. The machine may lose its power at
+any moment: it carries on where it was. While the old one can come back, the machine also asks for a key at its start,
+u, for when the new one is too broken to type rebirth undo.
+
+Accounts, settings and your own files stay as they are, but source in /src that you changed is replaced; undo brings it
+back. The list comes from the repository of InvisOS and is signed, as that of relic is. /etc/rebirth can name another
+address and key, as /etc/reliquary does there.

@@ -139,6 +139,7 @@ make check
 | `make userspace` | Links the shell and utilities into `build/root` |
 | `make run` | Boots InvisOS to the shell, from a disk image it makes the first time. Ctrl-] stops it |
 | `make reliquary` | Publishes what is in `packages/`: packs it and signs the list, with the owner's key |
+| `make rebirth ABOUT="..."` | Makes a release that InvisOS in VirtualBox can renew itself with, signed with the same key |
 | `make trust` | Renews the list of authorities for HTTPS, from Debian's package `ca-certificates` |
 | `make manual` | Rebuilds the manual PDF from `docs/manual/` |
 | `make hooks` | Turns on the pre-commit hook, once per clone |
@@ -264,6 +265,9 @@ This makes a VirtualBox machine called `InvisOS`, the first time, and starts it.
 it: the VM itself starts from the boot sector and has its own drivers for the screen, keyboard, disks, clock
 and network card. It uses the same disk as `make run`, so your files are there too; only one
 of the two can run at a time. Type `halt` as root to turn it off.
+
+There InvisOS can also renew itself: as root, `rebirth begin` fetches a new version and `halt -r` puts it in. If the new one doesn't
+start, the old one comes back by itself, and `rebirth undo` brings it back at any time after that.
 
 The screen has 1600 × 900 pixels. `INVISOS_SCREEN=1920x1080x2 make virtualbox` gives another size, here with letters twice as
 large. To scroll with the mouse wheel, click in the window first; the right Ctrl key lets the mouse go again. Shift with

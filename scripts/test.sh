@@ -94,6 +94,11 @@ else
     fail "manual"
 fi
 
+if [ ! -d rebirth ] || python3 scripts/rebirth.py --check; then
+    ok "the last release is whole and signed"
+else
+    fail "rebirth"
+fi
 if python3 scripts/reliquary.py --check; then
     ok "the packages are published as they are here"
 else
@@ -394,6 +399,10 @@ else
     guests=$!
     timeout 300 python3 scripts/systems_test.py >"$tmp/systems" 2>&1 &
     systems=$!
+    timeout 900 python3 scripts/rebirth_test.py "$vm" "$tmp/kernel.i" "$tmp/root" target/debug >"$tmp/reborn" 2>&1 &
+    reborn=$!
+    timeout 300 python3 scripts/rebirth_box_test.py >"$tmp/reborn-box" 2>&1 &
+    reborn_box=$!
     cp "$tmp/net-disk" "$tmp/enlarge-disk"
     timeout 900 python3 scripts/enlarge_test.py "$vm" "$tmp/kernel.i" "$tmp/root" "$tmp/enlarge-disk" >"$tmp/enlarged" 2>&1 &
     enlarged=$!
@@ -406,6 +415,16 @@ else
         ok "a larger disk: $(tail -n 1 "$tmp/enlarged")"
     else
         fail "a larger disk: $(cat "$tmp/enlarged")"
+    fi
+    if wait "$reborn"; then
+        ok "a new InvisOS, or the old one again: $(tail -n 1 "$tmp/reborn")"
+    else
+        fail "a new InvisOS: $(tail -n 30 "$tmp/reborn")"
+    fi
+    if wait "$reborn_box"; then
+        ok "the same without Linux: $(tail -n 1 "$tmp/reborn-box")"
+    else
+        fail "a new InvisOS without Linux: $(tail -n 30 "$tmp/reborn-box")"
     fi
     if wait "$ouija"; then
         ok "two machines use ouija"

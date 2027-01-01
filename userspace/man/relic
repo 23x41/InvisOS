@@ -16,4 +16,4 @@ A relic's files are only put in their places when all of them have come and are 
 replaced. If the machine stops halfway, relic check says so, and adding it again makes it whole.
 
 /lib/relics has the last list, and in here/ what belongs to each relic. Who wants relics from somewhere else writes
-/etc/reliquary, with an address and the public key there, in hexadecimal.
+/etc/reliquary, with an address and the public key there, in hexadecimal. A directory of this machine is an address too.

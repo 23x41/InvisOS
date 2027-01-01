@@ -1,4 +1,4 @@
-.PHONY: check build test invis kernel userspace run enlarge virtualbox ova manual trust reliquary hooks clean
+.PHONY: check build test invis kernel userspace run enlarge virtualbox ova manual trust reliquary rebirth hooks clean
 
 check:
 	./scripts/check.sh
@@ -43,6 +43,11 @@ manual:
 # Packs and signs what is in packages/, for relic. Only with the owner's key.
 reliquary: build
 	python3 scripts/reliquary.py
+
+# Makes a release of what is here, for InvisOS to renew itself. Only with the owner's key.
+rebirth: kernel userspace
+	@[ -n "$(ABOUT)" ] || { echo 'rebirth: say what is new: make rebirth ABOUT="a better kernel"' >&2; exit 1; }
+	python3 scripts/rebirth.py "$(ABOUT)"
 
 # Renews the list of authorities for HTTPS, from Debian's package ca-certificates.
 trust:

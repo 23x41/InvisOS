@@ -3,7 +3,7 @@
 
 Usage: reliquary.py            makes reliquary/, signed with the owner's key (make reliquary)
        reliquary.py --check    says whether reliquary/ holds together (part of make test)
-       reliquary.py --key      makes a new key and shows its public half, which relic.veil must have
+       reliquary.py --key      makes a new key and shows its public half, which bequest.veil must have
        reliquary.py --tests    makes the cases of tests/disk/relics, with a key that is no secret
 
 Each directory packages/NAME/ is a package: NAME.veil and NAME.i, a file `about` with two lines, its
@@ -90,9 +90,9 @@ def public_half(key):
 
 
 def built_in_key():
-    """The public key that relic has in it"""
-    found = re.search(r'"(04[0-9a-f]{128})"', veil.show((ROOT / "userspace/bin/relic.veil").read_text("utf-8")))
-    return found[1] if found else sys.exit("reliquary: relic.veil has no key")
+    """The public key that relic and rebirth have in them"""
+    found = re.search(r'"(04[0-9a-f]{128})"', veil.show((ROOT / "userspace/lib/bequest.veil").read_text("utf-8")))
+    return found[1] if found else sys.exit("reliquary: bequest.veil has no key")
 
 
 def sha(data):

@@ -348,6 +348,14 @@ Part 8 of the plan in Q37 says: a package manager with signed packages and a lis
 SHA-256 and is signed by one key (ECDSA on P-256, which InvisOS can check already). The private key is only on the owner's computer. Packages
 don't depend on each other, because programs have the library in them, and there is no expiry date: a list that is withheld isn't noticed.
 
+### Q39. How does InvisOS renew itself? (Phase 4)
+Part 8 of the plan in Q37 also says: safe system updates that keep the old kernel, so that a bad one can be undone. On Linux `git pull` and `make run`
+do that, and InvisOS can't see its kernel. In VirtualBox the kernel is on a boot disk.
+**Decided (2027-01-01):** InvisOS sees the boot disk, which has places for two kernels, and goes back to the old one by itself if the new one doesn't start.
+**Built so:** `rebirth` fetches a release from `rebirth/` in the repository, signed with the key of Q38. Programs and kernel belong together, so the old files are
+kept too, and both come back together. Files are only changed by the old `rebirth`, started in the place of init while nothing else runs. The
+machine itself, `invis-box`, isn't renewed: a bad one couldn't be undone. A release that needs a newer one says so, and then a new `InvisOS.ova` is needed.
+
 ### Q14. What happens to visible `.iasm` once everything is invisible? (Phase 5)
 People need some readable view to edit, but if `.iasm` stays the form they write, the
 real source is still visible. Disassembling `.i` alone loses label names and comments.

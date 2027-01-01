@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Check that .i files hold only the three characters and have their source beside them,
 that .veil files hold Veil, and that every other text file holds no invisible characters at
-all. PDFs, pictures and packed files (reliquary/) are not text."""
+all. PDFs, pictures and packed files (reliquary/ and rebirth/) are not text."""
 import os
 import sys
 from pathlib import Path
 
 import veil
 
-SKIP = {".git", "target", "build", "images", "reliquary", "__pycache__"}
+SKIP = {".git", "target", "build", "images", "reliquary", "rebirth", "__pycache__"}
 ALPHABET = set(map(chr, (0x200B, 0x200C, 0x200D)))
 # Also the characters of the first alphabet, which are just as hard to see.
 HIDDEN = ALPHABET | set(map(chr, (0x2060, 0xFEFF, 0x180E)))
