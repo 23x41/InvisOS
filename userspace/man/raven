@@ -1,0 +1,13 @@
+raven: reads the mail on a server (IMAP, RFC 3501), always through encryption. It can't send any.
+
+  raven                     the window; the first time it asks for the server and the name there
+  raven show FILE           a letter that was saved as a file, as text
+  raven forget              the server and the name are asked for again
+
+The password is asked for each time and is only in memory. Many servers want one that was made for a program, not the usual one.
+
+In the list: the arrows choose, Enter opens a letter, Left and Right go to another folder, r looks for new ones.
+In a letter: the arrows, Page Up and Page Down move, n and p open the next and the one before, s saves what is attached in
+downloads, and Escape goes back. In both: m says that it wasn't read, or was, and Delete puts it into the bin of the server.
+
+Letters stay on the server; only the newest 200 of a folder are shown. Pictures and pages that a letter names are never fetched.

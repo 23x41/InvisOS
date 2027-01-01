@@ -1,0 +1,14 @@
+From: cut@example.org
+Subject: =?utf-8?B?Y3V0
+Content-Type: multipart/mixed; boundary="=_x(1)"
+
+What nobody sees.
+--=_x(1)
+Content-Type: text/plain; charset=utf-8
+
+First part.
+--=_x(1)
+Content-Type: application/pdf; name*=UTF-8''caf%C3%A9%20%2F..%2Fx.pdf
+Content-Transfer-Encoding: base64
+
+SGVsbG8gdGhlcmUs

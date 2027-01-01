@@ -11,6 +11,7 @@ bin/chmod
 bin/chown
 bin/cmp
 bin/conjure
+bin/coven
 bin/cp
 bin/crypt
 bin/crypts
@@ -59,6 +60,7 @@ bin/possess
 bin/ps
 bin/pulse
 bin/pwd
+bin/raven
 bin/rebuild
 bin/reckon
 bin/regicide
@@ -101,7 +103,7 @@ sbin/module
 sbin/net
 sbin/setup
 $ /test/same /tmp/bin /bin
-85 files are the same
+87 files are the same
 $ /test/same /tmp/sbin /sbin
 13 files are the same
 $ cmp /tmp/bin/cat /tmp/bin/cp

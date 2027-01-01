@@ -45,7 +45,7 @@ from boot modules only:
 
 ```text
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 5606 frames free
+[kernel] 4427 frames free
 $ echo hello from InvisOS
 hello from InvisOS
 $ uname
@@ -64,7 +64,7 @@ $ echo $?
 127
 $ sleep 1
 $ exit
-[kernel] every process has ended; 5606 frames free
+[kernel] every process has ended; 4427 frames free
 ```
 
 ## Typing
@@ -844,6 +844,9 @@ since nobody can connect to it from outside. Ports below 1024 are for root.
 | `dirge -o NEW.wav FILE` | Makes a WAV file of a song or another WAV file |
 | `medium [ADDRESS or /PATH/FILE]` | [The browser](#browser), in a window of the desktop |
 | `tidings` | [News](#news) from the web, RSS and Atom, in a window of the desktop |
+| `raven` | [Mail](#mail): reads the letters on a server, in a window of the desktop. It can't send any |
+| `raven show FILE`, `raven forget` | A letter that was saved as a file, as text; asks for the server and the name again |
+| `coven [ADDRESS [NICK]]` | [A chat](#chat) with others (IRC), in a window of the desktop |
 | `tidings add ADDRESS`, `tidings drop ADDRESS`, `tidings gather`, `tidings list [all]` | The same from a shell: a new feed, one less, fetching all, and what isn't read |
 | `/sbin/login` | Asks for a name and a password, and runs that user's shell |
 | `/sbin/adduser NAME` | Makes an account, with a group of the same name and a home directory |
@@ -1287,6 +1290,54 @@ similar ones, and of a feed only the first 2 MiB count.
 
 From a shell, `tidings add`, `drop`, `gather` and `list` do the same without a window.
 
+## Mail {#mail}
+
+`raven` reads the mail that is on a server (IMAP). It can't write or send any. The first time it asks for the server, such as `imap.example.org`, and for your name there, which
+it keeps in `.raven` in your home. It asks for the password every time, and keeps it in memory only. Many servers, Google's among them, don't take your usual password
+from a program, but give you one that is made for it, in the settings of your account. Some, such as Microsoft's, take none at all, and `raven` can't be used with those.
+
+The folders are on the left, the newest 200 letters of the chosen one on the right, with a dot before those that you haven't read.
+
+| Key | In the list | In a letter |
+| --- | --- | --- |
+| Up, Down, Page Up, Page Down | Chooses a letter | Moves the text |
+| Enter, or a second click | Opens the letter | |
+| Left, Right | Goes to another folder | Goes back; opens the next one |
+| `n`, `p` | | Opens the next one, or the one before |
+| `m` | Read, or not | Not read, or read |
+| Delete | Into the bin of the server | The same |
+| `s` | | Saves what is attached in `downloads` |
+| `r` | Looks for new letters | |
+| Escape | | Goes back to the list |
+
+Every five minutes it looks for new letters, and says in the corner how many came. A letter in HTML is shown as text, with the addresses of its links in a list below;
+a click on one opens it in `medium`. **Nothing that a letter names is fetched by itself**, so nobody learns from a picture in it that you have read it. What is attached never replaces a file
+that is there already: the new one gets a number. Look twice at what strangers attach.
+
+A password is only sent with encryption (TLS 1.3 and X25519, as for [`get`](#networking)). Without it, `raven` only talks to the machine itself, `imap://127.0.0.1`. Delete needs a server that
+has a bin and can move letters; `raven` never deletes one for good. Of a letter only the first 1792 KiB come, and what is attached can only be saved if all of it fits. Letters outside ASCII become similar ones; those of
+scripts for which there is nothing similar, and of character sets other than UTF-8, Latin-1 and Windows-1252, become `?`.
+
+## A chat {#chat}
+
+`coven` is for talking with others in rooms (IRC). It asks for a server, `irc.libera.chat` if you just press Enter, and for a name to use there; it never takes that of your account.
+**Everybody in a room, and the server, see that name, what you say, and usually the network address that you come from.** What you type goes to the room that is shown. Lines that begin with `/` are commands:
+
+| Command | What it does |
+| --- | --- |
+| `/join #ROOM`, `/part` | Goes into a room; leaves the one that is shown |
+| `/msg NICK TEXT` | Says something to one person only |
+| `/me TEXT` | Says what you do |
+| `/nick NAME`, `/whois NICK` | Another name for yourself; who somebody is |
+| `/topic TEXT` | What the room is about |
+| `/server ADDRESS`, `/quote LINE`, `/quit` | Goes to another server; sends a line as it is; ends |
+
+Ctrl-N and Ctrl-P, or a click, go to another room. Up and Down bring back what you typed, Page Up and Page Down show what was said before, Tab finishes a name, and a click on
+an address opens it in `medium`. A room in which something was said has a number, and a red one if it was said to you; then a corner of the screen shows it too.
+
+The server, the name and the rooms are in `.coven` in your home, and the next time `coven` goes there at once. What was said is in memory only. Connections are encrypted (TLS 1.3 and X25519) unless the address
+begins with `irc://`. `coven` can't sign in to an account with SASL, which some servers want; where a line to a service does it, `/msg` works, but that line is on the screen.
+
 ## Other systems as guests {#guests}
 
 InvisOS can run other operating systems beside itself, each on a virtual PC of its own: PWNY's PwnSlopSy, CATG64, or another InvisOS. That needs
@@ -1415,6 +1466,9 @@ The library, in `userspace/lib/`, follows the kernel's calling convention:
 | `limbs.veil`, `visage.veil` | Only for `summon`, by the browser: `limbs_lay` finds a place for every word and box of that tree, and `face_of` and `put_styled` draw letters that are large, bold, leaning and of different widths |
 | `pall.veil` | Only for `summon`: `pall_read` reads a style sheet, and `look_of` says how an element of the tree looks: its colours, letters, alignment, margins and width, and whether it is shown |
 | `gazette.veil` | Only for `summon`, by `tidings`: `gather_all` has feeds fetched, `feed_read` finds the news in one, and `choose_items` puts all in one order |
+| `relics.veil` | Only for `summon`: what news and letters have in common: their dates, HTML's names of signs, and bytes of several character sets |
+| `missive.veil` | Only for `summon`, by `raven`: `letter_read` takes a letter apart (MIME), `piece_decode` gives what is attached, and `letter_text` its text |
+| `bond.veil` | Only for `summon`, by `coven` and `raven`: a connection by an address, with or without encryption: `bond_address`, `bond_open`, `bond_read`, `bond_write`, `bond_close` |
 | `signs.veil` | Signs beyond ASCII: their names in HTML, UTF-8, and `sign_put`, which gives the nearest thing that our letters can write |
 | `sums.veil`, `rows.iasm` | Calculating with numbers of up to 4096 bits, modulo another. `rows` has the loops that carry from word to word |
 | `groups.veil` | `load_groups`, `save_groups`, `encode_number`, `read_number`, `checksum`: invisible files |

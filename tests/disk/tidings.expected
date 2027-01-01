@@ -154,10 +154,10 @@ $ tidings list all
     Cafe, http://127.0.0.1:8080/cafe
 $ tidings gather
 tidings: http://127.0.0.1:8080/one.xml: 127.0.0.1: connection refused
+tidings: http://127.0.0.1:8080/page.html: 127.0.0.1: connection refused
 tidings: https://127.0.0.1:1/one.xml: 127.0.0.1: connection refused
 tidings: http://127.0.0.1:8080/four.latin: 127.0.0.1: connection refused
 tidings: http://127.0.0.1:8080/five.xml: 127.0.0.1: connection refused
-tidings: http://127.0.0.1:8080/page.html: 127.0.0.1: connection refused
 tidings: http://127.0.0.1:8080/three.rdf: 127.0.0.1: connection refused
 14 not read
 $ tidings list what

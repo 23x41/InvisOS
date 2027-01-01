@@ -1,0 +1,44 @@
+From: carl@example.org
+To: me@example.org
+Date: Thu, 23 Apr 2026 17:24:00 +0000
+Subject: From .. .. & =?utf-8?q?sch=C3=B6n?= <
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============6437136935892549271=="
+
+--===============6437136935892549271==
+Content-Type: multipart/alternative;
+ boundary="===============2329332926212345665=="
+
+--===============2329332926212345665==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+From x_y “moss”
+on stone one,two . =20
+it’s – on – all raven &
+said at – <
+nothing – über raven =20 ? it’s while (three) and x_y fell >
+a
+while – .. nothing the a “moss” < -- “moss” a & it’s a
+
+--===============2329332926212345665==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<html><body><p>This is the <b>other</b> way.</p></body></html>
+
+--===============2329332926212345665==--
+
+--===============6437136935892549271==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+Content-Disposition: attachment; filename="a long name with blanks in it.zip"
+MIME-Version: 1.0
+
+and “moss” all rain & schön
+. stone said x_y .. fell all “moss” at nothing
+über one,two From x_y > said
+x_y & & it’s < ? the =20 while & stone -
+
+--===============6437136935892549271==--

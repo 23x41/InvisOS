@@ -1,0 +1,26 @@
+From: =?utf-8?b?4oCcVGhlIExhbXDigJ0=?= <lamp@example.org>
+To: me@example.org
+Date: Sat, 17 Jan 2026 18:17:00 +0100
+Subject: . =?utf-8?b?4oCT?=
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============1288506809289220395=="
+
+--===============1288506809289220395==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+it=E2=80=99s > =E2=80=93 . caf=C3=A9 a=3Db nothing =C3=BCber a From a - From =
+& =E2=80=93 -- at
+a =E2=80=93 (three) nothing x_y =E2=80=93 raven fell all =C3=BCber =E2=80=93 =
+< while nothing and =E2=80=93 stone -- at -- it=E2=80=99s on
+the sch=C3=B6n > & =E2=80=93 - one,two ? =E2=80=93
+
+--===============1288506809289220395==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+MIME-Version: 1.0
+
+<html><body><p>This is the <b>other</b> way.</p></body></html>
+
+--===============1288506809289220395==--

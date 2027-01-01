@@ -1,0 +1,35 @@
+From: =?utf-8?q?J=C3=B6rg?= Moos <moos@example.org>
+To: me@example.org
+Date: Sat, 28 Mar 2026 18:43:00 +0100
+Subject: nothing a =?utf-8?q?it=E2=80=99s_raven_=E2=80=93?=
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============3943016232665976674=="
+
+--===============3943016232665976674==
+Content-Type: text/plain; charset="windows-1252"
+Content-Transfer-Encoding: base64
+
+YXQgPyBzYWlkIC0gPCBzY2j2biBhPWIgLi4gYXQgk21vc3OUIHNhdCBvbiBhbmQgc3RvbmUgYWxs
+IGE9YiA8IHNjaPZuIG9uZSx0d28gYXQgc2FpZCCWIGl0knMKYWxsIGl0knMgPTIwIG5vdGhpbmcg
+cmF2ZW4gb25lLHR3byByYWluIG5vdGhpbmcgcmFpbiA8IPxiZXIgk21vc3OUIHJhaW4gdGhlIGFu
+ZCBhPWIgPiBvbiAtIHJhaW4gk21vc3OUID4gKHRocmVlKSAuLiByYWluCnNjaPZuIGNhZukgYWxs
+IEZyb20gJiA/IHNhdCBhIPxiZXIgYWxsIGFuZCBpdJJzIGEgLSA8ID8geF95ID4KCml0knMgcmF2
+ZW4gRnJvbSBmZWxsIGZlbGwgYW5kIG9uZSx0d28gdGhlIHRoZSA9MjAgb25lLHR3byBzYXQgRnJv
+bSByYXZlbiA/CnRoZSAuIGl0knMgd2hpbGUgcmFpbiBGcm9tICYgJiAuLiBpdJJzIJYgb24gLi4g
+liB3aGlsZQoodGhyZWUpIC0tIC0g/GJlciBzY2j2biBmZWxsCi4uIHJhaW4gYWxsIC0gk21vc3OU
+IHJhdmVuIJYgb25lLHR3byAmCmNhZukgcmF2ZW4gb25lLHR3byB4X3kgZmVsbCAmIHJhaW4Kc2F0
+IGZlbGwgPCAmIHNhdCAuIHNjaPZuIHJhdmVuIJNtb3NzlCA9MjAgc2FpZCBhdCBmZWxsID0yMCBm
+ZWxsIHJhaW4gdGhlICh0aHJlZSkgc2No9m4gPTIwIGFuZCBvbmUsdHdvIPxiZXIgdGhlCnNhaWQg
+PCA/IC4gc2FpZCByYXZlbiA/IGFsbCBzdG9uZSA9MjAgKHRocmVlKSAuIG9uZSx0d28gPiBhbmQg
+liAtLSBhbGwgLi4gliBjYWbpIHdoaWxlIHdoaWxlIHJhdmVuCg==
+
+--===============3943016232665976674==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+MIME-Version: 1.0
+
+PGh0bWw+PGJvZHk+PHA+VGhpcyBpcyB0aGUgPGI+b3RoZXI8L2I+IHdheS48L3A+PC9ib2R5Pjwv
+aHRtbD4K
+
+--===============3943016232665976674==--

@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 5568 frames free
+[kernel] 4389 frames free
 $ /test/zones
 UTC: 1767225600 +0000 1830297600 +0000 
 Honolulu: 1767225600 -1000 1830297600 -1000 
@@ -57,4 +57,4 @@ Auckland: 1767225600 +1300 1775311200 +1200 1790431200 +1300 1830297600 +1300 18
 $ date
 Thu Jan  1 00:00:00 UTC 2026
 $ exit
-[kernel] every process has ended; 5568 frames free
+[kernel] every process has ended; 4389 frames free

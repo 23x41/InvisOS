@@ -1,0 +1,111 @@
+From: carl@example.org
+To: me@example.org
+Date: Wed, 20 May 2026 00:54:00 +0100
+Subject: at -- said -- From x_y (three) =?utf-8?q?sch=C3=B6n?= one,two
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============3681721793618648840=="
+
+--===============3681721793618648840==
+Content-Type: multipart/alternative;
+ boundary="===============8489039731457938435=="
+
+--===============8489039731457938435==
+Content-Type: text/plain; charset="windows-1252"
+Content-Transfer-Encoding: base64
+
+CnNhaWQgLSAtLSBzY2j2biBzY2j2biBpdJJzIHNhaWQKPCBjYWbpIHRoZSBjYWbpIHdoaWxlIJNt
+b3NzlCB4X3kgYWxsIG9uZSx0d28KLi4gb24gYWxsIDwgLS0gd2hpbGUgeF95IC4gbm90aGluZyBj
+YWbpID4gYXQgliBzdG9uZQpub3RoaW5nIG9uZSx0d28gd2hpbGUgk21vc3OUIG9uIJYgYT1iIGF0
+IHhfeSAtLSBGcm9tIGF0IHN0b25lIEZyb20gLS0gJiBvbmUsdHdvIJYgliB4X3kKeF95IG9uIGZl
+bGwgc3RvbmUgRnJvbSBvbmUsdHdvIHdoaWxlIGEgLSBzdG9uZSAuLiB3aGlsZSBzdG9uZSBvbiCT
+bW9zc5QgPyB0aGUgbm90aGluZyBzYXQgliBhdCCWIHdoaWxlIGNhZukgc2FpZAp3aGlsZSAuIHN0
+b25lCmFsbCA8IHRoZSCTbW9zc5QgYWxsID8gKHRocmVlKSBhdCBjYWbpIJYgb24gd2hpbGUgJiBh
+bGwgYSCTbW9zc5QgYWxsID4gLi4gcmFpbiByYXZlbgpzYWlkIHNhdCAmIHRoZSCWIHJhaW4gk21v
+c3OUIC0gLS0gPiB0aGUgLiBzYXQgeF95IGE9YiBhPWIgYXQgKHRocmVlKSAtIGE9YgphPWIgliBh
+PWIgJiBjYWbpIEZyb20gb25lLHR3byBmZWxsIG9uIHRoZSBhID8gYWxsIGNhZukgYSBhICh0aHJl
+ZSkgcmFpbiAmIJNtb3NzlCByYXZlbgphdCBGcm9tIGl0knMgKHRocmVlKSB0aGUgbm90aGluZyBh
+PWIK
+
+--===============8489039731457938435==
+MIME-Version: 1.0
+Content-Type: multipart/related;
+ boundary="===============3003637707181952333=="
+
+--===============3003637707181952333==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+PGh0bWw+PGJvZHk+PHA+VGhpcyBpcyB0aGUgPGI+b3RoZXI8L2I+IHdheS48L3A+PC9ib2R5Pjwv
+aHRtbD4K
+
+--===============3003637707181952333==
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="dot.png"
+Content-ID: <a@b>
+MIME-Version: 1.0
+
+g6nfd7J22SfYZaQVY0mCZty0VwWMZIwU6DoEG8yQ2kmIizwBH53lIjcyquYwAm3iHGv8s9LQdEzg
+w/ExbuU9fEeJfn0Semc3/Z7jsqnDGiZfwXKa5fHzx7b5Dpc0RBxnnjU0brvkkyDXdYy+ZMxxrJCO
+nDoyjDmzrFXfO8V57b+iq1TYbgfQvPNVU2WYacXZwwFMIhB6Lz7zn3RhCczUcqohGAlZSVRg+VHN
+FZ1NZXsyPfwPZ4IXXtvmW4mS9Mrxw0pdwPy8b4FHdh/3npw/lGDRbDE9rlC5rrrNkdcOYY5+y9OP
+LW/Sfk39+xGzE+qXK7nHyMiV+M5G3HzQ3MjJwVBi6F0tu0KVlws21lSmb4giM7wLYcjxGr6P8dBK
+YanxcAZAG+1/fL5pD5cS
+
+--===============3003637707181952333==--
+
+--===============8489039731457938435==--
+
+--===============3681721793618648840==
+Content-Type: application/octet-stream
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="a long name with blanks in it.zip"
+MIME-Version: 1.0
+
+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
+
+--===============3681721793618648840==--

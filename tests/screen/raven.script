@@ -1,0 +1,70 @@
+# screen 1024x768
+# disk
+# raven: a mail server in the machine itself. A wrong password, a letter with something attached, one in HTML that goes into the bin, a new one, and a server that goes away.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type date -s 2026-12-01; mkdir downloads; echo old >downloads/_bill.txt; /test/familiar 143 /test/files/rites /bin/raven\n
+wait 3500
+type imap://10.0.0.1\n
+wait 600
+picture first
+type imap://127.0.0.1\n
+wait 500
+type me@lamp.example\n
+wait 700
+type wrong
+wait 400
+picture secret
+type \n
+wait 2500
+picture refused
+type right "word"\n
+wait 3000
+picture list
+type \x1b[B\n
+wait 2500
+picture letter
+type \x1b[6~
+wait 400
+type s
+wait 1200
+picture saved
+type p
+wait 2500
+picture html
+type \x1b[3~
+wait 500
+picture asking
+type y
+wait 2500
+type m
+wait 1200
+picture moved
+type r
+wait 2500
+picture new
+type \x1b[C\x1b[C
+wait 2500
+picture empty
+type \x1b[D
+wait 1500
+type \x1b[D
+wait 2500
+type \x1b[H\n
+wait 2500
+picture gone
+move 407 -321
+press 1
+release 1
+wait 1500
+type clear; cat .raven /heard downloads/1-_bill.txt; ls -l .raven downloads\n
+wait 1500
+picture end
+move -263 678
+press 1
+release 1
+wait 1500
+type exit\n

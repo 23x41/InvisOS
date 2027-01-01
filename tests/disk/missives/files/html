@@ -1,0 +1,20 @@
+From: =?utf-8?B?TGFtcCAmIENv?= <news@example.org>
+Date: Thu, 31 Dec 2026 23:30:00 +0100
+Subject: Only HTML =?iso-8859-1?q?with_caf=E9?=
+ =?UTF-8?Q?_and?= =?UTF-8?Q?_more?=
+MIME-Version: 1.0
+Content-Type: text/html; charset="UTF-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><head><title>Not seen</title><style>p { color: red }</style></head>
+<body><!-- a <b>comment</b> -->
+<h1>Lamps &amp; oil</h1><p>Dear reader,<br>this is &ldquo;new&rdquo;:
+ <a href=3D"https://lamp.example/a?x=3D1&amp;y=3D2">read more</a>, or
+<a href=3D'https://lamp.example/a?x=3D1&amp;y=3D2'>again</a>, or <a href=3D"http://lamp.example/">http://lamp.example</a>.</p>
+<script>alert("<p>no</p>")</script>
+<ul><li>one<li>two &lt;tags&gt;</ul>
+<table><tr><td>1</td><td>2</td></tr><tr><td>3</td><td>4</td></tr></table>
+<div><div><div>deep</div></div></div><br><br><br>
+<img src=3D"http://spy.example/dot.gif" width=3D1 height=3D1><img src=3D"x.png" alt=3D"a drawn lamp">
+<a href=3D"mailto:me@example.org">write</a> <a href=3D"javascript:alert(1)">run</a> 1 < 2
+=C3=BC=E2=80=94end&zwnj;&nbsp;&#8199;.</body></html>

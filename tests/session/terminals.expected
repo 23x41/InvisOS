@@ -1,5 +1,5 @@
 [kernel] InvisOS, 65536 KiB of memory
-[kernel] 5576 frames free
+[kernel] 4397 frames free
 $ /test/trial
 $ $ echo no       cat
 abc d
@@ -30,4 +30,4 @@ status 0
 cat
 status 33024
 $ exit
-[kernel] every process has ended; 5576 frames free
+[kernel] every process has ended; 4397 frames free

@@ -268,7 +268,7 @@ The screen has 1600 × 900 pixels. `INVISOS_SCREEN=1920x1080x2 make virtualbox` 
 large. To scroll with the mouse wheel, click in the window first; the right Ctrl key lets the mouse go again. Shift with
 Page Up and Page Down scrolls too.
 
-A desktop, `seance`, is being tried out: see [`docs/GHOST.md`](docs/GHOST.md). It has a news reader, `tidings`, and a web browser of our own, `medium`, for reading: see [`docs/MEDIUM.md`](docs/MEDIUM.md).
+A desktop, `seance`, is being tried out: see [`docs/GHOST.md`](docs/GHOST.md). It has a news reader, `tidings`, a mail reader, `raven`, a chat, `coven`, and a web browser of our own, `medium`, for reading: see [`docs/MEDIUM.md`](docs/MEDIUM.md).
 
 ## Contributing
 

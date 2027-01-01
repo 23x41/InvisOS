@@ -1,0 +1,59 @@
+From: =?utf-8?Q?J=C3=B6rg_Moos?= <moos@lamp.example>
+To: me@lamp.example
+Date: Mon, 30 Nov 2026 18:04:00 +0100
+Subject: =?utf-8?Q?The_caf=C3=A9_bill?=, and a word about moss, which is longer than there is room for in the list
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="moss"
+
+--moss
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+Hello,
+
+here is the bill from Sunday. Moss grows best where nobody looks at it: on the north side of stones, in gutters, and between the letters of old names. I would leave it there.
+
+> Shall we scrub it off?
+> It is only a small stone.
+
+No. See http://127.0.0.1:8080/moss.html for a picture.
+
+1. A line about moss, so that this letter is longer than the window.
+2. A line about moss, so that this letter is longer than the window.
+3. A line about moss, so that this letter is longer than the window.
+4. A line about moss, so that this letter is longer than the window.
+5. A line about moss, so that this letter is longer than the window.
+6. A line about moss, so that this letter is longer than the window.
+7. A line about moss, so that this letter is longer than the window.
+8. A line about moss, so that this letter is longer than the window.
+9. A line about moss, so that this letter is longer than the window.
+10. A line about moss, so that this letter is longer than the window.
+11. A line about moss, so that this letter is longer than the window.
+12. A line about moss, so that this letter is longer than the window.
+13. A line about moss, so that this letter is longer than the window.
+14. A line about moss, so that this letter is longer than the window.
+15. A line about moss, so that this letter is longer than the window.
+16. A line about moss, so that this letter is longer than the window.
+17. A line about moss, so that this letter is longer than the window.
+18. A line about moss, so that this letter is longer than the window.
+19. A line about moss, so that this letter is longer than the window.
+20. A line about moss, so that this letter is longer than the window.
+21. A line about moss, so that this letter is longer than the window.
+22. A line about moss, so that this letter is longer than the window.
+23. A line about moss, so that this letter is longer than the window.
+24. A line about moss, so that this letter is longer than the window.
+25. A line about moss, so that this letter is longer than the window.
+26. A line about moss, so that this letter is longer than the window.
+27. A line about moss, so that this letter is longer than the window.
+28. A line about moss, so that this letter is longer than the window.
+29. A line about moss, so that this letter is longer than the window.
+30. A line about moss, so that this letter is longer than the window.
+
+Jörg
+--moss
+Content-Type: text/plain; name="bill.txt"
+Content-Disposition: attachment; filename="../bill.txt"
+Content-Transfer-Encoding: base64
+
+VHdvIGNvZmZlZXMsIG9uZSBjYWtlLgo=
+--moss--

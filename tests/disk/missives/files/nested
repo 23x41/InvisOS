@@ -1,0 +1,32 @@
+From: "A \"quoted\" name" <q@example.org>
+Subject: Sent on
+Content-Type: multipart/mixed; boundary=aa
+
+--aa
+Content-Type: multipart/alternative; boundary=aab
+
+--aab
+Content-Type: text/plain
+
+  
+
+--aab
+Content-Type: text/html
+
+<p>The plain way is empty, so this counts.
+--aab--
+
+--aa
+Content-Type: message/rfc822
+
+From: inner@example.org
+Subject: Inside
+
+A letter in a letter.
+--aa
+Content-Type: text/plain
+Content-Disposition: inline
+
+And a last word.
+--aa--
+After the end.

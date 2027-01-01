@@ -1,0 +1,16 @@
+coven: chat with others, in rooms and in private (IRC, RFC 2812).
+
+  coven                     the server and the rooms of last time; the first time it asks
+  coven ADDRESS [NICK]      another server, such as irc.libera.chat, or irc://10.0.0.2 for one without encryption
+
+What is typed goes to the room that is shown. Lines that begin with / are commands:
+
+  /join #ROOM               /part         goes into a room; leaves the one that is shown
+  /msg NICK TEXT            /me TEXT      says something to one person only; says what you do
+  /nick NAME  /topic TEXT   /whois NICK   another name; what the room is about; who somebody is
+  /quote LINE  /server ADDRESS  /quit     sends a line as it is; goes to another server; ends
+
+Ctrl-N and Ctrl-P go to the next room and the one before. Up and Down bring back what you typed, Page Up and Page Down show what
+was said before, and Tab finishes a name. A click on an address opens it in medium.
+
+The server, the name and the rooms are in .coven at home. What was said is nowhere but in memory.

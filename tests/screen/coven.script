@@ -1,0 +1,57 @@
+# screen 1024x768
+# disk
+# coven: a first visit to a chat server in the machine itself, rooms, what others say, names that change, and a server that goes away.
+wait 2000
+type seance calm\n
+wait 3000
+type \x1bOQ
+wait 1500
+type date -s 2026-12-01; /test/familiar 6667 /test/files/rites /bin/coven\n
+wait 3000
+picture first
+type \x15
+type irc://127.0.0.1\n
+wait 500
+type ann\n
+wait 3000
+picture server
+type /join #crypt\n
+wait 2500
+picture crypt
+type hello all\n
+wait 2000
+type Mo\x09
+wait 400
+picture answered
+type \x15/join attic\n
+wait 2500
+type quiet up here\n
+wait 1200
+picture attic
+type \x0e
+wait 800
+type hush\n
+wait 1200
+picture private
+type /part\n
+wait 500
+type \x10
+wait 300
+type /quote strange things\n
+wait 2500
+type /me nods; /me shrugs\n
+wait 1800
+picture strange
+type fall down\n
+wait 3000
+picture fallen
+type /quit\n
+wait 1500
+type cat .coven /heard\n
+wait 2000
+picture end
+move 144 357
+press 1
+release 1
+wait 1500
+type exit\n

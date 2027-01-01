@@ -1,0 +1,62 @@
+raven show /test/files/00 >it; cmp it /test/files/00.want && echo 00 is right
+raven show /test/files/01 >it; cmp it /test/files/01.want && echo 01 is right
+raven show /test/files/02 >it; cmp it /test/files/02.want && echo 02 is right
+raven show /test/files/03 >it; cmp it /test/files/03.want && echo 03 is right
+raven show /test/files/04 >it; cmp it /test/files/04.want && echo 04 is right
+raven show /test/files/05 >it; cmp it /test/files/05.want && echo 05 is right
+raven show /test/files/06 >it; cmp it /test/files/06.want && echo 06 is right
+raven show /test/files/07 >it; cmp it /test/files/07.want && echo 07 is right
+raven show /test/files/08 >it; cmp it /test/files/08.want && echo 08 is right
+raven show /test/files/09 >it; cmp it /test/files/09.want && echo 09 is right
+raven show /test/files/10 >it; cmp it /test/files/10.want && echo 10 is right
+raven show /test/files/11 >it; cmp it /test/files/11.want && echo 11 is right
+raven show /test/files/12 >it; cmp it /test/files/12.want && echo 12 is right
+raven show /test/files/13 >it; cmp it /test/files/13.want && echo 13 is right
+raven show /test/files/14 >it; cmp it /test/files/14.want && echo 14 is right
+raven show /test/files/15 >it; cmp it /test/files/15.want && echo 15 is right
+raven show /test/files/16 >it; cmp it /test/files/16.want && echo 16 is right
+raven show /test/files/17 >it; cmp it /test/files/17.want && echo 17 is right
+raven show /test/files/18 >it; cmp it /test/files/18.want && echo 18 is right
+raven show /test/files/19 >it; cmp it /test/files/19.want && echo 19 is right
+raven show /test/files/20 >it; cmp it /test/files/20.want && echo 20 is right
+raven show /test/files/21 >it; cmp it /test/files/21.want && echo 21 is right
+raven show /test/files/22 >it; cmp it /test/files/22.want && echo 22 is right
+raven show /test/files/23 >it; cmp it /test/files/23.want && echo 23 is right
+raven show /test/files/24 >it; cmp it /test/files/24.want && echo 24 is right
+raven show /test/files/25 >it; cmp it /test/files/25.want && echo 25 is right
+raven show /test/files/26 >it; cmp it /test/files/26.want && echo 26 is right
+raven show /test/files/27 >it; cmp it /test/files/27.want && echo 27 is right
+raven show /test/files/28 >it; cmp it /test/files/28.want && echo 28 is right
+raven show /test/files/29 >it; cmp it /test/files/29.want && echo 29 is right
+raven show /test/files/30 >it; cmp it /test/files/30.want && echo 30 is right
+raven show /test/files/31 >it; cmp it /test/files/31.want && echo 31 is right
+raven show /test/files/32 >it; cmp it /test/files/32.want && echo 32 is right
+raven show /test/files/33 >it; cmp it /test/files/33.want && echo 33 is right
+raven show /test/files/34 >it; cmp it /test/files/34.want && echo 34 is right
+raven show /test/files/35 >it; cmp it /test/files/35.want && echo 35 is right
+raven show /test/files/36 >it; cmp it /test/files/36.want && echo 36 is right
+raven show /test/files/37 >it; cmp it /test/files/37.want && echo 37 is right
+raven show /test/files/38 >it; cmp it /test/files/38.want && echo 38 is right
+raven show /test/files/39 >it; cmp it /test/files/39.want && echo 39 is right
+raven show /test/files/40 >it; cmp it /test/files/40.want && echo 40 is right
+raven show /test/files/41 >it; cmp it /test/files/41.want && echo 41 is right
+raven show /test/files/42 >it; cmp it /test/files/42.want && echo 42 is right
+raven show /test/files/43 >it; cmp it /test/files/43.want && echo 43 is right
+raven show /test/files/44 >it; cmp it /test/files/44.want && echo 44 is right
+raven show /test/files/45 >it; cmp it /test/files/45.want && echo 45 is right
+raven show /test/files/46 >it; cmp it /test/files/46.want && echo 46 is right
+raven show /test/files/47 >it; cmp it /test/files/47.want && echo 47 is right
+raven show /test/files/html
+raven show /test/files/flowed
+raven show /test/files/bare
+raven show /test/files/empty
+raven show /test/files/headless
+raven show /test/files/cut
+raven show /test/files/nested
+raven show /test/files/foreign
+raven show /test/files/loops
+raven show /test/files/strange
+raven show /test/files/equals
+raven show /test/files/none
+raven
+exit

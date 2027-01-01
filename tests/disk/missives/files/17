@@ -1,0 +1,22 @@
+From: =?utf-8?q?J=C3=B6rg?= Moos <moos@example.org>
+To: me@example.org
+Date: Tue, 01 Sep 2026 14:54:00 -0800
+Subject: & on and sat on all stone
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============4722612209088012162=="
+
+--===============4722612209088012162==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+and on
+
+--===============4722612209088012162==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+<html><body><p>This is the <b>other</b> way.</p></body></html>
+
+--===============4722612209088012162==--

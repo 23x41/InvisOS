@@ -159,6 +159,8 @@ These are the disk tests `reboot` and `full`, with `scripts/check_disk.py` after
     - [x] Tabs in the browser, which load at the same time and keep what is typed into forms: the screen test `tabs`
     - [x] Time from the network, `curfew`: the disk test `hours`, and `scripts/net_test.py`
     - [x] News, RSS and Atom, `tidings`: the disk test `tidings`, the screen test `gossip`
+    - [x] A chat (IRC), `coven`: the screen test `coven`
+    - [x] Reading mail (IMAP), `raven`: the disk test `missives`, the screen test `raven`
     - [ ] The rest of the internet; packages; the kernel; hardware
 - [ ] Optional: file system journaling, VM JIT, capability-based security
 

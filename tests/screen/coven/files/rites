@@ -1,0 +1,37 @@
+	NOTICE * :*** Looking up your hostname
+#1NICK ann	:lamp.test 433 * ann :Nickname is already in use.
+#1NICK ann_	:lamp.test 001 ann_ :Welcome to the lamp, ann_
+#1NICK ann_	:lamp.test 005 ann_ CHANTYPES=# PREFIX=(ov)@+ :are supported by this server
+#1NICK ann_	:lamp.test 375 ann_ :- Message of the day
+#1NICK ann_	:lamp.test 372 ann_ :- Be kind.
+#1NICK ann_	:lamp.test 376 ann_ :End of /MOTD command.
+JOIN #crypt	:ann_!ann@here JOIN #crypt
+JOIN #crypt	:lamp.test 332 ann_ #crypt :Bones and 04,01other matters: https://bones.example/a
+JOIN #crypt	:lamp.test 353 ann_ = #crypt :ann_ @Morgana +wisp bob Zed
+JOIN #crypt	:lamp.test 353 ann_ = #crypt :carl dora
+JOIN #crypt	:lamp.test 366 ann_ #crypt :End of /NAMES list.
+JOIN #crypt	:Morgana!m@there PRIVMSG #crypt :Welcome, everybody. Tonight we talk about “moss” – how it grows on stones, why nobody scrubs it off, and what the café has to do with it.
+JOIN #crypt	:bob!b@there PRIVMSG #crypt :see http://127.0.0.1:8080/page.html, it is short
+JOIN #crypt	:wisp!w@there PRIVMSG #crypt :ACTION floats about
+JOIN #crypt	:bob!b@there PRIVMSG #crypt :VERSION
+hello all	:Zed!z@there PRIVMSG #crypt :Ann_: hello to you too
+hello all	:carl!c@there QUIT :Ping timeout
+hello all	:bob!b@there NICK :robert
+hello all	:Morgana!m@there MODE #crypt +o-v robert wisp
+hello all	:dora!d@there JOIN #attic
+JOIN #attic	:ann_!ann@here JOIN #attic
+JOIN #attic	:lamp.test 353 ann_ = #attic :@ann_
+JOIN #attic	:lamp.test 366 ann_ #attic :End of /NAMES list.
+JOIN #attic	:Morgana!m@there PRIVMSG #crypt :ann_ has gone upstairs
+JOIN #attic	:wisp!w@there PRIVMSG ann_ :psst, only for you
+JOIN #attic	:wisp!w@there PRIVMSG #crypt :not much here
+PART #attic	:ann_!ann@here PART #attic
+strange	PING :are you there
+strange	:lamp.test 421 ann_ STRANGE :Unknown command
+strange	:lamp.test 4 � bytes that : mean nothing
+strange	:
+strange	@time=now;x=y :wisp!w@there PRIVMSG #crypt :�t� in one byte, 💀 and 日本
+strange	:Morgana!m@there KICK #crypt robert :too loud
+strange	:Morgana!m@there TOPIC #crypt :Moss only
+fall	ERROR :Closing link
+fall	close

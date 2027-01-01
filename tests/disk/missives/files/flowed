@@ -1,0 +1,12 @@
+from: Ann <ann@example.org>
+SUBJECT:   A letter
+	whose head goes on
+date: 1 Feb 27 08:05 EST
+content-type: TEXT/PLAIN; Format=Flowed
+
+This line goes 
+on here, and 
+ends.
+A tab	here.
+-- 
+Ann
